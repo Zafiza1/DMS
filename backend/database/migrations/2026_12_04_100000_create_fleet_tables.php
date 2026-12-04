@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * DATABASE-SCHEMA v0.2 `vehicles` and `crew_members` (Sprint 2, T-021).
  * Own and rental/vendor vehicles share one table (APR-0005 D-07).
+ * Enum columns use enum() so the database enforces the value set (CHECK), not only the PHP casts.
  */
 return new class extends Migration
 {
@@ -16,21 +17,22 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->string('plate_no', 15)->unique();
             $table->string('type', 40);
-            $table->string('ownership', 10)->default('own');
+            $table->enum('ownership', ['own', 'rental', 'vendor'])->default('own');
             $table->decimal('capacity_weight_kg', 10, 2);
             $table->decimal('capacity_volume_m3', 10, 3)->nullable();
-            $table->json('capacity_dims')->nullable();
-            $table->json('equipment')->nullable();
-            $table->json('eligible_cargo');
-            $table->string('status', 15)->default('available')->index();
+            $table->jsonb('capacity_dims')->nullable();
+            $table->jsonb('equipment')->nullable();
+            $table->jsonb('eligible_cargo'); // required: cargo rules fail closed
+            $table->enum('status', ['available', 'assigned', 'maintenance', 'downtime', 'retired'])->default('available')->index();
             $table->timestamps();
         });
 
         Schema::create('crew_members', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->nullable()->unique()->constrained('users');
+            // Internal crew link to one login; external crew have none. Removing a user keeps the crew record as external.
+            $table->foreignUuid('user_id')->nullable()->unique()->constrained('users')->nullOnDelete();
             $table->string('name', 120);
-            $table->string('role', 10);
+            $table->enum('role', ['driver', 'helper', 'crew']);
             $table->string('phone', 30)->nullable();
             $table->string('license_no', 40)->nullable();
             $table->boolean('is_active')->default(true);
