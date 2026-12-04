@@ -1,17 +1,17 @@
 # Graph Report - DMS  (2026-12-04)
 
 ## Corpus Check
-- 86 files · ~61,858 words
+- 86 files · ~62,788 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 23 file(s) not represented in the graph (top: (none) 20, .example 1, .xml 1)
 
 ## Summary
-- 524 nodes · 913 edges · 44 communities (21 shown, 23 thin omitted)
+- 543 nodes · 941 edges · 41 communities (19 shown, 22 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 19 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `65fc165b`
+- Built from commit: `1029593a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -41,49 +41,47 @@
 - extra
 - laravel-boost
 - Controller.php
+- DistributionRequestController.php
 - DistributionValidationTest
-- RequestService.php
 - AuthController.php
-- Illuminate\Database\Eloquent\Relations\HasMany
-- Illuminate\Database\Seeder
 - TestCase
 
 ## God Nodes (most connected - your core abstractions)
-1. `DistributionRequest` - 38 edges
-2. `DistributionValidationTest` - 21 edges
+1. `DistributionValidationTest` - 31 edges
+2. `DistributionRequest` - 25 edges
 3. `User` - 21 edges
 4. `DistributionRequestTest` - 17 edges
 5. `DistributionRequestController` - 16 edges
 6. `RequestStatus` - 14 edges
-7. `DistributionRequestResource` - 12 edges
-8. `DistributionRequestPolicy` - 11 edges
-9. `api()` - 11 edges
-10. `ApprovalAction` - 9 edges
+7. `DistributionRequestPolicy` - 11 edges
+8. `api()` - 11 edges
+9. `useAuth()` - 9 edges
+10. `require-dev` - 9 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `tailwindcss@^4.3.5` --declares--> `tailwindcss`  [EXTRACTED]
   frontend/package.json → backend/package.json
 - `@tailwindcss/vite@^4.3.5` --declares--> `@tailwindcss/vite`  [EXTRACTED]
   frontend/package.json → backend/package.json
-- `{closure#2}()` --references_constant--> `RequestStatus`  [EXTRACTED]
-  backend/app/Domain/Requests/Services/RequestService.php → backend/app/Domain/Requests/Enums/RequestStatus.php
 - `DistributionRequestController` --references--> `RequestService`  [EXTRACTED]
   backend/app/Domain/Requests/Http/Controllers/DistributionRequestController.php → backend/app/Domain/Requests/Services/RequestService.php
-- `App()` --calls--> `RequestDetail()`  [EXTRACTED]
-  frontend/src/App.jsx → frontend/src/pages/RequestDetail.jsx
+- `{closure#2}()` --references_constant--> `ApprovalAction`  [EXTRACTED]
+  backend/app/Domain/Requests/Services/RequestService.php → backend/app/Domain/Requests/Enums/ApprovalAction.php
+- `{closure#2}()` --references_constant--> `RequestStatus`  [EXTRACTED]
+  backend/app/Domain/Requests/Services/RequestService.php → backend/app/Domain/Requests/Enums/RequestStatus.php
 
 ## Import Cycles
 - None detected.
 
-## Communities (44 total, 23 thin omitted)
+## Communities (41 total, 22 thin omitted)
 
 ### Community 0 - "Illuminate\Http\Request"
-Cohesion: 0.16
-Nodes (5): RequestApprovalResource, RequestAttachmentResource, RequestItemResource, RequestLocationResource, GET /request-types()
+Cohesion: 0.12
+Nodes (6): DistributionRequestResource, RequestApprovalResource, RequestAttachmentResource, RequestItemResource, RequestLocationResource, GET /request-types()
 
 ### Community 1 - "Illuminate\Database\Eloquent\Concerns\HasUuids"
-Cohesion: 0.07
-Nodes (12): AuditLog, AuditLogger, Department, Permission, Role, RequestApproval, RequestAttachment, RequestItem (+4 more)
+Cohesion: 0.06
+Nodes (12): AuditLog, Department, Permission, Role, RequestApproval, RequestAttachment, RequestItem, RequestLocation (+4 more)
 
 ### Community 2 - "Illuminate\Database\Schema\Blueprint"
 Cohesion: 0.06
@@ -94,16 +92,16 @@ Cohesion: 0.06
 Nodes (42): devDependencies, concurrently@^10.0.3, laravel-vite-plugin@^3.1, tailwindcss@^4.0.0, @tailwindcss/vite@^4.0.0, vite@^8.0.0, tailwindcss, @tailwindcss/vite (+34 more)
 
 ### Community 4 - "App.jsx"
-Cohesion: 0.14
-Nodes (29): dependencies, react@^19.3.1, react-dom@^19.3.1, react-router-dom@^7.18.7, @tanstack/react-query@^5.108.4, api(), getToken(), setToken() (+21 more)
+Cohesion: 0.13
+Nodes (31): dependencies, react@^19.3.1, react-dom@^19.3.1, react-router-dom@^7.18.7, @tanstack/react-query@^5.108.4, api(), getToken(), setToken() (+23 more)
 
 ### Community 5 - "User"
-Cohesion: 0.14
-Nodes (3): DistributionRequestPolicy, AppServiceProvider, GET /()
+Cohesion: 0.09
+Nodes (5): {closure#9}(), DistributionRequest, DistributionRequestPolicy, AppServiceProvider, GET /()
 
 ### Community 6 - "RequestStatus"
-Cohesion: 0.15
-Nodes (11): RequestStatus, Cancelled, Closed, InProgress, InReview, Planned, Reconciliation, Rejected (+3 more)
+Cohesion: 0.09
+Nodes (18): ApprovalAction, Approve, EmergencyApprove, Reject, Revision, Validate, RequestStatus, Cancelled (+10 more)
 
 ### Community 9 - "composer.json"
 Cohesion: 0.22
@@ -118,16 +116,12 @@ Cohesion: 0.22
 Nodes (9): scripts, dev, post-autoload-dump, post-create-project-cmd, post-root-package-install, post-update-cmd, pre-package-uninstall, setup (+1 more)
 
 ### Community 12 - "CargoClass"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (7): CargoClass, Fragile, General, Hazardous, LiquidGas, PressurizedGas, StoreDistributionRequest
 
 ### Community 13 - "bootstrap/app.php"
 Cohesion: 0.32
 Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
-
-### Community 14 - "DistributionRequest"
-Cohesion: 0.24
-Nodes (5): {closure#8}(), DistributionRequestController, DistributionRequestResource, DistributionRequest, RequestService
 
 ### Community 15 - "config"
 Cohesion: 0.29
@@ -157,29 +151,25 @@ Nodes (3): autoload-dev, psr-4, Tests\\
 Cohesion: 0.67
 Nodes (3): extra, laravel, dont-discover
 
-### Community 38 - "RequestService.php"
-Cohesion: 0.15
-Nodes (6): ApprovalAction, Approve, EmergencyApprove, Reject, Revision, Validate
-
 ## Knowledge Gaps
-- **25 isolated node(s):** `Approve`, `Reject`, `Revision`, `EmergencyApprove`, `Validate` (+20 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 181 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **23 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **25 isolated node(s):** `Fragile`, `General`, `Hazardous`, `LiquidGas`, `PressurizedGas` (+20 more)
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 184 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **22 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `DistributionRequest` connect `DistributionRequest` to `Illuminate\Database\Eloquent\Concerns\HasUuids`, `DistributionRequestController.php`, `User`, `RequestService.php`, `DistributionRequestTest`, `Illuminate\Database\Eloquent\Relations\HasMany`, `DistributionValidationTest`?**
-  _High betweenness centrality (0.168) - this node is a cross-community bridge._
-- **What connects `Approve`, `Reject`, `Revision` to the rest of the system?**
+- **Why does `DistributionRequest` connect `User` to `Illuminate\Database\Eloquent\Concerns\HasUuids`, `DistributionRequestController.php`, `DistributionRequestTest`?**
+  _High betweenness centrality (0.057) - this node is a cross-community bridge._
+- **What connects `Fragile`, `General`, `Hazardous` to the rest of the system?**
   _25 weakly-connected nodes found - possible missing edges._
-- **Should `Illuminate\Database\Eloquent\Concerns\HasUuids` be split into smaller, more focused modules?**
-  _Cohesion score 0.06557377049180328 - nodes in this community are weakly interconnected._
+- **Should `Illuminate\Http\Request` be split into smaller, more focused modules?**
+  _Cohesion score 0.12307692307692308 - nodes in this community are weakly interconnected._
 - **Why does `User` connect `Illuminate\Database\Eloquent\Concerns\HasUuids` to `UserFactory.php`, `DistributionRequestTest`, `User`, `AuthController.php`?**
-  _High betweenness centrality (0.034) - this node is a cross-community bridge._
+  _High betweenness centrality (0.042) - this node is a cross-community bridge._
+- **Should `Illuminate\Database\Eloquent\Concerns\HasUuids` be split into smaller, more focused modules?**
+  _Cohesion score 0.06349206349206349 - nodes in this community are weakly interconnected._
+- **Why does `{closure#2}()` connect `RequestStatus` to `RequestService.php`?**
+  _High betweenness centrality (0.038) - this node is a cross-community bridge._
 - **Should `Illuminate\Database\Schema\Blueprint` be split into smaller, more focused modules?**
   _Cohesion score 0.05764145954521417 - nodes in this community are weakly interconnected._
-- **Why does `RequestStatus` connect `RequestStatus` to `Illuminate\Database\Eloquent\Concerns\HasUuids`, `DistributionRequest`?**
-  _High betweenness centrality (0.029) - this node is a cross-community bridge._
-- **Should `frontend/package.json` be split into smaller, more focused modules?**
-  _Cohesion score 0.05585106382978723 - nodes in this community are weakly interconnected._
