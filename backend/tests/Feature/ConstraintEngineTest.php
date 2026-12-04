@@ -233,7 +233,7 @@ class ConstraintEngineTest extends TestCase
     public function test_vehicle_double_booked_by_another_plan_or_inside_the_plan(): void
     {
         $truck = Vehicle::factory()->create();
-        Trip::factory()->create(['vehicle_id' => $truck->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi', 'code' => 'TRIP-OTHER']);
+        Trip::factory()->create(['plan_id' => DistributionPlan::factory()->active(), 'vehicle_id' => $truck->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi', 'code' => 'TRIP-OTHER']);
         $this->trip($truck, [$this->shipment($this->request(), 100)]);
 
         $this->assertContains(ViolationCode::VEHICLE_DOUBLE_BOOKED, $this->errors());
@@ -247,6 +247,28 @@ class ConstraintEngineTest extends TestCase
         $this->assertContains(ViolationCode::VEHICLE_DOUBLE_BOOKED, $this->errors());
     }
 
+    public function test_other_draft_plans_only_warn_about_shared_vehicle_and_crew(): void
+    {
+        $truck = Vehicle::factory()->create();
+        $driver = CrewMember::factory()->create();
+        $draftTrip = Trip::factory()->create(['vehicle_id' => $truck->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi']); // other plan is a draft
+        TripCrew::create(['trip_id' => $draftTrip->id, 'crew_member_id' => $driver->id, 'role' => 'driver']);
+
+        $this->trip($truck, [$this->shipment($this->request(), 100)], [], $driver);
+
+        $codes = $this->codes();
+        $this->assertContains(ViolationCode::VEHICLE_TENTATIVELY_BOOKED, $codes);
+        $this->assertContains(ViolationCode::CREW_TENTATIVELY_BOOKED, $codes);
+        $this->assertSame([], $this->errors()->all(), 'APR-0007: drafts do not block');
+
+        $draftTrip->plan->update(['status' => 'pending_approval']);
+        $this->assertContains(ViolationCode::VEHICLE_DOUBLE_BOOKED, $this->errors(), 'submitted plans block');
+        $this->assertContains(ViolationCode::CREW_DOUBLE_BOOKED, $this->errors());
+
+        $draftTrip->plan->update(['status' => 'cancelled']);
+        $this->assertSame([], $this->codes()->all(), 'cancelled plans hold nothing');
+    }
+
     public function test_vehicle_in_maintenance_is_unavailable(): void
     {
         $this->trip(Vehicle::factory()->maintenance()->create(), [$this->shipment($this->request(), 100)]);
@@ -257,7 +279,7 @@ class ConstraintEngineTest extends TestCase
     public function test_crew_double_booked_or_inactive(): void
     {
         $driver = CrewMember::factory()->create();
-        $other = Trip::factory()->create(['trip_date' => '2026-12-10', 'shift' => null]);
+        $other = Trip::factory()->create(['plan_id' => DistributionPlan::factory()->active(), 'trip_date' => '2026-12-10', 'shift' => null]);
         TripCrew::create(['trip_id' => $other->id, 'crew_member_id' => $driver->id, 'role' => 'driver']);
 
         $this->trip(Vehicle::factory()->create(), [$this->shipment($this->request(), 100)], [], $driver);

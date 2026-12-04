@@ -8,6 +8,7 @@ use App\Domain\Planning\Http\Requests\PlanRequest;
 use App\Domain\Planning\Http\Resources\PlanResource;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Services\PlanBuilder;
+use App\Domain\Planning\Services\PlanLifecycle;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Routing\Controller;
 use Illuminate\Validation\Rule;
 
-/** Plan Builder API (T-026; API-SPEC §5.2): list, detail, create and edit drafts. Lifecycle actions are T-027. */
+/** Plan API (API-SPEC §5.2): list, detail, create/edit drafts (T-026) and lifecycle actions (T-027). */
 class PlanController extends Controller
 {
     use AuthorizesRequests;
@@ -29,6 +30,7 @@ class PlanController extends Controller
     public function __construct(
         private readonly PlanBuilder $builder,
         private readonly PlanConstraintChecker $checker,
+        private readonly PlanLifecycle $lifecycle,
     ) {}
 
     public function index(Request $request): AnonymousResourceCollection
@@ -69,10 +71,63 @@ class PlanController extends Controller
         return $this->detail($this->builder->update($plan, $request->validated()));
     }
 
-    /** Detail with the constraint summary so the Plan Builder can show violations live (D-02). */
+    public function validatePlan(Request $request, DistributionPlan $plan): JsonResponse
+    {
+        $this->authorize('validate', $plan);
+
+        return response()->json(['data' => $this->checker->summary($plan)]);
+    }
+
+    public function submit(Request $request, DistributionPlan $plan): PlanResource
+    {
+        $this->authorize('submit', $plan);
+        $data = $request->validate(['acknowledge_warnings' => ['sometimes', 'boolean']]);
+
+        return $this->detail($this->lifecycle->submit($plan, $request->user(), (bool) ($data['acknowledge_warnings'] ?? false)));
+    }
+
+    public function approve(Request $request, DistributionPlan $plan): PlanResource
+    {
+        $this->authorize('approve', $plan);
+        $data = $request->validate([
+            'note' => ['nullable', 'string', 'max:1000'],
+            'expected_updated_at' => ['required', 'date'], // the version the manager reviewed
+        ]);
+
+        return $this->detail($this->lifecycle->approve($plan, $request->user(), $data['note'] ?? null, $data['expected_updated_at']));
+    }
+
+    public function reject(Request $request, DistributionPlan $plan): PlanResource
+    {
+        $this->authorize('reject', $plan);
+        $data = $request->validate(['note' => ['required', 'string', 'min:5', 'max:1000']]);
+
+        return $this->detail($this->lifecycle->reject($plan, $request->user(), $data['note']));
+    }
+
+    public function cancel(Request $request, DistributionPlan $plan): PlanResource
+    {
+        $this->authorize('cancel', $plan);
+        $data = $request->validate(['note' => ['required', 'string', 'min:5', 'max:1000']]);
+
+        return $this->detail($this->lifecycle->cancel($plan, $request->user(), $data['note']));
+    }
+
+    /**
+     * Detail with the constraint summary so the Plan Builder can show violations live (D-02).
+     * Viewers who do not build plans (warehouse, fleet, auditor) do not get other plans' trip codes.
+     */
     private function detail(DistributionPlan $plan): PlanResource
     {
         $summary = $this->checker->summary($plan->fresh());
+
+        if (! request()->user()?->can('create', DistributionPlan::class)) {
+            $summary['violations'] = array_map(function (array $violation) {
+                unset($violation['context']['other_trip']);
+
+                return $violation;
+            }, $summary['violations']);
+        }
 
         return (new PlanResource($plan->fresh(self::DETAIL_RELATIONS)))->withValidation($summary);
     }

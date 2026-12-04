@@ -41,11 +41,16 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/crew/{crewMember}', [CrewMemberController::class, 'show']);
     Route::patch('/crew/{crewMember}', [CrewMemberController::class, 'update']);
 
-    // Plan Builder (T-026) — drafts only; lifecycle actions in T-027.
+    // Plans: builder (T-026) and lifecycle (T-027).
     Route::get('/plans', [PlanController::class, 'index']);
     Route::post('/plans', [PlanController::class, 'store'])->middleware('throttle:30,1');
     Route::get('/plans/{plan}', [PlanController::class, 'show']);
     Route::patch('/plans/{plan}', [PlanController::class, 'update'])->middleware('throttle:60,1');
+    Route::post('/plans/{plan}/validate', [PlanController::class, 'validatePlan'])->middleware('throttle:60,1');
+    Route::post('/plans/{plan}/submit', [PlanController::class, 'submit'])->middleware('throttle:30,1');
+    Route::post('/plans/{plan}/approve', [PlanController::class, 'approve'])->middleware('throttle:30,1');
+    Route::post('/plans/{plan}/reject', [PlanController::class, 'reject'])->middleware('throttle:30,1');
+    Route::post('/plans/{plan}/cancel', [PlanController::class, 'cancel'])->middleware('throttle:30,1');
 
     // Cargo compatibility matrix (T-025) — no create/delete by design.
     Route::get('/cargo-rules', [CargoCompatibilityRuleController::class, 'index']);

@@ -7,6 +7,7 @@ use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Services\VehicleAvailability;
 use App\Domain\Identity\Models\Role;
+use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Trip;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
@@ -129,15 +130,19 @@ class FleetApiTest extends TestCase
     public function test_availability_lists_conflicting_trips_by_date_and_shift(): void
     {
         $vehicle = Vehicle::factory()->create();
-        Trip::factory()->create(['vehicle_id' => $vehicle->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi', 'code' => 'TRIP-PAGI']);
-        Trip::factory()->create(['vehicle_id' => $vehicle->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi', 'status' => 'cancelled']);
-        Trip::factory()->create(['vehicle_id' => $vehicle->id, 'trip_date' => '2026-12-11', 'shift' => null, 'code' => 'TRIP-ALLDAY']);
+        Trip::factory()->create(['plan_id' => DistributionPlan::factory()->active(), 'vehicle_id' => $vehicle->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi', 'code' => 'TRIP-PAGI']);
+        Trip::factory()->create(['plan_id' => DistributionPlan::factory()->active(), 'vehicle_id' => $vehicle->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi', 'status' => 'cancelled']);
+        Trip::factory()->create(['vehicle_id' => $vehicle->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi', 'code' => 'TRIP-DRAFT']); // other plan still a draft: tentative
+        Trip::factory()->create(['plan_id' => DistributionPlan::factory()->active(), 'vehicle_id' => $vehicle->id, 'trip_date' => '2026-12-11', 'shift' => null, 'code' => 'TRIP-ALLDAY']);
 
         $this->actingAs($this->planner)->getJson("/api/v1/vehicles/{$vehicle->id}/availability?date=2026-12-10&shift=pagi")
             ->assertOk()
             ->assertJsonPath('data.available', false)
-            ->assertJsonPath('data.conflicts.0.tripCode', 'TRIP-PAGI')
-            ->assertJsonCount(1, 'data.conflicts');
+            ->assertJsonPath('data.conflicts.0.tripCode', 'TRIP-DRAFT')
+            ->assertJsonPath('data.conflicts.0.committed', false)
+            ->assertJsonPath('data.conflicts.1.tripCode', 'TRIP-PAGI')
+            ->assertJsonPath('data.conflicts.1.committed', true)
+            ->assertJsonCount(2, 'data.conflicts');
 
         $this->actingAs($this->planner)->getJson("/api/v1/vehicles/{$vehicle->id}/availability?date=2026-12-10&shift=siang")
             ->assertJsonPath('data.available', true);
@@ -311,7 +316,7 @@ class FleetApiTest extends TestCase
     public function test_availability_service_ignores_the_plans_own_trips(): void
     {
         $vehicle = Vehicle::factory()->create();
-        $own = Trip::factory()->create(['vehicle_id' => $vehicle->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi']);
+        $own = Trip::factory()->create(['plan_id' => DistributionPlan::factory()->active(), 'vehicle_id' => $vehicle->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi']);
         $service = app(VehicleAvailability::class);
 
         $this->assertFalse($service->isAvailable($vehicle, '2026-12-10', 'pagi'));
