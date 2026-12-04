@@ -39,6 +39,50 @@ jobs:
       - name: Dependency audit
         run: composer audit --no-interaction --abandoned=report
 
+  # Target engine check (SPRINT-BACKLOG-S2 risk: SQLite dev vs PostgreSQL target).
+  backend-pgsql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: dms_test
+          POSTGRES_USER: dms
+          POSTGRES_PASSWORD: dms
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U dms" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: dms_test
+      DB_USERNAME: dms
+      DB_PASSWORD: dms
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_pgsql, pgsql, mbstring, intl
+          coverage: none
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Prepare environment
+        run: cp .env.example .env && php artisan key:generate
+      - name: Migrate, roll back everything, migrate again, seed
+        run: |
+          php artisan migrate --force
+          php artisan migrate:reset --force
+          php artisan migrate --force
+          php artisan db:seed --force
+      - name: Tests on PostgreSQL
+        run: php artisan migrate:fresh --force && php -d memory_limit=2G artisan test --compact
+
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 10

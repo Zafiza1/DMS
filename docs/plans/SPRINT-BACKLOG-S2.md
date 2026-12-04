@@ -25,10 +25,10 @@ Carry-over rows keep their S1 IDs. New IDs start at T-020.
 
 | ID | Title | Module | Owner agent | Skill | Depends on | Files / area (lock scope) | Size | Model tier | Budget (tokens) | Verifiers | Status |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| T-002 | (carry) CI pipeline as a local script runnable before every merge (repo has no remote yet): pint --test, phpunit, oxlint + vite build, gitleaks, composer/npm audit; same steps mirrored in `.github/workflows/ci.yml` for when a remote exists | M-FOUND | devops-engineer | ci-cd-pipeline | — | `ci/`, `.github/workflows/` | S | tier2 | 150k | auditor | todo |
-| T-020 | Add `/v1` route prefix (backend routes + frontend client + tests); align API-SPEC drift note | M-FOUND | backend-engineer | api-development | — | `backend/routes/api.php`, `frontend/src/api/client.js`, `backend/tests/Feature/**` (existing) | S | tier2 | 150k | qa | todo |
-| T-021 | Migrations + factories + seeder: `vehicles`, `crew_members` (~5 vehicles, ~8 crew, synthetic) | M-FLEET | database-engineer | database-migration | — | `backend/database/migrations/` (fleet file), `backend/database/factories/`, `backend/database/seeders/Fleet*` | S | tier2 | 150k | backend, security | todo |
-| T-022 | Migrations + models + factories: `distribution_plans`, `plan_versions`, `plan_change_requests`, `shipments`, `trips` (+shift/planned_arrival/planned_return), `trip_jobs`, `trip_stops`, `trip_crew`, `cargo_compatibility_rules`; CHECKs, indexes, code sequences (DP/SHP/TRIP) | M-PLAN | database-engineer | database-migration | T-021 | `backend/database/migrations/` (plan file), `backend/app/Domain/Planning/Models/**`, `backend/database/factories/` | M | tier2 | 400k | backend, security | todo |
+| T-002 | (carry) CI pipeline as a local script runnable before every merge (repo has no remote yet): pint --test, phpunit, oxlint + vite build, gitleaks, composer/npm audit; same steps mirrored in `.github/workflows/ci.yml` for when a remote exists | M-FOUND | devops-engineer | ci-cd-pipeline | — | `ci/`, `.github/workflows/` | S | tier2 | 150k | auditor | done |
+| T-020 | Add `/v1` route prefix (backend routes + frontend client + tests); align API-SPEC drift note | M-FOUND | backend-engineer | api-development | — | `backend/routes/api.php`, `frontend/src/api/client.js`, `backend/tests/Feature/**` (existing) | S | tier2 | 150k | qa | done |
+| T-021 | Migrations + factories + seeder: `vehicles`, `crew_members` (~5 vehicles, ~8 crew, synthetic) | M-FLEET | database-engineer | database-migration | — | `backend/database/migrations/` (fleet file), `backend/database/factories/`, `backend/database/seeders/Fleet*` | S | tier2 | 150k | backend, security | done |
+| T-022 | Migrations + models + factories: `distribution_plans`, `plan_versions`, `plan_change_requests`, `shipments`, `trips` (+shift/planned_arrival/planned_return), `trip_jobs`, `trip_stops`, `trip_crew`, `cargo_compatibility_rules`; CHECKs, indexes, code sequences (DP/SHP/TRIP) | M-PLAN | database-engineer | database-migration | T-021 | `backend/database/migrations/` (plan file), `backend/app/Domain/Planning/Models/**`, `backend/database/factories/` | M | tier2 | 400k | backend, security | done |
 | T-023 | RBAC: permissions `plans.*`, `plan_changes.approve`, `fleet.*` in seeder; policies for plans/fleet (planner build/submit, manager approve, fleet_coordinator/admin master data, auditor read) | M-PLAN | backend-engineer | api-development | T-022 | `backend/app/Domain/Identity/**` (roles/permissions), `backend/app/Domain/{Planning,Fleet}/Policies/**`, `backend/database/seeders/` | S | tier2 | 150k | security, qa | todo |
 | T-024 | Fleet API: `/vehicles`, `/crew` CRUD, `POST /vehicles/{id}/status`, `GET /vehicles/{id}/availability` (conflict check by trip date/shift) | M-FLEET | backend-engineer | api-development | T-020, T-021, T-023 | `backend/app/Domain/Fleet/**` | M | tier2 | 400k | qa, security | todo |
 | T-025 | Hard-constraint engine (concept §7.3): capacity (weight/volume), cargo_class vs `vehicles.eligible_cargo`, incompatible class pairs on one trip, vehicle not `available` or double-booked in the same date/shift, driver/crew double-booked or inactive (errors); stop schedule outside location time window and needed-by deadline missed (warnings), DB-driven `cargo_compatibility_rules` (admin-editable, versioned, seeded with provisional default); returns structured violations (code, severity, entity) | M-PLAN | backend-engineer | business-logic-design | T-022 | `backend/app/Domain/Planning/Constraints/**` | L | tier2 | 1000k | qa, security, auditor | todo |
@@ -87,7 +87,7 @@ Scenario: Time window is a warning, not a block
   Given a delivery stop with time window 08:00–12:00 scheduled at 14:00
   When validate runs Then warning TIME_WINDOW_MISSED is returned and submit is allowed after acknowledgement
 Scenario: Rule table is configurable
-  Given admin deactivates rule (pressurized_gas, fragile) in cargo_compatibility_rules
+  Given an authorised user sets the pair (pressurized_gas, fragile) to allowed in cargo_compatibility_rules
   When the same plan is validated Then CARGO_INCOMPATIBLE no longer appears, and the change is audited
 ```
 ### T-027: Approval by manager only (SECURITY §5)
@@ -166,6 +166,17 @@ flowchart LR
 | D-09 | `/v1` prefix | Apply now (T-020) vs. amend API-SPEC to unversioned | Apply now |
 | D-10 | Sprint dates | Proposed 2 weeks; 8.2M tokens may need 3 weeks under subscription limits | Human to set dates; fall back to dropping T-016/T-036 first if capacity-limited |
 
+## 7a. Carry-forward requirements (from T-022 verification, 2026-12-04)
+| For | Requirement | Source |
+|---|---|---|
+| T-023/T-025 | Only an authorised role (Distribution Manager, per D-04 spirit; admin read) may edit cargo rules; rules are never deleted; every edit writes an audit record with old and new values and sets `updated_by`; `is_provisional=false` only after HSE sign-off | security |
+| T-025 | Engine is deny-by-default: use `CargoCompatibilityRule::allows()`; a missing pair is forbidden. Double-booking checks use `trip_crew` (authoritative for driver and crew, incl. external crew without login) on `trip_date`+`shift`, not `trips.driver_id` | security, backend |
+| T-026 | Move `RequestService::nextCode()` into a shared code-sequence service and use it for `DP-`, `SHP-`, `TRIP-` codes (T-022 deferred this) | backend |
+| T-026 | Validate `planned_qty` lines: `request_item_id` belongs to the shipment's request, qty > 0, per-item sum equals requested qty (QTY_MISMATCH); keep `trip_jobs.distribution_request_id` equal to the shipment's request | backend |
+| T-026/T-027 | Never take from user input: status, version, submitted_by/at, approved_by/at, decided_by/at, requested_by, source, resulting_plan_version, driver_id. Use FormRequest `validated()` whitelists; set these server-side from `auth()` and the state machine. `trips.driver_id` is derived from the `trip_crew` driver row (exactly one driver per trip) | security |
+| T-027/T-028 | Separation of duties: approver ≠ plan creator/submitter; change decider ≠ requester; manager-only approval. `plan_versions` append-only | security |
+| T-022 decision | `planned_qty` stays jsonb as approved in schema v0.2 (no `shipment_items` table for MVP); revisit if partial-delivery reporting needs SQL aggregation | backend, recorded by orchestrator |
+
 ## 8. Sprint Report (fill at close)
 | Metric | Value |
 |---|---|
@@ -179,5 +190,6 @@ flowchart LR
 | Date | Update |
 |---|---|
 | 2026-12-04 | Draft created by project-manager; awaiting gate S8 approval and decisions D-01..D-10. |
+| 2026-12-04 | T-022 done on `feat/T-022-plan-tables`: 9 planning tables + fail-closed cargo matrix; 62 tests; backend & security review PASS WITH CONDITIONS → fixed (matrix redesign, indexes, append-only versions, extra tests, PostgreSQL CI job); carry-forward requirements in §7a. Batch 1 (T-002, T-020, T-021) merged via PR #2–#4. |
 | 2026-12-04 | Gate S8 approved by user (APR-0005): all recommendations D-01..D-09 adopted, D-05 strict cargo rules, D-06 manual entry + synthetic seed, D-10 3 weeks. |
 | 2026-12-04 | Orchestrator review: T-002 made local-first (no git remote yet, no Vitest in frontend); T-023 paths corrected (no `Domain/Authorization`); T-025 extended with vehicle/crew double-booking (errors) and time-window/deadline (warnings) per concept §7.3. |

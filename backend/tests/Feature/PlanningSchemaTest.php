@@ -21,6 +21,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 use Tests\TestCase;
 
 /** T-022: planning tables (DATABASE-SCHEMA v0.3) and the strict default cargo rules (APR-0005 D-05). */
@@ -28,20 +29,50 @@ class PlanningSchemaTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_strict_default_cargo_rules_are_seeded_by_the_migration(): void
+    public function test_strict_default_cargo_matrix_is_seeded_by_the_migration(): void
     {
-        // 5 classes → 10 unordered pairs; only general + fragile may mix.
-        $this->assertSame(9, CargoCompatibilityRule::where('is_active', true)->where('is_provisional', true)->count());
-        $this->assertFalse(CargoCompatibilityRule::forPair(CargoClass::General, CargoClass::Fragile)->exists());
-        $this->assertTrue(CargoCompatibilityRule::forPair(CargoClass::LiquidGas, CargoClass::PressurizedGas)->exists());
-        $this->assertTrue(CargoCompatibilityRule::forPair(CargoClass::PressurizedGas, CargoClass::LiquidGas)->exists(), 'lookup is order-insensitive');
-        $this->assertTrue(CargoCompatibilityRule::forPair(CargoClass::General, CargoClass::Hazardous)->exists());
+        // 5 classes → 10 unordered pairs, all provisional; only general + fragile may mix.
+        $this->assertSame(10, CargoCompatibilityRule::where('is_provisional', true)->count());
+        $this->assertSame(1, CargoCompatibilityRule::where('is_allowed', true)->count());
+        $this->assertTrue(CargoCompatibilityRule::allows(CargoClass::General, CargoClass::Fragile));
+        $this->assertTrue(CargoCompatibilityRule::allows(CargoClass::Fragile, CargoClass::General), 'order-insensitive');
+        $this->assertFalse(CargoCompatibilityRule::allows(CargoClass::PressurizedGas, CargoClass::LiquidGas));
+        $this->assertFalse(CargoCompatibilityRule::allows(CargoClass::General, CargoClass::Hazardous));
+        $this->assertTrue(CargoCompatibilityRule::allows(CargoClass::LiquidGas, CargoClass::LiquidGas), 'same class always mixes');
     }
 
-    public function test_cargo_rule_pair_is_unique(): void
+    public function test_every_pair_of_cargo_classes_has_a_rule_row(): void
+    {
+        // Guards fail-closed design: adding a CargoClass case without its pair rows fails this test.
+        $classes = CargoClass::cases();
+
+        foreach ($classes as $i => $a) {
+            foreach (array_slice($classes, $i + 1) as $b) {
+                $this->assertTrue(CargoCompatibilityRule::forPair($a, $b)->exists(), "missing rule for {$a->value} + {$b->value}");
+            }
+        }
+    }
+
+    public function test_missing_pair_is_forbidden(): void
+    {
+        CargoCompatibilityRule::forPair(CargoClass::General, CargoClass::Fragile)->delete();
+
+        $this->assertFalse(CargoCompatibilityRule::allows(CargoClass::General, CargoClass::Fragile));
+    }
+
+    public function test_rule_pairs_are_normalised_on_save(): void
+    {
+        $rule = CargoCompatibilityRule::forPair(CargoClass::Hazardous, CargoClass::Fragile)->first();
+        $rule->update(['class_a' => 'hazardous', 'class_b' => 'fragile', 'is_allowed' => true]);
+
+        $this->assertSame(CargoClass::Fragile, $rule->fresh()->class_a);
+        $this->assertTrue(CargoCompatibilityRule::allows(CargoClass::Hazardous, CargoClass::Fragile));
+    }
+
+    public function test_cargo_rule_pair_is_unique_in_either_order(): void
     {
         $this->expectException(UniqueConstraintViolationException::class);
-        CargoCompatibilityRule::create(['class_a' => 'liquid_gas', 'class_b' => 'pressurized_gas']);
+        CargoCompatibilityRule::create(['class_a' => 'pressurized_gas', 'class_b' => 'liquid_gas']);
     }
 
     public function test_one_request_splits_into_two_shipments_on_two_trips(): void
@@ -106,6 +137,46 @@ class PlanningSchemaTest extends TestCase
 
         $this->expectException(QueryException::class);
         $shipment->plan->delete();
+    }
+
+    public function test_trips_and_shipments_with_jobs_cannot_be_hard_deleted(): void
+    {
+        $shipment = Shipment::factory()->create();
+        $trip = Trip::factory()->for($shipment->plan, 'plan')->create();
+        TripJob::create(['trip_id' => $trip->id, 'shipment_id' => $shipment->id, 'distribution_request_id' => $shipment->distribution_request_id, 'seq' => 1]);
+
+        foreach ([$trip, $shipment, $shipment->request] as $model) {
+            try {
+                $model->delete();
+                $this->fail(class_basename($model).' with executed work was deleted');
+            } catch (QueryException) {
+                $this->assertModelExists($model);
+            }
+        }
+    }
+
+    public function test_stop_sequence_is_unique_per_trip(): void
+    {
+        $trip = Trip::factory()->create();
+        $trip->stops()->create(['seq' => 1, 'role' => 'depot', 'label' => 'Gudang Utama']);
+
+        $this->expectException(UniqueConstraintViolationException::class);
+        $trip->stops()->create(['seq' => 1, 'role' => 'delivery', 'label' => 'Customer A']);
+    }
+
+    public function test_draft_trip_may_have_no_vehicle_or_driver_yet(): void
+    {
+        $trip = Trip::factory()->create(['vehicle_id' => null, 'driver_id' => null]);
+
+        $this->assertNull($trip->fresh()->vehicle_id);
+    }
+
+    public function test_plan_versions_are_append_only(): void
+    {
+        $version = PlanVersion::create(['plan_id' => DistributionPlan::factory()->create()->id, 'version' => 1, 'snapshot' => []]);
+
+        $this->expectException(LogicException::class);
+        $version->update(['snapshot' => ['tampered' => true]]);
     }
 
     public function test_trip_stops_and_crew_are_removed_with_an_empty_trip(): void

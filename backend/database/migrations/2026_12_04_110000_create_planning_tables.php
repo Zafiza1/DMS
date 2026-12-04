@@ -85,6 +85,7 @@ return new class extends Migration
             $table->index(['driver_id', 'scheduled_depart_at'], 'idx_trip_driver');
             $table->index(['status', 'scheduled_depart_at'], 'idx_trip_status_date');
             $table->index(['vehicle_id', 'trip_date', 'shift'], 'idx_trip_vehicle_slot');
+            $table->index(['trip_date', 'shift'], 'idx_trip_slot'); // crew/driver double-booking (T-025)
         });
 
         Schema::create('trip_jobs', function (Blueprint $table) {
@@ -125,6 +126,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->unique(['trip_id', 'crew_member_id']);
+            $table->index('crew_member_id'); // crew double-booking lookup (T-025)
         });
 
         Schema::create('plan_change_requests', function (Blueprint $table) {
@@ -150,11 +152,13 @@ return new class extends Migration
 
         Schema::create('cargo_compatibility_rules', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            // Unordered pair stored with class_a < class_b; an active row forbids the pair on one trip.
+            // Complete matrix of unordered pairs (class_a < class_b, normalised by the model).
+            // Fail closed: a pair with no row is forbidden, so a new cargo class mixes with nothing
+            // until its pairs are added deliberately.
             $table->enum('class_a', self::CARGO_CLASSES);
             $table->enum('class_b', self::CARGO_CLASSES);
-            $table->enum('severity', ['error', 'warning'])->default('error');
-            $table->boolean('is_active')->default(true);
+            $table->boolean('is_allowed')->default(false);
+            $table->enum('severity', ['error', 'warning'])->default('error'); // applies when not allowed
             $table->boolean('is_provisional')->default(true); // until company HSE confirms (APR-0004/0005)
             $table->text('note')->nullable();
             $table->foreignUuid('updated_by')->nullable()->constrained('users');
@@ -180,8 +184,8 @@ return new class extends Migration
     }
 
     /**
-     * Reference data, not demo data: without it the constraint engine would fail open.
-     * Every pair of different classes is forbidden except general + fragile (D-05).
+     * Reference data, not demo data. One row per pair of different classes:
+     * only general + fragile is allowed (strict provisional default, D-05).
      */
     private function seedStrictDefaultRules(): void
     {
@@ -191,16 +195,12 @@ return new class extends Migration
 
         foreach ($classes as $i => $a) {
             foreach (array_slice($classes, $i + 1) as $b) {
-                if (in_array($a, self::MIXABLE, true) && in_array($b, self::MIXABLE, true)) {
-                    continue;
-                }
-
                 $rows[] = [
                     'id' => (string) Str::uuid7(),
                     'class_a' => $a,
                     'class_b' => $b,
+                    'is_allowed' => in_array($a, self::MIXABLE, true) && in_array($b, self::MIXABLE, true),
                     'severity' => 'error',
-                    'is_active' => true,
                     'is_provisional' => true,
                     'note' => 'Strict provisional default (APR-0005 D-05) — pending HSE validation.',
                     'created_at' => now(),
