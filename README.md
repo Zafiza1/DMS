@@ -35,7 +35,7 @@ php artisan serve        # http://localhost:8000
 # Frontend
 cd ../frontend
 npm install
-npm run dev              # http://localhost:5173 (proxy /api → :8000)
+npm run dev              # http://localhost:5173 (proxy /api → :8000; API di /api/v1)
 ```
 
 ## CI
