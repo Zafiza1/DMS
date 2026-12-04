@@ -212,7 +212,9 @@ class DistributionRequestTest extends TestCase
     public function test_api_is_served_under_v1_only(): void
     {
         $this->actingAs($this->requester)->getJson('/api/v1/requests')->assertOk();
-        $this->actingAs($this->requester)->getJson('/api/requests')->assertNotFound();
+        $this->actingAs($this->requester)->getJson('/api/requests')
+            ->assertNotFound()
+            ->assertHeader('Content-Type', 'application/json');
     }
 
     private function createRequest(): DistributionRequest
