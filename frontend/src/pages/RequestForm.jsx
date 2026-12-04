@@ -2,16 +2,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
+import { CARGO_CLASSES } from '../constants'
+
+const EMPTY_ITEM = { direction: 'outbound', description: '', qty: '', uom: '', cargo_class: 'general' }
+const emptyLocation = (seq, role) => ({ seq, role, location_name: '', address: '', contact_name: '', contact_phone: '', time_window_start: '', time_window_end: '' })
 
 const EMPTY = {
   request_type_id: '', business_ref_type: '', business_ref_no: '',
-  priority: 'normal', is_emergency: false, needed_by: '',
+  priority: 'normal', is_emergency: false, emergency_reason: '', needed_by: '',
   description: '', special_requirements: '',
-  items: [{ direction: 'outbound', description: '', qty: '', uom: '' }],
-  locations: [
-    { seq: 1, role: 'pickup', location_name: '', address: '', contact_name: '', contact_phone: '' },
-    { seq: 2, role: 'delivery', location_name: '', address: '', contact_name: '', contact_phone: '' },
-  ],
+  items: [EMPTY_ITEM],
+  locations: [emptyLocation(1, 'pickup'), emptyLocation(2, 'delivery')],
 }
 
 export default function RequestForm() {
@@ -47,7 +48,7 @@ export default function RequestForm() {
 
   const addLocation = () => setForm((f) => ({
     ...f,
-    locations: [...f.locations, { seq: f.locations.length + 1, role: 'delivery', location_name: '', address: '', contact_name: '', contact_phone: '' }],
+    locations: [...f.locations, emptyLocation(f.locations.length + 1, 'delivery')],
   }))
 
   const removeLocation = (i) => setForm((f) => ({
@@ -61,8 +62,13 @@ export default function RequestForm() {
     create.mutate({
       ...form,
       needed_by: form.needed_by || null,
+      emergency_reason: form.is_emergency ? form.emergency_reason : null,
       items: form.items.filter((i) => i.description),
-      locations: form.locations.filter((l) => l.location_name),
+      locations: form.locations.filter((l) => l.location_name).map((l) => ({
+        ...l,
+        time_window_start: l.time_window_start || null,
+        time_window_end: l.time_window_end || null,
+      })),
     })
   }
 
@@ -83,7 +89,7 @@ export default function RequestForm() {
           </select>
         </div>
         <div>
-          <label className={label}>Priority *</label>
+          <label className={label}>Requested priority *</label>
           <select className={input} value={form.priority} onChange={(e) => set('priority', e.target.value)}>
             {['low', 'normal', 'high', 'urgent'].map((p) => <option key={p}>{p}</option>)}
           </select>
@@ -106,6 +112,15 @@ export default function RequestForm() {
             Emergency
           </label>
         </div>
+        {form.is_emergency && (
+          <div className="col-span-2">
+            <label className={label}>Emergency reason *</label>
+            <textarea className={input} rows={2} required value={form.emergency_reason}
+              onChange={(e) => set('emergency_reason', e.target.value)}
+              placeholder="Why this cannot follow the normal flow — approved by the Distribution Manager" />
+            {errors.emergency_reason && <p className="mt-1 text-xs text-red-600">{errors.emergency_reason}</p>}
+          </div>
+        )}
         <div className="col-span-2">
           <label className={label}>Description</label>
           <textarea className={input} rows={2} value={form.description} onChange={(e) => set('description', e.target.value)} />
@@ -123,16 +138,20 @@ export default function RequestForm() {
             <select className={`${input} col-span-2`} value={item.direction} onChange={(e) => set(`items.${i}.direction`, e.target.value)}>
               {['outbound', 'inbound', 'transfer', 'service'].map((d) => <option key={d}>{d}</option>)}
             </select>
-            <input className={`${input} col-span-4`} placeholder="Description *" value={item.description}
+            <input className={`${input} col-span-3`} placeholder="Description *" value={item.description}
               onChange={(e) => set(`items.${i}.description`, e.target.value)} />
-            <input className={`${input} col-span-2`} type="number" min="0" step="any" placeholder="Qty" value={item.qty}
+            <input className={`${input} col-span-1`} type="number" min="0" step="any" placeholder="Qty" value={item.qty}
               onChange={(e) => set(`items.${i}.qty`, e.target.value)} />
             <input className={`${input} col-span-2`} placeholder="UoM" value={item.uom}
               onChange={(e) => set(`items.${i}.uom`, e.target.value)} />
-            <button type="button" className="col-span-2 text-sm text-red-500" onClick={() => setForm((f) => ({ ...f, items: f.items.filter((_, idx) => idx !== i) }))}>Remove</button>
+            <select className={`${input} col-span-3`} aria-label="Cargo class" value={item.cargo_class}
+              onChange={(e) => set(`items.${i}.cargo_class`, e.target.value)}>
+              {CARGO_CLASSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+            <button type="button" className="col-span-1 text-sm text-red-500" onClick={() => setForm((f) => ({ ...f, items: f.items.filter((_, idx) => idx !== i) }))}>Remove</button>
           </div>
         ))}
-        <button type="button" className="text-sm text-blue-600" onClick={() => setForm((f) => ({ ...f, items: [...f.items, { direction: 'outbound', description: '', qty: '', uom: '' }] }))}>
+        <button type="button" className="text-sm text-blue-600" onClick={() => setForm((f) => ({ ...f, items: [...f.items, EMPTY_ITEM] }))}>
           + Add item
         </button>
       </div>
@@ -155,6 +174,11 @@ export default function RequestForm() {
             <div className="grid grid-cols-12 gap-2">
               <input className={`${input} col-span-4`} placeholder="Contact name" value={loc.contact_name}
                 onChange={(e) => set(`locations.${i}.contact_name`, e.target.value)} />
+              <label className="col-span-2 self-center text-right text-xs text-gray-500">Time window</label>
+              <input type="time" aria-label="Time window start" className={`${input} col-span-2`} value={loc.time_window_start}
+                onChange={(e) => set(`locations.${i}.time_window_start`, e.target.value)} />
+              <input type="time" aria-label="Time window end" className={`${input} col-span-2`} value={loc.time_window_end}
+                onChange={(e) => set(`locations.${i}.time_window_end`, e.target.value)} />
               {form.locations.length > 2 && (
                 <button type="button" className="col-span-2 text-sm text-red-500" onClick={() => removeLocation(i)}>Remove</button>
               )}
