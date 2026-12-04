@@ -181,7 +181,12 @@ class ConstraintEngineTest extends TestCase
         ]);
         $this->assertContains(ViolationCode::CARGO_INCOMPATIBLE, $this->errors());
 
-        $this->actingAs($manager)->patchJson("/api/v1/cargo-rules/{$rule->id}", ['is_allowed' => true, 'note' => 'Uji coba: rak terpisah, disetujui HSE-001'])
+        $this->actingAs($manager)->patchJson("/api/v1/cargo-rules/{$rule->id}", ['is_allowed' => true, 'note' => 'Rak terpisah, belum ada persetujuan'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['note']);
+        $this->assertContains(ViolationCode::CARGO_INCOMPATIBLE, $this->errors(), 'hazard pair needs an HSE reference (APR-0006)');
+
+        $this->actingAs($manager)->patchJson("/api/v1/cargo-rules/{$rule->id}", ['is_allowed' => true, 'note' => 'Uji coba: rak terpisah, disetujui HSE-2026-001'])
             ->assertOk()
             ->assertJsonPath('data.isAllowed', true);
 
@@ -312,24 +317,128 @@ class ConstraintEngineTest extends TestCase
         $this->assertSame([], $this->errors()->all(), 'warnings never block');
     }
 
-    public function test_cargo_without_weight_is_a_warning(): void
+    public function test_cargo_without_weight_blocks(): void
     {
         $this->trip(Vehicle::factory()->create(), [$this->shipment($this->request(10, 'general', null), 10)]);
 
-        $this->assertContains(ViolationCode::WEIGHT_UNKNOWN, $this->codes());
-        $this->assertSame([], $this->errors()->all());
+        $this->assertSame([ViolationCode::WEIGHT_UNKNOWN], $this->errors()->all(), 'APR-0006: unknown weight is an error');
     }
 
     public function test_summary_counts_errors_and_warnings(): void
     {
-        $this->trip(Vehicle::factory()->create(['capacity_weight_kg' => 10]), [$this->shipment($this->request(10, 'general', null), 10)]);
-        $this->trip(Vehicle::factory()->create(['capacity_weight_kg' => 10]), [$this->shipment($this->request(10, 'general', 50), 10)]);
+        $late = $this->request(10, 'general', 50, ['needed_by' => '2026-12-10 06:00:00']);
+        $this->trip(Vehicle::factory()->create(['capacity_weight_kg' => 10]), [$this->shipment($late, 10)]);
 
         $summary = app(PlanConstraintChecker::class)->summary($this->plan->fresh());
 
-        $this->assertSame(1, $summary['errors']);
-        $this->assertSame(1, $summary['warnings']);
-        $this->assertSame('trip', $summary['violations'][0]['entity']['type'] ?? $summary['violations'][1]['entity']['type']);
+        $this->assertSame(1, $summary['errors']);   // CAPACITY_WEIGHT
+        $this->assertSame(1, $summary['warnings']); // DEADLINE_MISSED
+        $this->assertSame(['code', 'severity', 'message', 'entity', 'context'], array_keys($summary['violations'][0]));
+    }
+
+    public function test_partial_volume_data_warns_but_absent_volume_does_not(): void
+    {
+        $withVolume = $this->request(10, 'general', 100);
+        $withVolume->items()->update(['volume_m3' => 1]);
+        $this->trip(Vehicle::factory()->create(), [$this->shipment($withVolume->fresh('items'), 10), $this->shipment($this->request(10, 'general', 100), 10)]);
+
+        $this->assertContains(ViolationCode::VOLUME_UNKNOWN, $this->codes());
+
+        $this->plan = DistributionPlan::factory()->create();
+        $this->trip(Vehicle::factory()->create(), [$this->shipment($this->request(10, 'general', 100), 10)]);
+        $this->assertSame([], $this->codes()->all());
+    }
+
+    public function test_cancelled_trips_and_shipments_take_no_part(): void
+    {
+        $request = $this->request(100);
+        $live = $this->shipment($request, 100, 1);
+        $this->trip(Vehicle::factory()->create(), [$live]);
+        $cancelledTrip = $this->trip(null, [], ['status' => 'cancelled', 'scheduled_depart_at' => null]);
+        $cancelledTrip->crew()->delete();
+        Shipment::factory()->for($this->plan, 'plan')->for($request, 'request')->create([
+            'seq' => 2, 'status' => 'cancelled', 'planned_qty' => [['request_item_id' => $request->items->first()->id, 'qty' => 40]],
+        ]);
+
+        $this->assertSame([], $this->codes()->all());
+    }
+
+    public function test_shipment_on_two_active_trips_is_an_error(): void
+    {
+        $shipment = $this->shipment($this->request(), 100);
+        $this->trip(Vehicle::factory()->create(), [$shipment]);
+        $this->trip(Vehicle::factory()->create(), [$shipment]);
+
+        $this->assertContains(ViolationCode::SHIPMENT_ON_MULTIPLE_TRIPS, $this->errors());
+    }
+
+    public function test_duplicate_or_malformed_lines_are_invalid_and_not_double_counted(): void
+    {
+        $request = $this->request(100, 'general', 1000);
+        $itemId = $request->items->first()->id;
+        $shipment = Shipment::factory()->for($this->plan, 'plan')->for($request, 'request')->create([
+            'planned_qty' => [['request_item_id' => $itemId, 'qty' => 100], ['request_item_id' => $itemId, 'qty' => 100], 'garbage', ['request_item_id' => ['x'], 'qty' => 1]],
+        ]);
+        $this->trip(Vehicle::factory()->create(['capacity_weight_kg' => 1500]), [$shipment]);
+
+        $errors = $this->errors();
+        $this->assertSame(3, $errors->filter(fn ($c) => $c === ViolationCode::INVALID_SHIPMENT_LINE)->count());
+        $this->assertNotContains(ViolationCode::QTY_MISMATCH, $errors, 'only the first line counts');
+        $this->assertNotContains(ViolationCode::CAPACITY_WEIGHT, $errors, '1000 kg, not 2000');
+    }
+
+    public function test_output_order_is_stable(): void
+    {
+        $this->trip(Vehicle::factory()->create(['capacity_weight_kg' => 1]), [$this->shipment($this->request(), 100)], ['scheduled_depart_at' => '2026-12-10 09:00:00']);
+        $this->trip(Vehicle::factory()->create(['capacity_weight_kg' => 1]), [$this->shipment($this->request(), 100)], ['scheduled_depart_at' => '2026-12-10 07:00:00']);
+
+        $first = app(PlanConstraintChecker::class)->check($this->plan->fresh())->map(fn ($v) => $v->entityCode.':'.$v->code)->all();
+        $second = app(PlanConstraintChecker::class)->check($this->plan->fresh())->map(fn ($v) => $v->entityCode.':'.$v->code)->all();
+
+        $this->assertSame($first, $second);
+        $this->assertSame('TRIP-T2:'.ViolationCode::CAPACITY_WEIGHT, $first[0], 'earlier departure first');
+    }
+
+    public function test_deadline_warning_once_per_request_and_window_without_start(): void
+    {
+        $request = $this->request(100, 'general', 500, ['needed_by' => '2026-12-10 06:00:00']);
+        $delivery = $request->locations->firstWhere('role', 'delivery');
+        $delivery->update(['time_window_start' => null, 'time_window_end' => '10:00']);
+        $trip = $this->trip(Vehicle::factory()->create(), [$this->shipment($request, 60, 1), $this->shipment($request, 40, 2)]);
+        $trip->stops()->create(['seq' => 1, 'role' => 'delivery', 'label' => 'Customer A', 'request_location_id' => $delivery->id, 'planned_arrival_at' => '2026-12-10 11:00:00']);
+
+        $codes = $this->codes();
+        $this->assertSame(1, $codes->filter(fn ($c) => $c === ViolationCode::DEADLINE_MISSED)->count());
+        $this->assertContains(ViolationCode::TIME_WINDOW_MISSED, $codes);
+    }
+
+    public function test_rule_governance_per_apr_0006(): void
+    {
+        $this->seed(DmsSeeder::class);
+        $manager = User::where('email', 'manager@dms.local')->firstOrFail();
+        $mixable = CargoCompatibilityRule::forPair(CargoClass::General, CargoClass::Fragile)->firstOrFail();
+        $gas = CargoCompatibilityRule::forPair(CargoClass::General, CargoClass::LiquidGas)->firstOrFail();
+
+        // Hazard pair: downgrade to warning needs HSE reference.
+        $this->actingAs($manager)->patchJson("/api/v1/cargo-rules/{$gas->id}", ['severity' => 'warning', 'note' => 'Diturunkan sementara saja'])
+            ->assertUnprocessable();
+
+        // Sign-off needs HSE reference.
+        $this->actingAs($manager)->patchJson("/api/v1/cargo-rules/{$mixable->id}", ['is_provisional' => false, 'note' => 'Sudah dicek tim gudang'])
+            ->assertUnprocessable();
+        $this->actingAs($manager)->patchJson("/api/v1/cargo-rules/{$mixable->id}", ['is_provisional' => false, 'note' => 'Disetujui HSE-2026-014'])
+            ->assertOk()->assertJsonPath('data.isProvisional', false);
+
+        // Changing an approved decision without HSE reference makes it provisional again (non-hazard pair: allowed).
+        $this->actingAs($manager)->patchJson("/api/v1/cargo-rules/{$mixable->id}", ['is_allowed' => false, 'note' => 'Sementara dipisah karena kemasan rusak'])
+            ->assertOk()->assertJsonPath('data.isAllowed', false)->assertJsonPath('data.isProvisional', true);
+
+        // Same change with an HSE reference keeps the sign-off.
+        $this->actingAs($manager)->patchJson("/api/v1/cargo-rules/{$mixable->id}", ['is_allowed' => true, 'is_provisional' => false, 'note' => 'Kembali diizinkan, HSE-2026-015'])
+            ->assertOk()->assertJsonPath('data.isProvisional', false);
+
+        $last = AuditLog::where('action', 'cargo_rule.updated')->latest('created_at')->latest('id')->first();
+        $this->assertArrayHasKey('hse_reference', $last->after);
     }
 
     public function test_cargo_rules_api_permissions_and_validation(): void

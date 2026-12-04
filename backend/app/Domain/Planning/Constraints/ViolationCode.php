@@ -35,15 +35,20 @@ final class ViolationCode
 
     public const SHIPMENT_NOT_ON_TRIP = 'SHIPMENT_NOT_ON_TRIP';
 
+    public const SHIPMENT_ON_MULTIPLE_TRIPS = 'SHIPMENT_ON_MULTIPLE_TRIPS';
+
     // Split integrity (FR-016) — errors
     public const QTY_MISMATCH = 'QTY_MISMATCH';
 
     public const INVALID_SHIPMENT_LINE = 'INVALID_SHIPMENT_LINE';
+
+    // Unknown weight blocks: an overload must never pass unseen (APR-0006)
+    public const WEIGHT_UNKNOWN = 'WEIGHT_UNKNOWN';
 
     // Soft constraints — warnings
     public const TIME_WINDOW_MISSED = 'TIME_WINDOW_MISSED';
 
     public const DEADLINE_MISSED = 'DEADLINE_MISSED';
 
-    public const WEIGHT_UNKNOWN = 'WEIGHT_UNKNOWN';
+    public const VOLUME_UNKNOWN = 'VOLUME_UNKNOWN';
 }
