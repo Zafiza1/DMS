@@ -6,14 +6,22 @@ use App\Domain\Identity\Models\Department;
 use App\Domain\Requests\Enums\RequestPriority;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Models\User;
+use Database\Factories\DistributionRequestFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DistributionRequest extends Model
 {
-    use HasUuids;
+    /** @use HasFactory<DistributionRequestFactory> */
+    use HasFactory, HasUuids;
+
+    protected static function newFactory(): DistributionRequestFactory
+    {
+        return DistributionRequestFactory::new();
+    }
 
     protected $table = 'distribution_requests';
 
