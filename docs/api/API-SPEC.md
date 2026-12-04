@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | API version | v1.0.0-draft (`/api/v1`) |
-| Document version | 0.6-draft (see §8) |
+| Document version | 0.7-draft (see §8) |
 | Status | Frozen direction (approved via APR-0002); openapi.yaml to be generated at Stage 8/9 |
 | Base URL | `/api/v1` (same host as SPA) |
 | Owner | backend-engineer |
@@ -64,12 +64,13 @@ REST API for the DMS SPA (requesters, planners, warehouse, admin, manager) and d
 | `POST /plans` | planner/manager | Create a **draft** from a document (T-026): `notes`, `shipments[] {key, distribution_request_id, planned_qty[] {request_item_id, qty>0}}`, `trips[] {vehicle_id?, trip_date, shift?, scheduled_depart_at?, planned_arrival_at?, planned_return_at?, crew[] {crew_member_id, role}, shipment_keys[] (job order), stops[] {role depot/pickup/delivery/service_point/return, label, request_location_id?, planned_arrival_at?}}`. Requests are those of the shipments; each must be `validated` and not in another draft/pending/active plan. 422 for structural errors only; constraint violations are saved and returned in `validation {errors, warnings, violations[]}` (D-02). Codes `DP-`/`SHP-`/`TRIP-`, status, version, actors and `trips.driver_id` (from the driver crew row's login) are server-side. Requests are locked and re-checked inside the save transaction (concurrent saves cannot plan one request twice). Rate limit 30/min |
 | `GET /plans`, `GET /plans/{id}` | planner/manager/admin/auditor/fleet_coordinator/warehouse | List (`?status=&limit=`) / detail with shipments, trips (vehicle, crew names, jobs, stops) and `validation`; no crew PII |
 | `PATCH /plans/{id}` | planner/manager while `draft` | Same document plus required `expected_updated_at` (the plan's `updatedAt` as last read; stale → **409**). Replaces the draft's shipments and trips (drafts are not executed work; ids change). Codes stay stable when an item's `key` is its existing code — the response returns `key` for shipments and trips and `shipmentId`/`shipmentKey` on jobs. `notes: null` clears notes. `planned_arrival_at ≥ scheduled_depart_at`, `planned_return_at ≥ both`. Non-draft → 403 (D-01); status race → 409. Rate limit 60/min |
-| `POST /plans/{id}/validate` | planner | Run constraint check (FR-013/014) → returns violations |
-| `POST /plans/{id}/submit` | planner | Submit for Distribution Manager approval |
-| `POST /plans/{id}/approve` | manager | Approve → activates shipments/trip jobs |
+| `POST /plans/{id}/validate` | planner/manager (draft or pending) | Run the constraint engine → `{errors, warnings, violations[]}` |
+| `POST /plans/{id}/submit` | planner/manager, draft | `{acknowledge_warnings?}`. Under lock: requests re-checked (409 if changed), engine re-run — any error → 422 `{message, validation}`; warnings → 422 unless acknowledged. → `pending_approval`; `submitted_by/at` from the session |
+| `POST /plans/{id}/approve` | manager, never the plan's creator or submitter | `{note?}`. Under lock (plan, requests, vehicles, crew): requests re-checked (409), engine re-run — any error → 422. → `active`; trips `planned`; requests `validated → planned`; immutable `plan_versions` v1 snapshot incl. violations at approval. Audited |
+| `POST /plans/{id}/reject` | manager, same SoD as approve | `{note}` required → back to `draft` (submitted_by cleared). Audited |
 | `POST /plans/{id}/changes` | planner | Controlled change request (FR-017) |
 | `POST /plan-changes/{id}/approve` | manager | Approve change |
-| `POST /plans/{id}/cancel` | planner/manager | Cancel plan + cascade statuses |
+| `POST /plans/{id}/cancel` | planner/manager (draft/pending), manager only (active) | `{note}` required. Trips and shipments → `cancelled`; for an active plan its requests return `planned → validated` (validation record kept) and the action is refused (409) once any trip is under way. Audited. Wrong state → 403 (policy) or 409 (race) |
 
 ### 5.3 Shipments & Surat Jalan (`/shipments`, `/surat-jalan`)
 | Method & path | Permission | Purpose |
@@ -88,7 +89,7 @@ REST API for the DMS SPA (requesters, planners, warehouse, admin, manager) and d
 | `GET /cargo-rules` | planner/manager/admin/auditor/fleet_coordinator | Full pair matrix: `pair`, `isAllowed`, `severity` (when not allowed), `isProvisional`, `note`, `updatedBy` |
 | `PATCH /cargo-rules/{id}` | manager only | `{is_allowed?, severity?, is_provisional?, note (required, ≥10 chars)}`; pair is immutable; audited with previous values. APR-0006: relaxing a pair with `pressurized_gas`/`liquid_gas`/`hazardous` (allow, or error→warning) and setting `is_provisional=false` require an HSE reference `HSE-YYYY-NNN` in the note (else 422); changing `is_allowed`/`severity` without one sets `is_provisional=true`. No POST/DELETE (matrix fixed by migrations, fail closed) |
 
-Constraint engine (`PlanConstraintChecker`, used by `POST /plans/{id}/validate` in T-027) returns `violations[]` of `{code, severity, message, entity{type,id,code}, context}`. Error codes: `CAPACITY_WEIGHT`, `CAPACITY_VOLUME`, `CARGO_NOT_ELIGIBLE`, `CARGO_INCOMPATIBLE` (or warning if the rule's severity is warning), `VEHICLE_UNAVAILABLE`, `VEHICLE_DOUBLE_BOOKED`, `CREW_DOUBLE_BOOKED`, `CREW_INACTIVE`, `TRIP_NO_VEHICLE`, `TRIP_NO_DRIVER`, `TRIP_MULTIPLE_DRIVERS`, `TRIP_NO_SCHEDULE`, `TRIP_NO_JOBS`, `SHIPMENT_NOT_ON_TRIP`, `SHIPMENT_ON_MULTIPLE_TRIPS`, `QTY_MISMATCH`, `INVALID_SHIPMENT_LINE`, `WEIGHT_UNKNOWN` (APR-0006). Warning codes: `TIME_WINDOW_MISSED`, `DEADLINE_MISSED` (once per request per trip), `VOLUME_UNKNOWN` (only when a trip's volume data is partial). Entity types: `trip`, `shipment`, `request`, `stop`. Cancelled/closed trips and cancelled shipments are ignored; output order is stable (trip date, departure, code). Load model: `request_items.weight_kg`/`volume_m3` are line totals; a shipment carries its share by quantity.
+Constraint engine (`PlanConstraintChecker`, used by validate/submit/approve and the plan detail; non-builder viewers do not receive `context.other_trip`) returns `violations[]` of `{code, severity, message, entity{type,id,code}, context}`. Error codes: `CAPACITY_WEIGHT`, `CAPACITY_VOLUME`, `CARGO_NOT_ELIGIBLE`, `CARGO_INCOMPATIBLE` (or warning if the rule's severity is warning), `VEHICLE_UNAVAILABLE`, `VEHICLE_DOUBLE_BOOKED`, `CREW_DOUBLE_BOOKED`, `CREW_INACTIVE`, `TRIP_NO_VEHICLE`, `TRIP_NO_DRIVER`, `TRIP_MULTIPLE_DRIVERS`, `TRIP_NO_SCHEDULE`, `TRIP_NO_JOBS`, `SHIPMENT_NOT_ON_TRIP`, `SHIPMENT_ON_MULTIPLE_TRIPS`, `QTY_MISMATCH`, `INVALID_SHIPMENT_LINE`, `WEIGHT_UNKNOWN` (APR-0006). Warning codes: `TIME_WINDOW_MISSED`, `DEADLINE_MISSED` (once per request per trip), `VOLUME_UNKNOWN` (only when a trip's volume data is partial). Entity types: `trip`, `shipment`, `request`, `stop`. Cancelled/closed trips and cancelled shipments are ignored; output order is stable (trip date, departure, code). Load model: `request_items.weight_kg`/`volume_m3` are line totals; a shipment carries its share by quantity.
 
 ### 5.4 Fleet (`/vehicles`, `/crew`)
 | Method & path | Permission | Purpose |
@@ -165,6 +166,7 @@ Constraint engine (`PlanConstraintChecker`, used by `POST /plans/{id}/validate` 
 ## 8. Change Log
 | Version | Date | Change |
 |---|---|---|
+| 0.7-draft | 2026-12-04 | T-027: plan lifecycle endpoints |
 | 0.6-draft | 2026-12-04 | T-026: plan builder endpoints as implemented (incl. review fixes: optimistic concurrency, stable codes via keys, request lock) |
 | 0.5-draft | 2026-12-04 | T-025: cargo rules endpoints and constraint violation codes; APR-0006 governance; review fixes |
 | 0.4-draft | 2026-12-04 | T-024: fleet endpoints detailed as implemented (incl. review fixes: PII visibility, login-link rule, validated filters/limit) |

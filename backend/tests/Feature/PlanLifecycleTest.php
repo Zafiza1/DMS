@@ -1,0 +1,248 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Domain\Fleet\Models\CrewMember;
+use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Identity\Models\Role;
+use App\Domain\Planning\Models\DistributionPlan;
+use App\Domain\Planning\Models\PlanVersion;
+use App\Domain\Planning\Models\Trip;
+use App\Domain\Requests\Models\DistributionRequest;
+use App\Models\User;
+use Database\Seeders\DmsSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** T-027: plan lifecycle — validate, submit, approve, reject, cancel (FR-011/012/017/018; APR-0005 D-02/D-04). */
+class PlanLifecycleTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $planner;
+
+    private User $manager;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DmsSeeder::class);
+        $this->planner = User::where('email', 'planner@dms.local')->firstOrFail();
+        $this->manager = User::where('email', 'manager@dms.local')->firstOrFail();
+    }
+
+    private function user(string $email): User
+    {
+        return User::where('email', $email)->firstOrFail();
+    }
+
+    /**
+     * A draft built through the API. Defaults give a clean plan; overrides create violations.
+     *
+     * @return array{plan: array<string, mixed>, request: DistributionRequest, vehicle: Vehicle}
+     */
+    private function draft(float $weightKg = 500, ?Vehicle $vehicle = null, array $tripOverrides = []): array
+    {
+        $request = DistributionRequest::factory()->withCargo(100, 'general', $weightKg)->create(['status' => 'validated'])->fresh(['items', 'locations']);
+        $vehicle ??= Vehicle::factory()->create(['capacity_weight_kg' => 2000]);
+
+        $plan = $this->actingAs($this->planner)->postJson('/api/v1/plans', [
+            'shipments' => [['key' => 's1', 'distribution_request_id' => $request->id, 'planned_qty' => [['request_item_id' => $request->items->first()->id, 'qty' => 100]]]],
+            'trips' => [array_merge([
+                'vehicle_id' => $vehicle->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi', 'scheduled_depart_at' => '2026-12-10 07:00:00',
+                'crew' => [['crew_member_id' => CrewMember::factory()->create()->id, 'role' => 'driver']],
+                'shipment_keys' => ['s1'], 'stops' => [['role' => 'depot', 'label' => 'Gudang']],
+            ], $tripOverrides)],
+        ])->assertCreated()->json('data');
+
+        return ['plan' => $plan, 'request' => $request, 'vehicle' => $vehicle];
+    }
+
+    private function submitted(): array
+    {
+        $draft = $this->draft();
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$draft['plan']['id']}/submit")->assertOk();
+
+        return $draft;
+    }
+
+    public function test_validate_returns_the_engine_summary_for_builders_only(): void
+    {
+        $id = $this->draft(3000)['plan']['id'];
+
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/validate")
+            ->assertOk()
+            ->assertJsonPath('data.errors', 1)
+            ->assertJsonPath('data.violations.0.code', 'CAPACITY_WEIGHT');
+
+        foreach (['fleet@dms.local', 'auditor@dms.local', 'admin@dms.local'] as $email) {
+            $this->actingAs($this->user($email))->postJson("/api/v1/plans/{$id}/validate")->assertForbidden();
+        }
+    }
+
+    public function test_submit_is_blocked_by_errors_and_needs_acknowledged_warnings(): void
+    {
+        $blocked = $this->draft(3000)['plan']['id'];
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$blocked}/submit")
+            ->assertUnprocessable()
+            ->assertJsonPath('validation.violations.0.code', 'CAPACITY_WEIGHT');
+        $this->assertSame('draft', DistributionPlan::find($blocked)->status->value);
+
+        $late = $this->draft(500, null, ['planned_arrival_at' => '2026-12-10 18:00:00']);
+        DistributionRequest::whereKey($late['request']->id)->update(['needed_by' => '2026-12-10 09:00:00']);
+        $id = $late['plan']['id'];
+
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit")
+            ->assertUnprocessable()
+            ->assertJsonPath('validation.warnings', 1);
+
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit", ['acknowledge_warnings' => true])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'pending_approval');
+
+        $plan = DistributionPlan::find($id);
+        $this->assertSame($this->planner->id, $plan->submitted_by);
+        $this->assertNotNull($plan->submitted_at);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'plan.submitted', 'entity_id' => $id]);
+    }
+
+    public function test_only_a_manager_other_than_builder_and_submitter_approves(): void
+    {
+        $id = $this->submitted()['plan']['id'];
+
+        foreach ([$this->planner, $this->user('admin@dms.local'), $this->user('auditor@dms.local'), $this->user('fleet@dms.local')] as $user) {
+            $this->actingAs($user)->postJson("/api/v1/plans/{$id}/approve")->assertForbidden();
+        }
+        $this->assertSame('pending_approval', DistributionPlan::find($id)->status->value);
+
+        // A manager who submitted the plan may not approve it.
+        $own = $this->draft()['plan']['id'];
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$own}/submit")->assertOk();
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$own}/approve")->assertForbidden();
+    }
+
+    public function test_approval_activates_plan_trips_requests_and_stores_version_1(): void
+    {
+        $draft = $this->submitted();
+        $id = $draft['plan']['id'];
+
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", ['note' => 'OK, berangkat pagi'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'active')
+            ->assertJsonPath('data.trips.0.status', 'planned');
+
+        $plan = DistributionPlan::find($id);
+        $this->assertSame($this->manager->id, $plan->approved_by);
+        $this->assertSame('planned', $draft['request']->fresh()->status->value);
+
+        $version = PlanVersion::where('plan_id', $id)->firstOrFail();
+        $this->assertSame(1, $version->version);
+        $this->assertSame($plan->code, $version->snapshot['plan']['code']);
+        $this->assertSame($this->manager->id, $version->snapshot['plan']['approved_by']);
+        $this->assertSame($draft['vehicle']->plate_no, $version->snapshot['trips'][0]['vehicle']);
+        $this->assertSame([], $version->snapshot['violations_at_approval']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'plan.approved', 'entity_id' => $id]);
+
+        $this->actingAs($this->planner)->patchJson("/api/v1/plans/{$id}", [
+            'expected_updated_at' => $plan->updated_at->toIso8601String(), 'shipments' => [], 'trips' => [],
+        ])->assertForbidden();
+    }
+
+    public function test_approval_rechecks_constraints_at_that_moment(): void
+    {
+        $draft = $this->submitted();
+        $draft['vehicle']->update(['status' => 'maintenance']); // truck broke down after submission
+
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$draft['plan']['id']}/approve")
+            ->assertUnprocessable()
+            ->assertJsonPath('validation.violations.0.code', 'VEHICLE_UNAVAILABLE');
+
+        $this->assertSame('pending_approval', DistributionPlan::find($draft['plan']['id'])->status->value);
+        $this->assertSame('validated', $draft['request']->fresh()->status->value);
+    }
+
+    public function test_approval_rechecks_the_requests(): void
+    {
+        $draft = $this->submitted();
+        $draft['request']->update(['status' => 'cancelled']);
+
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$draft['plan']['id']}/approve")->assertConflict();
+    }
+
+    public function test_reject_returns_the_plan_to_draft_with_a_reason(): void
+    {
+        $id = $this->submitted()['plan']['id'];
+
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/reject")->assertUnprocessable()->assertJsonValidationErrors(['note']);
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/reject", ['note' => 'Gabungkan dengan rute utara'])
+            ->assertOk()->assertJsonPath('data.status', 'draft');
+
+        $this->assertNull(DistributionPlan::find($id)->submitted_by);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'plan.rejected', 'entity_id' => $id]);
+    }
+
+    public function test_cancel_draft_by_planner_and_active_by_manager_only(): void
+    {
+        $draft = $this->draft();
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$draft['plan']['id']}/cancel", ['note' => 'Tidak jadi'])
+            ->assertOk()->assertJsonPath('data.status', 'cancelled');
+        $this->assertSame('cancelled', Trip::where('plan_id', $draft['plan']['id'])->value('status')->value);
+
+        $active = $this->submitted();
+        $id = $active['plan']['id'];
+        $validator = $this->user('admin@dms.local');
+        $active['request']->update(['validated_by' => $validator->id, 'validated_at' => '2026-12-04 08:00:00']);
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve")->assertOk();
+
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/cancel", ['note' => 'Batal'])->assertForbidden();
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/cancel", ['note' => 'Customer menunda pesanan'])
+            ->assertOk()->assertJsonPath('data.status', 'cancelled');
+
+        $request = $active['request']->fresh();
+        $this->assertSame('validated', $request->status->value, 'request returns to the planning queue');
+        $this->assertSame($validator->id, $request->validated_by, 'original validation record kept');
+        $this->assertSame('2026-12-04 08:00:00', $request->validated_at->toDateTimeString());
+        $this->assertSame('cancelled', Trip::where('plan_id', $id)->value('status')->value);
+
+        // The freed request can be planned again.
+        $this->actingAs($this->planner)->postJson('/api/v1/plans', [
+            'shipments' => [['key' => 's1', 'distribution_request_id' => $request->id, 'planned_qty' => [['request_item_id' => $request->items()->value('id'), 'qty' => 100]]]],
+            'trips' => [],
+        ])->assertCreated();
+    }
+
+    public function test_cancel_needs_a_reason_and_closed_plans_conflict(): void
+    {
+        $id = $this->draft()['plan']['id'];
+
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/cancel")->assertUnprocessable();
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/cancel", ['note' => 'Dobel input'])->assertOk();
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/cancel", ['note' => 'Lagi'])->assertForbidden();
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit")->assertForbidden();
+    }
+
+    public function test_active_plan_with_started_trips_cannot_be_cancelled(): void
+    {
+        $id = $this->submitted()['plan']['id'];
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve")->assertOk();
+        Trip::where('plan_id', $id)->update(['status' => 'in_transit']);
+
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/cancel", ['note' => 'Batal mendadak'])->assertConflict();
+    }
+
+    public function test_viewers_do_not_see_other_plans_trip_codes_in_violations(): void
+    {
+        $vehicle = Vehicle::factory()->create(['capacity_weight_kg' => 2000]);
+        Trip::factory()->create(['vehicle_id' => $vehicle->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi', 'code' => 'TRIP-SECRET']);
+        $id = $this->draft(500, $vehicle)['plan']['id'];
+
+        $planner = $this->actingAs($this->planner)->getJson("/api/v1/plans/{$id}")->assertOk()->getContent();
+        $this->assertStringContainsString('TRIP-SECRET', $planner);
+
+        $warehouse = User::factory()->create();
+        $warehouse->roles()->attach(Role::where('code', 'warehouse')->firstOrFail());
+        $body = $this->actingAs($warehouse)->getJson("/api/v1/plans/{$id}")->assertOk();
+        $this->assertStringNotContainsString('TRIP-SECRET', $body->getContent());
+        $this->assertContains('VEHICLE_DOUBLE_BOOKED', array_column($body->json('data.validation.violations'), 'code'));
+    }
+}

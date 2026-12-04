@@ -40,7 +40,8 @@ class RequestService
             RequestStatus::Validated->value => [RequestStatus::Planned->value, RequestStatus::Cancelled->value],
             RequestStatus::Revision->value => [RequestStatus::Submitted->value, RequestStatus::Cancelled->value],
             RequestStatus::Rejected->value => [RequestStatus::Submitted->value],
-            RequestStatus::Planned->value => [RequestStatus::InProgress->value, RequestStatus::Cancelled->value],
+            // Planned → Validated when its plan is cancelled, so the request can be planned again (T-027).
+            RequestStatus::Planned->value => [RequestStatus::InProgress->value, RequestStatus::Validated->value, RequestStatus::Cancelled->value],
             RequestStatus::InProgress->value => [RequestStatus::Reconciliation->value, RequestStatus::Cancelled->value],
             RequestStatus::Reconciliation->value => [RequestStatus::Closed->value],
         ];
@@ -76,7 +77,8 @@ class RequestService
                 $request->validated_by = null;
             }
 
-            if ($to === RequestStatus::Validated) {
+            // Returning from a cancelled plan keeps the original Distribution validation record.
+            if ($to === RequestStatus::Validated && $from !== RequestStatus::Planned) {
                 $request->validated_at = now();
                 $request->validated_by = $actor->id;
             }

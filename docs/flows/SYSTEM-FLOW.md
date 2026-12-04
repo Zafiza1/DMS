@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Stage | 3 — System Flow Design |
-| Version | 0.3 |
+| Version | 0.4 |
 | Author | system-architect |
 | Inputs | PRD-0001 v0.1, SRS-0001 v0.1 |
 | Status | Draft / In review |
@@ -174,6 +174,7 @@ flowchart LR
   dv -->|yes| val[Validated]
   sub -->|emergency approve| val
   val --> plan[Planned]
+  plan -->|plan cancelled| val
   plan --> wh[Warehouse Ready]
   wh --> disp[In Transit]
   disp --> exec[Executing]
@@ -244,6 +245,7 @@ sequenceDiagram
 ## Change Log
 | Version | Date | Change | By |
 |---|---|---|---|
+| 0.4 | 2026-12-04 | T-027: request returns Planned → Validated when its active plan is cancelled (validation record kept); plan lifecycle draft → pending_approval → active / rejected → draft / cancelled | system-architect |
 | 0.3 | 2026-12-04 | APR-0005: resolved plan editing model, draft-with-violations rule, consolidation UI | system-architect |
 | 0.2 | 2026-12-04 | APR-0004: In Review step (Distribution validation & operational priority), requester emergency flag w/ manager approval | system-architect |
 | 0.1 | 2026-12-03 | Initial draft | system-architect |
