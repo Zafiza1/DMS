@@ -22,6 +22,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::match(['patch', 'put'], '/requests/{distributionRequest}', [DistributionRequestController::class, 'update']);
     Route::post('/requests/{distributionRequest}/submit', [DistributionRequestController::class, 'submit']);
     Route::post('/requests/{distributionRequest}/decide', [DistributionRequestController::class, 'decide']);
+    Route::post('/requests/{distributionRequest}/validate', [DistributionRequestController::class, 'validateRequest']);
     Route::post('/requests/{distributionRequest}/emergency-approve', [DistributionRequestController::class, 'emergencyApprove']);
     Route::post('/requests/{distributionRequest}/cancel', [DistributionRequestController::class, 'cancel']);
     Route::get('/requests/attachments/{attachment}/download', [DistributionRequestController::class, 'downloadAttachment'])

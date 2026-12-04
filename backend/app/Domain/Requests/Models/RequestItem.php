@@ -12,7 +12,7 @@ class RequestItem extends Model
 
     protected $fillable = [
         'distribution_request_id', 'line_no', 'direction', 'description',
-        'qty', 'uom', 'weight_kg', 'volume_m3', 'asset_tracking_mode',
+        'qty', 'uom', 'weight_kg', 'volume_m3', 'asset_tracking_mode', 'cargo_class',
     ];
 
     protected function casts(): array

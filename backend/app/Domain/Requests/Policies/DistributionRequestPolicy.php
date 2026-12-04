@@ -57,7 +57,11 @@ class DistributionRequestPolicy
 
     public function decide(User $user, DistributionRequest $request): bool
     {
-        if (! $user->is_active) {
+        // Dept approval happens only on a freshly submitted request, and nobody —
+        // admin included — may approve a request they submitted (APR-0004).
+        if (! $user->is_active
+            || $request->status !== RequestStatus::Submitted
+            || $user->id === $request->requester_user_id) {
             return false;
         }
 
@@ -65,21 +69,28 @@ class DistributionRequestPolicy
             return true;
         }
 
-        if (! in_array($request->status, [RequestStatus::Submitted, RequestStatus::InReview], true)) {
-            return false;
-        }
-
-        // Dept head approves requests of their own department; cannot approve own request.
+        // Dept head approves requests of their own department.
         return $user->hasRole(Role::APPROVER)
-            && $user->department_id === $request->department_id
-            && $user->id !== $request->requester_user_id;
+            && $user->department_id === $request->department_id;
     }
 
+    /** Distribution validation & operational priority (FR-007, concept §5 stage 2). */
+    public function validate(User $user, DistributionRequest $request): bool
+    {
+        return $user->is_active
+            && $request->status === RequestStatus::InReview
+            && $user->id !== $request->requester_user_id
+            && $user->hasAnyRole([Role::PLANNER, Role::MANAGER, Role::ADMIN]);
+    }
+
+    /** Expedited path: Distribution Manager only (APR-0004). */
     public function emergencyApprove(User $user, DistributionRequest $request): bool
     {
         return $user->is_active
-            && $user->hasAnyRole([Role::MANAGER, Role::ADMIN])
-            && $request->is_emergency;
+            && $request->is_emergency
+            && $user->hasRole(Role::MANAGER)
+            && $user->id !== $request->requester_user_id
+            && in_array($request->status, [RequestStatus::Submitted, RequestStatus::InReview], true);
     }
 
     public function cancel(User $user, DistributionRequest $request): bool

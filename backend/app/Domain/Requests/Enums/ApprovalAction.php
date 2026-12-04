@@ -8,4 +8,5 @@ enum ApprovalAction: string
     case Reject = 'reject';
     case Revision = 'revision';
     case EmergencyApprove = 'emergency_approve';
+    case Validate = 'validate';
 }

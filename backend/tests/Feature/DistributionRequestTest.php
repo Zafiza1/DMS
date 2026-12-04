@@ -101,7 +101,7 @@ class DistributionRequestTest extends TestCase
         $this->actingAs($this->approver)
             ->postJson("/api/requests/{$dr->id}/decide", ['action' => 'approve', 'note' => 'OK'])
             ->assertOk()
-            ->assertJsonPath('data.status', 'validated');
+            ->assertJsonPath('data.status', 'in_review'); // goes to Distribution validation (FR-007)
 
         $this->assertDatabaseHas('request_approvals', [
             'distribution_request_id' => $dr->id,

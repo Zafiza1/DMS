@@ -4,6 +4,8 @@ namespace App\Domain\Requests\Http\Controllers;
 
 use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Requests\Enums\ApprovalAction;
+use App\Domain\Requests\Enums\CargoClass;
+use App\Domain\Requests\Enums\RequestPriority;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Http\Requests\StoreDistributionRequest;
 use App\Domain\Requests\Http\Resources\DistributionRequestResource;
@@ -71,8 +73,11 @@ class DistributionRequestController extends Controller
                 'department_id' => $user->department_id,
                 'business_ref_type' => $data['business_ref_type'] ?? null,
                 'business_ref_no' => $data['business_ref_no'] ?? null,
+                // Requester's priority; Distribution sets the operational one at validation.
+                'requested_priority' => $data['priority'],
                 'priority' => $data['priority'],
                 'is_emergency' => $data['is_emergency'] ?? false,
+                'emergency_reason' => ($data['is_emergency'] ?? false) ? $data['emergency_reason'] : null,
                 'needed_by' => $data['needed_by'] ?? null,
                 'special_requirements' => $data['special_requirements'] ?? null,
                 'description' => $data['description'] ?? null,
@@ -104,7 +109,7 @@ class DistributionRequestController extends Controller
             return $dr;
         });
 
-        return (new DistributionRequestResource($model->load(['requestType', 'requester.department', 'department', 'items', 'locations', 'attachments', 'approvals.approver'])))
+        return (new DistributionRequestResource($model->load(['requestType', 'requester.department', 'department', 'items', 'locations', 'attachments', 'approvals.approver', 'validator'])))
             ->response()->setStatusCode(201);
     }
 
@@ -113,7 +118,7 @@ class DistributionRequestController extends Controller
         $this->authorize('view', $distributionRequest);
 
         return new DistributionRequestResource(
-            $distributionRequest->load(['requestType', 'requester.department', 'department', 'items', 'locations', 'attachments', 'approvals.approver'])
+            $distributionRequest->load(['requestType', 'requester.department', 'department', 'items', 'locations', 'attachments', 'approvals.approver', 'validator'])
         );
     }
 
@@ -136,6 +141,7 @@ class DistributionRequestController extends Controller
             'items.*.weight_kg' => ['nullable', 'numeric', 'min:0'],
             'items.*.volume_m3' => ['nullable', 'numeric', 'min:0'],
             'items.*.asset_tracking_mode' => ['nullable', Rule::in(['none', 'qty', 'serial'])],
+            'items.*.cargo_class' => ['nullable', Rule::in(CargoClass::values())],
             'locations' => ['sometimes', 'array', 'min:2'],
             'locations.*.seq' => ['required_with:locations', 'integer', 'min:1'],
             'locations.*.role' => ['required_with:locations', Rule::in(['pickup', 'delivery', 'service_point', 'return'])],
@@ -143,13 +149,20 @@ class DistributionRequestController extends Controller
             'locations.*.address' => ['nullable', 'string', 'max:1000'],
             'locations.*.contact_name' => ['nullable', 'string', 'max:120'],
             'locations.*.contact_phone' => ['nullable', 'string', 'max:30'],
+            'locations.*.time_window_start' => ['nullable', 'date_format:H:i'],
+            'locations.*.time_window_end' => ['nullable', 'date_format:H:i', 'after:locations.*.time_window_start'],
         ]);
 
+        if (isset($data['priority'])) {
+            // During revision the requester changes their requested priority; Distribution re-sets the operational one.
+            $data['requested_priority'] = $data['priority'];
+        }
+
         DB::transaction(function () use ($distributionRequest, $data) {
-            $before = $distributionRequest->only(['business_ref_type', 'business_ref_no', 'priority', 'needed_by', 'description', 'special_requirements']);
+            $before = $distributionRequest->only(['business_ref_type', 'business_ref_no', 'requested_priority', 'priority', 'needed_by', 'description', 'special_requirements']);
 
             $distributionRequest->update(collect($data)->only([
-                'business_ref_type', 'business_ref_no', 'priority', 'needed_by',
+                'business_ref_type', 'business_ref_no', 'requested_priority', 'priority', 'needed_by',
                 'special_requirements', 'description',
             ])->all());
 
@@ -171,7 +184,7 @@ class DistributionRequestController extends Controller
         });
 
         return new DistributionRequestResource(
-            $distributionRequest->fresh(['requestType', 'requester.department', 'department', 'items', 'locations', 'attachments', 'approvals.approver'])
+            $distributionRequest->fresh(['requestType', 'requester.department', 'department', 'items', 'locations', 'attachments', 'approvals.approver', 'validator'])
         );
     }
 
@@ -194,13 +207,38 @@ class DistributionRequestController extends Controller
         ]);
 
         $target = match ($data['action']) {
-            'approve' => RequestStatus::Validated,
+            // Dept approval hands the request to Distribution's queue (FR-007).
+            'approve' => RequestStatus::InReview,
             'reject' => RequestStatus::Rejected,
             'revision' => RequestStatus::Revision,
         };
 
         $action = ApprovalAction::from($data['action']);
         $model = $this->requests->transition($distributionRequest, $target, $request->user(), $data['note'] ?? null, $action);
+
+        return new DistributionRequestResource($model);
+    }
+
+    /** Distribution validation & operational priority (FR-007). */
+    public function validateRequest(Request $request, DistributionRequest $distributionRequest): DistributionRequestResource
+    {
+        $this->authorize('validate', $distributionRequest);
+
+        $data = $request->validate([
+            'decision' => ['required', Rule::in(['validate', 'reject', 'revision'])],
+            'priority' => ['required_if:decision,validate', 'nullable', Rule::enum(RequestPriority::class)],
+            'note' => ['required_unless:decision,validate', 'nullable', 'string', 'max:1000'],
+        ]);
+
+        [$target, $action, $attributes] = match ($data['decision']) {
+            'validate' => [RequestStatus::Validated, ApprovalAction::Validate, ['priority' => $data['priority']]],
+            'reject' => [RequestStatus::Rejected, ApprovalAction::Reject, []],
+            'revision' => [RequestStatus::Revision, ApprovalAction::Revision, []],
+        };
+
+        $model = $this->requests->transition(
+            $distributionRequest, $target, $request->user(), $data['note'] ?? null, $action, $attributes
+        );
 
         return new DistributionRequestResource($model);
     }

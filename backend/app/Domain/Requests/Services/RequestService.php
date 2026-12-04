@@ -40,6 +40,7 @@ class RequestService
     public static function transitions(): array
     {
         return [
+            // Submitted → Validated is only reachable through the emergency path (policy-guarded).
             RequestStatus::Submitted->value => [RequestStatus::InReview->value, RequestStatus::Validated->value, RequestStatus::Revision->value, RequestStatus::Rejected->value, RequestStatus::Cancelled->value],
             RequestStatus::InReview->value => [RequestStatus::Validated->value, RequestStatus::Revision->value, RequestStatus::Rejected->value, RequestStatus::Cancelled->value],
             RequestStatus::Validated->value => [RequestStatus::Planned->value, RequestStatus::Cancelled->value],
@@ -51,7 +52,10 @@ class RequestService
         ];
     }
 
-    public function transition(DistributionRequest $request, RequestStatus $to, User $actor, ?string $note = null, ?ApprovalAction $action = null): DistributionRequest
+    /**
+     * @param  array<string, mixed>  $attributes  extra columns set in the same transaction (e.g. operational priority)
+     */
+    public function transition(DistributionRequest $request, RequestStatus $to, User $actor, ?string $note = null, ?ApprovalAction $action = null, array $attributes = []): DistributionRequest
     {
         $from = $request->status;
 
@@ -61,13 +65,19 @@ class RequestService
             ]);
         }
 
-        return DB::transaction(function () use ($request, $to, $actor, $note, $action, $from) {
+        return DB::transaction(function () use ($request, $to, $actor, $note, $action, $from, $attributes) {
+            $request->fill($attributes);
             $request->status = $to;
 
-            if (in_array($to, [RequestStatus::Validated, RequestStatus::Rejected, RequestStatus::Revision], true)) {
+            if (in_array($to, [RequestStatus::InReview, RequestStatus::Rejected, RequestStatus::Revision], true)) {
                 $request->decided_at = now();
                 $request->decided_by = $actor->id;
                 $request->decision_note = $note;
+            }
+
+            if ($to === RequestStatus::Validated) {
+                $request->validated_at = now();
+                $request->validated_by = $actor->id;
             }
 
             $request->save();
@@ -82,9 +92,9 @@ class RequestService
                 ]);
             }
 
-            AuditLogger::record('request.'.$to->value, $request, ['status' => $from->value], ['status' => $to->value]);
+            AuditLogger::record('request.'.$to->value, $request, ['status' => $from->value], ['status' => $to->value] + $attributes);
 
-            return $request->fresh(['items', 'locations', 'approvals.approver', 'requestType', 'requester', 'department']);
+            return $request->fresh(['items', 'locations', 'approvals.approver', 'requestType', 'requester', 'department', 'validator']);
         });
     }
 }

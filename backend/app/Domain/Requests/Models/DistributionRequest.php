@@ -19,20 +19,24 @@ class DistributionRequest extends Model
 
     protected $fillable = [
         'code', 'request_type_id', 'requester_user_id', 'department_id',
-        'business_ref_type', 'business_ref_no', 'priority', 'is_emergency',
+        'business_ref_type', 'business_ref_no', 'requested_priority', 'priority',
+        'is_emergency', 'emergency_reason',
         'needed_by', 'special_requirements', 'description', 'status',
         'submitted_at', 'decided_at', 'decided_by', 'decision_note',
+        'validated_by', 'validated_at',
     ];
 
     protected function casts(): array
     {
         return [
+            'requested_priority' => RequestPriority::class,
             'priority' => RequestPriority::class,
             'status' => RequestStatus::class,
             'is_emergency' => 'boolean',
             'needed_by' => 'datetime',
             'submitted_at' => 'datetime',
             'decided_at' => 'datetime',
+            'validated_at' => 'datetime',
         ];
     }
 
@@ -54,6 +58,11 @@ class DistributionRequest extends Model
     public function decider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decided_by');
+    }
+
+    public function validator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'validated_by');
     }
 
     public function items(): HasMany

@@ -3,6 +3,7 @@
 namespace App\Domain\Requests\Http\Requests;
 
 use App\Domain\Identity\Models\Role;
+use App\Domain\Requests\Enums\CargoClass;
 use App\Domain\Requests\Models\RequestType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -26,6 +27,7 @@ class StoreDistributionRequest extends FormRequest
             'business_ref_no' => ['nullable', 'string', 'max:60', 'required_with:business_ref_type'],
             'priority' => ['required', Rule::in(['low', 'normal', 'high', 'urgent'])],
             'is_emergency' => ['sometimes', 'boolean'],
+            'emergency_reason' => ['nullable', 'string', 'max:1000', 'required_if_accepted:is_emergency'],
             'needed_by' => ['nullable', 'date'],
             'special_requirements' => ['nullable', 'string', 'max:2000'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -37,6 +39,7 @@ class StoreDistributionRequest extends FormRequest
             'items.*.weight_kg' => ['nullable', 'numeric', 'min:0'],
             'items.*.volume_m3' => ['nullable', 'numeric', 'min:0'],
             'items.*.asset_tracking_mode' => ['nullable', Rule::in(['none', 'qty', 'serial'])],
+            'items.*.cargo_class' => ['nullable', Rule::in(CargoClass::values())],
             'locations' => ['required', 'array', 'min:2'],
             'locations.*.seq' => ['required', 'integer', 'min:1'],
             'locations.*.role' => ['required', Rule::in(['pickup', 'delivery', 'service_point', 'return'])],
@@ -44,6 +47,8 @@ class StoreDistributionRequest extends FormRequest
             'locations.*.address' => ['nullable', 'string', 'max:1000'],
             'locations.*.contact_name' => ['nullable', 'string', 'max:120'],
             'locations.*.contact_phone' => ['nullable', 'string', 'max:30'],
+            'locations.*.time_window_start' => ['nullable', 'date_format:H:i'],
+            'locations.*.time_window_end' => ['nullable', 'date_format:H:i', 'after:locations.*.time_window_start'],
         ];
     }
 
@@ -54,10 +59,6 @@ class StoreDistributionRequest extends FormRequest
 
             if ($type?->requires_business_ref && blank($this->input('business_ref_no'))) {
                 $validator->errors()->add('business_ref_no', 'Business reference is required for this request type.');
-            }
-
-            if ($this->boolean('is_emergency') && ! $this->user()?->hasAnyRole([Role::MANAGER, Role::ADMIN])) {
-                $validator->errors()->add('is_emergency', 'Only managers/admins may flag emergency requests.');
             }
 
             $seqs = collect($this->input('locations', []))->pluck('seq');

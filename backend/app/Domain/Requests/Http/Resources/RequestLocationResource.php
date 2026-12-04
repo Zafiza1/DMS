@@ -17,6 +17,8 @@ class RequestLocationResource extends JsonResource
             'address' => $this->address,
             'contactName' => $this->contact_name,
             'contactPhone' => $this->contact_phone,
+            'timeWindowStart' => $this->time_window_start ? substr($this->time_window_start, 0, 5) : null,
+            'timeWindowEnd' => $this->time_window_end ? substr($this->time_window_end, 0, 5) : null,
             'lat' => $this->lat,
             'lng' => $this->lng,
         ];

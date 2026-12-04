@@ -19,6 +19,7 @@ class RequestItemResource extends JsonResource
             'weightKg' => $this->weight_kg,
             'volumeM3' => $this->volume_m3,
             'assetTrackingMode' => $this->asset_tracking_mode,
+            'cargoClass' => $this->cargo_class,
         ];
     }
 }
