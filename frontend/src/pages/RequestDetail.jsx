@@ -59,8 +59,11 @@ export default function RequestDetail() {
   const canValidate = hasRole('planner', 'manager', 'admin') && r.status === 'in_review' && !isOwn
   const canEmergencyApprove = hasRole('manager') && r.isEmergency && ['submitted', 'in_review'].includes(r.status) && !isOwn
   const cargoLabel = Object.fromEntries(CARGO_CLASSES)
-  const mutationError = decide.error || validate.error || emergencyApprove.error
-  const canEdit = r.requester?.id === user?.id && ['revision', 'rejected'].includes(r.status)
+  const mutationError = decide.error || validate.error || emergencyApprove.error || submit.error || cancel.error
+  // Backend allows editing only while revision is requested; a rejected request can only be resubmitted as-is.
+  const canEdit = isOwn && r.status === 'revision'
+  const canResubmit = isOwn && ['revision', 'rejected'].includes(r.status)
+  const canCancel = (isOwn || hasRole('planner', 'manager', 'admin')) && !['closed', 'cancelled', 'rejected', 'reconciliation'].includes(r.status)
 
   return (
     <div className="grid grid-cols-3 gap-4">
@@ -112,10 +115,10 @@ export default function RequestDetail() {
         <div className="rounded-lg border bg-white p-4">
           <h2 className="mb-2 font-semibold">Actions</h2>
           {canEdit && (
-            <>
-              <Link to={`/requests/${r.id}/edit`} className="mb-2 block rounded bg-blue-600 px-3 py-1.5 text-center text-sm text-white">Edit & resubmit</Link>
-              <button onClick={() => submit.mutate()} className="w-full rounded border px-3 py-1.5 text-sm hover:bg-gray-50">Resubmit</button>
-            </>
+            <Link to={`/requests/${r.id}/edit`} className="mb-2 block rounded bg-blue-600 px-3 py-1.5 text-center text-sm text-white">Edit & resubmit</Link>
+          )}
+          {canResubmit && (
+            <button onClick={() => submit.mutate()} className="w-full rounded border px-3 py-1.5 text-sm hover:bg-gray-50">Resubmit without changes</button>
           )}
           {canDecide && (
             <div className="space-y-2">
@@ -164,7 +167,7 @@ export default function RequestDetail() {
             </button>
           )}
           {mutationError && <p className="mt-2 text-xs text-red-600">{mutationError.message}</p>}
-          {!['closed', 'cancelled', 'rejected'].includes(r.status) && (
+          {canCancel && (
             <button onClick={() => { if (confirm('Cancel this request?')) cancel.mutate() }}
               className="mt-2 w-full rounded border border-red-300 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50">
               Cancel request

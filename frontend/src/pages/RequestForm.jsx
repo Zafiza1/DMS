@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { CARGO_CLASSES } from '../constants'
 
@@ -15,7 +15,35 @@ const EMPTY = {
   locations: [emptyLocation(1, 'pickup'), emptyLocation(2, 'delivery')],
 }
 
+// datetime-local needs local time, the API returns UTC ISO 8601.
+const toLocalInput = (iso) => {
+  const d = new Date(iso)
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+}
+
+// Map an API resource (camelCase) back to the form's request payload (snake_case).
+const toForm = (r) => ({
+  request_type_id: r.type?.id || '',
+  business_ref_type: r.businessRef?.type || '',
+  business_ref_no: r.businessRef?.no || '',
+  priority: r.requestedPriority || r.priority,
+  is_emergency: r.isEmergency,
+  emergency_reason: r.emergencyReason || '',
+  needed_by: r.neededBy ? toLocalInput(r.neededBy) : '',
+  description: r.description || '',
+  special_requirements: r.specialRequirements || '',
+  items: (r.items || []).map((i) => ({
+    direction: i.direction, description: i.description, qty: i.qty ?? '', uom: i.uom || '', cargo_class: i.cargoClass || 'general',
+  })),
+  locations: (r.locations || []).map((l) => ({
+    seq: l.seq, role: l.role, location_name: l.locationName, address: l.address || '', contact_name: l.contactName || '',
+    contact_phone: l.contactPhone || '', time_window_start: l.timeWindowStart || '', time_window_end: l.timeWindowEnd || '',
+  })),
+})
+
 export default function RequestForm() {
+  const { id } = useParams()
+  const isEdit = Boolean(id)
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [form, setForm] = useState(EMPTY)
@@ -26,10 +54,29 @@ export default function RequestForm() {
     queryFn: () => api('/request-types'),
   })
 
+  const { data: existing } = useQuery({
+    queryKey: ['request', id],
+    queryFn: () => api(`/requests/${id}`),
+    enabled: isEdit,
+  })
+
+  useEffect(() => {
+    // One-time load of the request being revised into the form.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (existing?.data) setForm(toForm(existing.data))
+  }, [existing])
+
   const create = useMutation({
-    mutationFn: (payload) => api('/requests', { method: 'POST', body: payload }),
+    // Edit = revise (PATCH) then resubmit; type and emergency flag are fixed after creation.
+    mutationFn: async (payload) => {
+      if (!isEdit) return api('/requests', { method: 'POST', body: payload })
+      const { request_type_id: _type, is_emergency: _flag, emergency_reason: _reason, ...changes } = payload
+      await api(`/requests/${id}`, { method: 'PATCH', body: changes })
+      return api(`/requests/${id}/submit`, { method: 'POST' })
+    },
     onSuccess: (d) => {
       qc.invalidateQueries({ queryKey: ['requests'] })
+      qc.invalidateQueries({ queryKey: ['request', d.data.id] })
       navigate(`/requests/${d.data.id}`)
     },
     onError: (e) => setErrors(e.errors || { _form: [e.message] }),
@@ -77,13 +124,19 @@ export default function RequestForm() {
 
   return (
     <form onSubmit={submit} className="mx-auto max-w-3xl">
-      <h1 className="mb-4 text-xl font-bold">New Distribution Request</h1>
-      {errors._form && <div className="mb-4 rounded bg-red-50 p-2 text-sm text-red-700">{errors._form}</div>}
+      <h1 className="mb-4 text-xl font-bold">{isEdit ? `Revise ${existing?.data?.code || ''}` : 'New Distribution Request'}</h1>
+      {Object.keys(errors).length > 0 && (
+        <ul role="alert" className="mb-4 list-disc rounded bg-red-50 p-2 pl-6 text-sm text-red-700">
+          {Object.entries(errors).map(([field, msgs]) => (
+            <li key={field}>{field === '_form' ? '' : `${field}: `}{[].concat(msgs).join(' ')}</li>
+          ))}
+        </ul>
+      )}
 
       <div className="grid grid-cols-2 gap-4 rounded-lg border bg-white p-4">
         <div>
           <label className={label}>Request type *</label>
-          <select className={input} value={form.request_type_id} onChange={(e) => set('request_type_id', e.target.value)} required>
+          <select className={input} value={form.request_type_id} onChange={(e) => set('request_type_id', e.target.value)} required disabled={isEdit}>
             <option value="">Select…</option>
             {(types || []).map((t) => <option key={t.id} value={t.id}>{t.code} — {t.name}</option>)}
           </select>
@@ -108,14 +161,14 @@ export default function RequestForm() {
         </div>
         <div className="flex items-end gap-2 pb-1">
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={form.is_emergency} onChange={(e) => set('is_emergency', e.target.checked)} />
+            <input type="checkbox" checked={form.is_emergency} disabled={isEdit} onChange={(e) => set('is_emergency', e.target.checked)} />
             Emergency
           </label>
         </div>
         {form.is_emergency && (
           <div className="col-span-2">
             <label className={label}>Emergency reason *</label>
-            <textarea className={input} rows={2} required value={form.emergency_reason}
+            <textarea className={input} rows={2} required disabled={isEdit} value={form.emergency_reason}
               onChange={(e) => set('emergency_reason', e.target.value)}
               placeholder="Why this cannot follow the normal flow — approved by the Distribution Manager" />
             {errors.emergency_reason && <p className="mt-1 text-xs text-red-600">{errors.emergency_reason}</p>}
@@ -190,7 +243,7 @@ export default function RequestForm() {
 
       <div className="mt-6 flex gap-3">
         <button disabled={create.isPending} className="rounded bg-blue-600 px-5 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-50">
-          {create.isPending ? 'Submitting…' : 'Submit Request'}
+          {create.isPending ? 'Submitting…' : isEdit ? 'Save & resubmit' : 'Submit Request'}
         </button>
         <button type="button" onClick={() => navigate(-1)} className="rounded border px-5 py-2">Cancel</button>
       </div>

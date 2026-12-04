@@ -23,6 +23,7 @@ export default function App() {
         <Route path="/queue" element={<Requests queue />} />
         <Route path="/requests/new" element={<RequestForm />} />
         <Route path="/requests/:id" element={<RequestDetail />} />
+        <Route path="/requests/:id/edit" element={<RequestForm />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
