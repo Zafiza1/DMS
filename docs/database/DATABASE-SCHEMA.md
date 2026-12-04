@@ -3,10 +3,10 @@
 | Field | Value |
 |---|---|
 | Stage | 6 — Database Engineering |
-| Version | 0.2 |
+| Version | 0.3 |
 | Author | database-engineer |
 | Engine | PostgreSQL 16 |
-| Status | Approved (v0.1 APR-0003; v0.2 APR-0004) |
+| Status | Approved (v0.1 APR-0003; v0.2 APR-0004; v0.3 refinements within APR-0005 scope) |
 | Inputs | PRD-0001 v0.3, SRS-0001, ARCHITECTURE v0.1, API-SPEC 0.2-draft, APR-0004 |
 
 ## 1. ERD
@@ -75,26 +75,29 @@ Standard RBAC tables. Roles seeded: requester, approver, planner, fleet_coordina
 | id uuid PK · request_id FK CASCADE · approver_user_id FK · action enum(approve,reject,revision,emergency_approve,validate) · note text · decided_at | Classification: Internal — append-only |
 
 ### `distribution_plans` (DP) + `plan_versions`
-`distribution_plans`: id uuid PK · code `DP-000045` UK · status enum(draft,pending_approval,active,superseded,cancelled) · version int · created_by FK · approved_by FK NULL · approved_at NULL · timestamps.
-`plan_versions`: id uuid PK · plan_id FK · version int · snapshot jsonb · created_at — full snapshot for audit/revert of controlled changes (FR-017).
+`distribution_plans`: id uuid PK · code `DP-000045` UK · status enum(draft,pending_approval,active,superseded,cancelled) · version int · notes text NULL *(v0.3)* · created_by FK · submitted_by FK NULL · submitted_at NULL *(v0.3)* · approved_by FK NULL · approved_at NULL · timestamps. Only `draft` is editable; `active` changes only via approved `plan_change_requests` (APR-0005 D-01).
+`plan_versions`: id uuid PK · plan_id FK · version int · snapshot jsonb · created_by FK NULL *(v0.3)* · created_at · UNIQUE(plan_id,version) — full snapshot for audit/revert of controlled changes (FR-017).
 
-### `plan_change_requests` (controlled change — SOP #9, FR-017) — *v0.2, migrate in Phase 2*
+### `plan_change_requests` (controlled change — SOP #9, FR-017) — *migrated in Sprint 2 (T-022)*
 | id uuid PK · plan_id FK · shipment_id FK NULL · trip_id FK NULL · kind enum(qty,vehicle,split,schedule,crew,other) · source enum(planner,warehouse_deviation,driver_exception) · reason text NOT NULL · proposed_change jsonb · requested_by FK · requested_at · status enum(pending,approved,rejected,cancelled) · decided_by FK NULL · decided_at NULL · decision_note text · resulting_plan_version int NULL | Approver ≠ requester (app-enforced) |
 
 ### `shipments`
-| id uuid PK · code `SHP-000201` UK · plan_id FK · distribution_request_id FK · seq int · planned_qty jsonb (per item) · actual_qty jsonb NULL · status enum(pending,ready,loaded,in_transit,delivered,picked_up,reconciled,closed,cancelled) · timestamps | Core entity — split unit (FR-016) |
+| id uuid PK · code `SHP-000201` UK · plan_id FK · distribution_request_id FK · seq int · planned_qty jsonb `[{request_item_id, qty}]` · actual_qty jsonb NULL (same shape) · status enum(pending,ready,loaded,in_transit,delivered,picked_up,reconciled,closed,cancelled) · timestamps | Core entity — split unit (FR-016) · UNIQUE(plan_id, distribution_request_id, seq) |
 
 ### `trip_jobs` (N:M shipment↔trip with per-job status)
 | id uuid PK · trip_id FK · shipment_id FK · request_id FK (denormalized for per-request status) · seq int · status enum(pending,in_progress,delivered,picked_up,partial,failed,deferred,escalated,cancelled) · result_note text · completed_at NULL · UNIQUE(trip_id,shipment_id) | Trip status independent from job status (FR-043) |
 
 ### `trips`
-| id uuid PK · code `TRIP-00088` UK · plan_id FK · vehicle_id FK · driver_id FK NULL · status enum(draft,planned,assigned,ready,in_transit,partially_completed,completed,returned,closed,cancelled) · trip_date date · shift varchar(20) NULL *(v0.2)* · scheduled_depart_at · planned_arrival_at NULL *(v0.2)* · planned_return_at NULL *(v0.2)* · actual_depart_at NULL · actual_return_at NULL · route_order jsonb (stop sequence) · version int (optimistic lock / offline sync, ADR-0004) · timestamps | Classification: Internal |
+| id uuid PK · code `TRIP-00088` UK · plan_id FK · vehicle_id FK NULL (draft may be unassigned; FR-011 enforced at submit) · driver_id FK→users NULL (driver's login for object scope; external drivers have none) · status enum(draft,planned,assigned,ready,in_transit,partially_completed,completed,returned,closed,cancelled) · trip_date date · shift varchar(20) NULL *(v0.2)* · scheduled_depart_at · planned_arrival_at NULL *(v0.2)* · planned_return_at NULL *(v0.2)* · actual_depart_at NULL · actual_return_at NULL · ~~route_order jsonb~~ (v0.3: stop order lives in `trip_stops.seq`) · version int (optimistic lock / offline sync, ADR-0004) · timestamps | Classification: Internal |
 
-### `trip_crew` (driver + helpers per trip) — *v0.2, migrate in Phase 3*
+### `trip_crew` (driver + helpers per trip) — *migrated in Sprint 2 (T-022)*
 | id uuid PK · trip_id FK CASCADE · crew_member_id FK · role enum(driver,helper,crew) · UNIQUE(trip_id,crew_member_id) | `trips.driver_id` kept as denormalised driver scope for policies/indexes; must match the `driver` row |
 
 ### `trip_stops`
-| id uuid PK · trip_id FK CASCADE · seq int · request_location_id FK NULL · role enum(pickup,delivery,service_point,return) · label varchar(200) · arrived_at NULL · departed_at NULL | |
+| id uuid PK · trip_id FK CASCADE · seq int · request_location_id FK NULL · role enum(depot,pickup,delivery,service_point,return) *(depot v0.3)* · label varchar(200) · planned_arrival_at NULL *(v0.3, checked against location time window)* · arrived_at NULL · departed_at NULL · UNIQUE(trip_id,seq) | |
+
+### `cargo_compatibility_rules` (FR-013 hard constraints; APR-0005 D-05) — *v0.3*
+| id uuid PK · class_a enum(cargo classes) · class_b enum(cargo classes) (unordered pair, normalised to class_a < class_b on save) · is_allowed bool default false · severity enum(error,warning) default error (applies when not allowed) · is_provisional bool default true · note text · updated_by FK NULL · timestamps · UNIQUE(class_a,class_b) | **Complete pair matrix, fail closed**: a pair with no row is forbidden, so a new cargo class mixes with nothing until its rows are added (test guards completeness). Same class always mixes. Strict default (only general+fragile allowed) inserted by the migration as reference data; editable by authorised role with audit (T-025); provisional until HSE confirms |
 
 ### `vehicles`
 | id uuid PK · plate_no varchar(15) UK · type varchar(40) (pickup,box_truck,wingbox,…) · ownership enum(own,rental,vendor) · capacity_weight_kg numeric · capacity_volume_m3 numeric · capacity_dims jsonb · equipment jsonb (tailgate,strap,…) · eligible_cargo jsonb (hard-constraint tags) · status enum(available,assigned,maintenance,downtime,retired) · timestamps | Model confirmed: own + rental/vendor |
@@ -171,7 +174,8 @@ App-enforced (cannot be DB constraints): state machines, approval matrix, hard c
 | 005 | reconciliation, variances, asset refs | yes | low |
 | 006 | outbox, audit, notifications, kpi_definitions | yes | low |
 | 007 | (`2026_12_04_000000_add_distribution_validation_fields.php`) v0.2 request fields: requested_priority (back-fill from priority), emergency_reason, validated_by/at, request_items.cargo_class (default general), request_locations.time_window_* | yes | low |
-| Phase 2–3 | plan_change_requests, trip_crew, trip shift/planned arrival/return — created together with plan/trip tables | yes | low |
+| 008 | (`2026_12_04_100000_create_fleet_tables.php`) vehicles, crew_members (T-021) | yes | low |
+| 009 | (`2026_12_04_110000_create_planning_tables.php`) distribution_plans, plan_versions, shipments, trips, trip_jobs, trip_stops, trip_crew, plan_change_requests, cargo_compatibility_rules + strict default rules (T-022) | yes | low |
 Order: expand → migrate → contract per template; no destructive changes planned.
 
 ## 7. Seed & Test Data
@@ -186,5 +190,7 @@ Synthetic only: 3 departments, 9 roles, 8 request types, ~5 vehicles, ~8 crew, s
 ## 9. Change Log
 | Version | Date | Change | By |
 |---|---|---|---|
+| 0.3 | 2026-12-04 | T-022 review: cargo rules redesigned as a complete fail-closed pair matrix (`is_allowed`); indexes `idx_trip_slot(trip_date,shift)` and `trip_crew(crew_member_id)` for double-booking checks; plan_versions append-only in the model. CI runs migrations and tests on PostgreSQL 17 | database-engineer |
+| 0.3 | 2026-12-04 | T-022: planning tables migrated; added `cargo_compatibility_rules` (APR-0005 D-05), plan notes/submitted_by/at, plan_versions.created_by, trip_stops depot role + planned_arrival_at, shipments UNIQUE(plan,request,seq); trips.vehicle_id nullable for drafts, driver_id → users; route_order dropped in favour of trip_stops.seq. Enum columns are DB-checked (enum()) | database-engineer |
 | 0.2 | 2026-12-04 | APR-0004: requested vs operational priority, emergency_reason, validated_by/at, cargo_class, location time windows (migrated); plan_change_requests, trip_crew, trip shift/planned arrival/return (documented, migrate Phase 2–3); validate approval action | database-engineer |
 | 0.1 | 2026-12-03 | Initial schema | database-engineer |

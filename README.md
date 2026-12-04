@@ -49,6 +49,7 @@ SKIP_GITLEAKS=1 bash ci/run.sh  # jika gitleaks belum terpasang (tetap jalan di 
 
 - Prasyarat: `composer install`, `npm ci`, `backend/.env` sudah ada.
 - `gitleaks-action` gratis untuk repo milik akun pribadi; repo milik organisasi butuh secret `GITLEAKS_LICENSE`.
+- Job `backend-pgsql` (migrate → reset → migrate → seed + semua test di PostgreSQL 17) hanya jalan di GitHub Actions; lokal memakai SQLite.
 - PHPStan belum dipasang (perlu persetujuan penambahan dependency).
 
 ## Akun demo (seed — development only)

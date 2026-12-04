@@ -1,12 +1,9 @@
 {
-  "1": "Illuminate\\Database\\Eloquent\\Concerns\\HasUuids",
-  "2": "Illuminate\\Database\\Schema\\Blueprint",
   "3": "frontend/package.json",
   "4": "App.jsx",
   "5": "User",
   "6": "RequestStatus",
   "7": "DistributionRequestTest",
-  "8": "UserFactory.php",
   "9": "composer.json",
   "10": "require-dev",
   "11": "scripts",
