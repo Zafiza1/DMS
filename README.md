@@ -52,4 +52,4 @@ npm run dev              # http://localhost:5173 (proxy /api → :8000)
 
 Backend: auth (Sanctum), RBAC roles, request lifecycle API (create → dept approval → Distribution validation & operational priority → validated; reject/revision/emergency/cancel), cargo class + location time windows, audit log — 35 feature tests green.
 Frontend: login, request form (create + revise), my requests, queue, request detail + approval/validation actions.
-Alur status & keputusan: lihat `docs/approvals/APR-0004.md`.
+Alur status & keputusan: lihat `docs/approvals/APR-0004.md`
