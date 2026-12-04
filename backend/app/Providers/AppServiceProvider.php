@@ -2,6 +2,15 @@
 
 namespace App\Providers;
 
+use App\Domain\Fleet\Models\CrewMember;
+use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Fleet\Policies\FleetPolicy;
+use App\Domain\Planning\Models\CargoCompatibilityRule;
+use App\Domain\Planning\Models\DistributionPlan;
+use App\Domain\Planning\Models\PlanChangeRequest;
+use App\Domain\Planning\Policies\CargoCompatibilityRulePolicy;
+use App\Domain\Planning\Policies\DistributionPlanPolicy;
+use App\Domain\Planning\Policies\PlanChangeRequestPolicy;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Policies\DistributionRequestPolicy;
 use Illuminate\Support\Facades\Gate;
@@ -23,5 +32,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(DistributionRequest::class, DistributionRequestPolicy::class);
+        Gate::policy(DistributionPlan::class, DistributionPlanPolicy::class);
+        Gate::policy(PlanChangeRequest::class, PlanChangeRequestPolicy::class);
+        Gate::policy(CargoCompatibilityRule::class, CargoCompatibilityRulePolicy::class);
+        Gate::policy(Vehicle::class, FleetPolicy::class);
+        Gate::policy(CrewMember::class, FleetPolicy::class);
     }
 }
