@@ -2,6 +2,7 @@
 
 namespace App\Domain\Planning\Services;
 
+use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
@@ -20,8 +21,10 @@ use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Services\RequestService;
 use App\Models\User;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
@@ -69,10 +72,17 @@ class PlanLifecycle
         });
     }
 
-    public function approve(DistributionPlan $plan, User $actor, ?string $note): DistributionPlan
+    /**
+     * @param  string  $expectedUpdatedAt  the plan's updatedAt as reviewed — approval of a version the manager did not see is refused
+     */
+    public function approve(DistributionPlan $plan, User $actor, ?string $note, string $expectedUpdatedAt): DistributionPlan
     {
-        return DB::transaction(function () use ($plan, $actor, $note) {
+        return DB::transaction(function () use ($plan, $actor, $note, $expectedUpdatedAt) {
             $locked = $this->lockIn($plan, [PlanStatus::PendingApproval]);
+            if (! $locked->updated_at->equalTo(Carbon::parse($expectedUpdatedAt))) {
+                throw new ConflictHttpException("Plan {$locked->code} changed after you opened it; review it again before approving.");
+            }
+            $this->assertIndependentApprover($locked, $actor);
             $requests = $this->lockAndRecheckRequests($locked);
             $this->lockResources($locked);
 
@@ -130,9 +140,14 @@ class PlanLifecycle
                     throw new ConflictHttpException("Plan {$locked->code} has trips already under way ({$started->implode(', ')}); use a controlled change instead.");
                 }
 
-                $requestIds = $locked->shipments()->pluck('distribution_request_id')->unique();
+                // Only requests this plan still carries, and never one that now belongs to another live plan.
+                $requestIds = $locked->shipments()->where('status', '!=', ShipmentStatus::Cancelled)->pluck('distribution_request_id')->unique();
+                $elsewhere = Shipment::query()->whereIn('distribution_request_id', $requestIds)
+                    ->whereHas('plan', fn ($q) => $q->whereIn('status', PlanBuilder::LIVE_STATUSES)->whereKeyNot($locked->id))
+                    ->pluck('distribution_request_id')->unique()->all();
+
                 DistributionRequest::query()->whereIn('id', $requestIds)->orderBy('id')->lockForUpdate()->get()
-                    ->filter(fn (DistributionRequest $r) => $r->status === RequestStatus::Planned)
+                    ->filter(fn (DistributionRequest $r) => $r->status === RequestStatus::Planned && ! in_array($r->id, $elsewhere, true))
                     ->each(fn (DistributionRequest $r) => $this->requests->transition($r, RequestStatus::Validated, $actor, "Plan {$locked->code} cancelled: {$note}"));
             }
 
@@ -144,6 +159,25 @@ class PlanLifecycle
 
             return $locked;
         });
+    }
+
+    /**
+     * Separation of duties on the locked row (APR-0005 D-04): the approver is not the creator, the
+     * submitter, or anyone who edited the plan (from the audit trail). Re-checked here because the
+     * policy ran on an unlocked model before the transaction.
+     */
+    private function assertIndependentApprover(DistributionPlan $plan, User $actor): void
+    {
+        $editors = AuditLog::query()
+            ->where('entity_type', $plan->getMorphClass())
+            ->where('entity_id', $plan->id)
+            ->whereIn('action', ['plan.created', 'plan.updated'])
+            ->pluck('actor_user_id')
+            ->all();
+
+        if ($plan->submitted_by === null || in_array($actor->id, [$plan->created_by, $plan->submitted_by, ...$editors], true)) {
+            throw new AccessDeniedHttpException('The approver must not have built, edited or submitted this plan.');
+        }
     }
 
     /** @param  PlanStatus[]  $allowed */

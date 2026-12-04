@@ -48,6 +48,9 @@ class RequestService
     }
 
     /**
+     * Callers changing a request that other actors may touch concurrently (e.g. PlanLifecycle) must hold
+     * a lockForUpdate on it inside their transaction; this method does not lock.
+     *
      * @param  array<string, mixed>  $attributes  extra columns set in the same transaction (e.g. operational priority)
      */
     public function transition(DistributionRequest $request, RequestStatus $to, User $actor, ?string $note = null, ?ApprovalAction $action = null, array $attributes = []): DistributionRequest

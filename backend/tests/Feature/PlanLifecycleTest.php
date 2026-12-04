@@ -7,6 +7,7 @@ use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\PlanVersion;
+use App\Domain\Planning\Models\Shipment;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
@@ -56,6 +57,12 @@ class PlanLifecycleTest extends TestCase
         ])->assertCreated()->json('data');
 
         return ['plan' => $plan, 'request' => $request, 'vehicle' => $vehicle];
+    }
+
+    /** The version the approving manager looked at. */
+    private function reviewed(string $planId): array
+    {
+        return ['expected_updated_at' => DistributionPlan::findOrFail($planId)->updated_at->toIso8601String()];
     }
 
     private function submitted(): array
@@ -111,14 +118,14 @@ class PlanLifecycleTest extends TestCase
         $id = $this->submitted()['plan']['id'];
 
         foreach ([$this->planner, $this->user('admin@dms.local'), $this->user('auditor@dms.local'), $this->user('fleet@dms.local')] as $user) {
-            $this->actingAs($user)->postJson("/api/v1/plans/{$id}/approve")->assertForbidden();
+            $this->actingAs($user)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertForbidden();
         }
         $this->assertSame('pending_approval', DistributionPlan::find($id)->status->value);
 
         // A manager who submitted the plan may not approve it.
         $own = $this->draft()['plan']['id'];
         $this->actingAs($this->manager)->postJson("/api/v1/plans/{$own}/submit")->assertOk();
-        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$own}/approve")->assertForbidden();
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$own}/approve", $this->reviewed($own))->assertForbidden();
     }
 
     public function test_approval_activates_plan_trips_requests_and_stores_version_1(): void
@@ -126,7 +133,7 @@ class PlanLifecycleTest extends TestCase
         $draft = $this->submitted();
         $id = $draft['plan']['id'];
 
-        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", ['note' => 'OK, berangkat pagi'])
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", ['note' => 'OK, berangkat pagi'] + $this->reviewed($id))
             ->assertOk()
             ->assertJsonPath('data.status', 'active')
             ->assertJsonPath('data.trips.0.status', 'planned');
@@ -153,7 +160,7 @@ class PlanLifecycleTest extends TestCase
         $draft = $this->submitted();
         $draft['vehicle']->update(['status' => 'maintenance']); // truck broke down after submission
 
-        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$draft['plan']['id']}/approve")
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$draft['plan']['id']}/approve", $this->reviewed($draft['plan']['id']))
             ->assertUnprocessable()
             ->assertJsonPath('validation.violations.0.code', 'VEHICLE_UNAVAILABLE');
 
@@ -166,7 +173,7 @@ class PlanLifecycleTest extends TestCase
         $draft = $this->submitted();
         $draft['request']->update(['status' => 'cancelled']);
 
-        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$draft['plan']['id']}/approve")->assertConflict();
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$draft['plan']['id']}/approve", $this->reviewed($draft['plan']['id']))->assertConflict();
     }
 
     public function test_reject_returns_the_plan_to_draft_with_a_reason(): void
@@ -192,7 +199,7 @@ class PlanLifecycleTest extends TestCase
         $id = $active['plan']['id'];
         $validator = $this->user('admin@dms.local');
         $active['request']->update(['validated_by' => $validator->id, 'validated_at' => '2026-12-04 08:00:00']);
-        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve")->assertOk();
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertOk();
 
         $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/cancel", ['note' => 'Batal'])->assertForbidden();
         $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/cancel", ['note' => 'Customer menunda pesanan'])
@@ -224,16 +231,69 @@ class PlanLifecycleTest extends TestCase
     public function test_active_plan_with_started_trips_cannot_be_cancelled(): void
     {
         $id = $this->submitted()['plan']['id'];
-        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve")->assertOk();
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertOk();
         Trip::where('plan_id', $id)->update(['status' => 'in_transit']);
 
         $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/cancel", ['note' => 'Batal mendadak'])->assertConflict();
     }
 
+    public function test_approving_a_version_the_manager_did_not_review_is_refused(): void
+    {
+        $id = $this->submitted()['plan']['id'];
+        $stale = $this->reviewed($id);
+        DistributionPlan::whereKey($id)->update(['updated_at' => now()->addMinute()]);
+
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", $stale)->assertConflict();
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve")->assertUnprocessable()->assertJsonValidationErrors(['expected_updated_at']);
+        $this->assertSame('pending_approval', DistributionPlan::find($id)->status->value);
+    }
+
+    public function test_a_manager_who_edited_the_plan_cannot_approve_it(): void
+    {
+        $draft = $this->draft();
+        $id = $draft['plan']['id'];
+        $request = $draft['request'];
+
+        $this->actingAs($this->manager)->patchJson("/api/v1/plans/{$id}", [
+            'expected_updated_at' => $draft['plan']['updatedAt'],
+            'shipments' => [['key' => 's1', 'distribution_request_id' => $request->id, 'planned_qty' => [['request_item_id' => $request->items->first()->id, 'qty' => 100]]]],
+            'trips' => [[
+                'vehicle_id' => $draft['vehicle']->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi', 'scheduled_depart_at' => '2026-12-10 07:00:00',
+                'crew' => [['crew_member_id' => CrewMember::factory()->create()->id, 'role' => 'driver']],
+                'shipment_keys' => ['s1'], 'stops' => [],
+            ]],
+        ])->assertOk();
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit")->assertOk();
+
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertForbidden();
+
+        $otherManager = User::factory()->create();
+        $otherManager->roles()->attach(Role::where('code', Role::MANAGER)->firstOrFail());
+        $this->actingAs($otherManager)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertOk();
+    }
+
+    public function test_cancelling_an_active_plan_leaves_requests_of_other_plans_alone(): void
+    {
+        $first = $this->submitted();
+        $id = $first['plan']['id'];
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertOk();
+
+        // The plan also once carried a shipment for a request that is now planned in another live plan.
+        $other = $this->draft();
+        $foreign = $other['request'];
+        Shipment::factory()->create(['plan_id' => $id, 'distribution_request_id' => $foreign->id, 'seq' => 9, 'status' => 'cancelled']);
+        $foreign->update(['status' => 'planned']);
+
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/cancel", ['note' => 'Customer menunda'])->assertOk();
+
+        $this->assertSame('validated', $first['request']->fresh()->status->value);
+        $this->assertSame('planned', $foreign->fresh()->status->value, 'belongs to another live plan');
+    }
+
     public function test_viewers_do_not_see_other_plans_trip_codes_in_violations(): void
     {
         $vehicle = Vehicle::factory()->create(['capacity_weight_kg' => 2000]);
-        Trip::factory()->create(['vehicle_id' => $vehicle->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi', 'code' => 'TRIP-SECRET']);
+        Trip::factory()->create(['plan_id' => DistributionPlan::factory()->active(), 'vehicle_id' => $vehicle->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi', 'code' => 'TRIP-SECRET']);
         $id = $this->draft(500, $vehicle)['plan']['id'];
 
         $planner = $this->actingAs($this->planner)->getJson("/api/v1/plans/{$id}")->assertOk()->getContent();

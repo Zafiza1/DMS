@@ -51,4 +51,9 @@ final class ViolationCode
     public const DEADLINE_MISSED = 'DEADLINE_MISSED';
 
     public const VOLUME_UNKNOWN = 'VOLUME_UNKNOWN';
+
+    // Another draft plan uses the same vehicle/crew (APR-0007); first approved wins
+    public const VEHICLE_TENTATIVELY_BOOKED = 'VEHICLE_TENTATIVELY_BOOKED';
+
+    public const CREW_TENTATIVELY_BOOKED = 'CREW_TENTATIVELY_BOOKED';
 }

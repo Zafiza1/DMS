@@ -89,9 +89,12 @@ class PlanController extends Controller
     public function approve(Request $request, DistributionPlan $plan): PlanResource
     {
         $this->authorize('approve', $plan);
-        $data = $request->validate(['note' => ['nullable', 'string', 'max:1000']]);
+        $data = $request->validate([
+            'note' => ['nullable', 'string', 'max:1000'],
+            'expected_updated_at' => ['required', 'date'], // the version the manager reviewed
+        ]);
 
-        return $this->detail($this->lifecycle->approve($plan, $request->user(), $data['note'] ?? null));
+        return $this->detail($this->lifecycle->approve($plan, $request->user(), $data['note'] ?? null, $data['expected_updated_at']));
     }
 
     public function reject(Request $request, DistributionPlan $plan): PlanResource

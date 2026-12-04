@@ -203,9 +203,13 @@ class PlanConstraintChecker
         }
 
         foreach ($this->availability->conflicts($vehicle, $trip->trip_date->toDateString(), $trip->shift, $ownTripIds) as $other) {
-            $violations->push($this->tripError($trip, ViolationCode::VEHICLE_DOUBLE_BOOKED,
-                "uses {$vehicle->plate_no}, already booked on another trip the same date/shift",
-                ['vehicle_id' => $vehicle->id, 'other_trip' => $other->code]));
+            $context = ['vehicle_id' => $vehicle->id, 'other_trip' => $other->code];
+            $violations->push(VehicleAvailability::isCommitted($other)
+                ? $this->tripError($trip, ViolationCode::VEHICLE_DOUBLE_BOOKED,
+                    "uses {$vehicle->plate_no}, already booked on a submitted or active plan the same date/shift", $context)
+                : ConstraintViolation::warning(ViolationCode::VEHICLE_TENTATIVELY_BOOKED,
+                    "Trip {$trip->code} uses {$vehicle->plate_no}, also used in another draft plan the same date/shift; whichever is approved first gets it.",
+                    'trip', $trip->id, $trip->code, $context));
         }
     }
 
@@ -310,22 +314,30 @@ class PlanConstraintChecker
             }
 
             foreach ($this->crewClashes($member, $trip, $ownTripIds) as $other) {
-                $violations->push($this->tripError($trip, ViolationCode::CREW_DOUBLE_BOOKED,
-                    "has {$member->name}, already on another trip the same date/shift",
-                    ['crew_member_id' => $member->id, 'other_trip' => $other->code]));
+                $context = ['crew_member_id' => $member->id, 'other_trip' => $other->code];
+                $violations->push(VehicleAvailability::isCommitted($other)
+                    ? $this->tripError($trip, ViolationCode::CREW_DOUBLE_BOOKED,
+                        "has {$member->name}, already on a submitted or active plan the same date/shift", $context)
+                    : ConstraintViolation::warning(ViolationCode::CREW_TENTATIVELY_BOOKED,
+                        "Trip {$trip->code} has {$member->name}, also in another draft plan the same date/shift.",
+                        'trip', $trip->id, $trip->code, $context));
             }
         }
     }
 
     /**
-     * Other plans' active trips on which this crew member works at the same date/shift.
+     * Other live plans' trips (committed or tentative, APR-0007) on which this crew member works at the same date/shift.
      *
      * @param  string[]  $ownTripIds
      * @return Collection<int, Trip>
      */
     private function crewClashes(CrewMember $member, Trip $trip, array $ownTripIds): Collection
     {
+        $planStatuses = array_map(fn ($s) => $s->value, [...VehicleAvailability::COMMITTED_PLAN_STATUSES, ...VehicleAvailability::TENTATIVE_PLAN_STATUSES]);
+
         return Trip::query()
+            ->with('plan:id,code,status')
+            ->whereHas('plan', fn ($q) => $q->whereIn('status', $planStatuses))
             ->whereIn('id', TripCrew::query()->select('trip_id')->where('crew_member_id', $member->id))
             ->whereNotIn('id', $ownTripIds)
             ->whereDate('trip_date', $trip->trip_date->toDateString())

@@ -118,11 +118,15 @@ class VehicleController extends Controller
             'date' => $data['date'],
             'shift' => $shift,
             'vehicleStatus' => $vehicle->status->value,
-            'available' => $this->availability->statusAllowsAssignment($vehicle) && $conflicts->isEmpty(),
+            // Only committed bookings (submitted/active plans) block; drafts are listed as tentative (APR-0007).
+            'available' => $this->availability->statusAllowsAssignment($vehicle)
+                && $conflicts->filter(fn (Trip $trip) => VehicleAvailability::isCommitted($trip))->isEmpty(),
             'conflicts' => $conflicts->map(fn (Trip $trip) => [
                 'tripId' => $trip->id,
                 'tripCode' => $trip->code,
                 'planCode' => $trip->plan?->code,
+                'planStatus' => $trip->plan?->status->value,
+                'committed' => VehicleAvailability::isCommitted($trip),
                 'shift' => $trip->shift,
                 'status' => $trip->status->value,
                 'scheduledDepartAt' => $trip->scheduled_depart_at?->toIso8601String(),
