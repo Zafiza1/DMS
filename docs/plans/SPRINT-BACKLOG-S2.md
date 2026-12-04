@@ -1,0 +1,183 @@
+# Sprint Backlog: DMS — Sprint 2 (Phase 2: Dispatch Planning & Scheduling)
+
+| Field | Value |
+|---|---|
+| Stage | 8 — Implementation Planning |
+| Author | project-manager |
+| Sprint dates | 2026-12-07 → 2026-12-25 (3 weeks, D-10) |
+| Sprint goal | Planner turns validated DRs into an approved Distribution Plan (split, consolidate, vehicle/crew/schedule/stop order) with hard cargo/capacity constraints enforced; manager approval moves DRs to `planned`; plan changes are controlled. Fleet & crew master data exists to support it. |
+| Sprint budget | Subscription mode — 8,200k tokens total across 21 tasks (below); $0 paid services; no Tier-1 tasks |
+| Status | Approved (APR-0005, 2026-12-04) |
+| Inputs | PRD-0001 v0.3 (FR-010..018, FR-020..022, M2), SYSTEM-FLOW v0.2 (UF-04..07, UC-03..05, §8), UI-UX v0.2 (SCR-02, SCR-03), API-SPEC 0.2-draft §5.2/§5.4, DATABASE-SCHEMA v0.2, SECURITY-PLAN v0.2 §5, APR-0004 |
+
+Out of scope (later phases): shipments/Surat Jalan warehouse actions (FR-030..033, Phase 3/4), trip execution and driver mobile (FR-040..045), FR-023 utilization, driver data scoping (only keep `trips.driver_id`), reconciliation, KPI, ERP.
+
+## 1. Modules
+| Module | Description | Source artifacts |
+|---|---|---|
+| M-FLEET | Vehicle & crew master data, status, availability | FR-020..022, API §5.4, SECURITY §5 |
+| M-PLAN | Plan schema, builder, constraint engine, lifecycle, controlled changes | FR-010..018, UF-04..07, API §5.2, DB v0.2 |
+| M-PLANUI | Queue (SCR-02), Plan Builder (SCR-03), fleet and plan screens | UI-UX SCR-02/03 |
+| M-FOUND | Carry-over from S1: CI, notifications, OpenAPI, E2E, `/v1` prefix | S1 backlog, API-SPEC |
+
+## 2. Tasks
+Carry-over rows keep their S1 IDs. New IDs start at T-020.
+
+| ID | Title | Module | Owner agent | Skill | Depends on | Files / area (lock scope) | Size | Model tier | Budget (tokens) | Verifiers | Status |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| T-002 | (carry) CI pipeline as a local script runnable before every merge (repo has no remote yet): pint --test, phpunit, oxlint + vite build, gitleaks, composer/npm audit; same steps mirrored in `.github/workflows/ci.yml` for when a remote exists | M-FOUND | devops-engineer | ci-cd-pipeline | — | `ci/`, `.github/workflows/` | S | tier2 | 150k | auditor | todo |
+| T-020 | Add `/v1` route prefix (backend routes + frontend client + tests); align API-SPEC drift note | M-FOUND | backend-engineer | api-development | — | `backend/routes/api.php`, `frontend/src/api/client.js`, `backend/tests/Feature/**` (existing) | S | tier2 | 150k | qa | todo |
+| T-021 | Migrations + factories + seeder: `vehicles`, `crew_members` (~5 vehicles, ~8 crew, synthetic) | M-FLEET | database-engineer | database-migration | — | `backend/database/migrations/` (fleet file), `backend/database/factories/`, `backend/database/seeders/Fleet*` | S | tier2 | 150k | backend, security | todo |
+| T-022 | Migrations + models + factories: `distribution_plans`, `plan_versions`, `plan_change_requests`, `shipments`, `trips` (+shift/planned_arrival/planned_return), `trip_jobs`, `trip_stops`, `trip_crew`, `cargo_compatibility_rules`; CHECKs, indexes, code sequences (DP/SHP/TRIP) | M-PLAN | database-engineer | database-migration | T-021 | `backend/database/migrations/` (plan file), `backend/app/Domain/Planning/Models/**`, `backend/database/factories/` | M | tier2 | 400k | backend, security | todo |
+| T-023 | RBAC: permissions `plans.*`, `plan_changes.approve`, `fleet.*` in seeder; policies for plans/fleet (planner build/submit, manager approve, fleet_coordinator/admin master data, auditor read) | M-PLAN | backend-engineer | api-development | T-022 | `backend/app/Domain/Identity/**` (roles/permissions), `backend/app/Domain/{Planning,Fleet}/Policies/**`, `backend/database/seeders/` | S | tier2 | 150k | security, qa | todo |
+| T-024 | Fleet API: `/vehicles`, `/crew` CRUD, `POST /vehicles/{id}/status`, `GET /vehicles/{id}/availability` (conflict check by trip date/shift) | M-FLEET | backend-engineer | api-development | T-020, T-021, T-023 | `backend/app/Domain/Fleet/**` | M | tier2 | 400k | qa, security | todo |
+| T-025 | Hard-constraint engine (concept §7.3): capacity (weight/volume), cargo_class vs `vehicles.eligible_cargo`, incompatible class pairs on one trip, vehicle not `available` or double-booked in the same date/shift, driver/crew double-booked or inactive (errors); stop schedule outside location time window and needed-by deadline missed (warnings), DB-driven `cargo_compatibility_rules` (admin-editable, versioned, seeded with provisional default); returns structured violations (code, severity, entity) | M-PLAN | backend-engineer | business-logic-design | T-022 | `backend/app/Domain/Planning/Constraints/**` | L | tier2 | 1000k | qa, security, auditor | todo |
+| T-026 | Plan Builder API: `POST/GET/PATCH /plans`; create from validated DR IDs; define shipments (split one DR into N with per-item planned qty), trips (consolidate N DRs), assign vehicle/driver/crew/schedule/stop order; qty sum per DR item must equal requested qty | M-PLAN | backend-engineer | api-development, business-logic-design | T-020, T-022–T-025 | `backend/app/Domain/Planning/Http/**`, `.../Services/PlanBuilder*` | L | tier2 | 1000k | qa, security | todo |
+| T-027 | Plan lifecycle: `POST /plans/{id}/validate` (violations), `submit`, `approve` (manager only, approver != builder), `cancel`; on approve DRs `validated`→`planned` and shipments/trip jobs activate; FR-011 no unassigned job (vehicle, driver, schedule, planner set); `plan_versions` snapshot v1 | M-PLAN | backend-engineer | business-logic-design | T-025, T-026 | `backend/app/Domain/Planning/**`, `backend/app/Domain/Requests/Services/RequestService.php` (transition only) | M | tier2 | 400k | qa, security | todo |
+| T-028 | Controlled change: `POST /plans/{id}/changes`, `POST /plan-changes/{id}/approve|reject`; approver != requester; approval re-runs constraints, bumps plan version + snapshot, notifies; `source=warehouse_deviation|driver_exception` accepted by model/service for later phases | M-PLAN | backend-engineer | business-logic-design | T-027 | `backend/app/Domain/Planning/Changes/**` | M | tier2 | 400k | qa, security | todo |
+| T-029 | Queue API: `GET /requests?status=validated` filters (type, dept, priority, deadline, region), sort by priority/needed-by, include linked plan code (FR-010) | M-PLAN | backend-engineer | api-development | T-020, T-027 | `backend/app/Domain/Requests/Http/**` (query only) | S | tier2 | 150k | qa | todo |
+| T-010 | (carry) Notifications in-app (+email queue if SMTP confirmed): S1 request events + S2 plan submitted/approved/change decided | M-FOUND | backend-engineer | api-development | T-027, T-028 | `backend/app/Domain/Notifications/**` | S | tier2 | 150k | qa | todo |
+| T-030 | Frontend: Distribution Queue SCR-02 (filters, overdue/emergency badges, Plan action → builder with preselected DRs) | M-PLANUI | frontend-engineer | component-driven-development | T-029 | `frontend/src/pages/Queue*`, `frontend/src/App.jsx` (route) | M | tier2 | 400k | qa | todo |
+| T-031 | Frontend: Fleet screens — vehicles (capacity, eligible cargo, status) and crew lists/forms | M-PLANUI | frontend-engineer | component-driven-development | T-024 | `frontend/src/pages/Fleet*` | M | tier2 | 400k | qa | todo |
+| T-032 | Frontend: Plan Builder SCR-03 — load split, trip assignment (style per D-03), live constraint panel via `/validate`, save draft / submit | M-PLANUI | frontend-engineer | component-driven-development | T-026, T-027, T-030 | `frontend/src/pages/PlanBuilder*`, `frontend/src/components/plan/**` | L | tier2 | 1000k | qa | todo |
+| T-033 | Frontend: plan list/detail, manager approve/reject, version history, change-request form and approval | M-PLANUI | frontend-engineer | component-driven-development | T-027, T-028, T-032 | `frontend/src/pages/Plan*` | M | tier2 | 400k | qa | todo |
+| T-034 | Backend feature/unit tests for all Gherkin below + constraint rule matrix, state transitions, RBAC matrix | M-PLAN | qa-engineer | test-generation | T-025–T-028 | `backend/tests/**` (Planning, Fleet) | M | tier2 | 400k | auditor | todo |
+| T-035 | Security review: plan/fleet authz, separation of duties, rule-table tampering, audit coverage, injection on jsonb inputs | M-PLAN | security-engineer | security-review | T-027, T-028 | read-only + findings in `docs/security/` | S | tier2 | 150k | auditor | todo |
+| T-015 | (carry) OpenAPI export of all implemented endpoints (S1 + S2, `/v1`) + Postman collection | M-FOUND | backend-engineer | api-development | T-028 | `docs/api/` | S | tier3 | 150k | qa | todo |
+| T-016 | (carry) E2E: DR submit → approve → validate (S1) | M-FOUND | qa-engineer | e2e-testing | T-020 | `frontend/e2e/` | M | tier2 | 400k | auditor | todo |
+| T-036 | E2E: validated DRs → plan (split + consolidate) → constraint block → submit → manager approve → DR `planned`; plan change flow | M-PLANUI | qa-engineer | e2e-testing | T-032, T-033, T-016 | `frontend/e2e/plans/` | M | tier2 | 400k | auditor | todo |
+
+Status values: `todo`, `queued`, `in_progress`, `in_review`, `done`, `needs_human`, `blocked`.
+Totals: 21 tasks (4 carry-over + 17 new); 8,200k tokens (carry 850k, new 7,350k). Tier mix: tier2 20, tier3 1.
+
+## 3. Acceptance Criteria (key tasks)
+### T-026/T-027: Split (FR-012, FR-016)
+```gherkin
+Scenario: Split 100 units into 60 + 40
+  Given validated DR-0102 for 100 tabung, Truk-01 and Truk-02 available and eligible
+  When the planner creates a plan with Shipment 1 (60, Truk-01) and Shipment 2 (40, Truk-02)
+  Then 2 shipments exist, each referencing DR-0102 and the plan, with own planned qty and trip
+  And validate returns no violations
+  But if the split sums to 90 or 110 then validate returns violation QTY_MISMATCH and submit is rejected (422)
+```
+### T-026/T-027: Consolidation (FR-015)
+```gherkin
+Scenario: Consolidate 4 DRs into one trip
+  Given validated DR-1 and DR-2 (deliveries, same corridor), DR-3 (delivery) and DR-4 (pickup on return leg), all general cargo
+  When the planner puts all four on TRIP-001 with ordered stops within capacity
+  Then TRIP-001 has 4 trip jobs with stop order Gudang → ... → Gudang
+  And each DR keeps an independent status
+  And after manager approval all four DRs are `planned`
+```
+### T-025: Hard-constraint block (FR-013/014)
+```gherkin
+Scenario Outline: Unsafe or oversize assignment is blocked
+  Given a draft plan with a trip on <vehicle> carrying <cargo>
+  When the planner calls POST /plans/{id}/validate
+  Then violations include <code> with severity error
+  And POST /plans/{id}/submit returns 422 listing the violations
+  Examples:
+    | vehicle | cargo | code |
+    | Truk-01 (cap 1000 kg) | 1200 kg general | CAPACITY_WEIGHT |
+    | Pickup (eligible: general) | pressurized_gas | CARGO_NOT_ELIGIBLE |
+    | Truk-01 (eligible: all) | pressurized_gas + liquid_gas on one trip | CARGO_INCOMPATIBLE |
+    | Truk-01 already on TRIP-002 same date/shift | general | VEHICLE_DOUBLE_BOOKED |
+    | Truk-02 with driver D1 already on TRIP-002 same shift | general | CREW_DOUBLE_BOOKED |
+Scenario: Time window is a warning, not a block
+  Given a delivery stop with time window 08:00–12:00 scheduled at 14:00
+  When validate runs Then warning TIME_WINDOW_MISSED is returned and submit is allowed after acknowledgement
+Scenario: Rule table is configurable
+  Given admin deactivates rule (pressurized_gas, fragile) in cargo_compatibility_rules
+  When the same plan is validated Then CARGO_INCOMPATIBLE no longer appears, and the change is audited
+```
+### T-027: Approval by manager only (SECURITY §5)
+```gherkin
+Scenario: Only the Distribution Manager approves a plan
+  Given plan DP-1 in pending_approval built by planner P
+  When planner P, admin or auditor calls POST /plans/{id}/approve Then 403 and plan unchanged
+  When the manager calls it and validate is clean Then plan is `active`, DRs `planned`, audit row written
+  And a plan with unresolved errors cannot be approved even by the manager (422)
+  And a plan with an unassigned driver, vehicle or schedule cannot be submitted (FR-011/FR-018)
+```
+### T-028: Controlled change (FR-017)
+```gherkin
+Scenario: Vehicle change after approval needs approval
+  Given active plan DP-1 version 1
+  When the planner PATCHes the active plan directly Then 409 (changes only via change request)
+  When the planner submits a change (kind=vehicle, reason required) Then it is `pending` and plan is unchanged
+  When the manager approves and the new vehicle passes constraints Then plan version = 2, snapshot saved, requester notified
+  And approving own change request returns 403; a change that fails constraints is rejected with violations
+```
+### T-024: Fleet
+- Given fleet_coordinator When POST /vehicles with plate, capacity, eligible_cargo Then 201; planner POST -> 403; duplicate plate -> 422; vehicle in `maintenance` returns unavailable in availability and cannot be assigned
+### T-032: Plan Builder UI
+- Given two validated DRs selected from the queue When planner splits one, assigns vehicles and drags/assigns to a trip Then constraint panel updates; a violation disables Submit
+- Evidence: Playwright spec + screenshots (T-036)
+- Evidence for all tasks: PHPUnit test names, CI job (after T-002), migration up/rollback/up output, screenshots for UI.
+
+## 4. Dependency Graph
+```mermaid
+flowchart LR
+  T020 --> T024 & T026 & T029
+  T021 --> T022 & T024
+  T022 --> T023 & T025 & T026
+  T023 --> T024 & T026
+  T025 --> T026 & T027 & T034
+  T026 --> T027 & T034
+  T027 --> T028 & T029 & T032 & T035
+  T028 --> T033 & T034 & T010 & T015
+  T029 --> T030 --> T032 --> T033
+  T024 --> T031
+  T016 --> T036
+  T032 & T033 --> T036
+  T002
+```
+
+## 5. Parallelization
+- Start immediately and in parallel: T-002, T-020, T-021 (disjoint scopes). Note T-020 touches existing routes/tests, so no other task edits `routes/api.php` until it merges.
+- After T-022: T-023 and T-025 in parallel. After T-021/T-023/T-020: T-024 (fleet) parallel with T-025/T-026 (planning); T-031 frontend fleet in parallel with all planning backend.
+- Frontend chain T-030 → T-032 → T-033 can start against the API-SPEC contract once T-029/T-026 stubs exist.
+- T-016 can run any time after T-020; T-036, T-015, T-035 last. Max 4 workers per orchestrator config.
+- Lock conflicts: T-027 and T-029 both touch Requests domain (transition vs query) — serialize.
+
+## 6. Risks & Blockers
+| Item | Impact | Owner | Action |
+|---|---|---|---|
+| HSE cargo compatibility list not confirmed (APR-0004 condition) | High (safety) | human/HSE | Rules in DB table, provisional default (D-05); sprint demo must label rules provisional |
+| Real vehicle/crew capacity data unavailable (PRD Q2) | Med | company ops | Seed synthetic data; CSV import deferred; confirm D-06 |
+| Dev DB is SQLite, target PG: jsonb, CHECK enums, partial indexes behave differently | Med | database-engineer | Keep portable; run T-022 migrations on a scratch PG in CI if available (service container is free) |
+| Plan versioning model (D-01) unresolved delays T-022/T-027 | High | human | Decide before approval |
+| `/v1` prefix change breaks frontend and existing 35 tests | Low | backend | T-020 first, single PR |
+| Concurrent edits to shared Requests domain | Med | PM | Serialize T-027/T-029; explicit path staging |
+| SMTP unknown | Low | devops | In-app only for T-010 unless confirmed |
+| Constraint engine L task may overrun | Med | PM | Split rule evaluators (capacity vs cargo) if >1000k, report at 80% |
+
+## 7. Decisions (resolved — APR-0005: recommendation adopted for every item)
+| # | Decision | Options | Recommendation |
+|---|---|---|---|
+| D-01 | Plan editing model (SYSTEM-FLOW §8) | A: `draft` editable in place, `active` immutable; edits only via change request creating version n+1 snapshot. B: free edits on active plan with audit. C: clone-to-new-plan, old `superseded` | A (matches DB `plan_versions`, FR-017). C is a later option |
+| D-02 | May a plan with constraint violations be saved as draft? (UF-05 TBD) | A: save draft with errors, block submit/approve. B: block save. | A: draft saved with violations stored, Submit/Approve blocked on errors; warnings (non-hard) allowed through with acknowledgement |
+| D-03 | Consolidation UI style | A: list/select assignment (dropdown per shipment). B: drag-drop. | A for S2 (accessible, cheaper, testable); drag-drop later as enhancement |
+| D-04 | Who approves plan changes; do warehouse-deviation changes auto-create change requests | Approver: A manager only; B manager or delegated planner lead. Deviation: A auto-create `pending` request (API-SPEC §5.3); B manual | Manager only (SECURITY §5); auto-create supported by model now, wired in Phase 3/4 |
+| D-05 | Cargo compatibility default pending HSE | A: strict — only `general`+`fragile` may mix; every other class alone per trip, eligible_cargo required. B: permissive until HSE confirms. | A (fail safe); rules editable in table, mark provisional |
+| D-06 | Vehicle/crew data source and capacity data | A: manual entry by fleet_coordinator + seed. B: CSV import from company sheet. C: HR/fleet system API | A now, B if company supplies a sheet; capacity values needed from company ops before pilot |
+| D-07 | Rental/vendor vehicle availability and external crew (user_id NULL) | A: same table, `ownership` flag. B: separate vendor booking | A |
+| D-08 | Carry-over scope | Include T-002, T-010, T-015, T-016 (proposed). T-010 email part deferred unless SMTP confirmed | Include as listed |
+| D-09 | `/v1` prefix | Apply now (T-020) vs. amend API-SPEC to unversioned | Apply now |
+| D-10 | Sprint dates | Proposed 2 weeks; 8.2M tokens may need 3 weeks under subscription limits | Human to set dates; fall back to dropping T-016/T-036 first if capacity-limited |
+
+## 8. Sprint Report (fill at close)
+| Metric | Value |
+|---|---|
+| Tasks done / planned | — / 21 |
+| Total cost (USD) | $0 (subscription mode) |
+| Cost per completed task (tokens) | — |
+| First-pass success rate | — |
+| Tasks escalated to human | — |
+
+## 9. Progress Log
+| Date | Update |
+|---|---|
+| 2026-12-04 | Draft created by project-manager; awaiting gate S8 approval and decisions D-01..D-10. |
+| 2026-12-04 | Gate S8 approved by user (APR-0005): all recommendations D-01..D-09 adopted, D-05 strict cargo rules, D-06 manual entry + synthetic seed, D-10 3 weeks. |
+| 2026-12-04 | Orchestrator review: T-002 made local-first (no git remote yet, no Vitest in frontend); T-023 paths corrected (no `Domain/Authorization`); T-025 extended with vehicle/crew double-booking (errors) and time-window/deadline (warnings) per concept §7.3. |

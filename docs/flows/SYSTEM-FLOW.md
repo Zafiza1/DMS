@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Stage | 3 — System Flow Design |
-| Version | 0.2 |
+| Version | 0.3 |
 | Author | system-architect |
 | Inputs | PRD-0001 v0.1, SRS-0001 v0.1 |
 | Status | Draft / In review |
@@ -82,7 +82,7 @@ flowchart TD
 - Trigger: validated DRs exist
 - Steps: select DR(s) → define shipments (split qty per load) → assign vehicles/crew → set schedule & stop order → system validates hard constraints → approve plan
 - Success: DP active; shipments & trip jobs created
-- Failure paths: constraint violation blocks save; partial plan allowed with warnings? — TBD: block until resolved
+- Failure paths: a draft with constraint violations may be saved, but Submit/Approve are blocked while hard-constraint errors exist; warnings (e.g. time window) pass with acknowledgement (APR-0005 D-02)
 
 ### UF-06: Fleet & crew assignment
 - Actor: Planner / Fleet Coordinator
@@ -236,13 +236,14 @@ sequenceDiagram
 | FR-060–062 | UF-15 | UC-12 | — |
 
 ## 8. Open Design Questions
-- Plan editing model: draft → active versioning (needed for controlled changes).
-- Consolidation UI: drag-drop vs. list assignment (Stage 4 decision).
+- ~~Plan editing model~~ — decided (APR-0005 D-01): draft editable; active immutable, changed only via approved change request → new version snapshot.
+- ~~Consolidation UI~~ — decided (APR-0005 D-03): list/select assignment in S2; drag-drop later.
 - Notification channels: in-app only for MVP vs. email/WhatsApp (approval needed if paid service).
 - Offline driver sync conflict policy.
 
 ## Change Log
 | Version | Date | Change | By |
 |---|---|---|---|
+| 0.3 | 2026-12-04 | APR-0005: resolved plan editing model, draft-with-violations rule, consolidation UI | system-architect |
 | 0.2 | 2026-12-04 | APR-0004: In Review step (Distribution validation & operational priority), requester emergency flag w/ manager approval | system-architect |
 | 0.1 | 2026-12-03 | Initial draft | system-architect |
