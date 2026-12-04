@@ -84,6 +84,8 @@ flowchart LR
 | Users/roles/settings/audit | — | — | — | — | — | — | A/R | R |
 
 Separation of duties (APR-0004): no user — admin included — may approve or validate a request they submitted.
+Cargo safety governance (APR-0006, T-025): the constraint engine is deny-by-default (missing pair, unknown class or unknown cargo weight → error). Relaxing a gas/hazardous pair and HSE sign-off (`is_provisional=false`) require an HSE reference `HSE-YYYY-NNN`; a changed decision without one returns to provisional. Every rule change is audited with previous values.
+
 PII minimisation (T-024): crew `phone`, `license_no` and the login link are returned only to fleet_coordinator/admin; planning roles and auditors see name, role, active state and `hasLogin`. A crew record may be linked only to an active user holding the driver role (prevents granting driver visibility to other roles in Phase 4).
 
 Separation of duties (APR-0005 D-04, T-023): the manager approving a plan is neither its creator nor its submitter; a plan change is decided by a manager other than its requester. Admin holds no manager-only decision (`plan:approve`, `plan_change:approve`, `cargo_rules:manage`).
@@ -137,6 +139,7 @@ Object-level rules: `distribution_requests.requester_user_id = auth.id` for requ
 ## Change Log
 | Version | Date | Change | By |
 |---|---|---|---|
+| 0.4 | 2026-12-04 | APR-0006: cargo rule governance (HSE reference for hazard pairs and sign-off), unknown weight blocks | security-engineer |
 | 0.3 | 2026-12-04 | T-023: RBAC rows for plans, plan changes, cargo rules and fleet master data; SoD for plan approval and change decisions; admin excluded from manager-only decisions | security-engineer |
 | 0.2 | 2026-12-04 | APR-0004: RBAC rows for Distribution validation and emergency flag; admin may not approve/validate own request | security-engineer |
 | 0.1 | 2026-12-03 | Initial plan | security-engineer |
