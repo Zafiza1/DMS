@@ -11,6 +11,7 @@ use App\Domain\Planning\Models\PlanChangeRequest;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -76,9 +77,140 @@ class PlanningAuthorizationTest extends TestCase
     #[DataProvider('planAbilities')]
     public function test_plan_ability_matrix(string $ability, array $allowed, string $status): void
     {
-        $plan = DistributionPlan::factory()->create(['status' => $status]);
+        $plan = $this->plan($status);
 
         $this->assertOnlyRoles($allowed, fn (User $user) => $user->can($ability, $plan), $ability);
+    }
+
+    /** A plan in the given status; submitted plans always record their submitter (set by the submit action). */
+    private function plan(string $status): DistributionPlan
+    {
+        $submitted = in_array($status, ['pending_approval', 'active', 'superseded'], true);
+
+        return DistributionPlan::factory()->create([
+            'status' => $status,
+            'submitted_by' => $submitted ? User::factory()->create()->id : null,
+        ]);
+    }
+
+    /** @return array<string, array{0: string, 1: string}> */
+    public static function everyPlanAbility(): array
+    {
+        return [
+            'view' => ['view', 'draft'], 'update' => ['update', 'draft'], 'submit' => ['submit', 'draft'],
+            'validate' => ['validate', 'draft'], 'approve' => ['approve', 'pending_approval'],
+            'reject' => ['reject', 'pending_approval'], 'cancel draft' => ['cancel', 'draft'],
+            'cancel active' => ['cancel', 'active'], 'requestChange' => ['requestChange', 'active'],
+        ];
+    }
+
+    #[DataProvider('everyPlanAbility')]
+    public function test_inactive_users_are_denied_every_plan_ability(string $ability, string $status): void
+    {
+        $plan = $this->plan($status);
+
+        $this->assertOnlyRoles([], function (User $user) use ($ability, $plan) {
+            $user->update(['is_active' => false]);
+
+            return $user->can($ability, $plan);
+        }, "inactive {$ability}");
+    }
+
+    public function test_inactive_users_are_denied_fleet_rules_and_change_abilities(): void
+    {
+        $vehicle = Vehicle::factory()->create();
+        $rule = CargoCompatibilityRule::query()->firstOrFail();
+        $requester = $this->userWithRole(Role::PLANNER);
+        $change = PlanChangeRequest::create([
+            'plan_id' => DistributionPlan::factory()->active()->create()->id, 'kind' => 'qty', 'reason' => 'x',
+            'proposed_change' => [], 'requested_by' => $requester->id, 'requested_at' => now(),
+        ])->fresh();
+
+        $this->assertOnlyRoles([], function (User $user) use ($vehicle, $rule, $change) {
+            $user->update(['is_active' => false]);
+
+            return $user->can('create', DistributionPlan::class) || $user->can('viewAny', Vehicle::class)
+                || $user->can('create', Vehicle::class) || $user->can('update', $vehicle)
+                || $user->can('viewAny', CargoCompatibilityRule::class) || $user->can('update', $rule)
+                || $user->can('decide', $change) || $user->can('view', $change);
+        }, 'inactive fleet/rules/change');
+
+        $requester->update(['is_active' => false]);
+        $this->assertFalse($requester->can('cancel', $change), 'inactive requester cannot cancel');
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function closedPlanStatuses(): array
+    {
+        return ['superseded' => ['superseded'], 'cancelled' => ['cancelled']];
+    }
+
+    #[DataProvider('closedPlanStatuses')]
+    public function test_closed_plans_allow_nothing_but_viewing(string $status): void
+    {
+        $plan = $this->plan($status);
+
+        foreach (['update', 'submit', 'validate', 'approve', 'reject', 'cancel', 'requestChange'] as $ability) {
+            $this->assertOnlyRoles([], fn (User $user) => $user->can($ability, $plan), "{$ability} on {$status}");
+        }
+    }
+
+    public function test_builders_may_withdraw_a_pending_plan_and_validate_it_but_not_an_active_one(): void
+    {
+        $pending = $this->plan('pending_approval');
+        $active = $this->plan('active');
+
+        $this->assertOnlyRoles([Role::PLANNER, Role::MANAGER], fn (User $user) => $user->can('cancel', $pending), 'cancel pending');
+        $this->assertOnlyRoles([], fn (User $user) => $user->can('validate', $active), 'validate active');
+    }
+
+    public function test_pending_plan_without_recorded_submitter_cannot_be_approved(): void
+    {
+        $plan = DistributionPlan::factory()->create(['status' => 'pending_approval', 'submitted_by' => null]);
+
+        $this->assertFalse($this->userWithRole(Role::MANAGER)->can('approve', $plan));
+    }
+
+    public function test_user_with_planner_and_manager_roles_approves_only_plans_of_others(): void
+    {
+        // Decision (T-023): SoD is per plan, not per role combination.
+        $dual = $this->userWithRole(Role::PLANNER);
+        $dual->roles()->attach(Role::where('code', Role::MANAGER)->firstOrFail());
+
+        $theirs = $this->plan('pending_approval');
+        $ownBuilt = DistributionPlan::factory()->create(['status' => 'pending_approval', 'created_by' => $dual->id, 'submitted_by' => User::factory()->create()->id]);
+        $ownSubmitted = DistributionPlan::factory()->create(['status' => 'pending_approval', 'submitted_by' => $dual->id]);
+
+        $this->assertTrue($dual->can('approve', $theirs));
+        $this->assertFalse($dual->can('approve', $ownBuilt));
+        $this->assertFalse($dual->can('approve', $ownSubmitted));
+    }
+
+    public function test_decided_or_withdrawn_change_requests_are_final(): void
+    {
+        $requester = $this->userWithRole(Role::PLANNER);
+
+        foreach (['rejected', 'cancelled'] as $status) {
+            $change = PlanChangeRequest::create([
+                'plan_id' => DistributionPlan::factory()->active()->create()->id, 'kind' => 'qty', 'reason' => 'x',
+                'proposed_change' => [], 'requested_by' => $requester->id, 'requested_at' => now(), 'status' => $status,
+            ]);
+
+            $this->assertOnlyRoles([], fn (User $user) => $user->can('decide', $change), "decide {$status}");
+            $this->assertFalse($requester->can('cancel', $change), "cancel {$status}");
+        }
+    }
+
+    public function test_demo_accounts_are_not_seeded_in_production(): void
+    {
+        DB::table('user_role')->delete();
+        User::query()->delete();
+        $this->app['env'] = 'production';
+
+        $this->app->make(DmsSeeder::class)->run(); // direct call: db:seed would prompt in production
+
+        $this->assertSame(0, User::count());
+        $this->assertSame(9, Role::count(), 'reference data is still seeded');
     }
 
     public function test_plan_create_matrix(): void

@@ -175,6 +175,9 @@ flowchart LR
 | T-026 | Validate `planned_qty` lines: `request_item_id` belongs to the shipment's request, qty > 0, per-item sum equals requested qty (QTY_MISMATCH); keep `trip_jobs.distribution_request_id` equal to the shipment's request | backend |
 | T-026/T-027 | Never take from user input: status, version, submitted_by/at, approved_by/at, decided_by/at, requested_by, source, resulting_plan_version, driver_id. Use FormRequest `validated()` whitelists; set these server-side from `auth()` and the state machine. `trips.driver_id` is derived from the `trip_crew` driver row (exactly one driver per trip) | security |
 | T-027/T-028 | Separation of duties: approver ≠ plan creator/submitter; change decider ≠ requester; manager-only approval. `plan_versions` append-only | security |
+| T-024..T-028 | Every controller action calls `authorize` (incl. validate, reject, cancel, requestChange); FormRequests deny by default; list endpoints scope results; API resources expose only needed plan fields to warehouse/fleet viewers | security (T-023) |
+| T-027 | Submit always sets `submitted_by`/`submitted_at` from `auth()` (approve is denied when it is null); approve/reject/cancel re-check status under `lockForUpdate` in a transaction; audit-log approve, reject, decide, cancel | security (T-023) |
+| T-023 decision | Separation of duties is per plan, not per role combination: a user holding planner+manager may approve plans they neither built nor submitted. Permission catalog documents roles; enforcement is in the Policies | orchestrator |
 | T-022 decision | `planned_qty` stays jsonb as approved in schema v0.2 (no `shipment_items` table for MVP); revisit if partial-delivery reporting needs SQL aggregation | backend, recorded by orchestrator |
 
 ## 8. Sprint Report (fill at close)
@@ -190,7 +193,7 @@ flowchart LR
 | Date | Update |
 |---|---|
 | 2026-12-04 | Draft created by project-manager; awaiting gate S8 approval and decisions D-01..D-10. |
-| 2026-12-04 | T-023 done on `feat/T-023-planning-rbac`: policies for plans, plan changes, cargo rules, fleet (role-based, registered in AppServiceProvider); permission catalog aligned, admin excluded from manager-only decisions; demo fleet coordinator + auditor; 81 tests (RBAC matrix per role). T-022 merged via PR #5 (PostgreSQL CI green). |
+| 2026-12-04 | T-023 done on `feat/T-023-planning-rbac`: policies for plans, plan changes, cargo rules, fleet (role-based, registered in AppServiceProvider); permission catalog aligned, admin excluded from manager-only decisions; demo fleet coordinator + auditor (demo users never seeded in production); 98 tests (RBAC matrix per role, inactive users, closed statuses, SoD edge cases). Security + QA review PASS WITH CONDITIONS → fixed. T-022 merged via PR #5 (PostgreSQL CI green). |
 | 2026-12-04 | T-022 done on `feat/T-022-plan-tables`: 9 planning tables + fail-closed cargo matrix; 62 tests; backend & security review PASS WITH CONDITIONS → fixed (matrix redesign, indexes, append-only versions, extra tests, PostgreSQL CI job); carry-forward requirements in §7a. Batch 1 (T-002, T-020, T-021) merged via PR #2–#4. |
 | 2026-12-04 | Gate S8 approved by user (APR-0005): all recommendations D-01..D-09 adopted, D-05 strict cargo rules, D-06 manual entry + synthetic seed, D-10 3 weeks. |
 | 2026-12-04 | Orchestrator review: T-002 made local-first (no git remote yet, no Vitest in frontend); T-023 paths corrected (no `Domain/Authorization`); T-025 extended with vehicle/crew double-booking (errors) and time-window/deadline (warnings) per concept §7.3. |

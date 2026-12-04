@@ -2,9 +2,10 @@
 
 namespace App\Domain\Fleet\Policies;
 
+use App\Domain\Fleet\Models\CrewMember;
+use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Identity\Models\Role;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * Fleet master data — vehicles and crew (SECURITY-PLAN §5 "Fleet master data"):
@@ -22,7 +23,7 @@ class FleetPolicy
         return $user->is_active && $user->hasAnyRole(self::READERS);
     }
 
-    public function view(User $user, Model $record): bool
+    public function view(User $user, Vehicle|CrewMember $record): bool
     {
         return $this->viewAny($user);
     }
@@ -32,12 +33,12 @@ class FleetPolicy
         return $user->is_active && $user->hasAnyRole(self::MAINTAINERS);
     }
 
-    public function update(User $user, Model $record): bool
+    public function update(User $user, Vehicle|CrewMember $record): bool
     {
         return $this->create($user);
     }
 
-    public function delete(User $user, Model $record): bool
+    public function delete(User $user, Vehicle|CrewMember $record): bool
     {
         return false;
     }

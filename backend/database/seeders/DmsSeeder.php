@@ -73,7 +73,11 @@ class DmsSeeder extends Seeder
             RequestType::firstOrCreate(['code' => $code], ['name' => $name, 'requires_business_ref' => in_array($code, ['DLV', 'PUP'])]);
         }
 
-        // Demo users (dev only — synthetic credentials documented in README).
+        // Demo users with a shared known password: development/testing only, never in production.
+        if (app()->environment('production')) {
+            return;
+        }
+
         $demo = [
             ['name' => 'Sales User', 'email' => 'sales@dms.local', 'dept' => 'SALES', 'roles' => [Role::REQUESTER]],
             ['name' => 'Sales Head', 'email' => 'sales.head@dms.local', 'dept' => 'SALES', 'roles' => [Role::APPROVER]],

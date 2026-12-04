@@ -52,6 +52,7 @@ class DistributionPlanPolicy
         return $user->is_active
             && $user->hasRole(Role::MANAGER)
             && $plan->status === PlanStatus::PendingApproval
+            && $plan->submitted_by !== null // fail closed: an unrecorded submitter cannot be checked for SoD
             && $user->id !== $plan->created_by
             && $user->id !== $plan->submitted_by;
     }
