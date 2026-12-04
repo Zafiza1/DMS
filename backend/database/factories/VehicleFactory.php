@@ -1,0 +1,43 @@
+<?php
+
+namespace Database\Factories;
+
+use App\Domain\Fleet\Models\Vehicle;
+use Illuminate\Database\Eloquent\Factories\Factory;
+
+/**
+ * @extends Factory<Vehicle>
+ */
+class VehicleFactory extends Factory
+{
+    protected $model = Vehicle::class;
+
+    public function definition(): array
+    {
+        return [
+            'plate_no' => strtoupper(fake()->unique()->bothify('B #### ???')),
+            'type' => 'box_truck',
+            'ownership' => 'own',
+            'capacity_weight_kg' => 2000,
+            'capacity_volume_m3' => 12,
+            'equipment' => ['strap'],
+            'eligible_cargo' => ['general', 'fragile'],
+            'status' => 'available',
+        ];
+    }
+
+    /** Vehicle certified for pressurized and liquid gas cylinders. */
+    public function gasCertified(): static
+    {
+        return $this->state(fn () => [
+            'type' => 'cylinder_truck',
+            'equipment' => ['cylinder_rack', 'strap', 'fire_extinguisher'],
+            'eligible_cargo' => ['general', 'pressurized_gas', 'liquid_gas'],
+        ]);
+    }
+
+    public function maintenance(): static
+    {
+        return $this->state(fn () => ['status' => 'maintenance']);
+    }
+}

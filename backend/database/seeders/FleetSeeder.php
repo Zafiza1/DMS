@@ -1,0 +1,47 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Domain\Fleet\Models\CrewMember;
+use App\Domain\Fleet\Models\Vehicle;
+use Illuminate\Database\Seeder;
+
+/** Synthetic fleet for development (APR-0005 D-06) — real data is entered via the Fleet screens. */
+class FleetSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $vehicles = [
+            ['plate_no' => 'B 9101 DMS', 'type' => 'cylinder_truck', 'ownership' => 'own', 'capacity_weight_kg' => 4000, 'capacity_volume_m3' => 18,
+                'equipment' => ['cylinder_rack', 'strap', 'fire_extinguisher'], 'eligible_cargo' => ['general', 'pressurized_gas', 'liquid_gas']],
+            ['plate_no' => 'B 9102 DMS', 'type' => 'cylinder_truck', 'ownership' => 'own', 'capacity_weight_kg' => 2500, 'capacity_volume_m3' => 12,
+                'equipment' => ['cylinder_rack', 'strap', 'fire_extinguisher'], 'eligible_cargo' => ['general', 'pressurized_gas']],
+            ['plate_no' => 'B 9103 DMS', 'type' => 'box_truck', 'ownership' => 'own', 'capacity_weight_kg' => 2000, 'capacity_volume_m3' => 14,
+                'equipment' => ['tailgate', 'strap'], 'eligible_cargo' => ['general', 'fragile']],
+            ['plate_no' => 'B 9104 DMS', 'type' => 'pickup', 'ownership' => 'rental', 'capacity_weight_kg' => 1000, 'capacity_volume_m3' => 4,
+                'equipment' => ['strap'], 'eligible_cargo' => ['general', 'fragile']],
+            ['plate_no' => 'B 9105 DMS', 'type' => 'wingbox', 'ownership' => 'vendor', 'capacity_weight_kg' => 8000, 'capacity_volume_m3' => 40,
+                'equipment' => ['strap'], 'eligible_cargo' => ['general', 'fragile', 'hazardous'], 'status' => 'maintenance'],
+        ];
+
+        foreach ($vehicles as $vehicle) {
+            Vehicle::firstOrCreate(['plate_no' => $vehicle['plate_no']], $vehicle);
+        }
+
+        $crew = [
+            ['name' => 'Driver Satu', 'role' => 'driver', 'license_no' => 'SIM-B2-0001'],
+            ['name' => 'Driver Dua', 'role' => 'driver', 'license_no' => 'SIM-B2-0002'],
+            ['name' => 'Driver Tiga', 'role' => 'driver', 'license_no' => 'SIM-B1-0003'],
+            ['name' => 'Driver Vendor', 'role' => 'driver', 'license_no' => 'SIM-B2-0004'],
+            ['name' => 'Helper Satu', 'role' => 'helper'],
+            ['name' => 'Helper Dua', 'role' => 'helper'],
+            ['name' => 'Helper Tiga', 'role' => 'helper'],
+            ['name' => 'Crew Bongkar', 'role' => 'crew', 'is_active' => false],
+        ];
+
+        foreach ($crew as $member) {
+            // Synthetic names are unique within this seed and serve as its idempotency key.
+            CrewMember::firstOrCreate(['name' => $member['name']], $member);
+        }
+    }
+}
