@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | API version | v1.0.0-draft (`/api/v1`) |
-| Document version | 0.5-draft (see §8) |
+| Document version | 0.6-draft (see §8) |
 | Status | Frozen direction (approved via APR-0002); openapi.yaml to be generated at Stage 8/9 |
 | Base URL | `/api/v1` (same host as SPA) |
 | Owner | backend-engineer |
@@ -61,9 +61,9 @@ REST API for the DMS SPA (requesters, planners, warehouse, admin, manager) and d
 ### 5.2 Distribution Plans (`/plans`)
 | Method & path | Permission | Purpose |
 |---|---|---|
-| `POST /plans` | planner | Create DP from request IDs; body defines shipments + trips (FR-012) |
-| `GET /plans`, `GET /plans/{id}` | planner/admin | List/detail |
-| `PATCH /plans/{id}` | planner while `Draft` | Edit draft plan |
+| `POST /plans` | planner/manager | Create a **draft** from a document (T-026): `notes`, `shipments[] {key, distribution_request_id, planned_qty[] {request_item_id, qty>0}}`, `trips[] {vehicle_id?, trip_date, shift?, scheduled_depart_at?, planned_arrival_at?, planned_return_at?, crew[] {crew_member_id, role}, shipment_keys[] (job order), stops[] {role depot/pickup/delivery/service_point/return, label, request_location_id?, planned_arrival_at?}}`. Requests are those of the shipments; each must be `validated` and not in another draft/pending/active plan. 422 for structural errors only; constraint violations are saved and returned in `validation {errors, warnings, violations[]}` (D-02). Codes `DP-`/`SHP-`/`TRIP-`, status, version, actors and `trips.driver_id` (from the driver crew row's login) are server-side. Requests are locked and re-checked inside the save transaction (concurrent saves cannot plan one request twice). Rate limit 30/min |
+| `GET /plans`, `GET /plans/{id}` | planner/manager/admin/auditor/fleet_coordinator/warehouse | List (`?status=&limit=`) / detail with shipments, trips (vehicle, crew names, jobs, stops) and `validation`; no crew PII |
+| `PATCH /plans/{id}` | planner/manager while `draft` | Same document plus required `expected_updated_at` (the plan's `updatedAt` as last read; stale → **409**). Replaces the draft's shipments and trips (drafts are not executed work; ids change). Codes stay stable when an item's `key` is its existing code — the response returns `key` for shipments and trips and `shipmentId`/`shipmentKey` on jobs. `notes: null` clears notes. `planned_arrival_at ≥ scheduled_depart_at`, `planned_return_at ≥ both`. Non-draft → 403 (D-01); status race → 409. Rate limit 60/min |
 | `POST /plans/{id}/validate` | planner | Run constraint check (FR-013/014) → returns violations |
 | `POST /plans/{id}/submit` | planner | Submit for Distribution Manager approval |
 | `POST /plans/{id}/approve` | manager | Approve → activates shipments/trip jobs |
@@ -165,6 +165,7 @@ Constraint engine (`PlanConstraintChecker`, used by `POST /plans/{id}/validate` 
 ## 8. Change Log
 | Version | Date | Change |
 |---|---|---|
+| 0.6-draft | 2026-12-04 | T-026: plan builder endpoints as implemented (incl. review fixes: optimistic concurrency, stable codes via keys, request lock) |
 | 0.5-draft | 2026-12-04 | T-025: cargo rules endpoints and constraint violation codes; APR-0006 governance; review fixes |
 | 0.4-draft | 2026-12-04 | T-024: fleet endpoints detailed as implemented (incl. review fixes: PII visibility, login-link rule, validated filters/limit) |
 | 0.3-draft | 2026-12-04 | T-020: routes now served under `/api/v1` |
