@@ -147,7 +147,8 @@ class PlanningSchemaTest extends TestCase
 
         foreach ([$trip, $shipment, $shipment->request] as $model) {
             try {
-                $model->delete();
+                // Savepoint: on PostgreSQL a failed statement aborts the surrounding test transaction.
+                DB::transaction(fn () => $model->delete());
                 $this->fail(class_basename($model).' with executed work was deleted');
             } catch (QueryException) {
                 $this->assertModelExists($model);
