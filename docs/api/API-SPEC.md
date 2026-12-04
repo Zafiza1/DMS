@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | API version | v1.0.0-draft (`/api/v1`) |
-| Document version | 0.3-draft (see §8) |
+| Document version | 0.4-draft (see §8) |
 | Status | Frozen direction (approved via APR-0002); openapi.yaml to be generated at Stage 8/9 |
 | Base URL | `/api/v1` (same host as SPA) |
 | Owner | backend-engineer |
@@ -85,10 +85,13 @@ REST API for the DMS SPA (requesters, planners, warehouse, admin, manager) and d
 ### 5.4 Fleet (`/vehicles`, `/crew`)
 | Method & path | Permission | Purpose |
 |---|---|---|
-| `GET/POST/PATCH /vehicles` | fleet_coordinator/admin | Vehicle master: plate, type, capacity, equipment, eligibility (FR-020) |
-| `GET/POST/PATCH /crew` | fleet_coordinator/admin | Driver/helper master + shift (FR-021) |
-| `POST /vehicles/{id}/status` | fleet_coordinator | available/maintenance/downtime (FR-022) |
-| `GET /vehicles/{id}/availability` | planner | Availability + conflict check for planning |
+| `GET /vehicles`, `GET /vehicles/{id}` | read: fleet_coordinator/admin/planner/manager/auditor | List (`?status=a,b&ownership=&type=&limit=1..100&cursor=`; invalid filter → 422) / detail |
+| `POST /vehicles`, `PATCH /vehicles/{id}` | fleet_coordinator/admin | Vehicle master (FR-020): `plate_no` (unique), `type`, `ownership` own/rental/vendor, `capacity_weight_kg` > 0, `capacity_volume_m3`, `capacity_dims{length_m,width_m,height_m}`, `equipment[]`, `eligible_cargo[]` (≥1 known cargo class). `status` is ignored here |
+| `POST /vehicles/{id}/status` | fleet_coordinator/admin | `{status: available\|maintenance\|downtime\|retired, note}` (FR-022); `assigned` is system-set; audited |
+| `GET /vehicles/{id}/availability?date=YYYY-MM-DD&shift=` | read roles | `{available, vehicleStatus, conflicts[]}` — trips holding the vehicle that date/shift (trip without shift blocks the whole day; cancelled/closed ignored; vehicle status `available` or `assigned` counts as usable — `assigned` only means it has trips; maintenance/downtime/retired → unavailable). Same rules as `VehicleAvailability` service used by planning |
+| `GET /crew`, `GET /crew/{id}` | read roles | List (`?role=&active=0\|1&limit=1..100`) / detail. `phone`, `licenseNo`, `userId` returned only to fleet_coordinator/admin; others get `hasLogin` |
+| `POST /crew`, `PATCH /crew/{id}` | fleet_coordinator/admin | Crew master (FR-021): `name`, `role` driver/helper/crew, `phone`, `license_no` (required for new drivers), `user_id` (optional unique link to an **active user with the driver role**), `is_active`. A driver (new or via role change) needs `license_no`. Audit omits phone/licence |
+| — | — | No DELETE routes: vehicles are retired, crew deactivated (405) |
 
 ### 5.5 Trips & Driver Execution (`/trips`, `/driver/*`)
 | Method & path | Permission | Purpose |
@@ -154,6 +157,7 @@ REST API for the DMS SPA (requesters, planners, warehouse, admin, manager) and d
 ## 8. Change Log
 | Version | Date | Change |
 |---|---|---|
+| 0.4-draft | 2026-12-04 | T-024: fleet endpoints detailed as implemented (incl. review fixes: PII visibility, login-link rule, validated filters/limit) |
 | 0.3-draft | 2026-12-04 | T-020: routes now served under `/api/v1` |
 | 0.2-draft | 2026-12-04 | Audit follow-up: request bodies are snake_case; `/decide` body field is `action`; validate permission incl. admin; PATCH only in `Revision`; version header split into API vs document version |
 | 0.2-draft | 2026-12-04 | APR-0004: `/validate` endpoint; emergency reason; cargo class & time window fields; documented `/decide` as implemented form of approve/request-revision |

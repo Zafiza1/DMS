@@ -84,6 +84,8 @@ flowchart LR
 | Users/roles/settings/audit | — | — | — | — | — | — | A/R | R |
 
 Separation of duties (APR-0004): no user — admin included — may approve or validate a request they submitted.
+PII minimisation (T-024): crew `phone`, `license_no` and the login link are returned only to fleet_coordinator/admin; planning roles and auditors see name, role, active state and `hasLogin`. A crew record may be linked only to an active user holding the driver role (prevents granting driver visibility to other roles in Phase 4).
+
 Separation of duties (APR-0005 D-04, T-023): the manager approving a plan is neither its creator nor its submitter; a plan change is decided by a manager other than its requester. Admin holds no manager-only decision (`plan:approve`, `plan_change:approve`, `cargo_rules:manage`).
 
 Object-level rules: `distribution_requests.requester_user_id = auth.id` for requester scope; `trips.driver_id = auth.id` for driver scope; department scoping for approvers (approve only own dept) — enforced in Policies, covered by feature tests.

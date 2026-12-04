@@ -30,6 +30,8 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            // Explicit so freshly created models match the DB default (policies check is_active).
+            'is_active' => true,
         ];
     }
 

@@ -1,5 +1,7 @@
 <?php
 
+use App\Domain\Fleet\Http\Controllers\CrewMemberController;
+use App\Domain\Fleet\Http\Controllers\VehicleController;
 use App\Domain\Identity\Http\Controllers\AuthController;
 use App\Domain\Requests\Http\Controllers\DistributionRequestController;
 use App\Domain\Requests\Models\RequestType;
@@ -25,6 +27,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/requests/{distributionRequest}/validate', [DistributionRequestController::class, 'validateRequest']);
     Route::post('/requests/{distributionRequest}/emergency-approve', [DistributionRequestController::class, 'emergencyApprove']);
     Route::post('/requests/{distributionRequest}/cancel', [DistributionRequestController::class, 'cancel']);
+    // Fleet master data (T-024, API-SPEC §5.4) — no delete routes by design.
+    Route::get('/vehicles', [VehicleController::class, 'index']);
+    Route::post('/vehicles', [VehicleController::class, 'store']);
+    Route::get('/vehicles/{vehicle}', [VehicleController::class, 'show']);
+    Route::patch('/vehicles/{vehicle}', [VehicleController::class, 'update']);
+    Route::post('/vehicles/{vehicle}/status', [VehicleController::class, 'changeStatus']);
+    Route::get('/vehicles/{vehicle}/availability', [VehicleController::class, 'availability']);
+    Route::get('/crew', [CrewMemberController::class, 'index']);
+    Route::post('/crew', [CrewMemberController::class, 'store']);
+    Route::get('/crew/{crewMember}', [CrewMemberController::class, 'show']);
+    Route::patch('/crew/{crewMember}', [CrewMemberController::class, 'update']);
+
     Route::get('/requests/attachments/{attachment}/download', [DistributionRequestController::class, 'downloadAttachment'])
         ->name('requests.attachments.download');
 });
