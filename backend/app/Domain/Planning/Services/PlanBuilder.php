@@ -216,7 +216,8 @@ class PlanBuilder
             'code' => $plan->code,
             'shipments' => $plan->shipments()->pluck('code')->all(),
             'trips' => $plan->trips()->pluck('code')->all(),
-            'requests' => $plan->shipments()->distinct()->pluck('distribution_request_id')->all(),
+            // Unique in PHP: the relation orders by seq, and PostgreSQL rejects DISTINCT with that ORDER BY.
+            'requests' => $plan->shipments()->pluck('distribution_request_id')->unique()->values()->all(),
         ];
     }
 }
