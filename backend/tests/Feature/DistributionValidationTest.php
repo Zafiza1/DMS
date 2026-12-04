@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestType;
@@ -232,6 +233,140 @@ class DistributionValidationTest extends TestCase
         $this->actingAs($this->requester)->postJson('/api/requests', $payload)
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['items.0.cargo_class', 'locations.1.time_window_end']);
+    }
+
+    public function test_fr007_scenario_queue_trail_and_priorities(): void
+    {
+        $dr = $this->approvedRequest();
+
+        $queue = $this->actingAs($this->planner)->getJson('/api/requests?status=in_review')->assertOk();
+        $this->assertSame([$dr->code], array_column($queue->json('data'), 'code'));
+
+        $this->actingAs($this->planner)
+            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'high'])
+            ->assertOk()
+            ->assertJsonPath('data.priority', 'high')
+            ->assertJsonPath('data.requestedPriority', 'normal')
+            ->assertJsonCount(2, 'data.approvals');
+
+        $this->actingAs($this->planner)->getJson('/api/requests?status=in_review')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+    }
+
+    public function test_distribution_reject_ends_the_request(): void
+    {
+        $dr = $this->approvedRequest();
+
+        $this->actingAs($this->manager)
+            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'reject', 'note' => 'Bukan pekerjaan distribusi'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'rejected');
+    }
+
+    public function test_validate_only_allowed_while_in_review(): void
+    {
+        $dr = $this->approvedRequest();
+        $this->actingAs($this->planner)
+            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'low'])
+            ->assertOk();
+
+        $this->actingAs($this->manager)
+            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'revision', 'note' => 'again'])
+            ->assertForbidden();
+    }
+
+    public function test_planner_cannot_validate_own_request(): void
+    {
+        $dr = $this->createRequest($this->planner);
+        $dr->update(['status' => 'in_review']);
+
+        $this->actingAs($this->planner)
+            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'high'])
+            ->assertForbidden();
+    }
+
+    public function test_revision_clears_previous_validation_and_resubmit_restarts_flow(): void
+    {
+        $dr = $this->approvedRequest();
+        $this->actingAs($this->planner)
+            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'revision', 'note' => 'Lengkapi alamat']);
+
+        $this->assertNull($dr->fresh()->validated_at);
+
+        $payload = $this->payload();
+        $payload['items'][0]['cargo_class'] = 'liquid_gas';
+        $payload['locations'][1]['time_window_start'] = '09:00';
+        $payload['locations'][1]['time_window_end'] = '11:30';
+
+        $this->actingAs($this->requester)
+            ->patchJson("/api/requests/{$dr->id}", ['items' => $payload['items'], 'locations' => $payload['locations']])
+            ->assertOk()
+            ->assertJsonPath('data.items.0.cargoClass', 'liquid_gas')
+            ->assertJsonPath('data.locations.1.timeWindowStart', '09:00')
+            ->assertJsonPath('data.locations.1.timeWindowEnd', '11:30');
+
+        $this->actingAs($this->requester)
+            ->postJson("/api/requests/{$dr->id}/submit")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'submitted');
+    }
+
+    public function test_patch_rejects_reversed_time_window(): void
+    {
+        $dr = $this->approvedRequest();
+        $this->actingAs($this->planner)
+            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'revision', 'note' => 'x']);
+
+        $payload = $this->payload();
+        $payload['locations'][1]['time_window_start'] = '15:00';
+        $payload['locations'][1]['time_window_end'] = '07:00';
+
+        $this->actingAs($this->requester)
+            ->patchJson("/api/requests/{$dr->id}", ['locations' => $payload['locations']])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['locations.1.time_window_end']);
+    }
+
+    public function test_manager_can_emergency_approve_from_in_review_and_audit_marks_it(): void
+    {
+        $dr = $this->createRequest(null, ['is_emergency' => true, 'emergency_reason' => 'Stok customer habis']);
+        $this->actingAs($this->approver)->postJson("/api/requests/{$dr->id}/decide", ['action' => 'approve'])->assertOk();
+
+        $this->actingAs($this->manager)
+            ->postJson("/api/requests/{$dr->id}/emergency-approve")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'validated');
+
+        $this->assertDatabaseHas('audit_logs', ['action' => 'request.emergency_approved', 'entity_id' => $dr->id]);
+    }
+
+    public function test_manager_cannot_emergency_approve_own_request(): void
+    {
+        $dr = $this->createRequest($this->manager, ['is_emergency' => true, 'emergency_reason' => 'Mendesak']);
+
+        $this->actingAs($this->manager)
+            ->postJson("/api/requests/{$dr->id}/emergency-approve")
+            ->assertForbidden();
+    }
+
+    public function test_creation_audit_records_emergency_flag_and_reason(): void
+    {
+        $dr = $this->createRequest(null, ['is_emergency' => true, 'emergency_reason' => 'Stok customer habis']);
+
+        $log = AuditLog::where('action', 'request.created')->where('entity_id', $dr->id)->firstOrFail();
+        $this->assertTrue((bool) data_get($log->after, 'is_emergency'));
+        $this->assertSame('Stok customer habis', data_get($log->after, 'emergency_reason'));
+    }
+
+    public function test_cancel_from_in_review(): void
+    {
+        $dr = $this->approvedRequest();
+
+        $this->actingAs($this->requester)
+            ->postJson("/api/requests/{$dr->id}/cancel", ['note' => 'Tidak jadi'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'cancelled');
     }
 
     public function test_warehouse_cannot_validate(): void

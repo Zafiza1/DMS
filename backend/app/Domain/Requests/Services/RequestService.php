@@ -8,12 +8,16 @@ use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestApproval;
 use App\Models\User;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class RequestService
 {
+    /** Columns a transition may set besides status/decision fields; never user-controlled otherwise. */
+    private const TRANSITION_ATTRIBUTES = ['priority'];
+
     /** Generate a human-readable sequential code like DR-000123, race-safe. */
     public function nextCode(string $prefix = 'DR'): string
     {
@@ -66,6 +70,7 @@ class RequestService
         }
 
         return DB::transaction(function () use ($request, $to, $actor, $note, $action, $from, $attributes) {
+            $attributes = Arr::only($attributes, self::TRANSITION_ATTRIBUTES);
             $request->fill($attributes);
             $request->status = $to;
 
@@ -73,6 +78,12 @@ class RequestService
                 $request->decided_at = now();
                 $request->decided_by = $actor->id;
                 $request->decision_note = $note;
+            }
+
+            if (in_array($to, [RequestStatus::Rejected, RequestStatus::Revision], true)) {
+                // A request sent back must be validated again; drop a stale validation.
+                $request->validated_at = null;
+                $request->validated_by = null;
             }
 
             if ($to === RequestStatus::Validated) {
@@ -92,7 +103,9 @@ class RequestService
                 ]);
             }
 
-            AuditLogger::record('request.'.$to->value, $request, ['status' => $from->value], ['status' => $to->value] + $attributes);
+            $auditAction = $action === ApprovalAction::EmergencyApprove ? 'request.emergency_approved' : 'request.'.$to->value;
+
+            AuditLogger::record($auditAction, $request, ['status' => $from->value], ['status' => $to->value] + $attributes);
 
             return $request->fresh(['items', 'locations', 'approvals.approver', 'requestType', 'requester', 'department', 'validator']);
         });

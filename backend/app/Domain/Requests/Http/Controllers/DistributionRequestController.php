@@ -104,7 +104,12 @@ class DistributionRequestController extends Controller
                 ]);
             }
 
-            AuditLogger::record('request.created', $dr, null, ['code' => $dr->code]);
+            AuditLogger::record('request.created', $dr, null, [
+                'code' => $dr->code,
+                'requested_priority' => $dr->requested_priority->value,
+                'is_emergency' => $dr->is_emergency,
+                'emergency_reason' => $dr->emergency_reason,
+            ]);
 
             return $dr;
         });
