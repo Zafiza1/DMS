@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Stage | 3 — System Flow Design |
-| Version | 0.1 |
+| Version | 0.2 |
 | Author | system-architect |
 | Inputs | PRD-0001 v0.1, SRS-0001 v0.1 |
 | Status | Draft / In review |
@@ -26,9 +26,10 @@
 ## 2. Business Process
 ```mermaid
 flowchart TD
-  A[Requester creates DR] --> B{Approval}
+  A[Requester creates DR] --> B{Dept head approval}
   B -->|rejected| A2[Return for revision / reject]
-  B -->|approved| C[Validation & priority queue]
+  B -->|approved| C[Distribution validation & operational priority]
+  C -->|incomplete / infeasible| A2
   C --> D[Distribution Plan: split loads + consolidate trips]
   D --> E{Hard constraints OK?<br/>capacity, cargo compat, safety}
   E -->|no| D
@@ -52,7 +53,8 @@ flowchart TD
 - Trigger: Department needs transport/field work
 - Steps: open intake → pick type → fill mandatory fields → attach references/docs → submit → approval routing
 - Success: DR created with unique ID, status `Submitted`
-- Failure paths: incomplete form blocked; approval rejected → status `Rejected`/`Revision`; emergency flag requires expedited approver
+- Failure paths: incomplete form blocked; approval rejected → status `Rejected`/`Revision`; emergency flag requires a reason and expedited approval by the Distribution Manager
+- After dept approval → status `In Review` (Distribution queue), not yet plannable
 
 ### UF-02: Track own request
 - Actor: Requester
@@ -62,17 +64,17 @@ flowchart TD
 - Failure paths: none critical; stale data mitigated by status timestamps
 
 ### UF-03: Emergency request
-- Actor: Requester / Manager
+- Actor: Requester (flags, with mandatory reason) / Distribution Manager (approves)
 - Trigger: urgent need outside normal flow
-- Steps: create DR with emergency flag → expedited approval → planner notified as priority interrupt
+- Steps: create DR with emergency flag + reason → Distribution Manager emergency-approves (skips dept approval and Distribution validation) → status `Validated` → planner notified as priority interrupt
 - Success: recorded DR with fast-track approval trail
 - Failure paths: flag abuse → audit log + manager review
 
 ### UF-04: Work queue & prioritization
 - Actor: Dispatch Planner
 - Trigger: planning session
-- Steps: open queue → filter by type/dept/priority/deadline/region → validate completeness → clarify or reject back
-- Success: validated DRs ready for planning
+- Steps: open queue (status `In Review`) → filter by type/dept/priority/deadline/region → check completeness & feasibility → set operational priority → Validate, or Request revision / Reject with reason
+- Success: validated DRs ready for planning; requester's priority kept as `requested_priority`
 - Failure paths: invalid DR returned with reason
 
 ### UF-05: Create Distribution Plan (split & consolidate)
@@ -163,10 +165,14 @@ flowchart TD
 ```mermaid
 flowchart LR
   s((Start)) --> sub
-  sub[Submitted] --> appr{Approved?}
+  sub[Submitted] --> appr{Dept head approved?}
   appr -->|no| rev[Revision/Rejected]
   rev --> sub
-  appr -->|yes| val[Validated]
+  appr -->|yes| inr[In Review]
+  inr --> dv{Distribution validates?}
+  dv -->|no| rev
+  dv -->|yes| val[Validated]
+  sub -->|emergency approve| val
   val --> plan[Planned]
   plan --> wh[Warehouse Ready]
   wh --> disp[In Transit]
@@ -238,4 +244,5 @@ sequenceDiagram
 ## Change Log
 | Version | Date | Change | By |
 |---|---|---|---|
+| 0.2 | 2026-12-04 | APR-0004: In Review step (Distribution validation & operational priority), requester emergency flag w/ manager approval | system-architect |
 | 0.1 | 2026-12-03 | Initial draft | system-architect |

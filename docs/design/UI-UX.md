@@ -44,17 +44,20 @@ Driver Mobile (same app, /driver/*)
 +----------------------------------------------------------+
 | New Distribution Request              [Save draft] [Submit] |
 +----------------------------------------------------------+
-| Request type *   [DLV v]   Priority * [Normal v] [!! Emergency] |
+| Request type *   [DLV v]   Requested priority * [Normal v] [!! Emergency] |
+|   (Emergency checked → Emergency reason * [...............]) |
 | Needed by *      [date] [time]      Business ref [SO-0012    ] |
 | Requester dept * [Sales v]  (auto: your name)              |
 |                                                          |
 | STOPS (add multiple)                                     |
 |  1. [Pickup v]  Location [Gudang utama............]       |
+|     Time window (optional) [08:00]-[16:00]               |
 |  2. [Delivery]  Location [Customer A, Jl. .......] [+ Add] |
 |                                                          |
 | CARGO / ACTIVITY                                         |
 |  Description [Tabung LPG 3kg .................]          |
-|  Qty [100] UoM [tabung]  Weight/dims (optional)          |
+|  Qty [100] UoM [tabung]  Cargo class * [Pressurized gas v] |
+|  Weight/dims (optional)                                  |
 |  Special requirements [forklift, liftgate, contact...]   |
 |                                                          |
 | ATTACHMENTS  [ SO scan.pdf ] [+ Add file/photo]          |
@@ -63,7 +66,7 @@ Driver Mobile (same app, /driver/*)
 +----------------------------------------------------------+
 ```
 - Validation: all `*` fields required; multi-stop supported; type-specific required fields (e.g., DOC requires document description).
-- After submit → status `Submitted`, routed to dept-head approval.
+- After submit → status `Submitted`, routed to dept-head approval; after approval → `In Review` ("Menunggu validasi Distribution").
 
 ### SCR-02: Distribution Queue (`/queue`)
 ```
@@ -80,7 +83,7 @@ Click row → detail drawer: full request, attachments,
 approval trail, linked plan/shipment/trip, history.
 ```
 - Color coding: priority badges, overdue highlight (red), emergency flag (pulsing).
-- Planner actions per row: Validate / Request revision / Plan / Reject.
+- Planner actions per row: Validate (sets operational priority; requested priority shown beside it) / Request revision / Plan / Reject. Validate is offered for rows in `In Review`.
 
 ### SCR-03: Distribution Plan Builder (`/plans/new`)
 ```
@@ -226,4 +229,5 @@ approval trail, linked plan/shipment/trip, history.
 ## Change Log
 | Version | Date | Change | By |
 |---|---|---|---|
+| 0.2 | 2026-12-04 | APR-0004: emergency reason, cargo class, time window on SCR-01; Validate action on SCR-02 | ui-ux-designer |
 | 0.1 | 2026-12-03 | Initial wireframes & notes | ui-ux-designer |

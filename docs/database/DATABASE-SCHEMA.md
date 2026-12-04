@@ -3,10 +3,10 @@
 | Field | Value |
 |---|---|
 | Stage | 6 — Database Engineering |
-| Version | 0.1 |
+| Version | 0.2 |
 | Author | database-engineer |
 | Engine | PostgreSQL 16 |
-| Status | Approved |
+| Status | Approved (v0.1 APR-0003; v0.2 APR-0004) |
 | Inputs | PRD-0001 v0.2, SRS-0001, ARCHITECTURE v0.1, API-SPEC v1.0.0-draft |
 
 ## 1. ERD
@@ -23,7 +23,9 @@ erDiagram
   TRIP ||--|{ TRIP_JOB : contains
   TRIP ||--|{ TRIP_STOP : visits
   VEHICLE ||--o{ TRIP : performs
-  CREW_MEMBER ||--o{ TRIP_JOB : staffs
+  CREW_MEMBER ||--o{ TRIP_CREW : staffs
+  TRIP ||--|{ TRIP_CREW : crewed_by
+  DISTRIBUTION_PLAN ||--o{ PLAN_CHANGE_REQUEST : changed_by
   SHIPMENT ||--o| SURAT_JALAN : documented_by
   SHIPMENT ||--o{ POD : proven_by
   DISTRIBUTION_REQUEST ||--o{ RECONCILIATION : checked_by
@@ -58,23 +60,26 @@ Standard RBAC tables. Roles seeded: requester, approver, planner, fleet_coordina
 | id uuid PK · code varchar(10) UK (DLV/PUP/RET/MOV/TRF/SRV/DOC/SPC) · name · requires_business_ref bool · is_active | Classification: Internal |
 
 ### `distribution_requests` (DR)
-| id uuid PK · code varchar(20) UK (`DR-000123`) · request_type_id FK · requester_user_id FK · department_id FK · business_ref_type varchar(20) (SO/PO/RET/TO/OTHER) · business_ref_no varchar(60) · priority enum(low,normal,high,urgent) · is_emergency bool · needed_by timestamptz · status enum(submitted,in_review,validated,revision,rejected,planned,in_progress,reconciliation,closed,cancelled) · submitted_at · decided_at · created_by/updated_by uuid · timestamps | Classification: Internal · Retention ≥7y (tax-relevant chain) |
+| id uuid PK · code varchar(20) UK (`DR-000123`) · request_type_id FK · requester_user_id FK · department_id FK · business_ref_type varchar(20) (SO/PO/RET/TO/OTHER) · business_ref_no varchar(60) · requested_priority enum(low,normal,high,urgent) (set by requester) · priority enum(low,normal,high,urgent) (operational, set by Distribution at validation; initialised from requested_priority) · is_emergency bool · emergency_reason text NULL (required when is_emergency) · needed_by timestamptz · status enum(submitted,in_review,validated,revision,rejected,planned,in_progress,reconciliation,closed,cancelled) · submitted_at · decided_at · validated_by FK→users NULL · validated_at NULL · created_by/updated_by uuid · timestamps | Classification: Internal · Retention ≥7y (tax-relevant chain) |
 
 ### `request_items` (cargo/activity lines)
-| id uuid PK · request_id FK CASCADE · line_no int · direction enum(outbound,inbound,transfer,service) · description text · qty numeric · uom varchar(20) · weight_kg numeric · volume_m3 numeric · special_requirements text · asset_tracking_mode enum(none,qty,serial) | Classification: Internal |
+| id uuid PK · request_id FK CASCADE · line_no int · direction enum(outbound,inbound,transfer,service) · description text · qty numeric · uom varchar(20) · weight_kg numeric · volume_m3 numeric · special_requirements text · asset_tracking_mode enum(none,qty,serial) · cargo_class enum(general,pressurized_gas,liquid_gas,hazardous,fragile) default general (input for FR-013 hard constraints; list provisional pending HSE) | Classification: Internal |
 
 ### `request_locations` (multi-stop)
-| id uuid PK · request_id FK CASCADE · seq int · role enum(pickup,delivery,service_point,return) · location_name varchar(200) · address text · contact_name varchar(120) · contact_phone varchar(30) · lat/lng numeric(10,7) NULL (Phase 7) | Classification: Internal |
+| id uuid PK · request_id FK CASCADE · seq int · role enum(pickup,delivery,service_point,return) · location_name varchar(200) · address text · contact_name varchar(120) · contact_phone varchar(30) · time_window_start / time_window_end time NULL (opening hours / appointment, consolidation factor) · lat/lng numeric(10,7) NULL (Phase 7) | Classification: Internal |
 
 ### `request_attachments`
 | id uuid PK · request_id FK CASCADE · file_path varchar(500) · mime varchar(100) · size_bytes bigint · uploaded_by FK · created_at | Classification: Confidential |
 
 ### `request_approvals`
-| id uuid PK · request_id FK CASCADE · approver_user_id FK · action enum(approve,reject,revision,emergency_approve) · note text · decided_at | Classification: Internal — append-only |
+| id uuid PK · request_id FK CASCADE · approver_user_id FK · action enum(approve,reject,revision,emergency_approve,validate) · note text · decided_at | Classification: Internal — append-only |
 
 ### `distribution_plans` (DP) + `plan_versions`
 `distribution_plans`: id uuid PK · code `DP-000045` UK · status enum(draft,pending_approval,active,superseded,cancelled) · version int · created_by FK · approved_by FK NULL · approved_at NULL · timestamps.
 `plan_versions`: id uuid PK · plan_id FK · version int · snapshot jsonb · created_at — full snapshot for audit/revert of controlled changes (FR-017).
+
+### `plan_change_requests` (controlled change — SOP #9, FR-017) — *v0.2, migrate in Phase 2*
+| id uuid PK · plan_id FK · shipment_id FK NULL · trip_id FK NULL · kind enum(qty,vehicle,split,schedule,crew,other) · source enum(planner,warehouse_deviation,driver_exception) · reason text NOT NULL · proposed_change jsonb · requested_by FK · requested_at · status enum(pending,approved,rejected,cancelled) · decided_by FK NULL · decided_at NULL · decision_note text · resulting_plan_version int NULL | Approver ≠ requester (app-enforced) |
 
 ### `shipments`
 | id uuid PK · code `SHP-000201` UK · plan_id FK · distribution_request_id FK · seq int · planned_qty jsonb (per item) · actual_qty jsonb NULL · status enum(pending,ready,loaded,in_transit,delivered,picked_up,reconciled,closed,cancelled) · timestamps | Core entity — split unit (FR-016) |
@@ -83,7 +88,10 @@ Standard RBAC tables. Roles seeded: requester, approver, planner, fleet_coordina
 | id uuid PK · trip_id FK · shipment_id FK · request_id FK (denormalized for per-request status) · seq int · status enum(pending,in_progress,delivered,picked_up,partial,failed,deferred,escalated,cancelled) · result_note text · completed_at NULL · UNIQUE(trip_id,shipment_id) | Trip status independent from job status (FR-043) |
 
 ### `trips`
-| id uuid PK · code `TRIP-00088` UK · plan_id FK · vehicle_id FK · driver_id FK NULL · status enum(draft,planned,assigned,ready,in_transit,partially_completed,completed,returned,closed,cancelled) · scheduled_depart_at · actual_depart_at NULL · actual_return_at NULL · route_order jsonb (stop sequence) · version int (optimistic lock / offline sync, ADR-0004) · timestamps | Classification: Internal |
+| id uuid PK · code `TRIP-00088` UK · plan_id FK · vehicle_id FK · driver_id FK NULL · status enum(draft,planned,assigned,ready,in_transit,partially_completed,completed,returned,closed,cancelled) · trip_date date · shift varchar(20) NULL *(v0.2)* · scheduled_depart_at · planned_arrival_at NULL *(v0.2)* · planned_return_at NULL *(v0.2)* · actual_depart_at NULL · actual_return_at NULL · route_order jsonb (stop sequence) · version int (optimistic lock / offline sync, ADR-0004) · timestamps | Classification: Internal |
+
+### `trip_crew` (driver + helpers per trip) — *v0.2, migrate in Phase 3*
+| id uuid PK · trip_id FK CASCADE · crew_member_id FK · role enum(driver,helper,crew) · UNIQUE(trip_id,crew_member_id) | `trips.driver_id` kept as denormalised driver scope for policies/indexes; must match the `driver` row |
 
 ### `trip_stops`
 | id uuid PK · trip_id FK CASCADE · seq int · request_location_id FK NULL · role enum(pickup,delivery,service_point,return) · label varchar(200) · arrived_at NULL · departed_at NULL | |
@@ -162,6 +170,8 @@ App-enforced (cannot be DB constraints): state machines, approval matrix, hard c
 | 004 | vehicles, crew, surat_jalans, pods, evidence | yes | low |
 | 005 | reconciliation, variances, asset refs | yes | low |
 | 006 | outbox, audit, notifications, kpi_definitions | yes | low |
+| 007 | v0.2 request fields: requested_priority (back-fill from priority), emergency_reason, validated_by/at, request_items.cargo_class (default general), request_locations.time_window_* | yes | low |
+| Phase 2–3 | plan_change_requests, trip_crew, trip shift/planned arrival/return — created together with plan/trip tables | yes | low |
 Order: expand → migrate → contract per template; no destructive changes planned.
 
 ## 7. Seed & Test Data
@@ -172,3 +182,9 @@ Synthetic only: 3 departments, 9 roles, 8 request types, ~5 vehicles, ~8 crew, s
 - Encrypted columns: none at rest initially; signatures/photos in private storage disk, served via authorized endpoint only.
 - Least-privilege DB roles: `dms_app` (DML, no DDL), `dms_migrate` (DDL, deploy only), `dms_readonly` (reporting).
 - `audit_logs`, `outbox_events`: INSERT/SELECT only for app role.
+
+## 9. Change Log
+| Version | Date | Change | By |
+|---|---|---|---|
+| 0.2 | 2026-12-04 | APR-0004: requested vs operational priority, emergency_reason, validated_by/at, cargo_class, location time windows (migrated); plan_change_requests, trip_crew, trip shift/planned arrival/return (documented, migrate Phase 2–3); validate approval action | database-engineer |
+| 0.1 | 2026-12-03 | Initial schema | database-engineer |

@@ -68,7 +68,9 @@ flowchart LR
 | Resource / action | requester | approver | planner | warehouse | driver | manager | admin | auditor |
 |---|---|---|---|---|---|---|---|---|
 | Create/edit own DR | C | C | — | — | — | — | — | R |
-| Approve own-dept DR | — | A/R | — | — | — | — | — | R |
+| Approve own-dept DR (never own request) | — | A/R | — | — | — | — | C (override, never own request) | R |
+| Validate DR & set operational priority | — | — | A/R | — | — | A/R | R (never own request) | R |
+| Flag DR as emergency (reason required) | C | C | C | — | — | C | C | R |
 | Emergency approve | — | — | — | — | — | A/R | — | R |
 | Build/submit DP | — | — | A/R | — | — | A | R | R |
 | Approve DP / plan change | — | — | — | — | — | A/R | R | R |
@@ -79,6 +81,8 @@ flowchart LR
 | Fleet master data | — | — | C | — | — | — | A/R (fleet_coord role) | R |
 | KPI dashboard | — | — | R | — | — | A/R | R | R |
 | Users/roles/settings/audit | — | — | — | — | — | — | A/R | R |
+
+Separation of duties (APR-0004): no user — admin included — may approve or validate a request they submitted.
 
 Object-level rules: `distribution_requests.requester_user_id = auth.id` for requester scope; `trips.driver_id = auth.id` for driver scope; department scoping for approvers (approve only own dept) — enforced in Policies, covered by feature tests.
 
@@ -125,3 +129,9 @@ Object-level rules: `distribution_requests.requester_user_id = auth.id` for requ
 - Company SSO/LDAP availability → auth method finalization (Stage 8).
 - Surat Jalan PDF generation: server-side render (no external service) — confirm format template.
 - Retention period for POD photos (PII) — needs company policy input.
+
+## Change Log
+| Version | Date | Change | By |
+|---|---|---|---|
+| 0.2 | 2026-12-04 | APR-0004: RBAC rows for Distribution validation and emergency flag; admin may not approve/validate own request | security-engineer |
+| 0.1 | 2026-12-03 | Initial plan | security-engineer |

@@ -34,6 +34,9 @@
 | T-013 | Frontend: My Requests + request detail/timeline | M-REQ | frontend-engineer | component-driven-development | T-012 | `frontend/src/features/requests/**` | M | tier2 | 400k | qa | todo |
 | T-014 | Frontend: Distribution Queue + approve/reject actions (approver view) | M-REQ | frontend-engineer | component-driven-development | T-013 | `frontend/src/features/queue/**` | M | tier2 | 400k | qa | todo |
 | T-015 | Seed data + Postman/OpenAPI export of implemented endpoints | M-REQ | backend-engineer | api-development | T-008 | `backend/database/seeders/`, `docs/api/` | S | tier3 | 150k | qa | todo |
+| T-017 | Migration 007 (APR-0004): requested_priority, emergency_reason, validated_by/at, cargo_class, location time windows | M-REQ | database-engineer | database-migration | T-003 | `backend/database/migrations/` | S | tier2 | 150k | backend, security | todo |
+| T-018 | API: Distribution validation `/requests/{id}/validate` + dept approval → `in_review`; emergency flag by requester w/ reason, manager-only approve; admin no self-approval | M-REQ | backend-engineer | business-logic-design | T-008, T-017 | `backend/app/Domain/Requests/**` | M | tier2 | 400k | qa, security | todo |
+| T-019 | Frontend: cargo class, time window, emergency reason on SCR-01; Validate action + operational priority on detail/queue | M-REQ | frontend-engineer | component-driven-development | T-018 | `frontend/src/pages/**` | M | tier2 | 400k | qa | todo |
 | T-016 | E2E test: requester submits DR → approver approves → requester sees status | M-REQ | qa-engineer | e2e-testing | T-012–T-014 | `frontend/e2e/`, `backend/tests/` | M | tier2 | 400k | auditor | todo |
 
 Status values: `todo`, `queued`, `in_progress`, `in_review`, `done`, `needs_human`, `blocked`.

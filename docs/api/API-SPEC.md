@@ -44,12 +44,13 @@ REST API for the DMS SPA (requesters, planners, warehouse, admin, manager) and d
 ### 5.1 Requests (`/requests`)
 | Method & path | Permission | Purpose |
 |---|---|---|
-| `POST /requests` | requester | Create DR (FR-001); `Idempotency-Key` |
+| `POST /requests` | requester | Create DR (FR-001); `Idempotency-Key`; `isEmergency` requires `emergencyReason`; items carry `cargoClass`, locations optional `timeWindowStart/End` |
 | `GET /requests` | requester/planner/admin | List w/ filters (queue for planner) |
 | `GET /requests/{id}` | owner or distribution roles | Detail + status timeline |
 | `PATCH /requests/{id}` | owner while `Submitted/Revision` | Edit draft/revise |
 | `POST /requests/{id}/submit` | owner | Submit for approval |
-| `POST /requests/{id}/approve` | approver (dept head) | Approve/reject w/ note (FR-003) |
+| `POST /requests/{id}/approve` | approver (dept head) | Approve/reject w/ note (FR-003). Implemented as `POST /requests/{id}/decide` `{decision: approve|reject|revision, note}`; approve → `in_review` |
+| `POST /requests/{id}/validate` | planner/manager | Distribution validation (FR-007) `{decision: validate|reject|revision, priority, note}`; validate → `validated` with operational priority; reject/revision require note |
 | `POST /requests/{id}/emergency-approve` | manager | Expedited path (FR-004) |
 | `POST /requests/{id}/request-revision` | planner | Return for revision (FR-005) |
 | `POST /requests/{id}/cancel` | owner/planner | Cancel w/ reason |
@@ -151,4 +152,5 @@ REST API for the DMS SPA (requesters, planners, warehouse, admin, manager) and d
 ## 8. Change Log
 | Version | Date | Change |
 |---|---|---|
+| 0.2-draft | 2026-12-04 | APR-0004: `/validate` endpoint; emergency reason; cargo class & time window fields; documented `/decide` as implemented form of approve/request-revision |
 | 0.1-draft | 2026-12-03 | Initial endpoint map from PRD/SYSTEM-FLOW |
