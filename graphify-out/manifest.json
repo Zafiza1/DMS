@@ -144,9 +144,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Requests/Services/RequestService.php": {
-    "mtime": 1796368788.204873,
-    "seen": 1796369286.794267,
-    "ast_hash": "994ec49be8cba404230199f82aed1c99",
+    "mtime": 1796370233.3663826,
+    "seen": 1796370320.8339915,
+    "ast_hash": "6e4894be26f897182a8ad84b57632b04",
     "semantic_hash": ""
   },
   "backend/app/Http/Controllers/Controller.php": {
@@ -362,9 +362,9 @@
     "semantic_hash": "1a03818ea91deb4f3989c6c994e5867c"
   },
   "backend/routes/api.php": {
-    "mtime": 1796369181.6547024,
-    "seen": 1796369286.794402,
-    "ast_hash": "d3124bcf9cce037e8f7bbe602566955b",
+    "mtime": 1796369869.6197557,
+    "seen": 1796370320.8341825,
+    "ast_hash": "70e34b3edae599a5bcb53a6dec8d9b1f",
     "semantic_hash": ""
   },
   "backend/routes/console.php": {
@@ -789,9 +789,9 @@
     "semantic_hash": ""
   },
   "docs/api/API-SPEC.md": {
-    "mtime": 1796369280.3817244,
-    "seen": 1796369286.7945623,
-    "ast_hash": "7905d2c18fc3a9c00648edae6d20f34e",
+    "mtime": 1796370305.7353504,
+    "seen": 1796370320.8345842,
+    "ast_hash": "b568f812475d94f2a666d39cd83c5584",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0001.md": {
@@ -843,9 +843,9 @@
     "semantic_hash": ""
   },
   "docs/flows/SYSTEM-FLOW.md": {
-    "mtime": 1796350617.8719125,
-    "seen": 1796369286.7945833,
-    "ast_hash": "d8eed382fd3ad8295e2d762313a6a59f",
+    "mtime": 1796369965.4177263,
+    "seen": 1796370320.8346157,
+    "ast_hash": "2ddaef7a57896664af6fb08e3f277d19",
     "semantic_hash": ""
   },
   "docs/plans/SPRINT-BACKLOG-S1.md": {
@@ -867,9 +867,9 @@
     "semantic_hash": ""
   },
   "docs/security/SECURITY-PLAN.md": {
-    "mtime": 1796368726.7062407,
-    "seen": 1796369286.7945926,
-    "ast_hash": "49ca5a525ad5bd21588de0a2620c6299",
+    "mtime": 1796370305.7353504,
+    "seen": 1796370320.8346407,
+    "ast_hash": "5396905a73d68a8d5c4fa0e1eeb94383",
     "semantic_hash": ""
   },
   "frontend/README.md": {
@@ -1137,9 +1137,9 @@
     "semantic_hash": ""
   },
   "docs/plans/SPRINT-BACKLOG-S2.md": {
-    "mtime": 1796369280.3817244,
-    "seen": 1796369286.794587,
-    "ast_hash": "9c6b24f7c043f8a5dea28ad61bc3e6ea",
+    "mtime": 1796370305.7353504,
+    "seen": 1796370320.8346205,
+    "ast_hash": "2855ebc3e6b8decddb64d55e88a1d65e",
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Policies/FleetPolicy.php": {
@@ -1179,9 +1179,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Http/Controllers/VehicleController.php": {
-    "mtime": 1796368726.6923168,
-    "seen": 1796369286.7941446,
-    "ast_hash": "29e7c116d22f786b14f787963feac632",
+    "mtime": 1796370120.358031,
+    "seen": 1796370320.833359,
+    "ast_hash": "501d20a3d99ebc8d6be002eb79333313",
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Http/Requests/CrewMemberRequest.php": {
@@ -1209,15 +1209,15 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Services/VehicleAvailability.php": {
-    "mtime": 1796368726.6923168,
-    "seen": 1796369286.7941608,
-    "ast_hash": "77d9263ac857b11799f10451a35411cb",
+    "mtime": 1796370114.1303046,
+    "seen": 1796370320.8333848,
+    "ast_hash": "0b621aaffeeb4adb8f657dc497549c55",
     "semantic_hash": ""
   },
   "backend/tests/Feature/FleetApiTest.php": {
-    "mtime": 1796368726.7062407,
-    "seen": 1796369286.7944162,
-    "ast_hash": "7e5a5538e165e5a829947e33771d3ad1",
+    "mtime": 1796370186.95954,
+    "seen": 1796370320.8342032,
+    "ast_hash": "87d8d0a61483421e30932de41355254c",
     "semantic_hash": ""
   },
   "backend/app/Domain/Planning/Constraints/ConstraintViolation.php": {
@@ -1227,15 +1227,15 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Planning/Constraints/PlanConstraintChecker.php": {
-    "mtime": 1796368726.7057161,
-    "seen": 1796369286.794173,
-    "ast_hash": "247b14227d9d713c6e8ab24fc0c5003a",
+    "mtime": 1796370142.7903545,
+    "seen": 1796370320.8334029,
+    "ast_hash": "a2ed687a1e28b77f03be862b57b0a64b",
     "semantic_hash": ""
   },
   "backend/app/Domain/Planning/Constraints/ViolationCode.php": {
-    "mtime": 1796368726.7062407,
-    "seen": 1796369286.794175,
-    "ast_hash": "c9e670c7f1b3d8eddf9f097c91cde992",
+    "mtime": 1796370144.3356106,
+    "seen": 1796370320.8334055,
+    "ast_hash": "f9963f78cbed444f9e07009134cdd850",
     "semantic_hash": ""
   },
   "backend/app/Domain/Planning/Http/Controllers/CargoCompatibilityRuleController.php": {
@@ -1251,9 +1251,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/ConstraintEngineTest.php": {
-    "mtime": 1796368726.7062407,
-    "seen": 1796369286.7944076,
-    "ast_hash": "5a649a91c7d53808b9b7ff51fc6f8216",
+    "mtime": 1796370186.9583945,
+    "seen": 1796370320.8341916,
+    "ast_hash": "fba2a431426aaa3e264ac07081c52638",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0006.md": {
@@ -1263,39 +1263,57 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Planning/Http/Controllers/PlanController.php": {
-    "mtime": 1796368901.9962027,
-    "seen": 1796369286.794198,
-    "ast_hash": "71f48ff719535ff1f93e4f243d101281",
+    "mtime": 1796370233.3634903,
+    "seen": 1796370320.833626,
+    "ast_hash": "bb5ddd64adb8780884735e8fad1e63d5",
     "semantic_hash": ""
   },
   "backend/app/Domain/Planning/Http/Requests/PlanRequest.php": {
-    "mtime": 1796369181.2545955,
-    "seen": 1796369286.7941997,
+    "mtime": 1796369779.9817586,
+    "seen": 1796370320.8336294,
     "ast_hash": "3722c82c2200abb0fb07a09f715e0706",
     "semantic_hash": ""
   },
   "backend/app/Domain/Planning/Http/Resources/PlanResource.php": {
-    "mtime": 1796369181.6547024,
-    "seen": 1796369286.7942038,
+    "mtime": 1796369779.9827478,
+    "seen": 1796370320.8336356,
     "ast_hash": "41062cef2c8f6810b5d2ecdb1c47ef74",
     "semantic_hash": ""
   },
   "backend/app/Domain/Planning/Services/PlanBuilder.php": {
-    "mtime": 1796369247.0253117,
-    "seen": 1796369286.794229,
-    "ast_hash": "d015fb62ea294409702aeca9d6d94e49",
+    "mtime": 1796369779.9846487,
+    "seen": 1796370320.8337739,
+    "ast_hash": "0cb85d005048c11e0b6ec1fda563127d",
     "semantic_hash": ""
   },
   "backend/app/Domain/Shared/Services/CodeSequence.php": {
-    "mtime": 1796368777.5804515,
-    "seen": 1796369286.794269,
+    "mtime": 1796369779.986751,
+    "seen": 1796370320.833998,
     "ast_hash": "33fd3e4a568db70e85185dfaa2e5c696",
     "semantic_hash": ""
   },
   "backend/tests/Feature/PlanBuilderApiTest.php": {
-    "mtime": 1796369221.6117446,
-    "seen": 1796369286.7944202,
+    "mtime": 1796369779.986751,
+    "seen": 1796370320.8342083,
     "ast_hash": "958cbe516557239886ba1027722f13fd",
+    "semantic_hash": ""
+  },
+  "backend/app/Domain/Planning/Services/PlanLifecycle.php": {
+    "mtime": 1796370232.9205482,
+    "seen": 1796370320.8337867,
+    "ast_hash": "e9f853a5c128cb404619eaed8a34254d",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/PlanLifecycleTest.php": {
+    "mtime": 1796370263.5086913,
+    "seen": 1796370320.8342109,
+    "ast_hash": "ddb03d201aab938611c405acfb15b80b",
+    "semantic_hash": ""
+  },
+  "docs/approvals/APR-0007.md": {
+    "mtime": 1796370305.027724,
+    "seen": 1796370320.8346033,
+    "ast_hash": "97a45cb8b5ef3fa591e57160f2fffade",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
