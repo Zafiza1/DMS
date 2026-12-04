@@ -72,17 +72,19 @@ flowchart LR
 | Validate DR & set operational priority | — | — | A/R | — | — | A/R | R (never own request) | R |
 | Flag DR as emergency (reason required) | C | C | C | — | — | C | C | R |
 | Emergency approve | — | — | — | — | — | A/R | — | R |
-| Build/submit DP | — | — | A/R | — | — | A | R | R |
-| Approve DP / plan change | — | — | — | — | — | A/R | R | R |
+| Build/submit DP (draft only; view: + fleet_coord, warehouse) | — | — | A/R | — | — | A/R | R (view) | R |
+| Approve/reject DP, decide plan change (never own plan/request — APR-0005 D-04) | — | — | — | — | — | A/R | — | R |
+| Cargo compatibility rules (edit only; rows never added/deleted — D-05) | — | — | R | — | — | A/R | R | R |
 | Confirm qty, issue SJ | — | — | C | A/R | — | — | R | R |
 | Dispatch check / depart | — | — | C | C | R (depart) | A | R | R |
 | Execute own trip stops | — | — | — | — | A/R (own only) | — | — | R |
 | Reconcile / close | — | — | C | C | — | A | R | R |
-| Fleet master data | — | — | C | — | — | — | A/R (fleet_coord role) | R |
+| Fleet master data (no hard delete; retire/deactivate) | — | — | R | — | — | R | A/R (+ fleet_coord role A/R) | R |
 | KPI dashboard | — | — | R | — | — | A/R | R | R |
 | Users/roles/settings/audit | — | — | — | — | — | — | A/R | R |
 
 Separation of duties (APR-0004): no user — admin included — may approve or validate a request they submitted.
+Separation of duties (APR-0005 D-04, T-023): the manager approving a plan is neither its creator nor its submitter; a plan change is decided by a manager other than its requester. Admin holds no manager-only decision (`plan:approve`, `plan_change:approve`, `cargo_rules:manage`).
 
 Object-level rules: `distribution_requests.requester_user_id = auth.id` for requester scope; `trips.driver_id = auth.id` for driver scope; department scoping for approvers (approve only own dept) — enforced in Policies, covered by feature tests.
 
@@ -133,5 +135,6 @@ Object-level rules: `distribution_requests.requester_user_id = auth.id` for requ
 ## Change Log
 | Version | Date | Change | By |
 |---|---|---|---|
+| 0.3 | 2026-12-04 | T-023: RBAC rows for plans, plan changes, cargo rules and fleet master data; SoD for plan approval and change decisions; admin excluded from manager-only decisions | security-engineer |
 | 0.2 | 2026-12-04 | APR-0004: RBAC rows for Distribution validation and emergency flag; admin may not approve/validate own request | security-engineer |
 | 0.1 | 2026-12-03 | Initial plan | security-engineer |

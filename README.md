@@ -61,6 +61,8 @@ SKIP_GITLEAKS=1 bash ci/run.sh  # jika gitleaks belum terpasang (tetap jalan di 
 | planner@dms.local | planner | password |
 | manager@dms.local | distribution manager | password |
 | admin@dms.local | admin | password |
+| fleet@dms.local | fleet coordinator | password |
+| auditor@dms.local | auditor (read-only) | password |
 
 ## Status Sprint 1
 
