@@ -1,0 +1,174 @@
+# ERD & Schema: Distribution Management System (DMS)
+
+| Field | Value |
+|---|---|
+| Stage | 6 — Database Engineering |
+| Version | 0.1 |
+| Author | database-engineer |
+| Engine | PostgreSQL 16 |
+| Status | Approved |
+| Inputs | PRD-0001 v0.2, SRS-0001, ARCHITECTURE v0.1, API-SPEC v1.0.0-draft |
+
+## 1. ERD
+```mermaid
+erDiagram
+  DEPARTMENT ||--o{ DISTRIBUTION_REQUEST : submits
+  USER ||--o{ DISTRIBUTION_REQUEST : requests
+  DISTRIBUTION_REQUEST ||--|{ REQUEST_ITEM : has
+  DISTRIBUTION_REQUEST ||--o{ REQUEST_APPROVAL : routed_to
+  DISTRIBUTION_REQUEST ||--o{ SHIPMENT : splits_into
+  DISTRIBUTION_PLAN ||--|{ SHIPMENT : defines
+  DISTRIBUTION_PLAN ||--o{ PLAN_TRIP : assigns
+  SHIPMENT ||--o| TRIP_JOB : executed_by
+  TRIP ||--|{ TRIP_JOB : contains
+  TRIP ||--|{ TRIP_STOP : visits
+  VEHICLE ||--o{ TRIP : performs
+  CREW_MEMBER ||--o{ TRIP_JOB : staffs
+  SHIPMENT ||--o| SURAT_JALAN : documented_by
+  SHIPMENT ||--o{ POD : proven_by
+  DISTRIBUTION_REQUEST ||--o{ RECONCILIATION : checked_by
+  RECONCILIATION ||--o{ VARIANCE : finds
+  ASSET_MOVEMENT_REF }o--|| SHIPMENT : tracks
+  OUTBOX_EVENT }o--o| DISTRIBUTION_REQUEST : relates
+  AUDIT_LOG }o--o| DISTRIBUTION_REQUEST : audits
+```
+
+## 2. Tables
+
+### `users`
+| Column | Type | Null | Default | Constraint | Description |
+|---|---|---|---|---|---|
+| id | uuid | no | uuidv7() | PK | |
+| department_id | uuid | no | | FK→departments | Home dept |
+| name | varchar(120) | no | | | |
+| email | varchar(190) | no | | UK | Login |
+| phone | varchar(30) | yes | | | Driver contact |
+| password_hash | varchar(255) | no | | | |
+| is_active | bool | no | true | | |
+| created_at/updated_at | timestamptz | no | now() | | |
+- Classification: Confidential · Retention: employment + 1y
+
+### `departments`
+| id uuid PK · code varchar(20) UK (SALES, PURCH, WH, ...) · name · is_active | Classification: Internal |
+
+### `roles` / `permissions` / `role_permission` / `user_role`
+Standard RBAC tables. Roles seeded: requester, approver, planner, fleet_coordinator, warehouse, driver, admin, manager, auditor. Object-level scoping (driver→own trips, requester→own requests) enforced in Policies, mirrored by `scope` columns where cheap (`distribution_requests.requester_user_id`, `trips.driver_id`).
+
+### `request_types` (configurable categories — PRD Q1)
+| id uuid PK · code varchar(10) UK (DLV/PUP/RET/MOV/TRF/SRV/DOC/SPC) · name · requires_business_ref bool · is_active | Classification: Internal |
+
+### `distribution_requests` (DR)
+| id uuid PK · code varchar(20) UK (`DR-000123`) · request_type_id FK · requester_user_id FK · department_id FK · business_ref_type varchar(20) (SO/PO/RET/TO/OTHER) · business_ref_no varchar(60) · priority enum(low,normal,high,urgent) · is_emergency bool · needed_by timestamptz · status enum(submitted,in_review,validated,revision,rejected,planned,in_progress,reconciliation,closed,cancelled) · submitted_at · decided_at · created_by/updated_by uuid · timestamps | Classification: Internal · Retention ≥7y (tax-relevant chain) |
+
+### `request_items` (cargo/activity lines)
+| id uuid PK · request_id FK CASCADE · line_no int · direction enum(outbound,inbound,transfer,service) · description text · qty numeric · uom varchar(20) · weight_kg numeric · volume_m3 numeric · special_requirements text · asset_tracking_mode enum(none,qty,serial) | Classification: Internal |
+
+### `request_locations` (multi-stop)
+| id uuid PK · request_id FK CASCADE · seq int · role enum(pickup,delivery,service_point,return) · location_name varchar(200) · address text · contact_name varchar(120) · contact_phone varchar(30) · lat/lng numeric(10,7) NULL (Phase 7) | Classification: Internal |
+
+### `request_attachments`
+| id uuid PK · request_id FK CASCADE · file_path varchar(500) · mime varchar(100) · size_bytes bigint · uploaded_by FK · created_at | Classification: Confidential |
+
+### `request_approvals`
+| id uuid PK · request_id FK CASCADE · approver_user_id FK · action enum(approve,reject,revision,emergency_approve) · note text · decided_at | Classification: Internal — append-only |
+
+### `distribution_plans` (DP) + `plan_versions`
+`distribution_plans`: id uuid PK · code `DP-000045` UK · status enum(draft,pending_approval,active,superseded,cancelled) · version int · created_by FK · approved_by FK NULL · approved_at NULL · timestamps.
+`plan_versions`: id uuid PK · plan_id FK · version int · snapshot jsonb · created_at — full snapshot for audit/revert of controlled changes (FR-017).
+
+### `shipments`
+| id uuid PK · code `SHP-000201` UK · plan_id FK · distribution_request_id FK · seq int · planned_qty jsonb (per item) · actual_qty jsonb NULL · status enum(pending,ready,loaded,in_transit,delivered,picked_up,reconciled,closed,cancelled) · timestamps | Core entity — split unit (FR-016) |
+
+### `trip_jobs` (N:M shipment↔trip with per-job status)
+| id uuid PK · trip_id FK · shipment_id FK · request_id FK (denormalized for per-request status) · seq int · status enum(pending,in_progress,delivered,picked_up,partial,failed,deferred,escalated,cancelled) · result_note text · completed_at NULL · UNIQUE(trip_id,shipment_id) | Trip status independent from job status (FR-043) |
+
+### `trips`
+| id uuid PK · code `TRIP-00088` UK · plan_id FK · vehicle_id FK · driver_id FK NULL · status enum(draft,planned,assigned,ready,in_transit,partially_completed,completed,returned,closed,cancelled) · scheduled_depart_at · actual_depart_at NULL · actual_return_at NULL · route_order jsonb (stop sequence) · version int (optimistic lock / offline sync, ADR-0004) · timestamps | Classification: Internal |
+
+### `trip_stops`
+| id uuid PK · trip_id FK CASCADE · seq int · request_location_id FK NULL · role enum(pickup,delivery,service_point,return) · label varchar(200) · arrived_at NULL · departed_at NULL | |
+
+### `vehicles`
+| id uuid PK · plate_no varchar(15) UK · type varchar(40) (pickup,box_truck,wingbox,…) · ownership enum(own,rental,vendor) · capacity_weight_kg numeric · capacity_volume_m3 numeric · capacity_dims jsonb · equipment jsonb (tailgate,strap,…) · eligible_cargo jsonb (hard-constraint tags) · status enum(available,assigned,maintenance,downtime,retired) · timestamps | Model confirmed: own + rental/vendor |
+
+### `crew_members`
+| id uuid PK · user_id FK NULL (nullable — external crew) · name · role enum(driver,helper,crew) · phone · license_no varchar(40) NULL · is_active | |
+
+### `surat_jalans`
+| id uuid PK · code `SJ-000512` UK · shipment_id FK UNIQUE (one SJ per shipment — confirmed) · sj_number varchar(40) UK (legal no, format TBD) · issued_by FK · issued_at · file_path NULL · status enum(issued,loaded,voided) · void_reason text NULL | Legal format template pending (PRD Q4 follow-up) |
+
+### `pods` (proof of delivery/service)
+| id uuid PK · trip_job_id FK · stop_id FK NULL · delivered_qty jsonb · received_by_name varchar(120) · received_by_phone varchar(30) NULL · signature_path varchar(500) NULL · notes text · captured_at · captured_by FK (driver) · client_event_id uuid UK (idempotent offline sync) | Classification: Confidential (PII: signature/name) |
+
+### `evidence_files`
+| id uuid PK · pod_id FK NULL · trip_job_id FK NULL · shipment_id FK NULL · file_path · mime · kind enum(photo,signature,doc) · uploaded_by FK · created_at | Classification: Confidential |
+
+### `reconciliations`
+| id uuid PK · request_id FK · status enum(open,resolved,blocked) · checked_by FK NULL · checked_at NULL · notes text · UNIQUE(request_id) while open (partial unique index) | |
+
+### `variances`
+| id uuid PK · reconciliation_id FK · shipment_id FK · kind enum(qty_short,qty_over,damage,refused,returned,missing_serial,doc_missing) · expected_qty numeric · actual_qty numeric · disposition enum(returned_to_stock,at_customer,escalated,written_off) NULL · resolved_by FK NULL · resolved_at NULL · note text | |
+
+### `asset_movement_refs`
+| id uuid PK · shipment_id FK · asset_tracker_id varchar(60) NULL (external ref) · asset_type varchar(40) (cylinder,…) · tracking_mode enum(qty,serial) · serial_list jsonb NULL · qty numeric NULL · direction enum(out,in,transfer) · recorded_at | DMS stores movement records; serial master lives in Asset_Tracker (PRD Q8) |
+
+### `outbox_events`
+| id uuid PK · aggregate_type varchar(40) · aggregate_id uuid · event_type varchar(60) · payload jsonb · status enum(pending,sent,failed,dead) · attempts int · next_retry_at · last_error text · created_at | ADR-0003 |
+
+### `audit_logs`
+| id uuid PK · actor_user_id FK NULL · action varchar(60) · entity_type · entity_id uuid · before jsonb NULL · after jsonb NULL · ip inet · user_agent text · created_at | Append-only; no UPDATE/DELETE grants |
+
+### `notifications`
+| id uuid PK · user_id FK · channel enum(in_app,email) · template varchar(60) · payload jsonb · read_at NULL · sent_at NULL · status enum(queued,sent,failed) | |
+
+### `kpi_definitions`
+| id uuid PK · code varchar(40) UK · name · formula text · version int · effective_from date · is_active | FR-062 versioned definitions |
+
+## 3. Relationships & Referential Actions
+| From | To | Cardinality | ON DELETE | Rationale |
+|---|---|---|---|---|
+| distribution_requests | departments/users/request_types | N:1 | RESTRICT | Master data protected |
+| request_items/locations/attachments/approvals | distribution_requests | 1:N | CASCADE | Child data dies with draft; approved requests never hard-deleted (cancel instead) |
+| shipments | distribution_plans, distribution_requests | N:1 | RESTRICT | Financial/audit trail |
+| trip_jobs | trips, shipments | N:1 | RESTRICT | Never delete executed work |
+| surat_jalans | shipments | 1:1 | RESTRICT | One SJ per shipment |
+| pods/evidence | trip_jobs | 1:N | RESTRICT | Evidence retention |
+| outbox/audit/notifications | — | — | RESTRICT | Append-only |
+
+## 4. Indexes
+| Table | Index | Columns | Type | Query it serves |
+|---|---|---|---|---|
+| distribution_requests | idx_dr_queue | status, priority, needed_by | btree | Planner queue |
+| distribution_requests | idx_dr_requester | requester_user_id, created_at | btree | My Requests |
+| shipments | idx_shp_status | status, plan_id | btree | Warehouse pick list |
+| trips | idx_trip_driver | driver_id, scheduled_depart_at | btree | Driver "my trips" |
+| trips | idx_trip_status_date | status, scheduled_depart_at | btree | Trip board |
+| trip_jobs | idx_tj_trip | trip_id, seq | btree | Stop ordering |
+| pods | idx_pod_event | client_event_id | unique btree | Idempotent sync |
+| outbox_events | idx_outbox_pending | status, next_retry_at | btree | Worker polling |
+| audit_logs | idx_audit_entity | entity_type, entity_id, created_at | btree | Audit queries |
+| surat_jalans | idx_sj_shipment | shipment_id | unique btree | 1:1 enforcement |
+
+## 5. Constraints & Business Rules in the DB
+DB-enforced: UK codes, FKs, CHECK constraints on enums, `trip_jobs UNIQUE(trip_id,shipment_id)`, `surat_jalans.shipment_id UNIQUE`, partial unique on open reconciliations, non-negative qty checks.
+App-enforced (cannot be DB constraints): state machines, approval matrix, hard cargo-compatibility rules, capacity math, closure checklist — all in domain services + policies.
+
+## 6. Migration Plan
+| # | Migration | Reversible? | Risk |
+|---|---|---|---|
+| 001 | extensions (uuidv7/pgcrypto), departments, users, roles | yes | low |
+| 002 | request_types, distribution_requests + children | yes | low |
+| 003 | plans, shipments, trips, trip_jobs, trip_stops | yes | low |
+| 004 | vehicles, crew, surat_jalans, pods, evidence | yes | low |
+| 005 | reconciliation, variances, asset refs | yes | low |
+| 006 | outbox, audit, notifications, kpi_definitions | yes | low |
+Order: expand → migrate → contract per template; no destructive changes planned.
+
+## 7. Seed & Test Data
+Synthetic only: 3 departments, 9 roles, 8 request types, ~5 vehicles, ~8 crew, sample customers/locations. No real PII.
+
+## 8. Security Review
+- Row-level access: not needed (single org); object-level scoping via `requester_user_id`, `driver_id` + Policies.
+- Encrypted columns: none at rest initially; signatures/photos in private storage disk, served via authorized endpoint only.
+- Least-privilege DB roles: `dms_app` (DML, no DDL), `dms_migrate` (DDL, deploy only), `dms_readonly` (reporting).
+- `audit_logs`, `outbox_events`: INSERT/SELECT only for app role.

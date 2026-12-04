@@ -1,0 +1,127 @@
+# Security Plan: Distribution Management System (DMS)
+
+| Field | Value |
+|---|---|
+| Stage | 7 — Security Planning |
+| Version | 0.1 |
+| Author | security-engineer |
+| Target ASVS level | L2 (internal business system handling operational + PII-adjacent data) |
+| Uses AI agents / LLMs? | no |
+| Status | Approved |
+| Approval | Pending — security area requires approval record at S7 gate |
+| Inputs | ARCHITECTURE v0.1, API-SPEC v1.0.0-draft, DATABASE-SCHEMA v0.1 |
+
+## 1. Assets & Data Classification
+| Asset / data | Classification | Where stored | Owner |
+|---|---|---|---|
+| Customer/supplier names, addresses, contacts | Confidential | DB + request_locations | Distribution admin |
+| Driver/crew personal data (phone, license) | Confidential | DB crew_members/users | HR/Distribution |
+| Recipient signatures, POD photos | Restricted (PII) | private storage | Distribution admin |
+| Surat Jalan documents | Internal (legal docs) | DB + storage | Warehouse |
+| Business refs (SO/PO numbers) | Internal | DB | — |
+| Credentials/tokens | Restricted | env/secrets | DevOps |
+| Audit logs | Internal | DB (append-only) | Security |
+
+## 2. Trust Boundaries
+```mermaid
+flowchart LR
+  subgraph Internet/LAN
+    U[Users: requesters, planners, drivers]
+  end
+  subgraph DMZ
+    WEB[Nginx + React SPA static]
+  end
+  subgraph Private
+    API[Laravel API] --> DB[(PostgreSQL)]
+    API --> FS[(Private file storage)]
+    WRK[Queue workers] --> DB
+    WRK --> EXT[ERP / Asset_Tracker outbound]
+  end
+  U -->|HTTPS| WEB -->|HTTPS /api| API
+  EXT -.->|inbound webhooks/service token| API
+```
+
+## 3. Threat Model (STRIDE)
+| ID | Component | Threat | STRIDE | Likelihood | Impact | Mitigation | Requirement |
+|---|---|---|---|---|---|---|---|
+| T-01 | API auth | Token theft/replay | S | M | H | Short-lived tokens, HTTPS only, token revocation on role change | SR-01 |
+| T-02 | RBAC | Privilege escalation (driver accessing others' trips, requester editing others' DRs) | E | M | H | Server-side policies + object-level scope checks on every query | SR-02 |
+| T-03 | State machines | Illegal transitions (close without POD, dispatch without SJ) | T | M | H | Transition guards in domain layer; DB check constraints where possible | SR-03 |
+| T-04 | Driver offline sync | Replay/forged stop events | T/R | M | M | `client_event_id` idempotency + `tripVersion` check + driver-scoped auth | SR-04 |
+| T-05 | File uploads | Malicious file upload (signature/photo endpoints) | T | M | M | MIME+size whitelist, scan hook, store outside webroot, serve via authorized endpoint | SR-05 |
+| T-06 | Integrations | ERP/AT spoofing or MITM | S/I | L | H | Mutual auth/service tokens, payload signature or IP allowlist, contract validation | SR-06 |
+| T-07 | Audit | Log tampering to hide unauthorized changes | R | L | H | Append-only audit_logs (no UPDATE/DELETE grant), hash-chain optional later | SR-07 |
+| T-08 | Outbox | Event loss or duplication to ERP | R | M | M | At-least-once + idempotency keys downstream; dead-letter + replay | SR-08 |
+| T-09 | Data exposure | PII in logs/errors | I | M | M | Log redaction, generic error envelope, no stack traces in prod | SR-09 |
+| T-10 | DoS | Queue/report abuse | D | L | M | Rate limiting on auth + write endpoints; pagination caps | SR-10 |
+| T-11 | SQLi/XSS | Injection via request fields | T | L | H | Eloquent parameterization, React escaping, CSP headers | SR-11 |
+| T-12 | Insider | Planner self-approving override | E | M | M | Separation of duties: requester≠approver for own dept override; manager-only dispatch approval; audit | SR-12 |
+
+## 4. Authentication
+- Method: Sanctum API tokens (SPA) — evaluate company SSO/LDAP OIDC at Stage 8 if available (decision pending; fallback = local accounts with strong password policy).
+- Password policy: min 12 chars, breach-list check; MFA: TOTP optional phase 2 (recommend for admin/manager roles — decision at S8).
+- Session/token lifetime: SPA token 12h sliding; driver token 24h (field use).
+- Logout: token revocation; role/permission change revokes all user tokens.
+- Recovery: admin reset flow with audit event; no self-service email reset until SMTP confirmed.
+
+## 5. Authorization (RBAC)
+| Resource / action | requester | approver | planner | warehouse | driver | manager | admin | auditor |
+|---|---|---|---|---|---|---|---|---|
+| Create/edit own DR | C | C | — | — | — | — | — | R |
+| Approve own-dept DR | — | A/R | — | — | — | — | — | R |
+| Emergency approve | — | — | — | — | — | A/R | — | R |
+| Build/submit DP | — | — | A/R | — | — | A | R | R |
+| Approve DP / plan change | — | — | — | — | — | A/R | R | R |
+| Confirm qty, issue SJ | — | — | C | A/R | — | — | R | R |
+| Dispatch check / depart | — | — | C | C | R (depart) | A | R | R |
+| Execute own trip stops | — | — | — | — | A/R (own only) | — | — | R |
+| Reconcile / close | — | — | C | C | — | A | R | R |
+| Fleet master data | — | — | C | — | — | — | A/R (fleet_coord role) | R |
+| KPI dashboard | — | — | R | — | — | A/R | R | R |
+| Users/roles/settings/audit | — | — | — | — | — | — | A/R | R |
+
+Object-level rules: `distribution_requests.requester_user_id = auth.id` for requester scope; `trips.driver_id = auth.id` for driver scope; department scoping for approvers (approve only own dept) — enforced in Policies, covered by feature tests.
+
+## 6. Data Protection
+- In transit: HTTPS everywhere (TLS 1.2+); HSTS.
+- At rest: DB on encrypted volume if infra supports; signatures/photos on private disk, not web-accessible.
+- PII minimization: driver app shows only task data (FR-044); recipient phone optional.
+- Logging rules: never log passwords, tokens, full PII; redact in error reports.
+- Backups: encrypted pg_dump, retention per company policy, restore tested quarterly.
+- Key management: app key + DB creds in env/secrets manager; rotation procedure documented.
+
+## 7. Security Requirements
+| ID | Requirement | ASVS ref | Verified by |
+|---|---|---|---|
+| SR-01 | Token auth on all endpoints; no unauthenticated data access | V3.5 | Feature tests |
+| SR-02 | Policy check on every read/write; object-level scoping | V4.1 | Authorization test matrix |
+| SR-03 | Illegal state transitions rejected server-side | V11.1 | Domain tests |
+| SR-04 | Idempotent + version-checked driver event sync | V11.1 | Offline sync tests |
+| SR-05 | Upload whitelist + private storage + authorized serving | V12.1 | Upload tests |
+| SR-06 | Service-token auth + payload validation on integration endpoints | V3.5/V4 | Integration tests |
+| SR-07 | Append-only audit log; all writes audited | V16.3 | Audit tests |
+| SR-08 | Outbox at-least-once + idempotent consumers | V11 | Chaos/retry tests |
+| SR-09 | Error envelope w/o internals; log redaction | V16.2 | Log review |
+| SR-10 | Rate limits on auth & write endpoints | V11.1 | Load test |
+| SR-11 | Parameterized queries; output encoding; security headers (CSP, X-Frame-Options) | V1/V5 | ZAP scan |
+| SR-12 | Separation of duties enforced (no self-approval of own-dept dispatch override) | V4 | Policy tests |
+
+## 8. Automated Tooling
+| Need | Tool | Stage in CI | Blocking? |
+|---|---|---|---|
+| SAST | SonarQube (or `phpstan`/larastan level max + eslint) | PR | Critical/High |
+| SCA | Composer/npm audit + Trivy | PR | High |
+| Secrets | Gitleaks | PR + push | Always |
+| DAST | OWASP ZAP baseline | staging | High |
+| Dependency review | GitHub dependabot | weekly | Medium |
+
+## 9. Accepted Risks
+| Risk | Reason | Owner | Expiry | Approval |
+|---|---|---|---|---|
+| MFA not in MVP | Cost/complexity vs internal network; compensate w/ strong passwords + audit | security-engineer | Phase 2 review | Pending human approval |
+| Internal/custom ERP auth spec unknown | Adapter assumes token auth; revise when spec arrives | system-architect | ERP spec received | — |
+
+## 10. Open Security Questions
+- Company SSO/LDAP availability → auth method finalization (Stage 8).
+- Surat Jalan PDF generation: server-side render (no external service) — confirm format template.
+- Retention period for POD photos (PII) — needs company policy input.

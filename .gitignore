@@ -1,0 +1,6 @@
+# Local tool caches
+graphify-out/cache/
+.claude/settings.local.json
+# OS/editor
+.DS_Store
+Thumbs.db

@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Domain\Requests\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class DistributionRequestResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'code' => $this->code,
+            'type' => $this->whenLoaded('requestType', fn () => [
+                'id' => $this->requestType->id,
+                'code' => $this->requestType->code,
+                'name' => $this->requestType->name,
+            ]),
+            'requester' => $this->whenLoaded('requester', fn () => [
+                'id' => $this->requester->id,
+                'name' => $this->requester->name,
+                'department' => $this->requester->department?->name,
+            ]),
+            'department' => $this->whenLoaded('department', fn () => $this->department->name),
+            'businessRef' => [
+                'type' => $this->business_ref_type,
+                'no' => $this->business_ref_no,
+            ],
+            'priority' => $this->priority->value,
+            'isEmergency' => $this->is_emergency,
+            'neededBy' => $this->needed_by?->toIso8601String(),
+            'description' => $this->description,
+            'specialRequirements' => $this->special_requirements,
+            'status' => $this->status->value,
+            'submittedAt' => $this->submitted_at?->toIso8601String(),
+            'decidedAt' => $this->decided_at?->toIso8601String(),
+            'decisionNote' => $this->decision_note,
+            'items' => RequestItemResource::collection($this->whenLoaded('items')),
+            'locations' => RequestLocationResource::collection($this->whenLoaded('locations')),
+            'attachments' => RequestAttachmentResource::collection($this->whenLoaded('attachments')),
+            'approvals' => RequestApprovalResource::collection($this->whenLoaded('approvals')),
+            'createdAt' => $this->created_at?->toIso8601String(),
+        ];
+    }
+}

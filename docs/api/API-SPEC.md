@@ -1,0 +1,154 @@
+# API Specification: DMS Internal API
+
+| Field | Value |
+|---|---|
+| Version | v1.0.0-draft |
+| Status | Frozen direction (approved via APR-0002); openapi.yaml to be generated at Stage 8/9 |
+| Base URL | `/api/v1` (same host as SPA) |
+| Owner | backend-engineer |
+| OpenAPI file | ./openapi.yaml (to be generated at Stage 8/9) |
+
+## 1. Overview
+REST API for the DMS SPA (requesters, planners, warehouse, admin, manager) and driver mobile routes. External systems (ERP, Asset_Tracker) consume dedicated inbound endpoints under `/api/v1/integrations/*` and receive outbound events via the outbox (ADR-0003).
+
+## 2. Conventions
+- JSON, UTF-8, `camelCase` fields
+- Timestamps ISO 8601 UTC; display TZ Asia/Jakarta
+- IDs: UUIDv7 internally; human numbers (`DR-000123`) exposed as `code`
+- Pagination: cursor-based `?cursor=&limit=` → `meta.nextCursor`
+- `Idempotency-Key` header required on POST creates
+- Filtering: `?status=`, `?type=`, `?departmentId=`, `?priority=`, `?dueBefore=` etc. per resource
+
+## 3. Authentication & Authorization
+- Sanctum bearer token; roles: `requester`, `approver` (dept head), `planner`, `fleet_coordinator`, `warehouse`, `driver`, `admin`, `manager`, `auditor`
+- Permissions enforced server-side via policies; drivers only access own assigned trips (`driver` scope)
+- Every write endpoint lists required permission below
+
+## 4. Standard Error Format
+```json
+{ "error": { "code": "VALIDATION_FAILED", "message": "...", "details": [{"field":"qty","issue":"required"}], "correlationId": "..." } }
+```
+| HTTP | code | When |
+|---|---|---|
+| 400 | VALIDATION_FAILED | Input invalid |
+| 401 | UNAUTHENTICATED | Bad/missing token |
+| 403 | FORBIDDEN | Lacks permission / not your trip |
+| 404 | NOT_FOUND | Missing or not visible |
+| 409 | CONFLICT | Illegal state transition / duplicate / stale tripVersion |
+| 422 | BUSINESS_RULE_VIOLATION | Hard constraint fail (capacity, cargo compat) |
+| 429 | RATE_LIMITED | Too many requests |
+| 500 | INTERNAL_ERROR | Unexpected |
+
+## 5. Endpoints
+
+### 5.1 Requests (`/requests`)
+| Method & path | Permission | Purpose |
+|---|---|---|
+| `POST /requests` | requester | Create DR (FR-001); `Idempotency-Key` |
+| `GET /requests` | requester/planner/admin | List w/ filters (queue for planner) |
+| `GET /requests/{id}` | owner or distribution roles | Detail + status timeline |
+| `PATCH /requests/{id}` | owner while `Submitted/Revision` | Edit draft/revise |
+| `POST /requests/{id}/submit` | owner | Submit for approval |
+| `POST /requests/{id}/approve` | approver (dept head) | Approve/reject w/ note (FR-003) |
+| `POST /requests/{id}/emergency-approve` | manager | Expedited path (FR-004) |
+| `POST /requests/{id}/request-revision` | planner | Return for revision (FR-005) |
+| `POST /requests/{id}/cancel` | owner/planner | Cancel w/ reason |
+| `GET /requests/{id}/history` | owner/distribution | Audit timeline |
+
+### 5.2 Distribution Plans (`/plans`)
+| Method & path | Permission | Purpose |
+|---|---|---|
+| `POST /plans` | planner | Create DP from request IDs; body defines shipments + trips (FR-012) |
+| `GET /plans`, `GET /plans/{id}` | planner/admin | List/detail |
+| `PATCH /plans/{id}` | planner while `Draft` | Edit draft plan |
+| `POST /plans/{id}/validate` | planner | Run constraint check (FR-013/014) → returns violations |
+| `POST /plans/{id}/submit` | planner | Submit for Distribution Manager approval |
+| `POST /plans/{id}/approve` | manager | Approve → activates shipments/trip jobs |
+| `POST /plans/{id}/changes` | planner | Controlled change request (FR-017) |
+| `POST /plan-changes/{id}/approve` | manager | Approve change |
+| `POST /plans/{id}/cancel` | planner/manager | Cancel plan + cascade statuses |
+
+### 5.3 Shipments & Surat Jalan (`/shipments`, `/surat-jalan`)
+| Method & path | Permission | Purpose |
+|---|---|---|
+| `GET /shipments` | warehouse/planner/admin | Pick list w/ filters |
+| `GET /shipments/{id}` | warehouse/distribution | Detail: DR link, planned vs actual qty |
+| `POST /shipments/{id}/confirm-qty` | warehouse | Confirm actual picked qty (FR-031); deviation → auto change request |
+| `POST /shipments/{id}/ready` | warehouse | Mark goods ready |
+| `POST /shipments/{id}/surat-jalan` | warehouse | Issue SJ doc (FR-032); returns PDF/print payload |
+| `GET /surat-jalan/{id}` | warehouse/admin | SJ document data |
+| `POST /surat-jalan/{id}/void` | admin | Void SJ w/ reason (audit) |
+
+### 5.4 Fleet (`/vehicles`, `/crew`)
+| Method & path | Permission | Purpose |
+|---|---|---|
+| `GET/POST/PATCH /vehicles` | fleet_coordinator/admin | Vehicle master: plate, type, capacity, equipment, eligibility (FR-020) |
+| `GET/POST/PATCH /crew` | fleet_coordinator/admin | Driver/helper master + shift (FR-021) |
+| `POST /vehicles/{id}/status` | fleet_coordinator | available/maintenance/downtime (FR-022) |
+| `GET /vehicles/{id}/availability` | planner | Availability + conflict check for planning |
+
+### 5.5 Trips & Driver Execution (`/trips`, `/driver/*`)
+| Method & path | Permission | Purpose |
+|---|---|---|
+| `GET /trips` | planner/admin/manager | Trip board w/ per-stop status |
+| `GET /trips/{id}` | planner/admin/assigned driver | Trip detail |
+| `POST /trips/{id}/assign` | planner | Assign vehicle+crew+schedule+stop order (FR-012/023) |
+| `POST /trips/{id}/dispatch-check` | admin/planner | Verify loading+docs → `Ready` (FR-033) |
+| `POST /trips/{id}/depart` | driver/admin | Trip → In Transit |
+| `POST /trips/{id}/return` | driver/admin | Trip → Returned |
+| `POST /trips/{id}/cancel` | planner/manager | Cancel w/ cascade handling |
+| `GET /driver/trips` | driver | Own assigned trips (today/upcoming) |
+| `GET /driver/trips/{id}` | driver (assigned only) | Trip + ordered stops (FR-040/044) |
+| `POST /driver/stops/{stopId}/arrive` | driver | Timestamp arrival |
+| `POST /driver/stops/{stopId}/complete` | driver | Result + actual qty + exception (FR-041) |
+| `POST /driver/stops/{stopId}/evidence` | driver | Upload photo/signature refs (FR-042) |
+| `POST /driver/events/sync` | driver | Batch replay of queued events (ADR-0004) |
+
+### 5.6 Reconciliation & Closure (`/reconciliation`)
+| Method & path | Permission | Purpose |
+|---|---|---|
+| `GET /reconciliation` | admin | Queue of completed/returned trips awaiting recon |
+| `GET /reconciliation/{requestId}` | admin | Plan-vs-actual comparison (FR-050) |
+| `POST /reconciliation/{requestId}/variances/{vid}/resolve` | admin/warehouse | Resolve variance w/ disposition |
+| `POST /requests/{id}/close-check` | admin | Evaluate closure checklist → returns blockers |
+| `POST /requests/{id}/close` | admin | Close DR (cascades shipment/trip) + enqueue ERP emission (FR-051/054) |
+| `GET /assets/movements` | warehouse/admin | Movement log incl. Asset_Tracker refs (FR-053) |
+
+### 5.7 Reporting (`/reports`)
+| Method & path | Permission | Purpose |
+|---|---|---|
+| `GET /reports/kpis` | manager/admin | KPI values for period + filters (FR-061) |
+| `GET /reports/kpis/definitions` | all | Versioned KPI formulas (FR-062) |
+| `GET /reports/trips`, `/reports/cost` | manager | Drill-down datasets |
+
+### 5.8 Integrations (`/integrations/*`)
+| Method & path | Permission | Purpose |
+|---|---|---|
+| `POST /integrations/erp/business-references` | ERP service token | Register SO/PO refs for DR linking (FR-006) |
+| `POST /integrations/events` | ERP/AT service token | Inbound events (e.g., asset status change) |
+| `GET /integrations/outbox` | admin | Outbound queue status (ops monitoring) |
+| `POST /integrations/outbox/{id}/replay` | admin | Manual replay dead-letter |
+
+### 5.9 Admin (`/admin`)
+| Method & path | Permission | Purpose |
+|---|---|---|
+| `GET/POST/PATCH /users`, `/roles` | admin | User & role management |
+| `GET /audit-logs` | admin/auditor | Audit trail query (FR-055) |
+| `GET/PUT /settings/request-types` | admin | Job category config (FR-001 extensibility) |
+
+## 6. Webhooks / Events (outbound, via outbox)
+| Event | Payload summary | Consumers |
+|---|---|---|
+| `request.status_changed` | requestId, code, from, to | ERP |
+| `trip.completed` | tripId, stops summary | ERP, dashboards |
+| `pod.captured` | shipmentId, evidence refs | ERP |
+| `asset.movement_recorded` | assetRef, from, to, qty/serials | Asset_Tracker |
+| `closure.completed` | requestId, reconciliation summary | ERP |
+
+## 7. Versioning & Deprecation
+- `/api/v1` frozen at S5; breaking changes → `/api/v2`; old version ≥ 6 months with `Deprecation`/`Sunset` headers.
+
+## 8. Change Log
+| Version | Date | Change |
+|---|---|---|
+| 0.1-draft | 2026-12-03 | Initial endpoint map from PRD/SYSTEM-FLOW |
