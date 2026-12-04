@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | API version | v1.0.0-draft (`/api/v1`) |
-| Document version | 0.4-draft (see §8) |
+| Document version | 0.5-draft (see §8) |
 | Status | Frozen direction (approved via APR-0002); openapi.yaml to be generated at Stage 8/9 |
 | Base URL | `/api/v1` (same host as SPA) |
 | Owner | backend-engineer |
@@ -82,6 +82,14 @@ REST API for the DMS SPA (requesters, planners, warehouse, admin, manager) and d
 | `GET /surat-jalan/{id}` | warehouse/admin | SJ document data |
 | `POST /surat-jalan/{id}/void` | admin | Void SJ w/ reason (audit) |
 
+### 5.2a Cargo compatibility matrix (`/cargo-rules`) — T-025
+| Method & path | Permission | Purpose |
+|---|---|---|
+| `GET /cargo-rules` | planner/manager/admin/auditor/fleet_coordinator | Full pair matrix: `pair`, `isAllowed`, `severity` (when not allowed), `isProvisional`, `note`, `updatedBy` |
+| `PATCH /cargo-rules/{id}` | manager only | `{is_allowed?, severity?, is_provisional?, note (required, ≥10 chars — reason / HSE reference)}`; pair is immutable; audited with previous values. No POST/DELETE (matrix fixed by migrations, fail closed) |
+
+Constraint engine (`PlanConstraintChecker`, used by `POST /plans/{id}/validate` in T-027) returns `violations[]` of `{code, severity, message, entity{type,id,code}, context}`. Error codes: `CAPACITY_WEIGHT`, `CAPACITY_VOLUME`, `CARGO_NOT_ELIGIBLE`, `CARGO_INCOMPATIBLE` (or warning if the rule's severity is warning), `VEHICLE_UNAVAILABLE`, `VEHICLE_DOUBLE_BOOKED`, `CREW_DOUBLE_BOOKED`, `CREW_INACTIVE`, `TRIP_NO_VEHICLE`, `TRIP_NO_DRIVER`, `TRIP_MULTIPLE_DRIVERS`, `TRIP_NO_SCHEDULE`, `TRIP_NO_JOBS`, `SHIPMENT_NOT_ON_TRIP`, `QTY_MISMATCH`, `INVALID_SHIPMENT_LINE`. Warning codes: `TIME_WINDOW_MISSED`, `DEADLINE_MISSED`, `WEIGHT_UNKNOWN`. Load model: `request_items.weight_kg`/`volume_m3` are line totals; a shipment carries its share by quantity.
+
 ### 5.4 Fleet (`/vehicles`, `/crew`)
 | Method & path | Permission | Purpose |
 |---|---|---|
@@ -157,6 +165,7 @@ REST API for the DMS SPA (requesters, planners, warehouse, admin, manager) and d
 ## 8. Change Log
 | Version | Date | Change |
 |---|---|---|
+| 0.5-draft | 2026-12-04 | T-025: cargo rules endpoints and constraint violation codes |
 | 0.4-draft | 2026-12-04 | T-024: fleet endpoints detailed as implemented (incl. review fixes: PII visibility, login-link rule, validated filters/limit) |
 | 0.3-draft | 2026-12-04 | T-020: routes now served under `/api/v1` |
 | 0.2-draft | 2026-12-04 | Audit follow-up: request bodies are snake_case; `/decide` body field is `action`; validate permission incl. admin; PATCH only in `Revision`; version header split into API vs document version |

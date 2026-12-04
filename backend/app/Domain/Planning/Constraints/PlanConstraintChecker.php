@@ -1,0 +1,335 @@
+<?php
+
+namespace App\Domain\Planning\Constraints;
+
+use App\Domain\Fleet\Models\CrewMember;
+use App\Domain\Fleet\Services\VehicleAvailability;
+use App\Domain\Planning\Enums\RuleSeverity;
+use App\Domain\Planning\Models\CargoCompatibilityRule;
+use App\Domain\Planning\Models\DistributionPlan;
+use App\Domain\Planning\Models\Shipment;
+use App\Domain\Planning\Models\Trip;
+use App\Domain\Planning\Models\TripCrew;
+use App\Domain\Requests\Enums\CargoClass;
+use App\Domain\Requests\Models\RequestItem;
+use Illuminate\Support\Collection;
+
+/**
+ * Constraint engine for a Distribution Plan (T-025; FR-011, FR-013, FR-014, FR-016; concept §7.3).
+ *
+ * Deny by default: cargo pairs are checked with the fail-closed matrix (CargoCompatibilityRule::allows),
+ * vehicle availability with the shared VehicleAvailability rules, and crew clashes through `trip_crew`
+ * (authoritative for driver and crew, including external crew without a login).
+ *
+ * Load model: `request_items.weight_kg` / `volume_m3` are line totals for the requested `qty`;
+ * a shipment carrying part of a line carries the same share of its weight and volume.
+ */
+class PlanConstraintChecker
+{
+    /** Trip statuses that no longer hold vehicles or crew. */
+    private const INACTIVE_TRIP_STATUSES = ['cancelled', 'closed'];
+
+    public function __construct(private readonly VehicleAvailability $availability) {}
+
+    /** @return Collection<int, ConstraintViolation> */
+    public function check(DistributionPlan $plan): Collection
+    {
+        $plan->load([
+            'shipments.request.items',
+            'shipments.tripJobs',
+            'trips.vehicle',
+            'trips.crew.member',
+            'trips.stops.location',
+            'trips.jobs.shipment.request.items',
+        ]);
+
+        $violations = collect();
+        $ownTripIds = $plan->trips->pluck('id')->all();
+
+        $this->checkShipments($plan, $violations);
+
+        foreach ($plan->trips as $trip) {
+            $this->checkAssignment($trip, $violations);
+            $this->checkVehicle($trip, $ownTripIds, $violations);
+            $this->checkLoad($trip, $violations);
+            $this->checkCrew($trip, $ownTripIds, $violations);
+            $this->checkSchedule($trip, $violations);
+        }
+
+        $this->checkClashesInsidePlan($plan, $violations);
+
+        return $violations->values();
+    }
+
+    /** @return array{errors: int, warnings: int, violations: list<array<string, mixed>>} */
+    public function summary(DistributionPlan $plan): array
+    {
+        $violations = $this->check($plan);
+
+        return [
+            'errors' => $violations->filter->isError()->count(),
+            'warnings' => $violations->reject->isError()->count(),
+            'violations' => $violations->map->toArray()->all(),
+        ];
+    }
+
+    /** Split integrity and "no unassigned job" for shipments (FR-011, FR-016). */
+    private function checkShipments(DistributionPlan $plan, Collection $violations): void
+    {
+        foreach ($plan->shipments as $shipment) {
+            if ($shipment->tripJobs->isEmpty()) {
+                $violations->push(ConstraintViolation::error(ViolationCode::SHIPMENT_NOT_ON_TRIP,
+                    "Shipment {$shipment->code} is not assigned to a trip.", 'shipment', $shipment->id, $shipment->code));
+            }
+
+            $items = $shipment->request->items->keyBy('id');
+            foreach ($shipment->planned_qty ?? [] as $line) {
+                $itemId = $line['request_item_id'] ?? null;
+                $qty = $line['qty'] ?? null;
+                if (! $items->has($itemId) || ! is_numeric($qty) || $qty <= 0) {
+                    $violations->push(ConstraintViolation::error(ViolationCode::INVALID_SHIPMENT_LINE,
+                        "Shipment {$shipment->code} has a line that is not a positive quantity of its request's cargo.",
+                        'shipment', $shipment->id, $shipment->code, ['line' => $line]));
+                }
+            }
+        }
+
+        // Per request line, the shipments of this plan must carry exactly the requested quantity.
+        foreach ($plan->shipments->groupBy('distribution_request_id') as $shipments) {
+            $request = $shipments->first()->request;
+            foreach ($request->items as $item) {
+                if ($item->qty === null) {
+                    continue; // activity without a quantity (e.g. service, document)
+                }
+                $planned = $shipments->sum(fn (Shipment $s) => $s->plannedQtyFor($item->id));
+                if (abs($planned - (float) $item->qty) > 0.0005) {
+                    $violations->push(ConstraintViolation::error(ViolationCode::QTY_MISMATCH,
+                        "Request {$request->code} line {$item->line_no}: planned {$planned} of {$item->qty} {$item->uom}.",
+                        'request', $request->id, $request->code,
+                        ['request_item_id' => $item->id, 'requested' => (float) $item->qty, 'planned' => $planned]));
+                }
+            }
+        }
+    }
+
+    private function checkAssignment(Trip $trip, Collection $violations): void
+    {
+        if ($trip->jobs->isEmpty()) {
+            $violations->push($this->tripError($trip, ViolationCode::TRIP_NO_JOBS, 'has no shipments'));
+        }
+        if ($trip->vehicle_id === null) {
+            $violations->push($this->tripError($trip, ViolationCode::TRIP_NO_VEHICLE, 'has no vehicle'));
+        }
+        if ($trip->scheduled_depart_at === null) {
+            $violations->push($this->tripError($trip, ViolationCode::TRIP_NO_SCHEDULE, 'has no departure time'));
+        }
+
+        $drivers = $trip->crew->where('role.value', 'driver')->count();
+        if ($drivers === 0) {
+            $violations->push($this->tripError($trip, ViolationCode::TRIP_NO_DRIVER, 'has no driver'));
+        } elseif ($drivers > 1) {
+            $violations->push($this->tripError($trip, ViolationCode::TRIP_MULTIPLE_DRIVERS, "has {$drivers} drivers"));
+        }
+    }
+
+    /** @param  string[]  $ownTripIds */
+    private function checkVehicle(Trip $trip, array $ownTripIds, Collection $violations): void
+    {
+        $vehicle = $trip->vehicle;
+        if ($vehicle === null) {
+            return;
+        }
+
+        if (! $this->availability->statusAllowsAssignment($vehicle)) {
+            $violations->push($this->tripError($trip, ViolationCode::VEHICLE_UNAVAILABLE,
+                "uses {$vehicle->plate_no}, which is {$vehicle->status->value}", ['vehicle_id' => $vehicle->id]));
+        }
+
+        $clashes = $this->availability->conflicts($vehicle, $trip->trip_date->toDateString(), $trip->shift, $ownTripIds);
+        foreach ($clashes as $other) {
+            $violations->push($this->tripError($trip, ViolationCode::VEHICLE_DOUBLE_BOOKED,
+                "uses {$vehicle->plate_no}, already on {$other->code} the same date/shift",
+                ['vehicle_id' => $vehicle->id, 'other_trip' => $other->code]));
+        }
+    }
+
+    /** Capacity and cargo safety of everything loaded on the trip (FR-013, FR-014). */
+    private function checkLoad(Trip $trip, Collection $violations): void
+    {
+        $weight = 0.0;
+        $volume = 0.0;
+        $classes = [];
+        $weightUnknown = false;
+
+        foreach ($trip->jobs as $job) {
+            $items = $job->shipment->request->items->keyBy('id');
+            foreach ($job->shipment->planned_qty ?? [] as $line) {
+                /** @var RequestItem|null $item */
+                $item = $items->get($line['request_item_id'] ?? null);
+                if ($item === null || ! is_numeric($line['qty'] ?? null)) {
+                    continue; // reported as INVALID_SHIPMENT_LINE
+                }
+                $share = ($item->qty !== null && (float) $item->qty > 0) ? (float) $line['qty'] / (float) $item->qty : 1.0;
+
+                $item->weight_kg === null ? $weightUnknown = true : $weight += (float) $item->weight_kg * $share;
+                $volume += (float) ($item->volume_m3 ?? 0) * $share;
+                $classes[$item->cargo_class ?? CargoClass::General->value] = true;
+            }
+        }
+
+        $vehicle = $trip->vehicle;
+        if ($vehicle !== null) {
+            if ($weight > (float) $vehicle->capacity_weight_kg + 0.0005) {
+                $violations->push($this->tripError($trip, ViolationCode::CAPACITY_WEIGHT,
+                    sprintf('carries %.1f kg; %s takes %.1f kg', $weight, $vehicle->plate_no, $vehicle->capacity_weight_kg),
+                    ['load_kg' => round($weight, 2), 'capacity_kg' => (float) $vehicle->capacity_weight_kg]));
+            }
+            if ($vehicle->capacity_volume_m3 !== null && $volume > (float) $vehicle->capacity_volume_m3 + 0.0005) {
+                $violations->push($this->tripError($trip, ViolationCode::CAPACITY_VOLUME,
+                    sprintf('carries %.2f m3; %s takes %.2f m3', $volume, $vehicle->plate_no, $vehicle->capacity_volume_m3),
+                    ['load_m3' => round($volume, 3), 'capacity_m3' => (float) $vehicle->capacity_volume_m3]));
+            }
+
+            foreach (array_keys($classes) as $class) {
+                $cargo = CargoClass::tryFrom($class);
+                if ($cargo === null || ! $vehicle->canCarry($cargo)) {
+                    $violations->push($this->tripError($trip, ViolationCode::CARGO_NOT_ELIGIBLE,
+                        "carries {$class}, which {$vehicle->plate_no} is not registered for",
+                        ['cargo_class' => $class, 'vehicle_id' => $vehicle->id]));
+                }
+            }
+        }
+
+        if ($weightUnknown) {
+            $violations->push(ConstraintViolation::warning(ViolationCode::WEIGHT_UNKNOWN,
+                "Trip {$trip->code} has cargo without a weight; capacity is checked on known weights only.",
+                'trip', $trip->id, $trip->code));
+        }
+
+        $this->checkCompatibility($trip, array_keys($classes), $violations);
+    }
+
+    /** @param  string[]  $classes */
+    private function checkCompatibility(Trip $trip, array $classes, Collection $violations): void
+    {
+        sort($classes);
+        foreach ($classes as $i => $a) {
+            foreach (array_slice($classes, $i + 1) as $b) {
+                $first = CargoClass::tryFrom($a);
+                $second = CargoClass::tryFrom($b);
+
+                if ($first !== null && $second !== null && CargoCompatibilityRule::allows($first, $second)) {
+                    continue;
+                }
+
+                $rule = ($first && $second) ? CargoCompatibilityRule::forPair($first, $second)->first() : null;
+                $severity = $rule?->severity ?? RuleSeverity::Error; // unknown pair or class: fail closed
+
+                $violations->push(new ConstraintViolation(ViolationCode::CARGO_INCOMPATIBLE, $severity,
+                    "Trip {$trip->code} mixes {$a} and {$b}, which may not share a trip.",
+                    'trip', $trip->id, $trip->code,
+                    ['pair' => [$a, $b], 'rule_id' => $rule?->id, 'provisional' => $rule?->is_provisional ?? true]));
+            }
+        }
+    }
+
+    /** @param  string[]  $ownTripIds */
+    private function checkCrew(Trip $trip, array $ownTripIds, Collection $violations): void
+    {
+        foreach ($trip->crew as $assignment) {
+            $member = $assignment->member;
+            if (! $member->is_active) {
+                $violations->push($this->tripError($trip, ViolationCode::CREW_INACTIVE,
+                    "has inactive crew member {$member->name}", ['crew_member_id' => $member->id]));
+            }
+
+            foreach ($this->crewClashes($member, $trip, $ownTripIds) as $other) {
+                $violations->push($this->tripError($trip, ViolationCode::CREW_DOUBLE_BOOKED,
+                    "has {$member->name}, already on {$other->code} the same date/shift",
+                    ['crew_member_id' => $member->id, 'other_trip' => $other->code]));
+            }
+        }
+    }
+
+    /**
+     * Other plans' active trips on which this crew member works at the same date/shift.
+     *
+     * @param  string[]  $ownTripIds
+     * @return Collection<int, Trip>
+     */
+    private function crewClashes(CrewMember $member, Trip $trip, array $ownTripIds): Collection
+    {
+        return Trip::query()
+            ->whereIn('id', TripCrew::query()->select('trip_id')->where('crew_member_id', $member->id))
+            ->whereNotIn('id', $ownTripIds)
+            ->whereDate('trip_date', $trip->trip_date->toDateString())
+            ->whereNotIn('status', self::INACTIVE_TRIP_STATUSES)
+            ->when($trip->shift !== null, fn ($q) => $q->where(fn ($w) => $w->where('shift', $trip->shift)->orWhereNull('shift')))
+            ->get();
+    }
+
+    /** Vehicle or crew used twice within the same plan, same date and overlapping shift. */
+    private function checkClashesInsidePlan(DistributionPlan $plan, Collection $violations): void
+    {
+        $trips = $plan->trips->values();
+        foreach ($trips as $i => $a) {
+            foreach ($trips->slice($i + 1) as $b) {
+                if (! $a->trip_date->isSameDay($b->trip_date) || ! $this->shiftsOverlap($a->shift, $b->shift)) {
+                    continue;
+                }
+                if ($a->vehicle_id !== null && $a->vehicle_id === $b->vehicle_id) {
+                    $violations->push($this->tripError($b, ViolationCode::VEHICLE_DOUBLE_BOOKED,
+                        "uses the same vehicle as {$a->code} in this plan", ['other_trip' => $a->code]));
+                }
+                $shared = $a->crew->pluck('crew_member_id')->intersect($b->crew->pluck('crew_member_id'));
+                foreach ($shared as $memberId) {
+                    $violations->push($this->tripError($b, ViolationCode::CREW_DOUBLE_BOOKED,
+                        "shares a crew member with {$a->code} in this plan", ['crew_member_id' => $memberId, 'other_trip' => $a->code]));
+                }
+            }
+        }
+    }
+
+    /** Time windows and deadlines are warnings (APR-0005 D-02). */
+    private function checkSchedule(Trip $trip, Collection $violations): void
+    {
+        foreach ($trip->stops as $stop) {
+            $location = $stop->location;
+            if ($location === null || $stop->planned_arrival_at === null || $location->time_window_start === null) {
+                continue;
+            }
+            $at = $stop->planned_arrival_at->format('H:i');
+            $from = substr($location->time_window_start, 0, 5);
+            $to = substr((string) $location->time_window_end, 0, 5) ?: '23:59';
+            if ($at < $from || $at > $to) {
+                $violations->push(ConstraintViolation::warning(ViolationCode::TIME_WINDOW_MISSED,
+                    "Trip {$trip->code} reaches {$stop->label} at {$at}, outside {$from}–{$to}.",
+                    'stop', $stop->id, $trip->code, ['planned' => $at, 'window' => [$from, $to]]));
+            }
+        }
+
+        $arrival = $trip->planned_arrival_at ?? $trip->scheduled_depart_at;
+        if ($arrival === null) {
+            return;
+        }
+        foreach ($trip->jobs as $job) {
+            $request = $job->shipment->request;
+            if ($request->needed_by !== null && $arrival->greaterThan($request->needed_by)) {
+                $violations->push(ConstraintViolation::warning(ViolationCode::DEADLINE_MISSED,
+                    "Request {$request->code} is needed by {$request->needed_by->toDateTimeString()}; trip {$trip->code} arrives {$arrival->toDateTimeString()}.",
+                    'request', $request->id, $request->code, ['trip' => $trip->code]));
+            }
+        }
+    }
+
+    private function shiftsOverlap(?string $a, ?string $b): bool
+    {
+        return $a === null || $b === null || $a === $b;
+    }
+
+    /** @param  array<string, mixed>  $context */
+    private function tripError(Trip $trip, string $code, string $what, array $context = []): ConstraintViolation
+    {
+        return ConstraintViolation::error($code, "Trip {$trip->code} {$what}.", 'trip', $trip->id, $trip->code, $context);
+    }
+}

@@ -3,6 +3,7 @@
 use App\Domain\Fleet\Http\Controllers\CrewMemberController;
 use App\Domain\Fleet\Http\Controllers\VehicleController;
 use App\Domain\Identity\Http\Controllers\AuthController;
+use App\Domain\Planning\Http\Controllers\CargoCompatibilityRuleController;
 use App\Domain\Requests\Http\Controllers\DistributionRequestController;
 use App\Domain\Requests\Models\RequestType;
 use Illuminate\Http\Request;
@@ -38,6 +39,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/crew', [CrewMemberController::class, 'store']);
     Route::get('/crew/{crewMember}', [CrewMemberController::class, 'show']);
     Route::patch('/crew/{crewMember}', [CrewMemberController::class, 'update']);
+
+    // Cargo compatibility matrix (T-025) — no create/delete by design.
+    Route::get('/cargo-rules', [CargoCompatibilityRuleController::class, 'index']);
+    Route::patch('/cargo-rules/{rule}', [CargoCompatibilityRuleController::class, 'update']);
 
     Route::get('/requests/attachments/{attachment}/download', [DistributionRequestController::class, 'downloadAttachment'])
         ->name('requests.attachments.download');
