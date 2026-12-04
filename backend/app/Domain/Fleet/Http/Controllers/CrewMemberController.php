@@ -3,6 +3,7 @@
 namespace App\Domain\Fleet\Http\Controllers;
 
 use App\Domain\Audit\Services\AuditLogger;
+use App\Domain\Fleet\Enums\CrewRole;
 use App\Domain\Fleet\Http\Requests\CrewMemberRequest;
 use App\Domain\Fleet\Http\Resources\CrewMemberResource;
 use App\Domain\Fleet\Models\CrewMember;
@@ -12,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /** Driver/helper/crew master data (FR-021; API-SPEC §5.4). No delete: crew are deactivated. */
 class CrewMemberController extends Controller
@@ -22,12 +24,18 @@ class CrewMemberController extends Controller
     {
         $this->authorize('viewAny', CrewMember::class);
 
+        $filters = $request->validate([
+            'role' => ['nullable', Rule::enum(CrewRole::class)],
+            'active' => ['nullable', 'boolean'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
         $crew = CrewMember::query()
-            ->when($request->filled('role'), fn ($q) => $q->where('role', $request->string('role')))
-            ->when($request->has('active'), fn ($q) => $q->where('is_active', $request->boolean('active')))
+            ->when(isset($filters['role']), fn ($q) => $q->where('role', $filters['role']))
+            ->when(isset($filters['active']), fn ($q) => $q->where('is_active', $request->boolean('active')))
             ->orderBy('name')
             ->orderBy('id')
-            ->cursorPaginate(min((int) $request->integer('limit', 50), 100));
+            ->cursorPaginate($filters['limit'] ?? 50);
 
         return CrewMemberResource::collection($crew);
     }

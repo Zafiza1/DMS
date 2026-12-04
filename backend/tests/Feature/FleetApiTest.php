@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Fleet\Services\VehicleAvailability;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Planning\Models\Trip;
 use App\Models\User;
@@ -165,7 +166,7 @@ class FleetApiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['license_no']);
 
-        $login = User::factory()->create();
+        $login = $this->userWithRole(Role::DRIVER);
         $id = $this->actingAs($this->fleet)->postJson('/api/v1/crew', [
             'name' => 'Budi', 'role' => 'driver', 'license_no' => 'SIM-B2-1', 'phone' => '0811', 'user_id' => $login->id,
         ])->assertCreated()->assertJsonPath('data.hasLogin', true)->json('data.id');
@@ -192,6 +193,130 @@ class FleetApiTest extends TestCase
 
         $this->actingAs($this->fleet)->postJson('/api/v1/vehicles', $this->vehiclePayload())->assertForbidden();
         $this->actingAs($this->fleet)->getJson('/api/v1/vehicles')->assertForbidden();
+    }
+
+    private function userWithRole(string $role, bool $active = true): User
+    {
+        $user = User::factory()->create(['is_active' => $active]);
+        $user->roles()->attach(Role::where('code', $role)->firstOrFail());
+
+        return $user;
+    }
+
+    public function test_crew_pii_is_visible_only_to_fleet_maintainers(): void
+    {
+        $crew = CrewMember::factory()->create(['phone' => '0811111', 'license_no' => 'SIM-1', 'user_id' => $this->userWithRole(Role::DRIVER)->id]);
+
+        $this->actingAs($this->fleet)->getJson("/api/v1/crew/{$crew->id}")
+            ->assertOk()
+            ->assertJsonPath('data.phone', '0811111')
+            ->assertJsonPath('data.licenseNo', 'SIM-1');
+
+        foreach ([$this->planner, $this->userWithRole(Role::AUDITOR), User::where('email', 'manager@dms.local')->firstOrFail()] as $reader) {
+            $this->actingAs($reader)->getJson("/api/v1/crew/{$crew->id}")
+                ->assertOk()
+                ->assertJsonPath('data.hasLogin', true)
+                ->assertJsonMissingPath('data.phone')
+                ->assertJsonMissingPath('data.licenseNo')
+                ->assertJsonMissingPath('data.userId');
+        }
+    }
+
+    public function test_login_link_must_be_an_active_driver(): void
+    {
+        foreach ([User::where('email', 'admin@dms.local')->firstOrFail(), $this->userWithRole(Role::DRIVER, active: false)] as $login) {
+            $this->actingAs($this->fleet)
+                ->postJson('/api/v1/crew', ['name' => 'X', 'role' => 'helper', 'user_id' => $login->id])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['user_id']);
+        }
+
+        $driver = $this->userWithRole(Role::DRIVER);
+        $crew = CrewMember::factory()->create(['user_id' => $driver->id]);
+        $this->actingAs($this->fleet)->patchJson("/api/v1/crew/{$crew->id}", ['user_id' => $driver->id, 'name' => 'Same link'])
+            ->assertOk(); // uniqueness ignores the record itself
+    }
+
+    public function test_making_someone_a_driver_requires_a_licence(): void
+    {
+        $helper = CrewMember::factory()->helper()->create();
+
+        $this->actingAs($this->fleet)->patchJson("/api/v1/crew/{$helper->id}", ['role' => 'driver'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['license_no']);
+
+        $this->actingAs($this->fleet)->patchJson("/api/v1/crew/{$helper->id}", ['role' => 'driver', 'license_no' => 'SIM-B1-9'])
+            ->assertOk()
+            ->assertJsonPath('data.role', 'driver');
+
+        $this->assertDatabaseHas('audit_logs', ['action' => 'crew.updated', 'entity_id' => $helper->id]);
+    }
+
+    public function test_vehicle_update_validation(): void
+    {
+        $vehicle = Vehicle::factory()->create(['plate_no' => 'B 5 SELF']);
+        Vehicle::factory()->create(['plate_no' => 'B 6 OTHER']);
+
+        $this->actingAs($this->fleet)->patchJson("/api/v1/vehicles/{$vehicle->id}", ['plate_no' => 'B 5 SELF'])->assertOk();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'vehicle.updated', 'entity_id' => $vehicle->id]);
+
+        $this->actingAs($this->fleet)->patchJson("/api/v1/vehicles/{$vehicle->id}", [
+            'plate_no' => 'B 6 OTHER',
+            'capacity_dims' => ['length_m' => 4, 'depth_m' => 1],
+            'equipment' => ['strap', 'strap'],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['plate_no', 'capacity_dims', 'equipment.0']);
+    }
+
+    public function test_list_filters_and_limits_are_validated(): void
+    {
+        Vehicle::factory()->create(['ownership' => 'rental']);
+        Vehicle::factory()->create(['ownership' => 'own']);
+        Vehicle::factory()->maintenance()->create();
+
+        $this->actingAs($this->planner)->getJson('/api/v1/vehicles?ownership=rental')->assertOk()->assertJsonCount(1, 'data');
+        $this->actingAs($this->planner)->getJson('/api/v1/vehicles?status=available,maintenance&limit=2')
+            ->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('meta.per_page', 2);
+
+        foreach (['limit=0', 'limit=-5', 'limit=500', 'status=flying', 'ownership=borrowed'] as $query) {
+            $this->actingAs($this->planner)->getJson("/api/v1/vehicles?{$query}")->assertUnprocessable();
+        }
+        $this->actingAs($this->planner)->getJson('/api/v1/crew?role=pilot')->assertUnprocessable();
+        $this->actingAs($this->planner)->getJson('/api/v1/crew?limit=0')->assertUnprocessable();
+    }
+
+    public function test_auditor_reads_show_and_unknown_or_anonymous_requests_fail(): void
+    {
+        $vehicle = Vehicle::factory()->create();
+        $auditor = $this->userWithRole(Role::AUDITOR);
+
+        $this->actingAs($auditor)->getJson("/api/v1/vehicles/{$vehicle->id}")->assertOk()->assertJsonPath('data.id', $vehicle->id);
+        $this->actingAs($auditor)->postJson('/api/v1/vehicles', $this->vehiclePayload())->assertForbidden();
+        $this->actingAs($auditor)->getJson('/api/v1/vehicles/'.str()->uuid())->assertNotFound();
+
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/v1/vehicles')->assertUnauthorized();
+    }
+
+    public function test_availability_by_vehicle_status(): void
+    {
+        foreach (['retired' => false, 'downtime' => false, 'assigned' => true, 'available' => true] as $status => $expected) {
+            $vehicle = Vehicle::factory()->create(['status' => $status]);
+
+            $this->actingAs($this->planner)->getJson("/api/v1/vehicles/{$vehicle->id}/availability?date=2026-12-10")
+                ->assertOk()
+                ->assertJsonPath('data.available', $expected);
+        }
+    }
+
+    public function test_availability_service_ignores_the_plans_own_trips(): void
+    {
+        $vehicle = Vehicle::factory()->create();
+        $own = Trip::factory()->create(['vehicle_id' => $vehicle->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi']);
+        $service = app(VehicleAvailability::class);
+
+        $this->assertFalse($service->isAvailable($vehicle, '2026-12-10', 'pagi'));
+        $this->assertTrue($service->isAvailable($vehicle, '2026-12-10', 'pagi', [$own->id]));
+        $this->assertFalse($service->isAvailable($vehicle, '2026-12-10'), 'no shift = whole day');
     }
 
     public function test_admin_maintains_fleet_too(): void

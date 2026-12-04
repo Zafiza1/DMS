@@ -3,11 +3,12 @@
 namespace App\Domain\Fleet\Http\Controllers;
 
 use App\Domain\Audit\Services\AuditLogger;
+use App\Domain\Fleet\Enums\VehicleOwnership;
 use App\Domain\Fleet\Enums\VehicleStatus;
 use App\Domain\Fleet\Http\Requests\VehicleRequest;
 use App\Domain\Fleet\Http\Resources\VehicleResource;
 use App\Domain\Fleet\Models\Vehicle;
-use App\Domain\Planning\Enums\TripStatus;
+use App\Domain\Fleet\Services\VehicleAvailability;
 use App\Domain\Planning\Models\Trip;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -25,20 +26,28 @@ class VehicleController extends Controller
     /** Statuses a person may set; `assigned` is derived from trips by the system. */
     private const SETTABLE_STATUSES = [VehicleStatus::Available, VehicleStatus::Maintenance, VehicleStatus::Downtime, VehicleStatus::Retired];
 
-    /** Trips in these statuses no longer occupy the vehicle. */
-    private const INACTIVE_TRIP_STATUSES = [TripStatus::Cancelled, TripStatus::Closed];
+    public function __construct(private readonly VehicleAvailability $availability) {}
 
     public function index(Request $request): AnonymousResourceCollection
     {
         $this->authorize('viewAny', Vehicle::class);
 
+        $filters = $request->validate([
+            'status' => ['nullable', 'string', 'max:100'], // comma-separated, each checked below
+            'ownership' => ['nullable', Rule::enum(VehicleOwnership::class)],
+            'type' => ['nullable', 'string', 'max:40'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+        $statuses = isset($filters['status']) ? explode(',', $filters['status']) : [];
+        validator(['status_list' => $statuses], ['status_list.*' => [Rule::enum(VehicleStatus::class)]])->validate();
+
         $vehicles = Vehicle::query()
-            ->when($request->filled('status'), fn ($q) => $q->whereIn('status', explode(',', $request->string('status')->toString())))
-            ->when($request->filled('ownership'), fn ($q) => $q->where('ownership', $request->string('ownership')))
-            ->when($request->filled('type'), fn ($q) => $q->where('type', $request->string('type')))
+            ->when($statuses !== [], fn ($q) => $q->whereIn('status', $statuses))
+            ->when(isset($filters['ownership']), fn ($q) => $q->where('ownership', $filters['ownership']))
+            ->when(isset($filters['type']), fn ($q) => $q->where('type', $filters['type']))
             ->orderBy('plate_no')
             ->orderBy('id')
-            ->cursorPaginate(min((int) $request->integer('limit', 50), 100));
+            ->cursorPaginate($filters['limit'] ?? 50);
 
         return VehicleResource::collection($vehicles);
     }
@@ -92,10 +101,7 @@ class VehicleController extends Controller
         return new VehicleResource($vehicle->fresh());
     }
 
-    /**
-     * Availability for planning: the vehicle's own status plus trips already holding it on that
-     * date (and shift, when given). A trip without a shift blocks the whole day.
-     */
+    /** Availability for planning; rules live in VehicleAvailability (shared with T-025/T-026). */
     public function availability(Request $request, Vehicle $vehicle): JsonResponse
     {
         $this->authorize('view', $vehicle);
@@ -105,24 +111,14 @@ class VehicleController extends Controller
             'shift' => ['nullable', 'string', 'max:20'],
         ]);
         $shift = $data['shift'] ?? null;
-
-        $conflicts = Trip::query()
-            ->with('plan:id,code')
-            ->where('vehicle_id', $vehicle->id)
-            ->whereDate('trip_date', $data['date'])
-            ->whereNotIn('status', array_map(fn (TripStatus $s) => $s->value, self::INACTIVE_TRIP_STATUSES))
-            ->when($shift !== null, fn ($q) => $q->where(fn ($w) => $w->where('shift', $shift)->orWhereNull('shift')))
-            ->orderBy('scheduled_depart_at')
-            ->get();
-
-        $statusAllows = in_array($vehicle->status, [VehicleStatus::Available, VehicleStatus::Assigned], true);
+        $conflicts = $this->availability->conflicts($vehicle, $data['date'], $shift);
 
         return response()->json(['data' => [
             'vehicleId' => $vehicle->id,
             'date' => $data['date'],
             'shift' => $shift,
             'vehicleStatus' => $vehicle->status->value,
-            'available' => $statusAllows && $conflicts->isEmpty(),
+            'available' => $this->availability->statusAllowsAssignment($vehicle) && $conflicts->isEmpty(),
             'conflicts' => $conflicts->map(fn (Trip $trip) => [
                 'tripId' => $trip->id,
                 'tripCode' => $trip->code,
