@@ -38,6 +38,19 @@ npm install
 npm run dev              # http://localhost:5173 (proxy /api → :8000)
 ```
 
+## CI
+
+Jalankan sebelum membuka PR (langkah sama dengan GitHub Actions `.github/workflows/ci.yml`):
+
+```bash
+bash ci/run.sh                  # pint, phpunit, composer audit, oxlint, vite build, npm audit, gitleaks
+SKIP_GITLEAKS=1 bash ci/run.sh  # jika gitleaks belum terpasang (tetap jalan di GitHub Actions)
+```
+
+- Prasyarat: `composer install`, `npm ci`, `backend/.env` sudah ada.
+- `gitleaks-action` gratis untuk repo milik akun pribadi; repo milik organisasi butuh secret `GITLEAKS_LICENSE`.
+- PHPStan belum dipasang (perlu persetujuan penambahan dependency).
+
 ## Akun demo (seed — development only)
 
 | Email | Role | Password |
