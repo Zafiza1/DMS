@@ -7,7 +7,7 @@
 | Author | database-engineer |
 | Engine | PostgreSQL 16 |
 | Status | Approved (v0.1 APR-0003; v0.2 APR-0004) |
-| Inputs | PRD-0001 v0.2, SRS-0001, ARCHITECTURE v0.1, API-SPEC v1.0.0-draft |
+| Inputs | PRD-0001 v0.3, SRS-0001, ARCHITECTURE v0.1, API-SPEC 0.2-draft, APR-0004 |
 
 ## 1. ERD
 ```mermaid
@@ -170,7 +170,7 @@ App-enforced (cannot be DB constraints): state machines, approval matrix, hard c
 | 004 | vehicles, crew, surat_jalans, pods, evidence | yes | low |
 | 005 | reconciliation, variances, asset refs | yes | low |
 | 006 | outbox, audit, notifications, kpi_definitions | yes | low |
-| 007 | v0.2 request fields: requested_priority (back-fill from priority), emergency_reason, validated_by/at, request_items.cargo_class (default general), request_locations.time_window_* | yes | low |
+| 007 | (`2026_12_04_000000_add_distribution_validation_fields.php`) v0.2 request fields: requested_priority (back-fill from priority), emergency_reason, validated_by/at, request_items.cargo_class (default general), request_locations.time_window_* | yes | low |
 | Phase 2–3 | plan_change_requests, trip_crew, trip shift/planned arrival/return — created together with plan/trip tables | yes | low |
 Order: expand → migrate → contract per template; no destructive changes planned.
 

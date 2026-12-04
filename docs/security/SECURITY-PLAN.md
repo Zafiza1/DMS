@@ -9,7 +9,7 @@
 | Uses AI agents / LLMs? | no |
 | Status | Approved |
 | Approval | Pending — security area requires approval record at S7 gate |
-| Inputs | ARCHITECTURE v0.1, API-SPEC v1.0.0-draft, DATABASE-SCHEMA v0.1 |
+| Inputs | ARCHITECTURE v0.1, API-SPEC 0.2-draft, DATABASE-SCHEMA v0.2, APR-0004 |
 
 ## 1. Assets & Data Classification
 | Asset / data | Classification | Where stored | Owner |

@@ -2,7 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Version | v1.0.0-draft |
+| API version | v1.0.0-draft (`/api/v1`) |
+| Document version | 0.2-draft (see §8) |
 | Status | Frozen direction (approved via APR-0002); openapi.yaml to be generated at Stage 8/9 |
 | Base URL | `/api/v1` (same host as SPA) |
 | Owner | backend-engineer |
@@ -12,7 +13,8 @@
 REST API for the DMS SPA (requesters, planners, warehouse, admin, manager) and driver mobile routes. External systems (ERP, Asset_Tracker) consume dedicated inbound endpoints under `/api/v1/integrations/*` and receive outbound events via the outbox (ADR-0003).
 
 ## 2. Conventions
-- JSON, UTF-8, `camelCase` fields
+- JSON, UTF-8. **Responses** use `camelCase` fields; **request bodies** use `snake_case` (Laravel validation keys), e.g. `emergency_reason`, `items[].cargo_class`, `locations[].time_window_start`
+- Implementation note (Sprint 1): routes are served at `/api/...` without the `/v1` segment; align before the contract is frozen for external consumers
 - Timestamps ISO 8601 UTC; display TZ Asia/Jakarta
 - IDs: UUIDv7 internally; human numbers (`DR-000123`) exposed as `code`
 - Pagination: cursor-based `?cursor=&limit=` → `meta.nextCursor`
@@ -44,15 +46,15 @@ REST API for the DMS SPA (requesters, planners, warehouse, admin, manager) and d
 ### 5.1 Requests (`/requests`)
 | Method & path | Permission | Purpose |
 |---|---|---|
-| `POST /requests` | requester | Create DR (FR-001); `Idempotency-Key`; `isEmergency` requires `emergencyReason`; items carry `cargoClass`, locations optional `timeWindowStart/End` |
+| `POST /requests` | requester | Create DR (FR-001); `Idempotency-Key`; `is_emergency` requires `emergency_reason`; `items[].cargo_class` (default `general`), `locations[].time_window_start/end` (`HH:mm`, end after start) |
 | `GET /requests` | requester/planner/admin | List w/ filters (queue for planner) |
 | `GET /requests/{id}` | owner or distribution roles | Detail + status timeline |
-| `PATCH /requests/{id}` | owner while `Submitted/Revision` | Edit draft/revise |
+| `PATCH /requests/{id}` | owner while `Revision` | Revise (request type and emergency flag are fixed after creation) |
 | `POST /requests/{id}/submit` | owner | Submit for approval |
-| `POST /requests/{id}/approve` | approver (dept head) | Approve/reject w/ note (FR-003). Implemented as `POST /requests/{id}/decide` `{decision: approve|reject|revision, note}`; approve → `in_review` |
-| `POST /requests/{id}/validate` | planner/manager | Distribution validation (FR-007) `{decision: validate|reject|revision, priority, note}`; validate → `validated` with operational priority; reject/revision require note |
-| `POST /requests/{id}/emergency-approve` | manager | Expedited path (FR-004) |
-| `POST /requests/{id}/request-revision` | planner | Return for revision (FR-005) |
+| `POST /requests/{id}/approve` | approver (dept head) | Approve/reject w/ note (FR-003). Implemented as `POST /requests/{id}/decide` `{action: approve|reject|revision, note}`; only while `submitted`; approve → `in_review` |
+| `POST /requests/{id}/validate` | planner/manager/admin (never own request) | Distribution validation (FR-007) `{decision: validate|reject|revision, priority, note}`; validate → `validated` with operational priority; reject/revision require note |
+| `POST /requests/{id}/emergency-approve` | manager (never own request) | Expedited path (FR-004) from `submitted`/`in_review` → `validated`; audit action `request.emergency_approved` |
+| `POST /requests/{id}/request-revision` | planner | Return for revision (FR-005) — served by `/decide` (`action: revision`, dept head) and `/validate` (`decision: revision`, Distribution); no separate route |
 | `POST /requests/{id}/cancel` | owner/planner | Cancel w/ reason |
 | `GET /requests/{id}/history` | owner/distribution | Audit timeline |
 
@@ -152,5 +154,6 @@ REST API for the DMS SPA (requesters, planners, warehouse, admin, manager) and d
 ## 8. Change Log
 | Version | Date | Change |
 |---|---|---|
+| 0.2-draft | 2026-12-04 | Audit follow-up: request bodies are snake_case; `/decide` body field is `action`; validate permission incl. admin; PATCH only in `Revision`; version header split into API vs document version |
 | 0.2-draft | 2026-12-04 | APR-0004: `/validate` endpoint; emergency reason; cargo class & time window fields; documented `/decide` as implemented form of approve/request-revision |
 | 0.1-draft | 2026-12-03 | Initial endpoint map from PRD/SYSTEM-FLOW |
