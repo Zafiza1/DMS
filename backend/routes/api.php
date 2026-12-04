@@ -4,6 +4,7 @@ use App\Domain\Fleet\Http\Controllers\CrewMemberController;
 use App\Domain\Fleet\Http\Controllers\VehicleController;
 use App\Domain\Identity\Http\Controllers\AuthController;
 use App\Domain\Planning\Http\Controllers\CargoCompatibilityRuleController;
+use App\Domain\Planning\Http\Controllers\PlanController;
 use App\Domain\Requests\Http\Controllers\DistributionRequestController;
 use App\Domain\Requests\Models\RequestType;
 use Illuminate\Http\Request;
@@ -39,6 +40,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/crew', [CrewMemberController::class, 'store']);
     Route::get('/crew/{crewMember}', [CrewMemberController::class, 'show']);
     Route::patch('/crew/{crewMember}', [CrewMemberController::class, 'update']);
+
+    // Plan Builder (T-026) — drafts only; lifecycle actions in T-027.
+    Route::get('/plans', [PlanController::class, 'index']);
+    Route::post('/plans', [PlanController::class, 'store']);
+    Route::get('/plans/{plan}', [PlanController::class, 'show']);
+    Route::patch('/plans/{plan}', [PlanController::class, 'update']);
 
     // Cargo compatibility matrix (T-025) — no create/delete by design.
     Route::get('/cargo-rules', [CargoCompatibilityRuleController::class, 'index']);

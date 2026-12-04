@@ -7,9 +7,9 @@ use App\Domain\Requests\Enums\ApprovalAction;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestApproval;
+use App\Domain\Shared\Services\CodeSequence;
 use App\Models\User;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -18,22 +18,12 @@ class RequestService
     /** Columns a transition may set besides status/decision fields; never user-controlled otherwise. */
     private const TRANSITION_ATTRIBUTES = ['priority'];
 
+    public function __construct(private readonly CodeSequence $codes) {}
+
     /** Generate a human-readable sequential code like DR-000123, race-safe. */
     public function nextCode(string $prefix = 'DR'): string
     {
-        return Cache::lock('code-sequence:'.$prefix, 10)->block(5, function () use ($prefix) {
-            $row = DB::table('code_sequences')->where('prefix', $prefix)->lockForUpdate()->first();
-
-            if ($row === null) {
-                DB::table('code_sequences')->insert(['prefix' => $prefix, 'last_value' => 1]);
-                $next = 1;
-            } else {
-                $next = $row->last_value + 1;
-                DB::table('code_sequences')->where('prefix', $prefix)->update(['last_value' => $next]);
-            }
-
-            return sprintf('%s-%06d', $prefix, $next);
-        });
+        return $this->codes->next($prefix);
     }
 
     /**
