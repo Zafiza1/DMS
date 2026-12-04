@@ -1,0 +1,13 @@
+{
+  "0": "Illuminate\\Http\\Request",
+  "12": "CargoClass",
+  "14": "DistributionRequest",
+  "36": "DistributionRequestController.php",
+  "37": "DistributionValidationTest",
+  "38": "RequestService.php",
+  "39": "AuthController.php",
+  "40": "Illuminate\\Database\\Eloquent\\Relations\\HasMany",
+  "41": "Illuminate\\Database\\Seeder",
+  "42": "TestCase",
+  "43": "DistributionRequestResource.php"
+}
