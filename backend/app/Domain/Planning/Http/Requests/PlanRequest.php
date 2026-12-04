@@ -35,6 +35,8 @@ class PlanRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // Optimistic concurrency for PATCH: the plan's updatedAt as last read (409 when stale).
+            'expected_updated_at' => [$this->plan() !== null ? 'required' : 'prohibited', 'date'],
             'notes' => ['nullable', 'string', 'max:2000'],
 
             'shipments' => ['required', 'array', 'min:1', 'max:200'],
@@ -45,12 +47,14 @@ class PlanRequest extends FormRequest
             'shipments.*.planned_qty.*.qty' => ['required', 'numeric', 'gt:0', 'max:99999999'],
 
             'trips' => ['present', 'array', 'max:100'],
+            // An existing trip code as key keeps that code on re-save (stable codes for the UI).
+            'trips.*.key' => ['nullable', 'string', 'max:40', 'distinct'],
             'trips.*.vehicle_id' => ['nullable', 'uuid', Rule::exists('vehicles', 'id')],
             'trips.*.trip_date' => ['required', 'date_format:Y-m-d'],
             'trips.*.shift' => ['nullable', 'string', 'max:20'],
             'trips.*.scheduled_depart_at' => ['nullable', 'date'],
-            'trips.*.planned_arrival_at' => ['nullable', 'date'],
-            'trips.*.planned_return_at' => ['nullable', 'date'],
+            'trips.*.planned_arrival_at' => ['nullable', 'date', 'after_or_equal:trips.*.scheduled_depart_at'],
+            'trips.*.planned_return_at' => ['nullable', 'date', 'after_or_equal:trips.*.planned_arrival_at', 'after_or_equal:trips.*.scheduled_depart_at'],
             'trips.*.crew' => ['present', 'array', 'max:10'],
             'trips.*.crew.*.crew_member_id' => ['required', 'uuid', 'distinct', Rule::exists('crew_members', 'id')],
             'trips.*.crew.*.role' => ['required', Rule::enum(CrewRole::class)],

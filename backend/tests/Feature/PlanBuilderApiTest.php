@@ -10,10 +10,14 @@ use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Shipment;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripJob;
+use App\Domain\Planning\Services\PlanBuilder;
 use App\Domain\Requests\Models\DistributionRequest;
+use App\Domain\Shared\Services\CodeSequence;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 /** T-026: Plan Builder API — create/edit draft plans (FR-012, FR-015, FR-016; APR-0005 D-01/D-02). */
@@ -221,12 +225,14 @@ class PlanBuilderApiTest extends TestCase
     public function test_patch_replaces_a_draft_and_active_plans_are_immutable(): void
     {
         $request = $this->request();
-        $id = $this->actingAs($this->planner)->postJson('/api/v1/plans', [
+        $created = $this->actingAs($this->planner)->postJson('/api/v1/plans', [
             'shipments' => [['key' => 's1', 'distribution_request_id' => $request->id, 'planned_qty' => [$this->line($request, 100)]]],
             'trips' => [$this->trip(Vehicle::factory()->create(), ['s1'])],
-        ])->json('data.id');
+        ]);
+        $id = $created->json('data.id');
 
         $this->actingAs($this->planner)->patchJson("/api/v1/plans/{$id}", [
+            'expected_updated_at' => $created->json('data.updatedAt'),
             'notes' => 'Dipecah jadi dua',
             'shipments' => [
                 ['key' => 'a', 'distribution_request_id' => $request->id, 'planned_qty' => [$this->line($request, 70)]],
@@ -241,9 +247,127 @@ class PlanBuilderApiTest extends TestCase
 
         DistributionPlan::whereKey($id)->update(['status' => 'active']);
         $this->actingAs($this->planner)->patchJson("/api/v1/plans/{$id}", [
+            'expected_updated_at' => DistributionPlan::find($id)->updated_at->toIso8601String(),
             'shipments' => [['key' => 'a', 'distribution_request_id' => $request->id, 'planned_qty' => [$this->line($request, 100)]]],
             'trips' => [],
         ])->assertForbidden();
+    }
+
+    private function simplePlan(DistributionRequest $request): array
+    {
+        return $this->actingAs($this->planner)->postJson('/api/v1/plans', [
+            'notes' => 'Catatan awal',
+            'shipments' => [
+                ['key' => 's1', 'distribution_request_id' => $request->id, 'planned_qty' => [$this->line($request, 60)]],
+                ['key' => 's2', 'distribution_request_id' => $request->id, 'planned_qty' => [$this->line($request, 40)]],
+            ],
+            'trips' => [$this->trip(Vehicle::factory()->create(), ['s1', 's2'])],
+        ])->assertCreated()->json('data');
+    }
+
+    public function test_resaving_with_returned_keys_keeps_codes_and_reports_job_links(): void
+    {
+        $request = $this->request();
+        $plan = $this->simplePlan($request);
+        [$s1, $s2] = $plan['shipments'];
+        $trip = $plan['trips'][0];
+        $this->assertSame($s1['id'], $trip['jobs'][0]['shipmentId']);
+        $this->assertSame($s1['key'], $trip['jobs'][0]['shipmentKey']);
+
+        $resaved = $this->actingAs($this->planner)->patchJson("/api/v1/plans/{$plan['id']}", [
+            'expected_updated_at' => $plan['updatedAt'],
+            'notes' => null,
+            'shipments' => [
+                ['key' => $s2['key'], 'distribution_request_id' => $request->id, 'planned_qty' => [$this->line($request, 50)]],
+                ['key' => $s1['key'], 'distribution_request_id' => $request->id, 'planned_qty' => [$this->line($request, 50)]],
+            ],
+            'trips' => [$this->trip(Vehicle::factory()->create(), [$s2['key'], $s1['key']], null, ['key' => $trip['key']])],
+        ])->assertOk()->json('data');
+
+        $this->assertEqualsCanonicalizing([$s1['code'], $s2['code']], array_column($resaved['shipments'], 'code'), 'no code churn');
+        $this->assertSame($trip['code'], $resaved['trips'][0]['code']);
+        $this->assertSame($s2['code'], $resaved['trips'][0]['jobs'][0]['shipmentCode'], 'job order re-sequenced');
+        $this->assertNull($resaved['notes'], 'notes: null clears');
+        $this->assertSame(2, (int) DB::table('code_sequences')->where('prefix', 'SHP')->value('last_value'), 'no new SHP codes consumed');
+    }
+
+    public function test_stale_patch_is_refused_with_409(): void
+    {
+        $request = $this->request();
+        $plan = $this->simplePlan($request);
+        $document = [
+            'expected_updated_at' => $plan['updatedAt'],
+            'shipments' => [['key' => 'x', 'distribution_request_id' => $request->id, 'planned_qty' => [$this->line($request, 100)]]],
+            'trips' => [],
+        ];
+
+        $this->actingAs($this->planner)->patchJson("/api/v1/plans/{$plan['id']}", $document)->assertOk();
+        $this->actingAs($this->planner)->patchJson("/api/v1/plans/{$plan['id']}", $document)->assertConflict();
+        $this->actingAs($this->planner)->patchJson("/api/v1/plans/{$plan['id']}", array_diff_key($document, ['expected_updated_at' => 1]))
+            ->assertUnprocessable()->assertJsonValidationErrors(['expected_updated_at']);
+    }
+
+    public function test_builder_rechecks_requests_inside_the_transaction(): void
+    {
+        $request = $this->request();
+        $document = ['shipments' => [['key' => 's1', 'distribution_request_id' => $request->id, 'planned_qty' => [$this->line($request, 100)]]], 'trips' => []];
+        $builder = app(PlanBuilder::class);
+        $builder->create($document, $this->planner);
+
+        // Simulates the second of two concurrent requests that both passed form validation.
+        try {
+            $builder->create($document, $this->planner);
+            $this->fail('request planned twice');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('already in plan', $e->errors()['shipments'][0]);
+        }
+
+        $request->update(['status' => 'cancelled']);
+        $this->expectException(ValidationException::class);
+        $builder->create(['shipments' => [['key' => 's1', 'distribution_request_id' => $request->id, 'planned_qty' => [$this->line($request, 1)]]], 'trips' => []], $this->planner);
+    }
+
+    public function test_schedule_order_and_code_formats(): void
+    {
+        $request = $this->request();
+        $this->actingAs($this->planner)->postJson('/api/v1/plans', [
+            'shipments' => [['key' => 's1', 'distribution_request_id' => $request->id, 'planned_qty' => [$this->line($request, 100)]]],
+            'trips' => [$this->trip(Vehicle::factory()->create(), ['s1'], null, [
+                'scheduled_depart_at' => '2026-12-10 09:00:00', 'planned_arrival_at' => '2026-12-10 08:00:00', 'planned_return_at' => '2026-12-10 07:00:00',
+            ])],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['trips.0.planned_arrival_at', 'trips.0.planned_return_at']);
+
+        $plan = $this->simplePlan($request);
+        $this->assertMatchesRegularExpression('/^DP-\d{6}$/', $plan['code']);
+        $this->assertMatchesRegularExpression('/^SHP-\d{6}$/', $plan['shipments'][0]['code']);
+        $this->assertMatchesRegularExpression('/^TRIP-\d{5}$/', $plan['trips'][0]['code']);
+        $this->assertSame(['DR-000001', 'DR-000002'], [app(CodeSequence::class)->next('DR'), app(CodeSequence::class)->next('DR')]);
+    }
+
+    public function test_unusable_vehicle_and_inactive_crew_are_saved_and_reported(): void
+    {
+        $request = $this->request();
+
+        $response = $this->actingAs($this->planner)->postJson('/api/v1/plans', [
+            'shipments' => [['key' => 's1', 'distribution_request_id' => $request->id, 'planned_qty' => [$this->line($request, 100)]]],
+            'trips' => [$this->trip(Vehicle::factory()->maintenance()->create(), ['s1'], CrewMember::factory()->create(['is_active' => false]))],
+        ])->assertCreated();
+
+        $codes = collect($response->json('data.validation.violations'))->pluck('code');
+        $this->assertContains('VEHICLE_UNAVAILABLE', $codes);
+        $this->assertContains('CREW_INACTIVE', $codes);
+    }
+
+    public function test_empty_trips_draft_shape(): void
+    {
+        $request = $this->request();
+
+        $this->actingAs($this->planner)->postJson('/api/v1/plans', [
+            'shipments' => [['key' => 's1', 'distribution_request_id' => $request->id, 'planned_qty' => [$this->line($request, 100)]]],
+            'trips' => [],
+        ])->assertCreated()
+            ->assertJsonCount(0, 'data.trips')
+            ->assertJsonPath('data.validation.violations.0.code', 'SHIPMENT_NOT_ON_TRIP');
     }
 
     public function test_access_by_role(): void

@@ -10,27 +10,40 @@ use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Shipment;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripJob;
+use App\Domain\Requests\Enums\RequestStatus;
+use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Shared\Services\CodeSequence;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use LogicException;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Saves a draft Distribution Plan from a validated document (T-026): shipments split request lines
  * (FR-016), trips consolidate shipments with vehicle, crew, schedule and ordered stops (FR-012/015).
  *
- * A draft is not executed work, so saving replaces its shipments and trips as a whole. Codes, status,
- * version and actors are set here, never from input. `trips.driver_id` is derived from the trip's
- * driver crew row (its login, if any); `trip_crew` stays authoritative.
+ * - A draft is not executed work, so saving replaces its shipments and trips; their codes stay
+ *   stable when the document reuses an existing code as the item's `key` (ids do change).
+ * - The requests are locked and re-checked inside the transaction (validated, in no other live plan),
+ *   so two concurrent saves cannot plan the same request twice.
+ * - PATCH carries `expected_updated_at`; a stale document is refused with 409 (no silent overwrite).
+ * - Codes, status, version and actors are set here, never from input; `trips.driver_id` is derived
+ *   from the trip's driver crew row (its login, if any) and `trip_crew` stays authoritative.
  */
 class PlanBuilder
 {
+    /** Plan statuses that still hold their requests. */
+    public const LIVE_STATUSES = [PlanStatus::Draft, PlanStatus::PendingApproval, PlanStatus::Active];
+
     public function __construct(private readonly CodeSequence $codes) {}
 
     /** @param  array<string, mixed>  $document  validated PlanRequest data */
     public function create(array $document, User $actor): DistributionPlan
     {
         return DB::transaction(function () use ($document, $actor) {
+            $this->lockAndRecheckRequests($document, null);
+
             $plan = DistributionPlan::create([
                 'code' => $this->codes->next('DP'),
                 'status' => PlanStatus::Draft,
@@ -39,7 +52,7 @@ class PlanBuilder
                 'created_by' => $actor->id,
             ]);
 
-            $this->writeStructure($plan, $document);
+            $this->writeStructure($plan, $document, [], []);
             AuditLogger::record('plan.created', $plan, null, $this->auditSummary($plan));
 
             return $plan;
@@ -51,18 +64,70 @@ class PlanBuilder
     {
         return DB::transaction(function () use ($plan, $document) {
             $locked = DistributionPlan::query()->lockForUpdate()->findOrFail($plan->id);
+
             if (! $locked->isEditable()) {
-                throw new LogicException("Plan {$locked->code} is {$locked->status->value}; only drafts are edited (APR-0005 D-01).");
+                throw new ConflictHttpException("Plan {$locked->code} is {$locked->status->value}; only drafts are edited (APR-0005 D-01).");
+            }
+            if (! $locked->updated_at->equalTo(Carbon::parse($document['expected_updated_at']))) {
+                throw new ConflictHttpException("Plan {$locked->code} was changed by someone else; reload it and apply your changes again.");
             }
 
+            $this->lockAndRecheckRequests($document, $locked);
+
             $before = $this->auditSummary($locked);
+            $shipmentCodes = $locked->shipments()->pluck('code')->all();
+            $tripCodes = $locked->trips()->pluck('code')->all();
             $this->clearStructure($locked);
-            $locked->update(['notes' => $document['notes'] ?? $locked->notes]);
-            $this->writeStructure($locked, $document);
-            AuditLogger::record('plan.updated', $locked, $before, $this->auditSummary($locked));
+
+            if (array_key_exists('notes', $document)) {
+                $locked->notes = $document['notes'];
+            }
+            // The concurrency token must change on every save, even within the same second.
+            $next = now()->startOfSecond(); // timestamps are stored to the second
+            if ($next->lessThanOrEqualTo($locked->updated_at)) {
+                $next = $locked->updated_at->copy()->addSecond();
+            }
+            $locked->updated_at = $next;
+            $locked->save();
+
+            $this->writeStructure($locked, $document, $shipmentCodes, $tripCodes);
+            AuditLogger::record('plan.updated', $locked, $before, $this->auditSummary($locked) + ['notes_changed' => array_key_exists('notes', $document)]);
 
             return $locked;
         });
+    }
+
+    /**
+     * Re-checks, under row locks, what PlanRequest checked before the transaction.
+     *
+     * @param  array<string, mixed>  $document
+     */
+    private function lockAndRecheckRequests(array $document, ?DistributionPlan $plan): void
+    {
+        $requestIds = collect($document['shipments'])->pluck('distribution_request_id')->unique()->sort()->values();
+        $requests = DistributionRequest::query()->whereIn('id', $requestIds)->orderBy('id')->lockForUpdate()->get();
+
+        $errors = [];
+        foreach ($requests as $request) {
+            if ($request->status !== RequestStatus::Validated) {
+                $errors[] = "Request {$request->code} is {$request->status->value}; only validated requests can be planned.";
+            }
+        }
+
+        $taken = Shipment::query()
+            ->with('plan:id,code')
+            ->whereIn('distribution_request_id', $requestIds)
+            ->whereHas('plan', fn ($q) => $q->whereIn('status', self::LIVE_STATUSES)
+                ->when($plan, fn ($q) => $q->whereKeyNot($plan->id)))
+            ->get();
+        foreach ($taken->unique('distribution_request_id') as $shipment) {
+            $code = $requests->firstWhere('id', $shipment->distribution_request_id)?->code;
+            $errors[] = "Request {$code} is already in plan {$shipment->plan->code}.";
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages(['shipments' => $errors]);
+        }
     }
 
     private function clearStructure(DistributionPlan $plan): void
@@ -73,8 +138,12 @@ class PlanBuilder
         $plan->shipments()->delete();
     }
 
-    /** @param  array<string, mixed>  $document */
-    private function writeStructure(DistributionPlan $plan, array $document): void
+    /**
+     * @param  array<string, mixed>  $document
+     * @param  string[]  $shipmentCodes  codes of the draft's previous shipments, reused when a key matches
+     * @param  string[]  $tripCodes  codes of the draft's previous trips, reused when a key matches
+     */
+    private function writeStructure(DistributionPlan $plan, array $document, array $shipmentCodes, array $tripCodes): void
     {
         $shipmentsByKey = [];
         $seqPerRequest = [];
@@ -84,7 +153,7 @@ class PlanBuilder
             $seqPerRequest[$requestId] = ($seqPerRequest[$requestId] ?? 0) + 1;
 
             $shipmentsByKey[$line['key']] = Shipment::create([
-                'code' => $this->codes->next('SHP'),
+                'code' => in_array($line['key'], $shipmentCodes, true) ? $line['key'] : $this->codes->next('SHP'),
                 'plan_id' => $plan->id,
                 'distribution_request_id' => $requestId,
                 'seq' => $seqPerRequest[$requestId],
@@ -99,9 +168,10 @@ class PlanBuilder
         foreach ($document['trips'] as $tripData) {
             $crew = collect($tripData['crew']);
             $driverMemberId = $crew->firstWhere('role', CrewRole::Driver->value)['crew_member_id'] ?? null;
+            $key = $tripData['key'] ?? null;
 
             $trip = Trip::create([
-                'code' => $this->codes->next('TRIP'),
+                'code' => ($key !== null && in_array($key, $tripCodes, true)) ? $key : $this->codes->next('TRIP'),
                 'plan_id' => $plan->id,
                 'vehicle_id' => $tripData['vehicle_id'] ?? null,
                 'driver_id' => $driverMemberId ? CrewMember::query()->whereKey($driverMemberId)->value('user_id') : null,
@@ -127,8 +197,8 @@ class PlanBuilder
                 ]);
             }
 
-            foreach (array_values($tripData['shipment_keys']) as $i => $key) {
-                $shipment = $shipmentsByKey[$key];
+            foreach (array_values($tripData['shipment_keys']) as $i => $shipmentKey) {
+                $shipment = $shipmentsByKey[$shipmentKey];
                 TripJob::create([
                     'trip_id' => $trip->id,
                     'shipment_id' => $shipment->id,

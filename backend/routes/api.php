@@ -43,9 +43,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Plan Builder (T-026) — drafts only; lifecycle actions in T-027.
     Route::get('/plans', [PlanController::class, 'index']);
-    Route::post('/plans', [PlanController::class, 'store']);
+    Route::post('/plans', [PlanController::class, 'store'])->middleware('throttle:30,1');
     Route::get('/plans/{plan}', [PlanController::class, 'show']);
-    Route::patch('/plans/{plan}', [PlanController::class, 'update']);
+    Route::patch('/plans/{plan}', [PlanController::class, 'update'])->middleware('throttle:60,1');
 
     // Cargo compatibility matrix (T-025) — no create/delete by design.
     Route::get('/cargo-rules', [CargoCompatibilityRuleController::class, 'index']);
