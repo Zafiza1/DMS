@@ -60,7 +60,7 @@ class DistributionValidationTest extends TestCase
 
     private function createRequest(?User $as = null, array $overrides = []): DistributionRequest
     {
-        $response = $this->actingAs($as ?? $this->requester)->postJson('/api/requests', $this->payload($overrides));
+        $response = $this->actingAs($as ?? $this->requester)->postJson('/api/v1/requests', $this->payload($overrides));
         $response->assertCreated();
 
         return DistributionRequest::where('code', $response->json('data.code'))->firstOrFail();
@@ -70,7 +70,7 @@ class DistributionValidationTest extends TestCase
     {
         $dr = $this->createRequest();
         $this->actingAs($this->approver)
-            ->postJson("/api/requests/{$dr->id}/decide", ['action' => 'approve'])
+            ->postJson("/api/v1/requests/{$dr->id}/decide", ['action' => 'approve'])
             ->assertOk()
             ->assertJsonPath('data.status', 'in_review');
 
@@ -82,7 +82,7 @@ class DistributionValidationTest extends TestCase
         $dr = $this->approvedRequest();
 
         $this->actingAs($this->planner)
-            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'high', 'note' => 'Slot pagi'])
+            ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'high', 'note' => 'Slot pagi'])
             ->assertOk()
             ->assertJsonPath('data.status', 'validated')
             ->assertJsonPath('data.priority', 'high')
@@ -100,7 +100,7 @@ class DistributionValidationTest extends TestCase
         $dr = $this->createRequest(); // still submitted
 
         $this->actingAs($this->planner)
-            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'high'])
+            ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'high'])
             ->assertForbidden();
     }
 
@@ -110,7 +110,7 @@ class DistributionValidationTest extends TestCase
 
         foreach ([$this->requester, $this->approver] as $user) {
             $this->actingAs($user)
-                ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'high'])
+                ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'high'])
                 ->assertForbidden();
         }
     }
@@ -120,7 +120,7 @@ class DistributionValidationTest extends TestCase
         $dr = $this->approvedRequest();
 
         $this->actingAs($this->approver)
-            ->postJson("/api/requests/{$dr->id}/decide", ['action' => 'reject', 'note' => 'changed mind'])
+            ->postJson("/api/v1/requests/{$dr->id}/decide", ['action' => 'reject', 'note' => 'changed mind'])
             ->assertForbidden();
     }
 
@@ -129,17 +129,17 @@ class DistributionValidationTest extends TestCase
         $dr = $this->approvedRequest();
 
         $this->actingAs($this->planner)
-            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'validate'])
+            ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'validate'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['priority']);
 
         $this->actingAs($this->planner)
-            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'revision'])
+            ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'revision'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['note']);
 
         $this->actingAs($this->planner)
-            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'revision', 'note' => 'Alamat kurang lengkap'])
+            ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'revision', 'note' => 'Alamat kurang lengkap'])
             ->assertOk()
             ->assertJsonPath('data.status', 'revision')
             ->assertJsonPath('data.decisionNote', 'Alamat kurang lengkap');
@@ -149,10 +149,10 @@ class DistributionValidationTest extends TestCase
     {
         $dr = $this->approvedRequest();
         $this->actingAs($this->planner)
-            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'revision', 'note' => 'Cek deadline']);
+            ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'revision', 'note' => 'Cek deadline']);
 
         $this->actingAs($this->requester)
-            ->patchJson("/api/requests/{$dr->id}", ['priority' => 'urgent'])
+            ->patchJson("/api/v1/requests/{$dr->id}", ['priority' => 'urgent'])
             ->assertOk()
             ->assertJsonPath('data.requestedPriority', 'urgent');
     }
@@ -162,20 +162,20 @@ class DistributionValidationTest extends TestCase
         $dr = $this->createRequest($this->admin);
 
         $this->actingAs($this->admin)
-            ->postJson("/api/requests/{$dr->id}/decide", ['action' => 'approve'])
+            ->postJson("/api/v1/requests/{$dr->id}/decide", ['action' => 'approve'])
             ->assertForbidden();
 
         $dr->update(['status' => 'in_review']);
 
         $this->actingAs($this->admin)
-            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'high'])
+            ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'high'])
             ->assertForbidden();
     }
 
     public function test_requester_may_flag_emergency_only_with_reason(): void
     {
         $this->actingAs($this->requester)
-            ->postJson('/api/requests', $this->payload(['is_emergency' => true]))
+            ->postJson('/api/v1/requests', $this->payload(['is_emergency' => true]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['emergency_reason']);
 
@@ -191,12 +191,12 @@ class DistributionValidationTest extends TestCase
 
         foreach ([$this->admin, $this->planner, $this->approver] as $user) {
             $this->actingAs($user)
-                ->postJson("/api/requests/{$dr->id}/emergency-approve")
+                ->postJson("/api/v1/requests/{$dr->id}/emergency-approve")
                 ->assertForbidden();
         }
 
         $this->actingAs($this->manager)
-            ->postJson("/api/requests/{$dr->id}/emergency-approve", ['note' => 'Jalur cepat'])
+            ->postJson("/api/v1/requests/{$dr->id}/emergency-approve", ['note' => 'Jalur cepat'])
             ->assertOk()
             ->assertJsonPath('data.status', 'validated');
 
@@ -205,7 +205,7 @@ class DistributionValidationTest extends TestCase
 
     public function test_cargo_class_and_time_window_are_stored(): void
     {
-        $response = $this->actingAs($this->requester)->postJson('/api/requests', $this->payload());
+        $response = $this->actingAs($this->requester)->postJson('/api/v1/requests', $this->payload());
 
         $response->assertCreated()
             ->assertJsonPath('data.items.0.cargoClass', 'pressurized_gas')
@@ -218,7 +218,7 @@ class DistributionValidationTest extends TestCase
         $payload = $this->payload();
         unset($payload['items'][0]['cargo_class']);
 
-        $this->actingAs($this->requester)->postJson('/api/requests', $payload)
+        $this->actingAs($this->requester)->postJson('/api/v1/requests', $payload)
             ->assertCreated()
             ->assertJsonPath('data.items.0.cargoClass', 'general');
     }
@@ -230,7 +230,7 @@ class DistributionValidationTest extends TestCase
         $payload['locations'][1]['time_window_start'] = '16:00';
         $payload['locations'][1]['time_window_end'] = '08:00';
 
-        $this->actingAs($this->requester)->postJson('/api/requests', $payload)
+        $this->actingAs($this->requester)->postJson('/api/v1/requests', $payload)
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['items.0.cargo_class', 'locations.1.time_window_end']);
     }
@@ -239,17 +239,17 @@ class DistributionValidationTest extends TestCase
     {
         $dr = $this->approvedRequest();
 
-        $queue = $this->actingAs($this->planner)->getJson('/api/requests?status=in_review')->assertOk();
+        $queue = $this->actingAs($this->planner)->getJson('/api/v1/requests?status=in_review')->assertOk();
         $this->assertSame([$dr->code], array_column($queue->json('data'), 'code'));
 
         $this->actingAs($this->planner)
-            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'high'])
+            ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'high'])
             ->assertOk()
             ->assertJsonPath('data.priority', 'high')
             ->assertJsonPath('data.requestedPriority', 'normal')
             ->assertJsonCount(2, 'data.approvals');
 
-        $this->actingAs($this->planner)->getJson('/api/requests?status=in_review')
+        $this->actingAs($this->planner)->getJson('/api/v1/requests?status=in_review')
             ->assertOk()
             ->assertJsonCount(0, 'data');
     }
@@ -259,7 +259,7 @@ class DistributionValidationTest extends TestCase
         $dr = $this->approvedRequest();
 
         $this->actingAs($this->manager)
-            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'reject', 'note' => 'Bukan pekerjaan distribusi'])
+            ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'reject', 'note' => 'Bukan pekerjaan distribusi'])
             ->assertOk()
             ->assertJsonPath('data.status', 'rejected');
     }
@@ -268,11 +268,11 @@ class DistributionValidationTest extends TestCase
     {
         $dr = $this->approvedRequest();
         $this->actingAs($this->planner)
-            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'low'])
+            ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'low'])
             ->assertOk();
 
         $this->actingAs($this->manager)
-            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'revision', 'note' => 'again'])
+            ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'revision', 'note' => 'again'])
             ->assertForbidden();
     }
 
@@ -282,7 +282,7 @@ class DistributionValidationTest extends TestCase
         $dr->update(['status' => 'in_review']);
 
         $this->actingAs($this->planner)
-            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'high'])
+            ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'high'])
             ->assertForbidden();
     }
 
@@ -290,7 +290,7 @@ class DistributionValidationTest extends TestCase
     {
         $dr = $this->approvedRequest();
         $this->actingAs($this->planner)
-            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'revision', 'note' => 'Lengkapi alamat']);
+            ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'revision', 'note' => 'Lengkapi alamat']);
 
         $this->assertNull($dr->fresh()->validated_at);
 
@@ -300,14 +300,14 @@ class DistributionValidationTest extends TestCase
         $payload['locations'][1]['time_window_end'] = '11:30';
 
         $this->actingAs($this->requester)
-            ->patchJson("/api/requests/{$dr->id}", ['items' => $payload['items'], 'locations' => $payload['locations']])
+            ->patchJson("/api/v1/requests/{$dr->id}", ['items' => $payload['items'], 'locations' => $payload['locations']])
             ->assertOk()
             ->assertJsonPath('data.items.0.cargoClass', 'liquid_gas')
             ->assertJsonPath('data.locations.1.timeWindowStart', '09:00')
             ->assertJsonPath('data.locations.1.timeWindowEnd', '11:30');
 
         $this->actingAs($this->requester)
-            ->postJson("/api/requests/{$dr->id}/submit")
+            ->postJson("/api/v1/requests/{$dr->id}/submit")
             ->assertOk()
             ->assertJsonPath('data.status', 'submitted');
     }
@@ -316,14 +316,14 @@ class DistributionValidationTest extends TestCase
     {
         $dr = $this->approvedRequest();
         $this->actingAs($this->planner)
-            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'revision', 'note' => 'x']);
+            ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'revision', 'note' => 'x']);
 
         $payload = $this->payload();
         $payload['locations'][1]['time_window_start'] = '15:00';
         $payload['locations'][1]['time_window_end'] = '07:00';
 
         $this->actingAs($this->requester)
-            ->patchJson("/api/requests/{$dr->id}", ['locations' => $payload['locations']])
+            ->patchJson("/api/v1/requests/{$dr->id}", ['locations' => $payload['locations']])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['locations.1.time_window_end']);
     }
@@ -331,10 +331,10 @@ class DistributionValidationTest extends TestCase
     public function test_manager_can_emergency_approve_from_in_review_and_audit_marks_it(): void
     {
         $dr = $this->createRequest(null, ['is_emergency' => true, 'emergency_reason' => 'Stok customer habis']);
-        $this->actingAs($this->approver)->postJson("/api/requests/{$dr->id}/decide", ['action' => 'approve'])->assertOk();
+        $this->actingAs($this->approver)->postJson("/api/v1/requests/{$dr->id}/decide", ['action' => 'approve'])->assertOk();
 
         $this->actingAs($this->manager)
-            ->postJson("/api/requests/{$dr->id}/emergency-approve")
+            ->postJson("/api/v1/requests/{$dr->id}/emergency-approve")
             ->assertOk()
             ->assertJsonPath('data.status', 'validated');
 
@@ -346,7 +346,7 @@ class DistributionValidationTest extends TestCase
         $dr = $this->createRequest($this->manager, ['is_emergency' => true, 'emergency_reason' => 'Mendesak']);
 
         $this->actingAs($this->manager)
-            ->postJson("/api/requests/{$dr->id}/emergency-approve")
+            ->postJson("/api/v1/requests/{$dr->id}/emergency-approve")
             ->assertForbidden();
     }
 
@@ -364,7 +364,7 @@ class DistributionValidationTest extends TestCase
         $dr = $this->approvedRequest();
 
         $this->actingAs($this->requester)
-            ->postJson("/api/requests/{$dr->id}/cancel", ['note' => 'Tidak jadi'])
+            ->postJson("/api/v1/requests/{$dr->id}/cancel", ['note' => 'Tidak jadi'])
             ->assertOk()
             ->assertJsonPath('data.status', 'cancelled');
     }
@@ -376,7 +376,7 @@ class DistributionValidationTest extends TestCase
         $warehouse->roles()->attach(Role::where('code', Role::WAREHOUSE)->firstOrFail());
 
         $this->actingAs($warehouse)
-            ->postJson("/api/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'low'])
+            ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'low'])
             ->assertForbidden();
     }
 }

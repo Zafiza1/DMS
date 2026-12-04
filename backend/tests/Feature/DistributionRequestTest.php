@@ -65,7 +65,7 @@ class DistributionRequestTest extends TestCase
 
     public function test_requester_can_create_request(): void
     {
-        $response = $this->actingAs($this->requester)->postJson('/api/requests', $this->payload());
+        $response = $this->actingAs($this->requester)->postJson('/api/v1/requests', $this->payload());
 
         $response->assertCreated()->assertJsonPath('data.status', 'submitted');
         $this->assertDatabaseHas('distribution_requests', ['code' => 'DR-000001']);
@@ -76,7 +76,7 @@ class DistributionRequestTest extends TestCase
 
     public function test_create_requires_items_and_two_locations(): void
     {
-        $response = $this->actingAs($this->requester)->postJson('/api/requests', $this->payload([
+        $response = $this->actingAs($this->requester)->postJson('/api/v1/requests', $this->payload([
             'items' => [],
             'locations' => [['seq' => 1, 'role' => 'pickup', 'location_name' => 'Only one']],
         ]));
@@ -89,7 +89,7 @@ class DistributionRequestTest extends TestCase
         // DLV request type seeded with requires_business_ref = true.
         $payload = $this->payload(['business_ref_type' => null, 'business_ref_no' => null]);
 
-        $this->actingAs($this->requester)->postJson('/api/requests', $payload)
+        $this->actingAs($this->requester)->postJson('/api/v1/requests', $payload)
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['business_ref_no']);
     }
@@ -99,7 +99,7 @@ class DistributionRequestTest extends TestCase
         $dr = $this->createRequest();
 
         $this->actingAs($this->approver)
-            ->postJson("/api/requests/{$dr->id}/decide", ['action' => 'approve', 'note' => 'OK'])
+            ->postJson("/api/v1/requests/{$dr->id}/decide", ['action' => 'approve', 'note' => 'OK'])
             ->assertOk()
             ->assertJsonPath('data.status', 'in_review'); // goes to Distribution validation (FR-007)
 
@@ -114,7 +114,7 @@ class DistributionRequestTest extends TestCase
         $dr = $this->createRequest();
 
         $this->actingAs($this->otherDeptApprover)
-            ->postJson("/api/requests/{$dr->id}/decide", ['action' => 'approve'])
+            ->postJson("/api/v1/requests/{$dr->id}/decide", ['action' => 'approve'])
             ->assertForbidden();
     }
 
@@ -125,7 +125,7 @@ class DistributionRequestTest extends TestCase
         $dr = $this->createRequest();
 
         $this->actingAs($this->requester)
-            ->postJson("/api/requests/{$dr->id}/decide", ['action' => 'approve'])
+            ->postJson("/api/v1/requests/{$dr->id}/decide", ['action' => 'approve'])
             ->assertForbidden();
     }
 
@@ -134,22 +134,22 @@ class DistributionRequestTest extends TestCase
         $dr = $this->createRequest();
 
         $this->actingAs($this->approver)
-            ->postJson("/api/requests/{$dr->id}/decide", ['action' => 'revision', 'note' => 'Fix qty'])
+            ->postJson("/api/v1/requests/{$dr->id}/decide", ['action' => 'revision', 'note' => 'Fix qty'])
             ->assertOk()
             ->assertJsonPath('data.status', 'revision');
 
         // Requester edits and resubmits
         $this->actingAs($this->requester)
-            ->patchJson("/api/requests/{$dr->id}", ['description' => 'Updated'])
+            ->patchJson("/api/v1/requests/{$dr->id}", ['description' => 'Updated'])
             ->assertOk();
 
         $this->actingAs($this->requester)
-            ->postJson("/api/requests/{$dr->id}/submit")
+            ->postJson("/api/v1/requests/{$dr->id}/submit")
             ->assertOk()
             ->assertJsonPath('data.status', 'submitted');
 
         $this->actingAs($this->approver)
-            ->postJson("/api/requests/{$dr->id}/decide", ['action' => 'reject', 'note' => 'Not needed'])
+            ->postJson("/api/v1/requests/{$dr->id}/decide", ['action' => 'reject', 'note' => 'Not needed'])
             ->assertOk()
             ->assertJsonPath('data.status', 'rejected');
     }
@@ -159,13 +159,13 @@ class DistributionRequestTest extends TestCase
         $dr = $this->createRequest(); // submitted
 
         $this->actingAs($this->requester)
-            ->postJson("/api/requests/{$dr->id}/cancel", ['note' => 'no longer needed'])
+            ->postJson("/api/v1/requests/{$dr->id}/cancel", ['note' => 'no longer needed'])
             ->assertOk()
             ->assertJsonPath('data.status', 'cancelled');
 
         // Terminal state: further transitions are rejected.
         $this->actingAs($this->approver)
-            ->postJson("/api/requests/{$dr->id}/decide", ['action' => 'approve'])
+            ->postJson("/api/v1/requests/{$dr->id}/decide", ['action' => 'approve'])
             ->assertForbidden();
     }
 
@@ -185,11 +185,11 @@ class DistributionRequestTest extends TestCase
         // Planner cannot emergency approve
         $planner = User::where('email', 'planner@dms.local')->firstOrFail();
         $this->actingAs($planner)
-            ->postJson("/api/requests/{$dr->id}/emergency-approve")
+            ->postJson("/api/v1/requests/{$dr->id}/emergency-approve")
             ->assertForbidden();
 
         $this->actingAs($this->manager)
-            ->postJson("/api/requests/{$dr->id}/emergency-approve", ['note' => ' urgent '])
+            ->postJson("/api/v1/requests/{$dr->id}/emergency-approve", ['note' => ' urgent '])
             ->assertOk()
             ->assertJsonPath('data.status', 'validated');
     }
@@ -202,16 +202,22 @@ class DistributionRequestTest extends TestCase
             'password' => Hash::make('password'),
         ]);
         $other->roles()->attach(Role::where('code', Role::REQUESTER)->firstOrFail());
-        $this->actingAs($other)->postJson('/api/requests', $this->payload());
+        $this->actingAs($other)->postJson('/api/v1/requests', $this->payload());
 
-        $response = $this->actingAs($this->requester)->getJson('/api/requests');
+        $response = $this->actingAs($this->requester)->getJson('/api/v1/requests');
         $response->assertOk();
         $this->assertCount(1, $response->json('data'));
     }
 
+    public function test_api_is_served_under_v1_only(): void
+    {
+        $this->actingAs($this->requester)->getJson('/api/v1/requests')->assertOk();
+        $this->actingAs($this->requester)->getJson('/api/requests')->assertNotFound();
+    }
+
     private function createRequest(): DistributionRequest
     {
-        $response = $this->actingAs($this->requester)->postJson('/api/requests', $this->payload());
+        $response = $this->actingAs($this->requester)->postJson('/api/v1/requests', $this->payload());
         $response->assertCreated();
 
         return DistributionRequest::where('code', $response->json('data.code'))->firstOrFail();

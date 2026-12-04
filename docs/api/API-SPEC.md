@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | API version | v1.0.0-draft (`/api/v1`) |
-| Document version | 0.2-draft (see §8) |
+| Document version | 0.3-draft (see §8) |
 | Status | Frozen direction (approved via APR-0002); openapi.yaml to be generated at Stage 8/9 |
 | Base URL | `/api/v1` (same host as SPA) |
 | Owner | backend-engineer |
@@ -14,7 +14,7 @@ REST API for the DMS SPA (requesters, planners, warehouse, admin, manager) and d
 
 ## 2. Conventions
 - JSON, UTF-8. **Responses** use `camelCase` fields; **request bodies** use `snake_case` (Laravel validation keys), e.g. `emergency_reason`, `items[].cargo_class`, `locations[].time_window_start`
-- Implementation note (Sprint 1): routes are served at `/api/...` without the `/v1` segment; align before the contract is frozen for external consumers
+- Routes are served under `/api/v1` (T-020, APR-0005 D-09)
 - Timestamps ISO 8601 UTC; display TZ Asia/Jakarta
 - IDs: UUIDv7 internally; human numbers (`DR-000123`) exposed as `code`
 - Pagination: cursor-based `?cursor=&limit=` → `meta.nextCursor`
@@ -154,6 +154,7 @@ REST API for the DMS SPA (requesters, planners, warehouse, admin, manager) and d
 ## 8. Change Log
 | Version | Date | Change |
 |---|---|---|
+| 0.3-draft | 2026-12-04 | T-020: routes now served under `/api/v1` |
 | 0.2-draft | 2026-12-04 | Audit follow-up: request bodies are snake_case; `/decide` body field is `action`; validate permission incl. admin; PATCH only in `Revision`; version header split into API vs document version |
 | 0.2-draft | 2026-12-04 | APR-0004: `/validate` endpoint; emergency reason; cargo class & time window fields; documented `/decide` as implemented form of approve/request-revision |
 | 0.1-draft | 2026-12-03 | Initial endpoint map from PRD/SYSTEM-FLOW |

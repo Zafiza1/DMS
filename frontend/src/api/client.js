@@ -22,7 +22,7 @@ export async function api(path, { method = 'GET', body, formData } = {}) {
     payload = JSON.stringify(body);
   }
 
-  const res = await fetch(`/api${path}`, { method, headers, body: payload });
+  const res = await fetch(`/api/v1${path}`, { method, headers, body: payload });
 
   if (res.status === 401) {
     setToken(null);
