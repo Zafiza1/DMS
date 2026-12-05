@@ -110,9 +110,18 @@ class RequestQueueTest extends TestCase
 
     public function test_invalid_queue_parameters_are_rejected(): void
     {
-        foreach (['sort=random', 'limit=500', 'region=x', 'overdue=maybe'] as $query) {
+        foreach (['sort=random', 'limit=500', 'region=x', 'overdue=maybe', 'dueBefore=garbage', 'dueAfter=31-31-2026'] as $query) {
             $this->actingAs($this->planner)->getJson('/api/v1/requests?'.$query)->assertUnprocessable();
         }
+    }
+
+    public function test_due_before_accepts_the_queue_ui_utc_instant(): void
+    {
+        $inside = $this->validated(['needed_by' => '2026-12-07 16:00:00']);
+        $this->validated(['needed_by' => '2026-12-07 18:00:00']);
+
+        // End of 7 Dec in Asia/Jakarta (UTC+7), as the queue page sends it.
+        $this->assertSame([$inside->code], $this->codes('status=validated&dueBefore=2026-12-07T16:59:59.999Z'));
     }
 
     public function test_requesters_still_see_only_their_own_requests(): void
