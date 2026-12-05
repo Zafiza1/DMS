@@ -56,6 +56,8 @@ class RequestListQuery
             'overdue' => ['nullable', 'boolean'],
             'inPlan' => ['nullable', 'boolean'],
             'priority' => ['nullable', 'string', 'max:100'],
+            'dueBefore' => ['nullable', 'date'],
+            'dueAfter' => ['nullable', 'date'],
         ]);
 
         $base = DistributionRequest::query();
