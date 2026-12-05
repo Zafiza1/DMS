@@ -30,6 +30,7 @@ export function Layout() {
     { to: '/requests/new', label: 'New Request' },
     { to: '/requests', label: 'My Requests' },
     { to: '/queue', label: 'Queue', show: hasRole('approver', 'planner', 'admin', 'manager') },
+    { to: '/fleet', label: 'Fleet', show: hasRole('fleet_coordinator', 'admin', 'planner', 'manager', 'auditor') },
   ].filter((l) => l.show !== false)
 
   const handleLogout = async () => {
