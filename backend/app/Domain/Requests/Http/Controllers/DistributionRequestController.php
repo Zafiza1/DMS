@@ -7,6 +7,7 @@ use App\Domain\Requests\Enums\ApprovalAction;
 use App\Domain\Requests\Enums\CargoClass;
 use App\Domain\Requests\Enums\RequestPriority;
 use App\Domain\Requests\Enums\RequestStatus;
+use App\Domain\Requests\Http\Queries\RequestListQuery;
 use App\Domain\Requests\Http\Requests\StoreDistributionRequest;
 use App\Domain\Requests\Http\Resources\DistributionRequestResource;
 use App\Domain\Requests\Models\DistributionRequest;
@@ -28,36 +29,12 @@ class DistributionRequestController extends Controller
 
     public function __construct(private readonly RequestService $requests) {}
 
-    public function index(Request $request): AnonymousResourceCollection
+    /** List and Distribution queue (FR-010, T-029): filters, queue sorts and linked plan live in RequestListQuery. */
+    public function index(Request $request, RequestListQuery $list): AnonymousResourceCollection
     {
         $this->authorize('viewAny', DistributionRequest::class);
 
-        $user = $request->user();
-
-        $query = DistributionRequest::query()
-            ->with(['requestType', 'requester.department', 'department'])
-            ->orderByDesc('created_at')
-            ->orderByDesc('id');
-
-        // Requesters see only their own requests unless they hold a distribution role.
-        if (! $user->hasAnyRole(['admin', 'manager', 'planner', 'auditor'])
-            && ! ($user->hasRole('approver') && $user->department_id)) {
-            $query->where('requester_user_id', $user->id);
-        } elseif ($user->hasRole('approver') && ! $user->hasAnyRole(['admin', 'manager', 'planner', 'auditor'])) {
-            $query->where('department_id', $user->department_id);
-        }
-
-        $query
-            ->when($request->string('status')->isNotEmpty(), fn ($q) => $q->whereIn('status', explode(',', $request->string('status')->toString())))
-            ->when($request->string('type')->isNotEmpty(), fn ($q) => $q->whereHas('requestType', fn ($t) => $t->where('code', $request->string('type'))))
-            ->when($request->string('priority')->isNotEmpty(), fn ($q) => $q->where('priority', $request->string('priority')))
-            ->when($request->boolean('emergency'), fn ($q) => $q->where('is_emergency', true))
-            ->when($request->filled('dueBefore'), fn ($q) => $q->where('needed_by', '<=', $request->date('dueBefore')))
-            ->when($request->filled('dueAfter'), fn ($q) => $q->where('needed_by', '>=', $request->date('dueAfter')));
-
-        return DistributionRequestResource::collection(
-            $query->cursorPaginate(min((int) $request->integer('limit', 20), 100))
-        );
+        return DistributionRequestResource::collection($list->paginate($request, $request->user()));
     }
 
     public function store(StoreDistributionRequest $request): JsonResponse

@@ -47,7 +47,7 @@ REST API for the DMS SPA (requesters, planners, warehouse, admin, manager) and d
 | Method & path | Permission | Purpose |
 |---|---|---|
 | `POST /requests` | requester | Create DR (FR-001); `Idempotency-Key`; `is_emergency` requires `emergency_reason`; `items[].cargo_class` (default `general`), `locations[].time_window_start/end` (`HH:mm`, end after start) |
-| `GET /requests` | requester/planner/admin | List w/ filters (queue for planner) |
+| `GET /requests` | requester (own), approver (own dept), planner/manager/admin/auditor (all) | List and Distribution queue (FR-010, T-029). Filters: `status` (comma list), `type` (type code), `dept` (department code), `priority` (comma list), `emergency`, `dueBefore`/`dueAfter`, `overdue` (needed_by in the past; closed/cancelled/rejected excluded), `region` (2-100 chars, case-insensitive text in a location's name or address — no region master yet), `inPlan` (0/1: a non-cancelled shipment in a draft/pending/active plan). `sort`: `created` (default, newest first), `priority` (emergency, urgent, high, normal, low, then earliest `needed_by`, none last), `needed_by` (earliest first, none last, then priority). Cursor pagination `limit` 1-100 (`meta.next_cursor`); invalid sort/limit/region/overdue/inPlan → 422. Each row has `linkedPlan {id, code, status}` or null |
 | `GET /requests/{id}` | owner or distribution roles | Detail + status timeline |
 | `PATCH /requests/{id}` | owner while `Revision` | Revise (request type and emergency flag are fixed after creation) |
 | `POST /requests/{id}/submit` | owner | Submit for approval |
