@@ -40,6 +40,10 @@ class DistributionRequestResource extends JsonResource
             'decisionNote' => $this->decision_note,
             'validatedAt' => $this->validated_at?->toIso8601String(),
             'validatedBy' => $this->whenLoaded('validator', fn () => $this->validator?->name),
+            // The live plan (draft/pending/active) holding this request; set by the list query (T-029).
+            'linkedPlan' => $this->whenLoaded('linkedPlan', fn () => $this->linkedPlan
+                ? ['id' => $this->linkedPlan->id, 'code' => $this->linkedPlan->code, 'status' => $this->linkedPlan->status->value]
+                : null),
             'items' => RequestItemResource::collection($this->whenLoaded('items')),
             'locations' => RequestLocationResource::collection($this->whenLoaded('locations')),
             'attachments' => RequestAttachmentResource::collection($this->whenLoaded('attachments')),
