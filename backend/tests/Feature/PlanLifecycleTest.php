@@ -113,6 +113,19 @@ class PlanLifecycleTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'plan.submitted', 'entity_id' => $id]);
     }
 
+    public function test_submit_of_a_version_the_planner_did_not_see_is_refused(): void
+    {
+        $id = $this->draft()['plan']['id'];
+        $seen = DistributionPlan::findOrFail($id)->updated_at->toIso8601String();
+        DistributionPlan::whereKey($id)->update(['updated_at' => now()->addMinute()]); // someone saved meanwhile
+
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit", ['expected_updated_at' => $seen])->assertConflict();
+        $this->assertSame('draft', DistributionPlan::find($id)->status->value);
+
+        $current = DistributionPlan::findOrFail($id)->updated_at->toIso8601String();
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit", ['expected_updated_at' => $current])->assertOk();
+    }
+
     public function test_only_a_manager_other_than_builder_and_submitter_approves(): void
     {
         $id = $this->submitted()['plan']['id'];

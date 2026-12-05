@@ -185,6 +185,38 @@ class PlanBuilderApiTest extends TestCase
         $this->assertSame(0, DistributionPlan::count());
     }
 
+    public function test_one_driver_on_two_trips_is_a_constraint_finding_not_a_format_error(): void
+    {
+        $first = $this->request(100, weightKg: 500);
+        $second = $this->request(100, weightKg: 500);
+        $driver = CrewMember::factory()->create();
+
+        $this->actingAs($this->planner)->postJson('/api/v1/plans', [
+            'shipments' => [
+                ['key' => 's1', 'distribution_request_id' => $first->id, 'planned_qty' => [$this->line($first, 100)]],
+                ['key' => 's2', 'distribution_request_id' => $second->id, 'planned_qty' => [$this->line($second, 100)]],
+            ],
+            'trips' => [
+                $this->trip(Vehicle::factory()->create(), ['s1'], $driver),
+                $this->trip(Vehicle::factory()->create(), ['s2'], $driver),
+            ],
+        ])->assertCreated()->assertJsonPath('data.validation.violations.0.code', 'CREW_DOUBLE_BOOKED');
+    }
+
+    public function test_duplicates_inside_one_trip_are_rejected(): void
+    {
+        $request = $this->request(100, weightKg: 500);
+        $driver = CrewMember::factory()->create();
+        $trip = $this->trip(Vehicle::factory()->create(), ['s1', 's1'], $driver);
+        $trip['crew'][] = ['crew_member_id' => $driver->id, 'role' => 'helper'];
+
+        $this->actingAs($this->planner)->postJson('/api/v1/plans', [
+            'shipments' => [['key' => 's1', 'distribution_request_id' => $request->id, 'planned_qty' => [$this->line($request, 100)]]],
+            'trips' => [$trip],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['trips.0.shipment_keys.1', 'trips.0.crew.1.crew_member_id']);
+        $this->assertSame(0, DistributionPlan::count());
+    }
+
     public function test_a_request_can_be_in_only_one_live_plan(): void
     {
         $request = $this->request();

@@ -81,9 +81,12 @@ class PlanController extends Controller
     public function submit(Request $request, DistributionPlan $plan): PlanResource
     {
         $this->authorize('submit', $plan);
-        $data = $request->validate(['acknowledge_warnings' => ['sometimes', 'boolean']]);
+        $data = $request->validate([
+            'acknowledge_warnings' => ['sometimes', 'boolean'],
+            'expected_updated_at' => ['sometimes', 'date'], // the version the planner looked at (409 when stale)
+        ]);
 
-        return $this->detail($this->lifecycle->submit($plan, $request->user(), (bool) ($data['acknowledge_warnings'] ?? false)));
+        return $this->detail($this->lifecycle->submit($plan, $request->user(), (bool) ($data['acknowledge_warnings'] ?? false), $data['expected_updated_at'] ?? null));
     }
 
     public function approve(Request $request, DistributionPlan $plan): PlanResource
