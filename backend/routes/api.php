@@ -3,6 +3,7 @@
 use App\Domain\Fleet\Http\Controllers\CrewMemberController;
 use App\Domain\Fleet\Http\Controllers\VehicleController;
 use App\Domain\Identity\Http\Controllers\AuthController;
+use App\Domain\Planning\Changes\Http\PlanChangeController;
 use App\Domain\Planning\Http\Controllers\CargoCompatibilityRuleController;
 use App\Domain\Planning\Http\Controllers\PlanController;
 use App\Domain\Requests\Http\Controllers\DistributionRequestController;
@@ -51,6 +52,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/plans/{plan}/approve', [PlanController::class, 'approve'])->middleware('throttle:30,1');
     Route::post('/plans/{plan}/reject', [PlanController::class, 'reject'])->middleware('throttle:30,1');
     Route::post('/plans/{plan}/cancel', [PlanController::class, 'cancel'])->middleware('throttle:30,1');
+
+    // Controlled changes to active plans (T-028, FR-017).
+    Route::get('/plans/{plan}/changes', [PlanChangeController::class, 'index']);
+    Route::post('/plans/{plan}/changes', [PlanChangeController::class, 'store'])->middleware('throttle:30,1');
+    Route::get('/plan-changes/{planChange}', [PlanChangeController::class, 'show']);
+    Route::post('/plan-changes/{planChange}/approve', [PlanChangeController::class, 'approve'])->middleware('throttle:30,1');
+    Route::post('/plan-changes/{planChange}/reject', [PlanChangeController::class, 'reject'])->middleware('throttle:30,1');
+    Route::post('/plan-changes/{planChange}/cancel', [PlanChangeController::class, 'cancel'])->middleware('throttle:30,1');
 
     // Cargo compatibility matrix (T-025) — no create/delete by design.
     Route::get('/cargo-rules', [CargoCompatibilityRuleController::class, 'index']);
