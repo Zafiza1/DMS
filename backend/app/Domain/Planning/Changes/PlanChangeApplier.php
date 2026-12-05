@@ -290,7 +290,9 @@ class PlanChangeApplier
      */
     private function checkDroppedJobs(string $path, Trip $trip, array $refs, Collection $shipments): void
     {
-        $dropped = TripJob::query()->where('trip_id', $trip->id)->whereNotIn('shipment_id', $refs)->pluck('shipment_id');
+        // Compared in PHP: refs may hold new_shipments keys, which are not uuids (PostgreSQL rejects them in a uuid IN list).
+        $dropped = TripJob::query()->where('trip_id', $trip->id)->pluck('shipment_id')
+            ->reject(fn (string $shipmentId) => in_array($shipmentId, $refs, true));
         foreach ($dropped as $shipmentId) {
             $shipment = $shipments->get($shipmentId);
             if ($shipment !== null && $shipment->status !== ShipmentStatus::Pending) {
