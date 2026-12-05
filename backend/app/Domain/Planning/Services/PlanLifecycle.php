@@ -51,10 +51,17 @@ class PlanLifecycle
         private readonly PlanSnapshot $snapshots,
     ) {}
 
-    public function submit(DistributionPlan $plan, User $actor, bool $acknowledgeWarnings): DistributionPlan
+    /**
+     * @param  string|null  $expectedUpdatedAt  the plan's updatedAt as the submitter last saw it; a submit of a
+     *                                          draft someone else changed meanwhile is refused (409)
+     */
+    public function submit(DistributionPlan $plan, User $actor, bool $acknowledgeWarnings, ?string $expectedUpdatedAt = null): DistributionPlan
     {
-        return DB::transaction(function () use ($plan, $actor, $acknowledgeWarnings) {
+        return DB::transaction(function () use ($plan, $actor, $acknowledgeWarnings, $expectedUpdatedAt) {
             $locked = $this->lockIn($plan, [PlanStatus::Draft]);
+            if ($expectedUpdatedAt !== null && ! $locked->updated_at->equalTo(Carbon::parse($expectedUpdatedAt))) {
+                throw new ConflictHttpException("Plan {$locked->code} was changed by someone else; reload it before submitting.");
+            }
             $this->lockAndRecheckRequests($locked);
 
             $violations = $this->checker->check($locked);

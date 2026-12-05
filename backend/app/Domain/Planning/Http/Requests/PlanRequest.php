@@ -56,10 +56,12 @@ class PlanRequest extends FormRequest
             'trips.*.planned_arrival_at' => ['nullable', 'date', 'after_or_equal:trips.*.scheduled_depart_at'],
             'trips.*.planned_return_at' => ['nullable', 'date', 'after_or_equal:trips.*.planned_arrival_at', 'after_or_equal:trips.*.scheduled_depart_at'],
             'trips.*.crew' => ['present', 'array', 'max:10'],
-            'trips.*.crew.*.crew_member_id' => ['required', 'uuid', 'distinct', Rule::exists('crew_members', 'id')],
+            // Uniqueness per trip is checked in after(): `distinct` on a nested wildcard spans all trips,
+            // which would refuse one driver on two trips — a constraint finding (D-02), not a format error.
+            'trips.*.crew.*.crew_member_id' => ['required', 'uuid', Rule::exists('crew_members', 'id')],
             'trips.*.crew.*.role' => ['required', Rule::enum(CrewRole::class)],
             'trips.*.shipment_keys' => ['present', 'array', 'max:200'],
-            'trips.*.shipment_keys.*' => ['string', 'distinct'],
+            'trips.*.shipment_keys.*' => ['string'],
             'trips.*.stops' => ['present', 'array', 'max:50'],
             'trips.*.stops.*.role' => ['required', Rule::enum(StopRole::class)],
             'trips.*.stops.*.label' => ['required', 'string', 'max:200'],
@@ -149,10 +151,21 @@ class PlanRequest extends FormRequest
         $locationIds = $requests->flatMap(fn (DistributionRequest $r) => $r->locations->pluck('id'))->all();
 
         foreach ($this->input('trips', []) as $t => $trip) {
+            $seenKeys = [];
             foreach ($trip['shipment_keys'] as $k => $key) {
                 if (! in_array($key, $keys, true)) {
                     $validator->errors()->add("trips.{$t}.shipment_keys.{$k}", "Unknown shipment key {$key}.");
+                } elseif (isset($seenKeys[$key])) {
+                    $validator->errors()->add("trips.{$t}.shipment_keys.{$k}", "Shipment {$key} is listed twice on this trip.");
                 }
+                $seenKeys[$key] = true;
+            }
+            $seenCrew = [];
+            foreach ($trip['crew'] as $c => $member) {
+                if (isset($seenCrew[$member['crew_member_id']])) {
+                    $validator->errors()->add("trips.{$t}.crew.{$c}.crew_member_id", 'A crew member is listed twice on this trip.');
+                }
+                $seenCrew[$member['crew_member_id']] = true;
             }
             foreach ($trip['stops'] as $s => $stop) {
                 $locationId = $stop['request_location_id'] ?? null;
