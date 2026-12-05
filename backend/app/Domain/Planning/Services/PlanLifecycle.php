@@ -6,13 +6,16 @@ use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Planning\Changes\Events\PlanChangeDecided;
+use App\Domain\Planning\Constraints\ConstraintRefusal;
 use App\Domain\Planning\Constraints\ConstraintViolation;
 use App\Domain\Planning\Constraints\PlanConstraintChecker;
+use App\Domain\Planning\Enums\PlanChangeStatus;
 use App\Domain\Planning\Enums\PlanStatus;
 use App\Domain\Planning\Enums\ShipmentStatus;
 use App\Domain\Planning\Enums\TripStatus;
 use App\Domain\Planning\Models\DistributionPlan;
-use App\Domain\Planning\Models\PlanVersion;
+use App\Domain\Planning\Models\PlanChangeRequest;
 use App\Domain\Planning\Models\Shipment;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripCrew;
@@ -20,7 +23,6 @@ use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Services\RequestService;
 use App\Models\User;
-use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +48,7 @@ class PlanLifecycle
     public function __construct(
         private readonly PlanConstraintChecker $checker,
         private readonly RequestService $requests,
+        private readonly PlanSnapshot $snapshots,
     ) {}
 
     public function submit(DistributionPlan $plan, User $actor, bool $acknowledgeWarnings): DistributionPlan
@@ -96,12 +99,7 @@ class PlanLifecycle
                 $this->requests->transition($request, RequestStatus::Planned, $actor, "Planned in {$locked->code}");
             }
 
-            PlanVersion::create([
-                'plan_id' => $locked->id,
-                'version' => $locked->version,
-                'snapshot' => $this->snapshot($locked->fresh(), $violations),
-                'created_by' => $actor->id,
-            ]);
+            $this->snapshots->record($locked, $actor, $violations);
 
             AuditLogger::record('plan.approved', $locked, ['status' => PlanStatus::PendingApproval->value], [
                 'status' => PlanStatus::Active->value,
@@ -154,6 +152,16 @@ class PlanLifecycle
             $locked->trips()->where('status', '!=', TripStatus::Cancelled)->update(['status' => TripStatus::Cancelled]);
             $locked->shipments()->where('status', '!=', ShipmentStatus::Cancelled)->update(['status' => ShipmentStatus::Cancelled]);
             $locked->update(['status' => PlanStatus::Cancelled]);
+            // Pending change requests die with the plan (FR-017): each is audited and its requester notified.
+            PlanChangeRequest::query()->where('plan_id', $locked->id)->where('status', PlanChangeStatus::Pending)
+                ->orderBy('id')->lockForUpdate()->get()
+                ->each(function (PlanChangeRequest $change) use ($actor, $note) {
+                    $change->update(['status' => PlanChangeStatus::Cancelled, 'decided_by' => $actor->id, 'decided_at' => now(),
+                        'decision_note' => "Plan cancelled: {$note}"]);
+                    AuditLogger::record('plan_change.cancelled', $change, ['status' => PlanChangeStatus::Pending->value],
+                        ['status' => PlanChangeStatus::Cancelled->value, 'note' => "Plan cancelled: {$note}"]);
+                    PlanChangeDecided::dispatch($change);
+                });
 
             AuditLogger::record('plan.cancelled', $locked, ['status' => $from->value], ['status' => PlanStatus::Cancelled->value, 'note' => $note]);
 
@@ -246,43 +254,6 @@ class PlanLifecycle
     /** @param  Collection<int, ConstraintViolation>  $violations */
     private function refuse(string $message, Collection $violations): never
     {
-        throw new HttpResponseException(response()->json([
-            'message' => $message,
-            'validation' => [
-                'errors' => $violations->filter->isError()->count(),
-                'warnings' => $violations->reject->isError()->count(),
-                'violations' => $violations->map->toArray()->values()->all(),
-            ],
-        ], 422));
-    }
-
-    /**
-     * Immutable record of what was approved (FR-017 audit/revert).
-     *
-     * @param  Collection<int, ConstraintViolation>  $violations
-     * @return array<string, mixed>
-     */
-    private function snapshot(DistributionPlan $plan, Collection $violations): array
-    {
-        $plan->load(['shipments.request:id,code', 'trips.vehicle:id,plate_no', 'trips.crew', 'trips.jobs.shipment:id,code', 'trips.stops']);
-
-        return [
-            'plan' => ['code' => $plan->code, 'version' => $plan->version, 'notes' => $plan->notes,
-                'created_by' => $plan->created_by, 'submitted_by' => $plan->submitted_by, 'approved_by' => $plan->approved_by],
-            'shipments' => $plan->shipments->map(fn (Shipment $s) => [
-                'code' => $s->code, 'request' => $s->request?->code, 'status' => $s->status->value, 'planned_qty' => $s->planned_qty,
-            ])->values()->all(),
-            'trips' => $plan->trips->map(fn (Trip $t) => [
-                'code' => $t->code, 'status' => $t->status->value, 'vehicle' => $t->vehicle?->plate_no, 'vehicle_id' => $t->vehicle_id,
-                'trip_date' => $t->trip_date->toDateString(), 'shift' => $t->shift,
-                'scheduled_depart_at' => $t->scheduled_depart_at?->toIso8601String(),
-                'planned_arrival_at' => $t->planned_arrival_at?->toIso8601String(),
-                'planned_return_at' => $t->planned_return_at?->toIso8601String(),
-                'crew' => $t->crew->map(fn (TripCrew $c) => ['crew_member_id' => $c->crew_member_id, 'role' => $c->role->value])->values()->all(),
-                'jobs' => $t->jobs->map(fn ($j) => ['seq' => $j->seq, 'shipment' => $j->shipment?->code])->values()->all(),
-                'stops' => $t->stops->map(fn ($s) => ['seq' => $s->seq, 'role' => $s->role->value, 'label' => $s->label, 'planned_arrival_at' => $s->planned_arrival_at?->toIso8601String()])->values()->all(),
-            ])->values()->all(),
-            'violations_at_approval' => $violations->map->toArray()->values()->all(),
-        ];
+        ConstraintRefusal::throw($message, $violations);
     }
 }
