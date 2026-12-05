@@ -1,6 +1,10 @@
 import { Link, Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
 import { Layout } from './components/Layout'
+import FleetCrew from './pages/FleetCrew'
+import FleetCrewForm from './pages/FleetCrewForm'
+import FleetVehicleForm from './pages/FleetVehicleForm'
+import FleetVehicles from './pages/FleetVehicles'
 import Login from './pages/Login'
 import Queue from './pages/Queue'
 import RequestDetail from './pages/RequestDetail'
@@ -36,6 +40,13 @@ export default function App() {
         <Route path="/requests" element={<Requests />} />
         <Route path="/queue" element={<Queue />} />
         <Route path="/plans/new" element={<PlanBuilderPending />} />
+        <Route path="/fleet" element={<Navigate to="/fleet/vehicles" replace />} />
+        <Route path="/fleet/vehicles" element={<FleetVehicles />} />
+        <Route path="/fleet/vehicles/new" element={<FleetVehicleForm />} />
+        <Route path="/fleet/vehicles/:id" element={<FleetVehicleForm />} />
+        <Route path="/fleet/crew" element={<FleetCrew />} />
+        <Route path="/fleet/crew/new" element={<FleetCrewForm />} />
+        <Route path="/fleet/crew/:id" element={<FleetCrewForm />} />
         <Route path="/requests/new" element={<RequestForm />} />
         <Route path="/requests/:id" element={<RequestDetail />} />
         <Route path="/requests/:id/edit" element={<RequestForm />} />
