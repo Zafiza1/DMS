@@ -1,13 +1,15 @@
 import Icon from '../Icon'
 import { Badge } from '../ui'
 import { ViolationList } from './ConstraintPanel'
-import { PLAN_TIME_ZONE_LABEL, STOP_ROLES, generateStops, moveItem, tripLoad, violationsFor } from './planModel'
+import { useState } from 'react'
+import { DRAG_TYPE, PLAN_TIME_ZONE_LABEL, STOP_ROLES, generateStops, moveItem, tripLoad, violationsFor } from './planModel'
 
 /**
  * One trip of the plan (FR-012/015, SCR-03 "Trips"): vehicle, driver and helpers, schedule, job order
  * and the route's stops. Consolidation happens by assigning several shipments to the same trip.
  */
-export default function TripCard({ trip, label, state, requestsById, vehicles, crew, validation, readOnly, onChange, onRemove }) {
+export default function TripCard({ trip, label, state, requestsById, vehicles, crew, validation, readOnly, onChange, onRemove, dragging, onDropRequest, onUnload }) {
+  const [over, setOver] = useState(false)
   const set = (patch) => onChange({ ...trip, ...patch })
   const field = (key) => (e) => set({ [key]: e.target.value })
   const vehicle = vehicles.find((v) => v.id === trip.vehicleId)
@@ -32,25 +34,73 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
   const jobLabel = (key) => {
     const shipment = state.shipments.find((s) => s.key === key)
     const request = shipment && requestsById[shipment.requestId]
-    const name = key.startsWith('new-') ? 'new shipment' : key
-    return `${request?.code || '?'} · ${name}`
+    const qty = (request?.items || []).filter((i) => Number(shipment?.qty[i.id]) > 0)
+      .map((i) => `${Number(shipment.qty[i.id]).toLocaleString('en-GB', { maximumFractionDigits: 3 })} ${i.uom || ''}`.trim()).join(' + ')
+    return `${request?.code || '?'}${qty ? ` · ${qty}` : ''}`
+  }
+  const capacity = vehicle?.capacityWeightKg ? Number(vehicle.capacityWeightKg) : null
+  const volume = vehicle?.capacityVolumeM3 ? Number(vehicle.capacityVolumeM3) : null
+  const kgPct = capacity ? Math.round((load.kg / capacity) * 100) : null
+  const m3Pct = volume ? Math.round((load.m3 / volume) * 100) : null
+  // The bar shows whichever limit is closer: weight or volume.
+  const pct = kgPct == null && m3Pct == null ? null : Math.max(kgPct ?? 0, m3Pct ?? 0)
+  const free = capacity != null ? Math.max(0, Math.round((capacity - load.kg) * 10) / 10) : null
+  const freeM3 = volume != null ? Math.max(0, Math.round((volume - load.m3) * 100) / 100) : null
+  const freeText = [free != null && `${free.toLocaleString('en-GB')} kg`, freeM3 != null && `${freeM3.toLocaleString('en-GB')} m³`].filter(Boolean).join(' · ')
+  const fullNow = (free != null && free <= 0) || (freeM3 != null && freeM3 <= 0)
+  const dropProps = readOnly || !onDropRequest ? {} : {
+    onDragOver: (e) => {
+      if (!e.dataTransfer.types.includes(DRAG_TYPE)) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'copy'
+      if (!over) setOver(true)
+    },
+    onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false) },
+    onDrop: (e) => {
+      const id = e.dataTransfer.getData(DRAG_TYPE)
+      setOver(false)
+      if (!id) return
+      e.preventDefault()
+      onDropRequest(id)
+    },
   }
 
   const input = 'w-full min-w-0 border px-3 py-2'
 
   return (
-    <article aria-label={label} data-testid="trip-card" className={`card p-5 text-sm ${errorCount ? 'border-red-300 ring-1 ring-red-200' : ''}`}>
+    <article aria-label={label} data-testid="trip-card" {...dropProps}
+      className={`card relative p-5 text-sm transition-shadow ${errorCount ? 'border-red-300 ring-1 ring-red-200' : ''} ${
+        over ? 'border-blue-500 ring-4 ring-blue-200' : dragging ? 'border-dashed border-blue-400 ring-2 ring-blue-100' : ''}`}>
+      {dragging && !readOnly && (
+        <div className={`pointer-events-none absolute inset-x-0 top-0 z-10 rounded-t-xl px-4 py-2 text-center text-xs font-semibold ${over ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700'}`}>
+          {!vehicle ? 'Drop to load — no vehicle chosen yet, everything is loaded' : fullNow ? 'This vehicle is full' : `Drop to load — free: about ${freeText || 'unlimited'}`}
+        </div>
+      )}
       <header className="mb-4 flex flex-wrap items-center gap-3">
         <span className="flex size-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icon name="truck" className="size-5" /></span>
         <h3 className="font-semibold text-slate-900">{label}</h3>
-        {vehicle?.capacityWeightKg && (
-          <Badge tone={load.kg > Number(vehicle.capacityWeightKg) ? 'red' : 'slate'}>Load ≈ {load.kg} / {Number(vehicle.capacityWeightKg)} kg</Badge>
-        )}
         {errorCount > 0 && <Badge tone="red">{errorCount} error(s)</Badge>}
         {!readOnly && (
           <button type="button" onClick={onRemove} aria-label={`Remove ${label}`} className="btn btn-ghost btn-sm ml-auto text-slate-500 hover:text-red-600"><Icon name="trash" className="size-3.5" />Remove trip</button>
         )}
       </header>
+      <div className="mb-4" data-testid="trip-capacity">
+        <div className="mb-1 flex justify-between text-xs">
+          <span className="font-medium text-slate-600">Load</span>
+          <span className={pct > 100 ? 'font-semibold text-red-700' : 'text-slate-600'}>
+            {!vehicle ? `${load.kg.toLocaleString('en-GB')} kg · choose a vehicle to see capacity` : (
+              <>
+                {capacity != null ? `${load.kg.toLocaleString('en-GB')} / ${capacity.toLocaleString('en-GB')} kg (${kgPct}%)` : `${load.kg.toLocaleString('en-GB')} kg`}
+                {volume != null && <span className={m3Pct > 100 ? 'font-semibold text-red-700' : ''}> · {load.m3.toLocaleString('en-GB')} / {volume.toLocaleString('en-GB')} m³ ({m3Pct}%)</span>}
+              </>
+            )}
+            {load.weightUnknown && <span className="text-amber-700"> · some weights unknown</span>}
+          </span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={pct == null ? 'Capacity unknown' : `${pct}% of capacity`}>
+          {pct != null && <div className={`h-full rounded-full ${pct > 100 ? 'bg-red-500' : pct > 85 ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${Math.min(pct, 100)}%` }} />}
+        </div>
+      </div>
       <ViolationList violations={issues} compact />
 
       <fieldset disabled={readOnly} className="mt-3 grid min-w-0 gap-4 md:grid-cols-3">
@@ -116,12 +166,16 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
       <div className="mt-5 grid gap-5 border-t border-slate-100 pt-4 md:grid-cols-2">
         <div>
           <h4 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Loading order</h4>
-          {trip.shipmentKeys.length === 0 && <p className="text-xs text-slate-500">Nothing on this trip yet — choose this trip for a shipment in the list above.</p>}
+          {trip.shipmentKeys.length === 0 && <p className="text-xs text-slate-500">Nothing on this trip yet — drag a request here.</p>}
           <ol className="space-y-1">
             {trip.shipmentKeys.map((key, i) => (
               <li key={key} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
                 <span className="w-4 text-slate-400">{i + 1}.</span>
                 <span className="font-mono">{jobLabel(key)}</span>
+                {!readOnly && onUnload && (
+                  <button type="button" onClick={() => onUnload(key)} aria-label={`Unload ${jobLabel(key)} from ${label}`} title="Take off this trip — it goes back to Waiting to be loaded"
+                    className="rounded border border-slate-300 bg-white px-1.5 text-xs text-slate-600 hover:text-red-600">Unload</button>
+                )}
                 {!readOnly && (
                   <span className="ml-auto flex gap-1">
                     <button type="button" onClick={() => set({ shipmentKeys: moveItem(trip.shipmentKeys, i, -1) })} disabled={i === 0} aria-label={`Move job ${i + 1} up`} className="rounded border border-slate-300 bg-white px-1.5 disabled:opacity-30">↑</button>
