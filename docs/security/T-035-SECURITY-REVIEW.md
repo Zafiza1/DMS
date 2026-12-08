@@ -20,7 +20,7 @@
 | SEC-05 | Low | No throttle on vehicle, crew, vehicle-status and cargo-rule mutations (each writes an audit row) | `routes/api.php` | Open |
 | SEC-06 | Low | `planned_qty` / `proposed_change` accept JSON objects with arbitrary keys and store them as sent | `PlanRequest.php`; `PlanBuilder.php`; `StorePlanChangeRequest.php` | Open |
 | SEC-07 | Low | `.env.example` ships `APP_DEBUG=true`; with JSON rendering for `api/*` a deploy from the example leaks stack traces | `.env.example`; `bootstrap/app.php` | Open |
-| SEC-08 | Low | Plan-change decider may be the plan's creator/submitter/approver/editor (only ≠ requester) | `PlanChangeRequestPolicy.php`; `PlanChangeService.php` | Open (accepted in T-028 review; decision to record in APR-0005 D-04) |
+| SEC-08 | Low | Plan-change decider may be the plan's creator/submitter/approver/editor (only ≠ requester) | `PlanChangeRequestPolicy.php`; `PlanChangeService.php` | Accepted (APR-0005 addendum 2026-12-08) |
 | SEC-09 | Info | `reject`/`cancel` (and the role on `approve`) are not re-read under the row lock; the change service does it | `PlanLifecycle.php` | Open |
 | SEC-10 | Info | Audit quirks: refused actions not audited; `crew.created` logs `is_active: null`; `auth.login` rows have no actor; free-text notes may carry PII; `GET /plans/{id}/changes` has no `orderBy` | various | Open |
 | SEC-11 | Info | Crew names and plates appear in violation messages and version snapshots for non-builders | `PlanConstraintChecker.php`; `PlanController.php` | Accepted (T-033 decision, 2026-12-08) |
