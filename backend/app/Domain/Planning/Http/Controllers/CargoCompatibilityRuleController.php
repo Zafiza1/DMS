@@ -54,6 +54,13 @@ class CargoCompatibilityRuleController extends Controller
             'note' => ['required', 'string', 'min:10', 'max:1000'],
         ]);
 
+        // The `boolean` rule accepts 1/0/"1"/"0"; the HSE gate and the audit must see real booleans (SEC-01).
+        foreach (['is_allowed', 'is_provisional'] as $flag) {
+            if (array_key_exists($flag, $data)) {
+                $data[$flag] = filter_var($data[$flag], FILTER_VALIDATE_BOOLEAN);
+            }
+        }
+
         DB::transaction(function () use ($rule, $data, $request) {
             $locked = CargoCompatibilityRule::query()->lockForUpdate()->findOrFail($rule->id);
             $hasHseReference = (bool) preg_match(self::HSE_REFERENCE, $data['note']);
