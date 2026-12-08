@@ -111,22 +111,23 @@ export function emptyTrip(date) {
   }
 }
 
-/** New plan: one shipment per request, all consolidated on one trip (the planner then splits/moves). */
+/**
+ * New plan: every chosen request waits to be loaded and there is one empty trip. The planner drags
+ * requests onto trips; each drop loads as much as the vehicle still takes (see `loadOntoTrip`).
+ */
 export function initialState(requests) {
-  const shipments = requests.map(fullShipment)
   const neededBy = requests.map((r) => r.neededBy).filter(Boolean).sort()[0]
   const trip = emptyTrip(neededBy ? dateInPlanZone(neededBy) : todayLocal())
-  trip.shipmentKeys = shipments.map((s) => s.key)
-  const byId = Object.fromEntries(requests.map((r) => [r.id, r]))
-  trip.stops = generateStops(trip, shipments, byId)
-  return { notes: '', shipments, trips: [trip] }
+  return { notes: '', requestIds: requests.map((r) => r.id), shipments: [], trips: [trip] }
 }
 
 /** Saved plan (GET/POST/PATCH response) → builder state. Cancelled shipments and trips are left out. */
 export function planToState(plan) {
+  const shipments = (plan.shipments || []).filter((s) => s.status !== 'cancelled')
   return {
     notes: plan.notes || '',
-    shipments: (plan.shipments || []).filter((s) => s.status !== 'cancelled').map((s) => ({
+    requestIds: [...new Set(shipments.map((s) => s.request.id))],
+    shipments: shipments.map((s) => ({
       key: s.key,
       requestId: s.request.id,
       qty: Object.fromEntries((s.plannedQty || []).map((l) => [l.request_item_id, String(Number(l.qty))])),
@@ -182,7 +183,7 @@ export function toDocument(state) {
 /** Problems the API would reject as structural (422) — caught before saving. */
 export function structuralProblems(state, requestsById) {
   const problems = []
-  if (state.shipments.length === 0) problems.push('Add at least one request.')
+  if (state.shipments.length === 0) problems.push('Load at least one request onto a trip.')
   state.shipments.forEach((s, i) => {
     const code = requestsById[s.requestId]?.code || 'request'
     if (!Object.values(s.qty).some((q) => Number(q) > 0)) {
@@ -282,4 +283,125 @@ export function moveItem(list, index, delta) {
   const next = [...list]
   ;[next[index], next[target]] = [next[target], next[index]]
   return next
+}
+
+/** dataTransfer type for dragging a waiting request onto a trip. */
+export const DRAG_TYPE = 'application/x-dms-request'
+
+const round3 = (n) => Math.round(n * 1000) / 1000
+
+/** Per request line: how much is not on any trip yet (not in a shipment, or in a shipment on no trip). */
+export function unloadedLines(state, request) {
+  const onTrip = new Set(state.trips.flatMap((t) => t.shipmentKeys))
+  return plannableItems(request).map((item) => {
+    const loaded = state.shipments
+      .filter((s) => s.requestId === request.id && onTrip.has(s.key))
+      .reduce((sum, s) => sum + Math.max(0, Number(s.qty[item.id]) || 0), 0)
+    return { item, qty: Math.max(0, round3(Number(item.qty) - loaded)) }
+  })
+}
+
+/** Weight and volume of a set of line quantities (line weight/volume are totals for the requested qty). */
+export function linesLoad(lines) {
+  let kg = 0
+  let m3 = 0
+  let weightUnknown = false
+  for (const { item, qty } of lines) {
+    if (!(qty > 0)) continue
+    const share = qty / Number(item.qty)
+    if (item.weightKg == null) weightUnknown = true
+    else kg += Number(item.weightKg) * share
+    if (item.volumeM3 != null) m3 += Number(item.volumeM3) * share
+  }
+  return { kg: Math.round(kg * 10) / 10, m3: Math.round(m3 * 100) / 100, weightUnknown }
+}
+
+/** What a trip's vehicle can still take; null when the trip has no vehicle (no limit known yet). */
+export function tripRoom(trip, state, requestsById, vehicles) {
+  const vehicle = vehicles.find((v) => v.id === trip.vehicleId)
+  if (!vehicle) return null
+  const load = tripLoad(trip, state.shipments, requestsById)
+  return {
+    kg: vehicle.capacityWeightKg ? Number(vehicle.capacityWeightKg) - load.kg : Infinity,
+    m3: vehicle.capacityVolumeM3 ? Number(vehicle.capacityVolumeM3) - load.m3 : Infinity,
+  }
+}
+
+/**
+ * How much of each line fits into the room, lines in request order. Lines counted in whole numbers
+ * (tabung, unit) load whole units only. Lines without a weight cannot be measured: they load fully
+ * and the plan check reports WEIGHT_UNKNOWN.
+ */
+export function fitLines(lines, room) {
+  let kg = room ? room.kg : Infinity
+  let m3 = room ? room.m3 : Infinity
+  const qty = {}
+  let partial = false
+  for (const { item, qty: open } of lines) {
+    if (!(open > 0)) continue
+    const perKg = item.weightKg != null && Number(item.qty) > 0 ? Number(item.weightKg) / Number(item.qty) : null
+    const perM3 = item.volumeM3 != null && Number(item.qty) > 0 ? Number(item.volumeM3) / Number(item.qty) : null
+    let max = open
+    if (perKg) max = Math.min(max, kg / perKg)
+    if (perM3) max = Math.min(max, m3 / perM3)
+    const whole = Number.isInteger(Number(item.qty)) && Number.isInteger(open)
+    max = whole ? Math.floor(max + 1e-9) : Math.floor(max * 1000 + 1e-6) / 1000
+    max = Math.max(0, Math.min(open, max))
+    if (max < open) partial = true
+    if (max > 0) {
+      qty[item.id] = max
+      if (perKg) kg -= max * perKg
+      if (perM3) m3 -= max * perM3
+    }
+  }
+  return { qty, partial }
+}
+
+/**
+ * Drop a request on a trip: load as much of what is not yet on a trip as the vehicle still takes.
+ * Joins the request's shipment already on that trip, or starts a new one; the rest keeps waiting.
+ * Returns the new state and what happened, for the message to the planner.
+ */
+export function loadOntoTrip(state, requestId, tripKey, requestsById, vehicles) {
+  const request = requestsById[requestId]
+  const trip = state.trips.find((t) => t.key === tripKey)
+  if (!request || !trip) return { state, loaded: 0, waiting: 0, full: false, noVehicle: false }
+  const lines = unloadedLines(state, request)
+  const room = tripRoom(trip, state, requestsById, vehicles)
+  const fit = fitLines(lines, room)
+  const loadedLines = lines.map((l) => ({ item: l.item, qty: fit.qty[l.item.id] || 0 }))
+  const loaded = round3(loadedLines.reduce((sum, l) => sum + l.qty, 0))
+  const waiting = round3(lines.reduce((sum, l) => sum + l.qty, 0) - loaded)
+  const result = {
+    loaded, waiting, full: Boolean(room) && fit.partial, noVehicle: !room, load: linesLoad(loadedLines), room,
+    lines: lines.map((l) => ({ item: l.item, loaded: fit.qty[l.item.id] || 0, before: l.qty })),
+  }
+  if (loaded === 0) return { state, ...result }
+
+  const onTrip = new Set(state.trips.flatMap((t) => t.shipmentKeys))
+  // Shipments of this request on no trip were part of what waited; their quantity is now re-planned.
+  let shipments = state.shipments.filter((s) => !(s.requestId === requestId && !onTrip.has(s.key)))
+  const existing = shipments.find((s) => s.requestId === requestId && trip.shipmentKeys.includes(s.key))
+  let trips = state.trips
+  if (existing) {
+    shipments = shipments.map((s) => (s.key !== existing.key ? s : {
+      ...s,
+      qty: Object.fromEntries(plannableItems(request).map((i) => [i.id, String(round3((Number(s.qty[i.id]) || 0) + (fit.qty[i.id] || 0)))])),
+    }))
+  } else {
+    const shipment = { key: newKey('s'), requestId, qty: Object.fromEntries(Object.entries(fit.qty).map(([id, q]) => [id, String(q)])) }
+    shipments = [...shipments, shipment]
+    trips = trips.map((t) => (t.key === tripKey ? { ...t, shipmentKeys: [...t.shipmentKeys, shipment.key] } : t))
+  }
+  const requestIds = state.requestIds?.includes(requestId) ? state.requestIds : [...(state.requestIds || []), requestId]
+  return { state: { ...state, requestIds, shipments, trips }, ...result }
+}
+
+/** Take a shipment off its trip and out of the plan: its quantity waits to be loaded again. */
+export function unloadShipment(state, shipmentKey) {
+  return {
+    ...state,
+    shipments: state.shipments.filter((s) => s.key !== shipmentKey),
+    trips: state.trips.map((t) => ({ ...t, shipmentKeys: t.shipmentKeys.filter((k) => k !== shipmentKey) })),
+  }
 }
