@@ -36,6 +36,7 @@ export async function api(path, { method = 'GET', body, formData } = {}) {
     const err = new Error(data?.error?.message || data?.message || `HTTP ${res.status}`);
     err.status = res.status;
     err.errors = data?.errors || data?.error?.details;
+    err.body = data; // e.g. `validation` on a 422 constraint refusal
     throw err;
   }
 

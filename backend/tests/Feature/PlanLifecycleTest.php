@@ -189,6 +189,65 @@ class PlanLifecycleTest extends TestCase
         $this->actingAs($this->manager)->postJson("/api/v1/plans/{$draft['plan']['id']}/approve", $this->reviewed($draft['plan']['id']))->assertConflict();
     }
 
+    public function test_versions_list_approved_snapshots_for_plan_viewers_only(): void
+    {
+        $id = $this->submitted()['plan']['id'];
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertOk()
+            ->assertJsonPath('data.createdById', $this->planner->id)
+            ->assertJsonPath('data.submittedById', $this->planner->id)
+            ->assertJsonPath('data.approvedById', $this->manager->id)
+            ->assertJsonPath('data.approvedBy', $this->manager->name);
+
+        $this->actingAs($this->user('auditor@dms.local'))->getJson("/api/v1/plans/{$id}/versions")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.version', 1)
+            ->assertJsonPath('data.0.createdBy', $this->manager->name)
+            ->assertJsonPath('data.0.change', null)
+            ->assertJsonPath('data.0.snapshot.plan.version', 1);
+
+        $this->actingAs($this->user('sales@dms.local'))->getJson("/api/v1/plans/{$id}/versions")->assertForbidden();
+    }
+
+    public function test_versions_hide_other_plans_trip_codes_from_non_builders(): void
+    {
+        $first = $this->draft();
+        $second = $this->draft(500, $first['vehicle']); // same vehicle, date and shift as a draft trip elsewhere
+        $id = $second['plan']['id'];
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit", ['acknowledge_warnings' => true])->assertOk();
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertOk();
+
+        $this->actingAs($this->planner)->getJson("/api/v1/plans/{$id}/versions")
+            ->assertJsonPath('data.0.snapshot.violations_at_approval.0.context.other_trip', $first['plan']['trips'][0]['code']);
+
+        foreach (['auditor@dms.local', 'fleet@dms.local'] as $email) {
+            $this->actingAs($this->user($email))->getJson("/api/v1/plans/{$id}/versions")->assertOk()
+                ->assertJsonPath('data.0.snapshot.violations_at_approval.0.code', 'VEHICLE_TENTATIVELY_BOOKED')
+                ->assertJsonMissingPath('data.0.snapshot.violations_at_approval.0.context.other_trip');
+        }
+    }
+
+    public function test_detail_shows_the_last_cancel_reason(): void
+    {
+        $id = $this->draft()['plan']['id'];
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/cancel", ['note' => 'Permintaan dibatalkan sales'])->assertOk()
+            ->assertJsonPath('data.lastDecision.action', 'cancelled')
+            ->assertJsonPath('data.lastDecision.note', 'Permintaan dibatalkan sales');
+    }
+
+    public function test_detail_shows_the_last_reject_reason(): void
+    {
+        $id = $this->submitted()['plan']['id'];
+        $this->actingAs($this->planner)->getJson("/api/v1/plans/{$id}")->assertJsonMissingPath('data.lastDecision');
+
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/reject", ['note' => 'Pisahkan rute utara'])->assertOk();
+
+        $this->actingAs($this->planner)->getJson("/api/v1/plans/{$id}")
+            ->assertJsonPath('data.lastDecision.action', 'rejected')
+            ->assertJsonPath('data.lastDecision.note', 'Pisahkan rute utara')
+            ->assertJsonPath('data.lastDecision.by', $this->manager->name);
+    }
+
     public function test_reject_returns_the_plan_to_draft_with_a_reason(): void
     {
         $id = $this->submitted()['plan']['id'];

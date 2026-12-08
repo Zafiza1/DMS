@@ -48,6 +48,11 @@ class DistributionPlan extends Model
         return $this->belongsTo(User::class, 'approved_by');
     }
 
+    public function submitter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'submitted_by');
+    }
+
     public function shipments(): HasMany
     {
         return $this->hasMany(Shipment::class, 'plan_id')->orderBy('seq');

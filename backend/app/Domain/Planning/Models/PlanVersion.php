@@ -2,6 +2,7 @@
 
 namespace App\Domain\Planning\Models;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,6 +29,11 @@ class PlanVersion extends Model
     {
         static::updating(fn () => throw new LogicException('Plan versions are append-only.'));
         static::deleting(fn () => throw new LogicException('Plan versions are append-only.'));
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function plan(): BelongsTo

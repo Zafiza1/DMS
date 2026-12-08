@@ -52,6 +52,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/plans/{plan}/approve', [PlanController::class, 'approve'])->middleware('throttle:30,1');
     Route::post('/plans/{plan}/reject', [PlanController::class, 'reject'])->middleware('throttle:30,1');
     Route::post('/plans/{plan}/cancel', [PlanController::class, 'cancel'])->middleware('throttle:30,1');
+    Route::get('/plans/{plan}/versions', [PlanController::class, 'versions']);
 
     // Controlled changes to active plans (T-028, FR-017).
     Route::get('/plans/{plan}/changes', [PlanChangeController::class, 'index']);

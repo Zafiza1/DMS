@@ -20,6 +20,9 @@ class PlanResource extends JsonResource
     /** @var array{errors: int, warnings: int, violations: list<array<string, mixed>>}|null */
     public ?array $validation = null;
 
+    /** @var array{action: string, note: ?string, at: ?string, by: ?string}|null */
+    public ?array $lastDecision = null;
+
     public function toArray(Request $request): array
     {
         return [
@@ -29,6 +32,12 @@ class PlanResource extends JsonResource
             'version' => $this->version,
             'notes' => $this->notes,
             'createdBy' => $this->whenLoaded('creator', fn () => $this->creator?->name),
+            // Actor ids let the UI offer approval only to someone who may give it (SoD; the API decides).
+            'createdById' => $this->created_by,
+            'submittedById' => $this->submitted_by,
+            'submittedBy' => $this->whenLoaded('submitter', fn () => $this->submitter?->name),
+            'approvedById' => $this->approved_by,
+            'approvedBy' => $this->whenLoaded('approver', fn () => $this->approver?->name),
             'submittedAt' => $this->submitted_at?->toIso8601String(),
             'approvedAt' => $this->approved_at?->toIso8601String(),
             'shipments' => $this->whenLoaded('shipments', fn () => $this->shipments->map(fn (Shipment $s) => [
@@ -56,10 +65,20 @@ class PlanResource extends JsonResource
                 'stops' => $t->stops->map(fn (TripStop $s) => ['seq' => $s->seq, 'role' => $s->role->value, 'label' => $s->label, 'requestLocationId' => $s->request_location_id, 'plannedArrivalAt' => $s->planned_arrival_at?->toIso8601String()])->values(),
             ])->values()),
             'validation' => $this->when($this->validation !== null, fn () => $this->validation),
+            // Why the plan went back to draft or was cancelled (from the audit trail).
+            'lastDecision' => $this->when($this->lastDecision !== null, fn () => $this->lastDecision),
             'createdAt' => $this->created_at?->toIso8601String(),
             // Concurrency token: send back as `expected_updated_at` on PATCH.
             'updatedAt' => $this->updated_at?->toIso8601String(),
         ];
+    }
+
+    /** @param  array{action: string, note: ?string, at: ?string, by: ?string}|null  $decision */
+    public function withLastDecision(?array $decision): static
+    {
+        $this->lastDecision = $decision;
+
+        return $this;
     }
 
     /** @param  array{errors: int, warnings: int, violations: list<array<string, mixed>>}  $summary */
