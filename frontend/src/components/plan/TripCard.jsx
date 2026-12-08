@@ -1,3 +1,5 @@
+import Icon from '../Icon'
+import { Badge } from '../ui'
 import { ViolationList } from './ConstraintPanel'
 import { PLAN_TIME_ZONE_LABEL, STOP_ROLES, generateStops, moveItem, tripLoad, violationsFor } from './planModel'
 
@@ -34,28 +36,27 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
     return `${request?.code || '?'} · ${name}`
   }
 
-  const input = 'rounded border px-2 py-1 disabled:bg-gray-50'
+  const input = 'w-full min-w-0 border px-3 py-2'
 
   return (
-    <article aria-label={label} data-testid="trip-card" className={`rounded-lg border bg-white p-4 text-sm ${errorCount ? 'border-red-300' : ''}`}>
-      <header className="mb-3 flex flex-wrap items-center gap-2">
-        <h3 className="font-semibold">{label}</h3>
+    <article aria-label={label} data-testid="trip-card" className={`card p-5 text-sm ${errorCount ? 'border-red-300 ring-1 ring-red-200' : ''}`}>
+      <header className="mb-4 flex flex-wrap items-center gap-3">
+        <span className="flex size-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icon name="truck" className="size-5" /></span>
+        <h3 className="font-semibold text-slate-900">{label}</h3>
         {vehicle?.capacityWeightKg && (
-          <span className={`text-xs ${vehicle.capacityWeightKg && load.kg > Number(vehicle.capacityWeightKg) ? 'font-semibold text-red-700' : 'text-gray-500'}`}>
-            load ≈ {load.kg} / {Number(vehicle.capacityWeightKg)} kg
-          </span>
+          <Badge tone={load.kg > Number(vehicle.capacityWeightKg) ? 'red' : 'slate'}>Load ≈ {load.kg} / {Number(vehicle.capacityWeightKg)} kg</Badge>
         )}
-        {errorCount > 0 && <span className="rounded bg-red-100 px-1.5 text-xs text-red-800">{errorCount} error(s)</span>}
+        {errorCount > 0 && <Badge tone="red">{errorCount} error(s)</Badge>}
         {!readOnly && (
-          <button type="button" onClick={onRemove} aria-label={`Remove ${label}`} className="ml-auto text-xs text-red-700 hover:underline">Remove trip</button>
+          <button type="button" onClick={onRemove} aria-label={`Remove ${label}`} className="btn btn-ghost btn-sm ml-auto text-slate-500 hover:text-red-600"><Icon name="trash" className="size-3.5" />Remove trip</button>
         )}
       </header>
       <ViolationList violations={issues} compact />
 
-      <fieldset disabled={readOnly} className="mt-2 grid gap-3 md:grid-cols-3">
+      <fieldset disabled={readOnly} className="mt-3 grid min-w-0 gap-4 md:grid-cols-3">
         <legend className="sr-only">{label} resources and schedule</legend>
         <label className="flex flex-col gap-1 md:col-span-1">
-          <span className="text-xs text-gray-500">Vehicle</span>
+          <span className="text-xs font-medium text-slate-600">Vehicle</span>
           <select value={trip.vehicleId} onChange={field('vehicleId')} className={input}>
             <option value="">— choose —</option>
             {vehicles.map((v) => (
@@ -66,65 +67,65 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
           </select>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-gray-500">Driver</span>
+          <span className="text-xs font-medium text-slate-600">Driver</span>
           <select value={driver?.crewMemberId || ''} onChange={(e) => setDriver(e.target.value)} className={input}>
             <option value="">— choose —</option>
             {drivers.filter((d) => d.id === driver?.crewMemberId || !usedIds.includes(d.id)).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </label>
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-gray-500">Helpers / crew</span>
+          <span className="text-xs font-medium text-slate-600">Helpers / crew</span>
           <div className="flex flex-wrap gap-1">
             {others.map((c) => (
-              <span key={c.crewMemberId} className="inline-flex items-center gap-1 rounded bg-gray-100 px-1.5 py-0.5 text-xs">
+              <span key={c.crewMemberId} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs">
                 {crewName(c.crewMemberId)} ({c.role})
-                {!readOnly && <button type="button" onClick={() => removeCrew(c.crewMemberId)} aria-label={`Remove ${crewName(c.crewMemberId)}`} className="text-gray-500 hover:text-red-700">×</button>}
+                {!readOnly && <button type="button" onClick={() => removeCrew(c.crewMemberId)} aria-label={`Remove ${crewName(c.crewMemberId)}`} className="text-slate-500 hover:text-red-700">×</button>}
               </span>
             ))}
           </div>
           {!readOnly && (
             <select value="" onChange={(e) => addHelper(e.target.value)} aria-label={`Add helper to ${label}`} className={input}>
-              <option value="">+ add helper…</option>
+              <option value="">+ Add helper…</option>
               {crew.filter((c) => !usedIds.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name} ({c.role})</option>)}
             </select>
           )}
         </div>
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-gray-500">Trip date *</span>
+          <span className="text-xs font-medium text-slate-600">Trip date *</span>
           <input type="date" required value={trip.tripDate} onChange={field('tripDate')} className={input} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-gray-500">Shift</span>
+          <span className="text-xs font-medium text-slate-600">Shift</span>
           <input value={trip.shift} onChange={field('shift')} maxLength={20} placeholder="e.g. pagi" className={input} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-gray-500">Depart ({PLAN_TIME_ZONE_LABEL})</span>
+          <span className="text-xs font-medium text-slate-600">Depart ({PLAN_TIME_ZONE_LABEL})</span>
           <input type="datetime-local" value={trip.depart} className={input}
             onChange={(e) => set({ depart: e.target.value, ...(e.target.value ? { tripDate: e.target.value.slice(0, 10) } : {}) })} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-gray-500">Arrival, last stop ({PLAN_TIME_ZONE_LABEL})</span>
+          <span className="text-xs font-medium text-slate-600">Arrival, last stop ({PLAN_TIME_ZONE_LABEL})</span>
           <input type="datetime-local" value={trip.arrive} onChange={field('arrive')} className={input} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-gray-500">Return to depot ({PLAN_TIME_ZONE_LABEL})</span>
+          <span className="text-xs font-medium text-slate-600">Return to depot ({PLAN_TIME_ZONE_LABEL})</span>
           <input type="datetime-local" value={trip.ret} onChange={field('ret')} className={input} />
         </label>
       </fieldset>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
+      <div className="mt-5 grid gap-5 border-t border-slate-100 pt-4 md:grid-cols-2">
         <div>
-          <h4 className="mb-1 text-xs font-semibold uppercase text-gray-500">Jobs (shipment order)</h4>
-          {trip.shipmentKeys.length === 0 && <p className="text-xs text-gray-500">No shipments — assign them in the list above.</p>}
+          <h4 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Loading order</h4>
+          {trip.shipmentKeys.length === 0 && <p className="text-xs text-slate-500">Nothing on this trip yet — choose this trip for a shipment in the list above.</p>}
           <ol className="space-y-1">
             {trip.shipmentKeys.map((key, i) => (
-              <li key={key} className="flex items-center gap-2 rounded bg-gray-50 px-2 py-1 text-xs">
-                <span className="w-4 text-gray-400">{i + 1}.</span>
+              <li key={key} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                <span className="w-4 text-slate-400">{i + 1}.</span>
                 <span className="font-mono">{jobLabel(key)}</span>
                 {!readOnly && (
                   <span className="ml-auto flex gap-1">
-                    <button type="button" onClick={() => set({ shipmentKeys: moveItem(trip.shipmentKeys, i, -1) })} disabled={i === 0} aria-label={`Move job ${i + 1} up`} className="rounded border px-1 disabled:opacity-30">↑</button>
-                    <button type="button" onClick={() => set({ shipmentKeys: moveItem(trip.shipmentKeys, i, 1) })} disabled={i === trip.shipmentKeys.length - 1} aria-label={`Move job ${i + 1} down`} className="rounded border px-1 disabled:opacity-30">↓</button>
+                    <button type="button" onClick={() => set({ shipmentKeys: moveItem(trip.shipmentKeys, i, -1) })} disabled={i === 0} aria-label={`Move job ${i + 1} up`} className="rounded border border-slate-300 bg-white px-1.5 disabled:opacity-30">↑</button>
+                    <button type="button" onClick={() => set({ shipmentKeys: moveItem(trip.shipmentKeys, i, 1) })} disabled={i === trip.shipmentKeys.length - 1} aria-label={`Move job ${i + 1} down`} className="rounded border border-slate-300 bg-white px-1.5 disabled:opacity-30">↓</button>
                   </span>
                 )}
               </li>
@@ -134,28 +135,28 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
 
         <div>
           <div className="mb-1 flex items-center justify-between">
-            <h4 className="text-xs font-semibold uppercase text-gray-500">Route stops</h4>
+            <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Route stops</h4>
             {!readOnly && (
               <span className="flex gap-2">
-                <button type="button" onClick={() => set({ stops: generateStops(trip, state.shipments, requestsById) })} className="text-xs text-blue-600 hover:underline">From shipments</button>
-                <button type="button" onClick={() => set({ stops: [...trip.stops, { role: 'delivery', label: '', requestLocationId: '', plannedArrivalAt: '' }] })} className="text-xs text-blue-600 hover:underline">+ Stop</button>
+                <button type="button" onClick={() => set({ stops: generateStops(trip, state.shipments, requestsById) })} className="text-xs font-medium text-blue-600 hover:underline" title="Build the stops from the pickup and delivery locations of the shipments">Fill from shipments</button>
+                <button type="button" onClick={() => set({ stops: [...trip.stops, { role: 'delivery', label: '', requestLocationId: '', plannedArrivalAt: '' }] })} className="text-xs font-medium text-blue-600 hover:underline">+ Add stop</button>
               </span>
             )}
           </div>
           <ol className="space-y-1">
             {trip.stops.map((stop, i) => (
-              <li key={i} className="flex flex-wrap items-center gap-1 rounded bg-gray-50 px-2 py-1 text-xs">
-                <span className="w-4 text-gray-400">{i + 1}.</span>
-                <select value={stop.role} disabled={readOnly} onChange={(e) => setStop(i, { role: e.target.value })} aria-label={`Stop ${i + 1} role`} className="rounded border px-1 py-0.5 disabled:bg-gray-50">
+              <li key={i} className="flex flex-wrap items-center gap-1.5 rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                <span className="w-4 text-slate-400">{i + 1}.</span>
+                <select value={stop.role} disabled={readOnly} onChange={(e) => setStop(i, { role: e.target.value })} aria-label={`Stop ${i + 1} role`} className="border px-2 py-1">
                   {STOP_ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
-                <input value={stop.label} disabled={readOnly} required maxLength={200} onChange={(e) => setStop(i, { label: e.target.value })} aria-label={`Stop ${i + 1} name`} className="min-w-32 flex-1 rounded border px-1 py-0.5 disabled:bg-gray-50" />
-                <input type="datetime-local" value={stop.plannedArrivalAt} disabled={readOnly} onChange={(e) => setStop(i, { plannedArrivalAt: e.target.value })} aria-label={`Stop ${i + 1} planned arrival`} className="rounded border px-1 py-0.5 disabled:bg-gray-50" />
+                <input value={stop.label} disabled={readOnly} required maxLength={200} onChange={(e) => setStop(i, { label: e.target.value })} aria-label={`Stop ${i + 1} name`} className="min-w-32 flex-1 border px-2 py-1" />
+                <input type="datetime-local" value={stop.plannedArrivalAt} disabled={readOnly} onChange={(e) => setStop(i, { plannedArrivalAt: e.target.value })} aria-label={`Stop ${i + 1} planned arrival`} className="border px-2 py-1" />
                 {!readOnly && (
                   <span className="flex gap-1">
-                    <button type="button" onClick={() => set({ stops: moveItem(trip.stops, i, -1) })} disabled={i === 0} aria-label={`Move stop ${i + 1} up`} className="rounded border px-1 disabled:opacity-30">↑</button>
-                    <button type="button" onClick={() => set({ stops: moveItem(trip.stops, i, 1) })} disabled={i === trip.stops.length - 1} aria-label={`Move stop ${i + 1} down`} className="rounded border px-1 disabled:opacity-30">↓</button>
-                    <button type="button" onClick={() => set({ stops: trip.stops.filter((_, j) => j !== i) })} aria-label={`Remove stop ${i + 1}`} className="rounded border px-1 text-red-700">×</button>
+                    <button type="button" onClick={() => set({ stops: moveItem(trip.stops, i, -1) })} disabled={i === 0} aria-label={`Move stop ${i + 1} up`} className="rounded border border-slate-300 bg-white px-1.5 disabled:opacity-30">↑</button>
+                    <button type="button" onClick={() => set({ stops: moveItem(trip.stops, i, 1) })} disabled={i === trip.stops.length - 1} aria-label={`Move stop ${i + 1} down`} className="rounded border border-slate-300 bg-white px-1.5 disabled:opacity-30">↓</button>
+                    <button type="button" onClick={() => set({ stops: trip.stops.filter((_, j) => j !== i) })} aria-label={`Remove stop ${i + 1}`} className="rounded border border-slate-300 bg-white px-1.5 text-red-600">×</button>
                   </span>
                 )}
               </li>

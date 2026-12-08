@@ -2,7 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
-import { PLAN_STATUSES, PLAN_STATUS_STYLES, VIEWERS, formatWib, humanStatus } from './PlanModel'
+import Icon from '../components/Icon'
+import { Alert, Card, EmptyState, Loading, PageHeader, Pagination, Segmented, StatusBadge } from '../components/ui'
+import { planStatus } from '../labels'
+import { PLAN_STATUSES, VIEWERS, formatWib } from './PlanModel'
 
 /** Distribution plans (T-033): newest first, filter by status, cursor pages; managers start on "awaiting approval". */
 export default function PlanList() {
@@ -37,66 +40,70 @@ export default function PlanList() {
     return p
   })
 
-  if (!allowed) return <p role="alert" className="text-red-700">You do not have access to distribution plans.</p>
+  if (!allowed) return <Alert tone="error">You do not have access to distribution plans.</Alert>
+  const builder = hasRole('planner', 'manager')
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">Distribution plans</h1>
-        {hasRole('planner', 'manager') && (
-          <Link to="/queue?status=validated&inPlan=0" className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700">+ New plan from queue</Link>
-        )}
+      <PageHeader
+        title="Distribution plans"
+        description={hasRole('manager')
+          ? 'A plan groups requests into trips with a vehicle and crew. Plans awaiting approval need a Distribution Manager who did not build them.'
+          : 'A plan groups requests into trips with a vehicle and crew. Planners build them from the request queue; a Distribution Manager approves them.'}
+        actions={builder && <Link to="/queue?status=validated&inPlan=0" className="btn btn-primary"><Icon name="plus" />New plan from queue</Link>}
+      />
+
+      <div className="mb-4">
+        <Segmented label="Plan status" value={status} onChange={setStatus}
+          options={[['', 'All'], ...PLAN_STATUSES.map((s) => [s, planStatus(s).label])]} />
       </div>
 
-      <section aria-label="Filters" className="mb-4 flex flex-wrap gap-3 rounded-lg border bg-white p-3 text-sm">
-        <label className="flex flex-col gap-1">
-          <span className="text-xs text-gray-500">Status</span>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded border px-2 py-1">
-            <option value="">All statuses</option>
-            {PLAN_STATUSES.map((s) => <option key={s} value={s}>{s === 'pending_approval' ? 'Awaiting approval' : humanStatus(s)}</option>)}
-          </select>
-        </label>
-      </section>
-
-      {error && <p role="alert" className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-700">Could not load plans: {error.message}</p>}
+      {error && <Alert tone="error" className="mb-4">Could not load plans: {error.message}</Alert>}
       <p aria-live="polite" className="sr-only">{isLoading ? 'Loading plans' : `${rows.length} plan(s) shown`}</p>
 
-      <div className="overflow-x-auto rounded-lg border bg-white">
-        <table className="w-full text-sm">
-          <caption className="sr-only">Distribution plans</caption>
-          <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
-            <tr>
-              <th scope="col" className="px-3 py-2">Plan</th>
-              <th scope="col" className="px-3 py-2">Status</th>
-              <th scope="col" className="px-3 py-2">Version</th>
-              <th scope="col" className="px-3 py-2">Created by</th>
-              <th scope="col" className="px-3 py-2">Submitted</th>
-              <th scope="col" className="px-3 py-2">Approved</th>
-            </tr>
-          </thead>
-          <tbody className={isFetching && !isLoading ? 'opacity-60' : ''}>
-            {isLoading && <tr><td colSpan={6} className="px-3 py-6 text-center text-gray-400">Loading…</td></tr>}
-            {!isLoading && rows.length === 0 && <tr><td colSpan={6} className="px-3 py-6 text-center text-gray-400">No plans match this filter</td></tr>}
-            {rows.map((p) => (
-              <tr key={p.id} data-testid="plan-row" className="border-t hover:bg-gray-50">
-                <td className="px-3 py-2 font-mono"><Link to={`/plans/${p.id}`} className="text-blue-600 hover:underline">{p.code}</Link></td>
-                <td className="px-3 py-2"><span className={`rounded px-2 py-0.5 text-xs ${PLAN_STATUS_STYLES[p.status] || ''}`}>{humanStatus(p.status)}</span></td>
-                <td className="px-3 py-2">v{p.version}</td>
-                <td className="px-3 py-2">{p.createdBy || '—'}</td>
-                <td className="px-3 py-2">{formatWib(p.submittedAt)}</td>
-                <td className="px-3 py-2">{formatWib(p.approvedAt)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="mt-3 flex justify-end gap-2 text-sm">
-        <button onClick={() => goTo(data?.meta?.prev_cursor)} disabled={!data?.meta?.prev_cursor}
-          className="rounded border px-3 py-1 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40">‹ Previous</button>
-        <button onClick={() => goTo(data?.meta?.next_cursor)} disabled={!data?.meta?.next_cursor}
-          className="rounded border px-3 py-1 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40">Next ›</button>
-      </div>
+      <Card bodyClassName="">
+        {isLoading ? <div className="px-5"><Loading label="Loading plans…" /></div> : rows.length === 0 ? (
+          <EmptyState icon="clipboard" title={status ? `No plans ${planStatus(status).label.toLowerCase()}` : 'No plans yet'}
+            action={builder && <Link to="/queue?status=validated&inPlan=0" className="btn btn-secondary">Go to the request queue</Link>}>
+            {status === 'pending_approval' ? 'Nothing is waiting for approval right now.' : 'Plans appear here once a planner saves one.'}
+          </EmptyState>
+        ) : (
+          <div className="relative overflow-x-auto">
+            <table className="table">
+              <caption className="sr-only">Distribution plans</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Plan</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Version</th>
+                  <th scope="col">Built by</th>
+                  <th scope="col">Submitted</th>
+                  <th scope="col">Approved</th>
+                  <th scope="col"><span className="sr-only">Open</span></th>
+                </tr>
+              </thead>
+              <tbody className={isFetching && !isLoading ? 'opacity-60' : ''}>
+                {rows.map((p) => (
+                  <tr key={p.id} data-testid="plan-row">
+                    <td><Link to={`/plans/${p.id}`} className="link font-mono">{p.code}</Link></td>
+                    <td><StatusBadge kind="plan" status={p.status} /></td>
+                    <td className="text-slate-600">v{p.version}</td>
+                    <td className="text-slate-700">{p.createdBy || '—'}</td>
+                    <td className="text-slate-600">{formatWib(p.submittedAt)}</td>
+                    <td className="text-slate-600">{formatWib(p.approvedAt)}</td>
+                    <td className="text-right">
+                      <Link to={`/plans/${p.id}`} className="btn btn-ghost btn-sm" aria-label={`Open ${p.code}`}>
+                        {p.status === 'pending_approval' && hasRole('manager') ? 'Review' : 'Open'}<Icon name="chevronRight" className="size-3.5" />
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <Pagination meta={data?.meta} onGo={goTo} />
+      </Card>
     </div>
   )
 }

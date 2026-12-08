@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
-import FleetTabs from './FleetTabs'
+import Icon from '../components/Icon'
+import { Alert, Badge, Loading, PageHeader } from '../components/ui'
 import { CREW_ROLES, FLEET_MAINTAINERS, fieldErrors, loadErrorMessage, retryNetworkOnly } from './FleetModel'
 import { NotPermitted } from './FleetVehicleForm'
 
@@ -25,8 +26,8 @@ export default function FleetCrewForm() {
   if (!id && !hasRole(...FLEET_MAINTAINERS)) {
     return <NotPermitted back="/fleet/crew" label="Drivers & crew" what="add crew members" />
   }
-  if (id && isLoading) return <p className="text-gray-500">Loading…</p>
-  if (error) return <p role="alert" className="text-red-600">{loadErrorMessage(error)}</p>
+  if (id && isLoading) return <Loading />
+  if (error) return <Alert tone="error" title="Could not open this person">{loadErrorMessage(error)}</Alert>
 
   return <CrewEditor key={id || 'new'} member={data?.data} />
 }
@@ -69,19 +70,20 @@ function CrewEditor({ member }) {
     },
   })
   const errors = fieldErrors(save.error)
-  const err = (key) => errors[key] && <span className="text-xs text-red-600">{errors[key]}</span>
-  const input = 'rounded border px-2 py-1 disabled:bg-gray-50 disabled:text-gray-700'
+  const err = (key) => errors[key] && <span className="text-xs font-medium text-red-600">{errors[key]}</span>
+  const input = 'border px-3 py-2'
 
   return (
     <div>
-      <FleetTabs />
-      <div className="mb-3 flex items-center gap-3">
-        <Link to="/fleet/crew" className="text-sm text-blue-600 hover:underline">← Drivers &amp; crew</Link>
-        <h2 className="text-lg font-semibold">{creating ? 'New crew member' : member.name}</h2>
-      </div>
+      <PageHeader
+        back={{ to: '/fleet/crew', label: 'Drivers & crew' }}
+        title={creating ? 'Add crew member' : member.name}
+        meta={member && (member.isActive ? <Badge tone="emerald" dot>Active</Badge> : <Badge tone="slate" dot>Inactive</Badge>)}
+        description={creating ? 'Drivers need a licence number. Crew are never deleted — set them inactive instead.' : undefined}
+      />
 
       <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} aria-label="Crew member"
-        className="grid max-w-2xl gap-3 rounded-lg border bg-white p-4 text-sm sm:grid-cols-2">
+        className="card grid max-w-2xl gap-5 p-5 text-sm sm:grid-cols-2 sm:p-6">
         <fieldset disabled={!canEdit} className="contents">
           <label className="flex flex-col gap-1">
             <span className="text-xs text-gray-500">Name *</span>
@@ -116,18 +118,18 @@ function CrewEditor({ member }) {
             </label>
           )}
         </fieldset>
-        {member && <p className="text-xs text-gray-500 sm:col-span-2">Driver app login: {member.hasLogin ? 'linked' : 'not linked'}</p>}
+        {member && <p className="text-xs text-slate-500 sm:col-span-2">Driver app login: {member.hasLogin ? 'linked' : 'not linked'}</p>}
 
         {canEdit ? (
-          <div className="flex items-center gap-3 sm:col-span-2">
-            <button type="submit" disabled={save.isPending} className="rounded bg-blue-600 px-3 py-1.5 text-white hover:bg-blue-700 disabled:opacity-50">
-              {save.isPending ? 'Saving…' : creating ? 'Create crew member' : 'Save changes'}
+          <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4 sm:col-span-2">
+            <button type="submit" disabled={save.isPending} className="btn btn-primary">
+              <Icon name="save" />{save.isPending ? 'Saving…' : creating ? 'Add crew member' : 'Save changes'}
             </button>
-            {saved && <span role="status" className="text-green-700">Saved</span>}
+            {saved && <span role="status" className="inline-flex items-center gap-1 font-medium text-emerald-700"><Icon name="checkCircle" />Saved</span>}
             {save.error && <span role="alert" className="text-red-600">{Object.keys(errors).length ? 'Please fix the fields marked in red.' : save.error.message}</span>}
           </div>
         ) : (
-          <p className="text-xs text-gray-500 sm:col-span-2">Read only — crew data is maintained by the fleet coordinator.</p>
+          <p className="text-xs text-slate-500 sm:col-span-2"><Icon name="info" className="mr-1 inline size-3.5" />Read only — crew data is maintained by the fleet coordinator.</p>
         )}
       </form>
     </div>

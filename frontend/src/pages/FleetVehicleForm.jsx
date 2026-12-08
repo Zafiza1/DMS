@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import Icon from '../components/Icon'
+import { Alert, Loading, PageHeader, StatusBadge } from '../components/ui'
 import { CARGO_CLASSES } from '../constants'
-import FleetTabs from './FleetTabs'
+import { vehicleStatus } from '../labels'
 import {
-  FLEET_MAINTAINERS, OWNERSHIP, SETTABLE_STATUSES, VEHICLE_STATUS_STYLES, VEHICLE_TYPE_SUGGESTIONS,
+  FLEET_MAINTAINERS, OWNERSHIP, SETTABLE_STATUSES, VEHICLE_TYPE_SUGGESTIONS,
   fieldErrors, loadErrorMessage, numberOrNull, retryNetworkOnly, splitList,
 } from './FleetModel'
 
@@ -63,8 +65,8 @@ export default function FleetVehicleForm() {
   if (creating && !hasRole(...FLEET_MAINTAINERS)) {
     return <NotPermitted back="/fleet/vehicles" label="Vehicles" what="add vehicles" />
   }
-  if (!creating && isLoading) return <p className="text-gray-500">Loading…</p>
-  if (loadError) return <p role="alert" className="text-red-600">{loadErrorMessage(loadError)}</p>
+  if (!creating && isLoading) return <Loading />
+  if (loadError) return <Alert tone="error" title="Could not open the vehicle">{loadErrorMessage(loadError)}</Alert>
 
   // Keyed by the record so the form re-initialises when another vehicle is opened.
   return <VehicleEditor key={id || 'new'} vehicle={data?.data} />
@@ -73,11 +75,8 @@ export default function FleetVehicleForm() {
 export function NotPermitted({ back, label, what }) {
   return (
     <div>
-      <FleetTabs />
-      <p role="alert" className="rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">
-        Only the fleet coordinator or an admin can {what}.
-      </p>
-      <Link to={back} className="mt-3 inline-block text-sm text-blue-600 hover:underline">← {label}</Link>
+      <PageHeader back={{ to: back, label }} title="Not allowed" />
+      <Alert tone="warning" role="alert">Only the fleet coordinator or an admin can {what}.</Alert>
     </div>
   )
 }
@@ -107,24 +106,28 @@ function VehicleEditor({ vehicle }) {
     },
   })
   const errors = fieldErrors(save.error)
-  const err = (key) => errors[key] && <span className="text-xs text-red-600">{errors[key]}</span>
-  const input = 'rounded border px-2 py-1 disabled:bg-gray-50 disabled:text-gray-700'
+  const err = (key) => errors[key] && <span className="text-xs font-medium text-red-600">{errors[key]}</span>
+  const input = 'border px-3 py-2'
 
   return (
     <div>
-      <FleetTabs />
-      <div className="mb-3 flex items-center gap-3">
-        <Link to="/fleet/vehicles" className="text-sm text-blue-600 hover:underline">← Vehicles</Link>
-        <h2 className="text-lg font-semibold">{creating ? 'New vehicle' : vehicle.plateNo}</h2>
-        {vehicle && <span className={`rounded px-2 py-0.5 text-xs font-medium ${VEHICLE_STATUS_STYLES[vehicle.status] || ''}`}>{vehicle.status}</span>}
-      </div>
+      <PageHeader
+        back={{ to: '/fleet/vehicles', label: 'Vehicles' }}
+        title={creating ? 'Add vehicle' : <span className="font-mono">{vehicle.plateNo}</span>}
+        meta={vehicle && <StatusBadge kind="vehicle" status={vehicle.status} />}
+        description={creating ? 'Register a vehicle so planners can assign it to trips.' : `${vehicle.type} · ${Object.fromEntries(OWNERSHIP)[vehicle.ownership] || vehicle.ownership}`}
+      />
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
         <form
           onSubmit={(e) => { e.preventDefault(); save.mutate() }}
           aria-label="Vehicle master data"
-          className="grid gap-3 rounded-lg border bg-white p-4 text-sm sm:grid-cols-2 lg:col-span-2"
+          className="card grid gap-5 p-5 text-sm sm:grid-cols-2 sm:p-6 lg:col-span-2"
         >
+          <div className="sm:col-span-2">
+            <h2 className="text-base font-semibold text-slate-900">Vehicle details</h2>
+            <p className="text-sm text-slate-500">Capacity and allowed cargo decide which loads the planner can put on this vehicle.</p>
+          </div>
           <fieldset disabled={!canEdit} className="contents">
             <label className="flex flex-col gap-1">
               <span className="text-xs text-gray-500">Plate number *</span>
@@ -182,22 +185,21 @@ function VehicleEditor({ vehicle }) {
           </fieldset>
 
           {canEdit && (
-            <div className="flex items-center gap-3 sm:col-span-2">
-              <button type="submit" disabled={save.isPending || form.eligibleCargo.length === 0}
-                className="rounded bg-blue-600 px-3 py-1.5 text-white hover:bg-blue-700 disabled:opacity-50">
-                {save.isPending ? 'Saving…' : creating ? 'Create vehicle' : 'Save changes'}
+            <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4 sm:col-span-2">
+              <button type="submit" disabled={save.isPending || form.eligibleCargo.length === 0} className="btn btn-primary">
+                <Icon name="save" />{save.isPending ? 'Saving…' : creating ? 'Add vehicle' : 'Save changes'}
               </button>
-              {saved && <span role="status" className="text-green-700">Saved</span>}
+              {saved && <span role="status" className="inline-flex items-center gap-1 font-medium text-emerald-700"><Icon name="checkCircle" />Saved</span>}
               {save.error && !Object.keys(errors).length && <span role="alert" className="text-red-600">{save.error.message}</span>}
               {save.error && Object.keys(errors).length > 0 && <span role="alert" className="text-red-600">Please fix the fields marked in red.</span>}
             </div>
           )}
-          {!canEdit && <p className="text-xs text-gray-500 sm:col-span-2">Read only — fleet data is maintained by the fleet coordinator.</p>}
+          {!canEdit && <p className="text-xs text-slate-500 sm:col-span-2"><Icon name="info" className="mr-1 inline size-3.5" />Read only — fleet data is maintained by the fleet coordinator.</p>}
         </form>
 
         {vehicle && (
           <div className="flex flex-col gap-4">
-            {canEdit && <StatusPanel vehicle={vehicle} />}
+            {canEdit && <StatusPanel vehicle={vehicle} onChanged={() => setSaved(false)} />}
             <AvailabilityPanel vehicle={vehicle} />
           </div>
         )}
@@ -207,7 +209,7 @@ function VehicleEditor({ vehicle }) {
 }
 
 /** FR-022: set available / maintenance / downtime / retired with a note; `assigned` is system-set. */
-function StatusPanel({ vehicle }) {
+function StatusPanel({ vehicle, onChanged }) {
   const qc = useQueryClient()
   const [status, setStatus] = useState(SETTABLE_STATUSES.includes(vehicle.status) ? vehicle.status : 'available')
   const [note, setNote] = useState('')
@@ -215,6 +217,7 @@ function StatusPanel({ vehicle }) {
     mutationFn: () => api(`/vehicles/${vehicle.id}/status`, { method: 'POST', body: { status, note: note.trim() || null } }),
     onSuccess: (res) => {
       setNote('')
+      onChanged()
       qc.setQueryData(['vehicle', vehicle.id], res)
       qc.invalidateQueries({ queryKey: ['vehicles'] })
       qc.removeQueries({ queryKey: ['vehicle-availability', vehicle.id] }) // status decides availability
@@ -222,25 +225,25 @@ function StatusPanel({ vehicle }) {
   })
 
   return (
-    <section aria-labelledby="status-heading" className="rounded-lg border bg-white p-4 text-sm">
-      <h3 id="status-heading" className="mb-2 font-semibold">Change status</h3>
-      {vehicle.status === 'assigned' && <p className="mb-2 text-xs text-gray-500">Currently assigned to trips (set by the system).</p>}
-      <label className="mb-2 flex flex-col gap-1">
-        <span className="text-xs text-gray-500">New status</span>
-        <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded border px-2 py-1">
-          {SETTABLE_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+    <section aria-labelledby="status-heading" className="card p-5 text-sm">
+      <h3 id="status-heading" className="font-semibold text-slate-900">Change status</h3>
+      <p className="mb-3 text-xs text-slate-500">Vehicles in maintenance, downtime or retired cannot be put on trips.</p>
+      {vehicle.status === 'assigned' && <Alert tone="info" className="mb-3">Currently assigned to trips (set by the system).</Alert>}
+      <label className="mb-3 flex flex-col gap-1">
+        <span className="text-xs font-medium text-slate-600">New status</span>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} className="border px-3 py-2">
+          {SETTABLE_STATUSES.map((s) => <option key={s} value={s}>{vehicleStatus(s).label}</option>)}
         </select>
       </label>
-      <label className="mb-2 flex flex-col gap-1">
-        <span className="text-xs text-gray-500">Note (reason, workshop, expected return)</span>
-        <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} className="rounded border px-2 py-1" />
+      <label className="mb-3 flex flex-col gap-1">
+        <span className="text-xs font-medium text-slate-600">Note</span>
+        <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder="Reason, workshop, expected return…" className="border px-3 py-2" />
       </label>
-      <button onClick={() => change.mutate()} disabled={change.isPending || status === vehicle.status}
-        className="rounded border px-3 py-1 hover:bg-gray-100 disabled:opacity-50">
+      <button type="button" onClick={() => change.mutate()} disabled={change.isPending || status === vehicle.status} className="btn btn-secondary w-full">
         {change.isPending ? 'Updating…' : 'Update status'}
       </button>
       {change.error && <p role="alert" className="mt-2 text-red-600">{change.error.message}</p>}
-      {change.isSuccess && <p role="status" className="mt-2 text-green-700">Status updated</p>}
+      {change.isSuccess && <p role="status" className="mt-2 font-medium text-emerald-700">Status updated</p>}
     </section>
   )
 }
@@ -260,18 +263,19 @@ function AvailabilityPanel({ vehicle }) {
   const result = data?.data
 
   return (
-    <section aria-labelledby="availability-heading" className="rounded-lg border bg-white p-4 text-sm">
-      <h3 id="availability-heading" className="mb-2 font-semibold">Check availability</h3>
-      <form onSubmit={(e) => { e.preventDefault(); setAsked({ date, shift: shift.trim(), at: Date.now() }) }} className="mb-2 flex flex-wrap items-end gap-2">
+    <section aria-labelledby="availability-heading" className="card p-5 text-sm">
+      <h3 id="availability-heading" className="font-semibold text-slate-900">Check availability</h3>
+      <p className="mb-3 text-xs text-slate-500">Is this vehicle free on a given day? Bookings in approved plans block it; drafts are tentative.</p>
+      <form onSubmit={(e) => { e.preventDefault(); setAsked({ date, shift: shift.trim(), at: Date.now() }) }} className="mb-3 flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-gray-500">Date</span>
-          <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className="rounded border px-2 py-1" />
+          <span className="text-xs font-medium text-slate-600">Date</span>
+          <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className="border px-3 py-2" />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-gray-500">Shift (optional)</span>
-          <input value={shift} onChange={(e) => setShift(e.target.value)} placeholder="e.g. pagi" maxLength={20} className="w-24 rounded border px-2 py-1" />
+          <span className="text-xs font-medium text-slate-600">Shift (optional)</span>
+          <input value={shift} onChange={(e) => setShift(e.target.value)} placeholder="e.g. pagi" maxLength={20} className="w-28 border px-3 py-2" />
         </label>
-        <button type="submit" className="rounded border px-3 py-1 hover:bg-gray-100">Check</button>
+        <button type="submit" className="btn btn-secondary">Check</button>
       </form>
       <p aria-live="polite" className="sr-only">{isFetching ? 'Checking availability' : result ? (result.available ? 'Available' : 'Not available') : ''}</p>
       {isFetching && <p className="text-gray-500">Checking…</p>}
