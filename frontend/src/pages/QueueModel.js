@@ -2,13 +2,6 @@
 
 export const PRIORITIES = ['urgent', 'high', 'normal', 'low']
 
-export const PRIORITY_STYLES = {
-  urgent: 'bg-red-100 text-red-800',
-  high: 'bg-orange-100 text-orange-800',
-  normal: 'bg-gray-100 text-gray-700',
-  low: 'bg-slate-50 text-slate-500',
-}
-
 const FINISHED = ['closed', 'cancelled', 'rejected']
 
 /** Defaults applied when the URL does not say otherwise; an empty value in the URL overrides them. */

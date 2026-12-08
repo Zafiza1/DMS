@@ -3,21 +3,6 @@ import { PLAN_TIME_ZONE, PLAN_TIME_ZONE_LABEL } from '../components/plan/planMod
 
 export const PLAN_STATUSES = ['draft', 'pending_approval', 'active', 'superseded', 'cancelled']
 
-export const PLAN_STATUS_STYLES = {
-  draft: 'bg-gray-100 text-gray-700',
-  pending_approval: 'bg-amber-100 text-amber-800',
-  active: 'bg-green-100 text-green-800',
-  superseded: 'bg-slate-100 text-slate-500',
-  cancelled: 'bg-red-50 text-red-700',
-}
-
-export const CHANGE_STATUS_STYLES = {
-  pending: 'bg-amber-100 text-amber-800',
-  approved: 'bg-green-100 text-green-800',
-  rejected: 'bg-red-50 text-red-700',
-  cancelled: 'bg-gray-100 text-gray-600',
-}
-
 /** Change kinds the change form offers (split/other are API-only for now). */
 export const CHANGE_KINDS = [
   ['vehicle', 'Vehicle'],

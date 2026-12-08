@@ -5,14 +5,6 @@ export const VEHICLE_STATUSES = ['available', 'assigned', 'maintenance', 'downti
 /** `assigned` is set by the system when a vehicle has trips; people set only these (FR-022). */
 export const SETTABLE_STATUSES = ['available', 'maintenance', 'downtime', 'retired']
 
-export const VEHICLE_STATUS_STYLES = {
-  available: 'bg-green-100 text-green-800',
-  assigned: 'bg-blue-100 text-blue-800',
-  maintenance: 'bg-amber-100 text-amber-800',
-  downtime: 'bg-red-100 text-red-800',
-  retired: 'bg-gray-200 text-gray-600',
-}
-
 export const OWNERSHIP = [
   ['own', 'Own'],
   ['rental', 'Rental'],

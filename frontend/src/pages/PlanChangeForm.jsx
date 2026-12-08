@@ -1,6 +1,7 @@
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../api/client'
+import Icon from '../components/Icon'
 import { ViolationList } from '../components/plan/ConstraintPanel'
 import { PLAN_TIME_ZONE_LABEL, readableErrors, toIso, toLocalInput } from '../components/plan/planModel'
 import { CHANGEABLE_TRIP_STATUSES, CHANGE_KINDS } from './PlanModel'
@@ -80,23 +81,23 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
 
   const drivers = crew.filter((c) => c.role === 'driver')
   const crewName = (id) => crew.find((c) => c.id === id)?.name || 'crew member'
-  const input = 'rounded border px-2 py-1'
+  const input = 'border px-3 py-2'
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); send.mutate() }} aria-label="Request a change" className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/40 p-4 text-sm">
-      <h2 className="font-semibold">Request a change to {plan.code} (v{plan.version})</h2>
-      <p className="text-xs text-gray-600">The plan stays as it is until a Distribution Manager other than you approves the change; it then becomes version {plan.version + 1}.</p>
+    <form onSubmit={(e) => { e.preventDefault(); send.mutate() }} aria-label="Request a change" className="card space-y-5 p-5 text-sm sm:p-6">
+      <h2 className="text-base font-semibold text-slate-900">Request a change to {plan.code} (v{plan.version})</h2>
+      <p className="-mt-3 text-sm text-slate-500">The plan stays as it is until a Distribution Manager other than you approves the change; it then becomes version {plan.version + 1}.</p>
 
       <div className="flex flex-wrap gap-3">
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-gray-500">What changes</span>
+          <span className="text-xs font-medium text-slate-600">What changes</span>
           <select value={kind} onChange={(e) => { setKind(e.target.value); setAcknowledged(false); send.reset() }} className={input}>
             {CHANGE_KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </label>
         {kind !== 'qty' && (
           <label className="flex flex-col gap-1">
-            <span className="text-xs text-gray-500">Trip (not started)</span>
+            <span className="text-xs font-medium text-slate-600">Trip (not started)</span>
             <select value={tripId} onChange={(e) => chooseTrip(e.target.value)} className={input}>
               {trips.length === 0 && <option value="">No trip can be changed</option>}
               {trips.map((t) => <option key={t.id} value={t.id}>{t.code} · {t.vehicle?.plateNo || 'no vehicle'} · {t.tripDate}</option>)}
@@ -107,7 +108,7 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
 
       {kind === 'vehicle' && trip && (
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-gray-500">New vehicle (now {trip.vehicle?.plateNo || 'none'})</span>
+          <span className="text-xs font-medium text-slate-600">New vehicle (now {trip.vehicle?.plateNo || 'none'})</span>
           <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} required className={input}>
             <option value="">— choose —</option>
             {vehicles.map((v) => <option key={v.id} value={v.id}>{v.plateNo} · {v.type} · {Number(v.capacityWeightKg)} kg · {v.eligibleCargo.join('/')}</option>)}
@@ -117,7 +118,7 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
 
       {kind === 'crew' && trip && (
         <fieldset className="space-y-2">
-          <legend className="text-xs text-gray-500">Crew of {trip.code} after the change</legend>
+          <legend className="mb-1 text-xs font-medium text-slate-600">Crew of {trip.code} after the change</legend>
           <div className="flex items-center gap-2">
             <span className="w-16 text-xs" aria-hidden="true">Driver</span>
             <select aria-label="Driver" value={crewRows.find((c) => c.role === 'driver')?.crewMemberId || ''} className={input}
@@ -129,7 +130,7 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
           <div className="flex flex-wrap items-center gap-1">
             <span className="w-16 text-xs">Helpers</span>
             {crewRows.filter((c) => c.role !== 'driver').map((c) => (
-              <span key={c.crewMemberId} className="inline-flex items-center gap-1 rounded bg-white px-1.5 py-0.5 text-xs">
+              <span key={c.crewMemberId} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs">
                 {crewName(c.crewMemberId)}
                 <button type="button" onClick={() => setCrewRows((rows) => rows.filter((x) => x.crewMemberId !== c.crewMemberId))} aria-label={`Remove ${crewName(c.crewMemberId)}`}>×</button>
               </span>
@@ -145,30 +146,30 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
 
       {kind === 'schedule' && trip && (
         <div className="grid gap-2 md:grid-cols-3">
-          <label className="flex flex-col gap-1"><span className="text-xs text-gray-500">Trip date</span>
+          <label className="flex flex-col gap-1"><span className="text-xs font-medium text-slate-600">Trip date</span>
             <input type="date" value={schedule.tripDate} onChange={(e) => setSchedule((s) => ({ ...s, tripDate: e.target.value }))} className={input} /></label>
-          <label className="flex flex-col gap-1"><span className="text-xs text-gray-500">Shift</span>
+          <label className="flex flex-col gap-1"><span className="text-xs font-medium text-slate-600">Shift</span>
             <input value={schedule.shift} maxLength={20} onChange={(e) => setSchedule((s) => ({ ...s, shift: e.target.value }))} className={input} /></label>
-          <label className="flex flex-col gap-1"><span className="text-xs text-gray-500">Depart ({PLAN_TIME_ZONE_LABEL})</span>
+          <label className="flex flex-col gap-1"><span className="text-xs font-medium text-slate-600">Depart ({PLAN_TIME_ZONE_LABEL})</span>
             <input type="datetime-local" value={schedule.depart} className={input}
               onChange={(e) => setSchedule((s) => ({ ...s, depart: e.target.value, ...(e.target.value ? { tripDate: e.target.value.slice(0, 10) } : {}) }))} /></label>
-          <label className="flex flex-col gap-1"><span className="text-xs text-gray-500">Arrival ({PLAN_TIME_ZONE_LABEL})</span>
+          <label className="flex flex-col gap-1"><span className="text-xs font-medium text-slate-600">Arrival ({PLAN_TIME_ZONE_LABEL})</span>
             <input type="datetime-local" value={schedule.arrive} onChange={(e) => setSchedule((s) => ({ ...s, arrive: e.target.value }))} className={input} /></label>
-          <label className="flex flex-col gap-1"><span className="text-xs text-gray-500">Return ({PLAN_TIME_ZONE_LABEL})</span>
+          <label className="flex flex-col gap-1"><span className="text-xs font-medium text-slate-600">Return ({PLAN_TIME_ZONE_LABEL})</span>
             <input type="datetime-local" value={schedule.ret} onChange={(e) => setSchedule((s) => ({ ...s, ret: e.target.value }))} className={input} /></label>
         </div>
       )}
 
       {kind === 'qty' && (
         <div className="space-y-1">
-          <p className="text-xs text-gray-600">Each request line must still add up to the requested quantity across its shipments.</p>
+          <p className="text-xs text-slate-600">Each request line must still add up to the requested quantity across its shipments.</p>
           {plan.shipments.filter((s) => qty[s.id]).map((s) => (
             <div key={s.id} className="flex flex-wrap items-center gap-2">
               <span className="w-40 font-mono text-xs">{s.code} · {s.request?.code}</span>
               {Object.keys(qty[s.id]).map((itemId) => (
                 <label key={itemId} className="flex items-center gap-1 text-xs">
                   {items[itemId] ? `#${items[itemId].lineNo} ${items[itemId].description} (${items[itemId].uom})` : 'line'}
-                  <input type="number" min="0" step="any" value={qty[s.id][itemId]} className="w-20 rounded border px-1 py-0.5"
+                  <input type="number" min="0" step="any" value={qty[s.id][itemId]} className="w-24 border px-2 py-1"
                     onChange={(e) => setQty((q) => ({ ...q, [s.id]: { ...q[s.id], [itemId]: e.target.value } }))} />
                 </label>
               ))}
@@ -178,29 +179,29 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
       )}
 
       <label className="flex flex-col gap-1">
-        <span className="text-xs text-gray-500">Reason * (shown to the approving manager)</span>
+        <span className="text-xs font-medium text-slate-600">Reason * (shown to the approving manager)</span>
         <textarea value={reason} onChange={(e) => setReason(e.target.value)} required minLength={5} maxLength={2000} rows={2} className={input} />
       </label>
 
       {send.error && (
-        <div role="alert" className="space-y-1 text-red-700">
+        <div role="alert" className="space-y-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800">
           <p>{send.error.status === 409 ? `${send.error.message} Reload the plan and try again.` : send.error.message}</p>
           {fieldMessages.length > 0 && <ul className="list-disc pl-5">{fieldMessages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
           {validation && <ViolationList violations={validation.violations} />}
         </div>
       )}
       {onlyWarnings && (
-        <label className="flex items-start gap-2 text-amber-800">
+        <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-amber-900">
           <input type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} className="mt-0.5" />
           I have reviewed the {validation.warnings} warning(s) and request the change anyway.
         </label>
       )}
 
-      <div className="flex gap-2">
-        <button type="submit" disabled={send.isPending || (kind !== 'qty' && !trip)} className="rounded bg-blue-600 px-3 py-1.5 text-white hover:bg-blue-700 disabled:opacity-50">
-          {send.isPending ? 'Sending…' : 'Send change request'}
+      <div className="flex gap-2 border-t border-slate-100 pt-4">
+        <button type="submit" disabled={send.isPending || (kind !== 'qty' && !trip)} className="btn btn-primary">
+          <Icon name="send" />{send.isPending ? 'Sending…' : 'Send change request'}
         </button>
-        <button type="button" onClick={onCancel} className="rounded border px-3 py-1.5 hover:bg-gray-100">Cancel</button>
+        <button type="button" onClick={onCancel} className="btn btn-secondary">Cancel</button>
       </div>
     </form>
   )
