@@ -3,7 +3,10 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import Icon from '../components/Icon'
 import ConstraintPanel from '../components/plan/ConstraintPanel'
+import { Alert, Badge, EmptyState, Loading, PageHeader, StatusBadge } from '../components/ui'
+import { planStatus, requestStatus } from '../labels'
 import ShipmentsSection from '../components/plan/ShipmentsSection'
 import TripCard from '../components/plan/TripCard'
 import {
@@ -67,14 +70,14 @@ export default function PlanBuilder() {
     return <Notice tone="error">{failed.status === 404 ? 'Plan or request not found.' : failed.message}</Notice>
   }
   const loading = (id && !plan) || requestQueries.some((q) => !q.data) || !vehiclesQuery.data || !crewQuery.data
-  if (loading) return <p className="text-gray-500">Loading…</p>
+  if (loading) return <Loading label="Loading requests, vehicles and crew…" />
 
   const requests = requestQueries.map((q) => q.data.data)
   if (!id) {
     const notPlannable = requests.filter((r) => r.status !== 'validated')
     if (requests.length === 0) return <Notice>Choose validated requests in the <Link to="/queue" className="text-blue-600 underline">queue</Link> first.</Notice>
     if (notPlannable.length) {
-      return <Notice tone="error">{notPlannable.map((r) => `${r.code} is ${r.status}`).join('; ')} — only validated requests can be planned.</Notice>
+      return <Notice tone="error">{notPlannable.map((r) => `${r.code} is “${requestStatus(r.status).label}”`).join('; ')} — only requests that are ready to plan can be planned.</Notice>
     }
   }
 
@@ -106,10 +109,9 @@ function withPlanCrew(crew, plan) {
 
 function Notice({ children, tone = 'info' }) {
   return (
-    <div className="rounded-lg border bg-white p-6">
-      <h1 className="mb-2 text-xl font-bold">Plan Builder</h1>
-      <p role={tone === 'error' ? 'alert' : undefined} className={tone === 'error' ? 'text-red-700' : 'text-gray-600'}>{children}</p>
-      <Link to="/queue" className="mt-4 inline-block text-sm text-blue-600 hover:underline">← Back to queue</Link>
+    <div>
+      <PageHeader back={{ to: '/queue', label: 'Request queue' }} title="Plan builder" />
+      <Alert tone={tone === 'error' ? 'error' : 'info'}>{children}</Alert>
     </div>
   )
 }
@@ -180,7 +182,7 @@ function Builder({ initialPlan, requests, vehicles, crew, notice, onReload }) {
   const addRequest = async (requestId) => {
     const res = await qc.fetchQuery({ queryKey: ['request', requestId], queryFn: () => api(`/requests/${requestId}`) })
     const request = res.data
-    if (request.status !== 'validated') throw new Error(`${request.code} is ${request.status}; only validated requests can be planned.`)
+    if (request.status !== 'validated') throw new Error(`${request.code} is “${requestStatus(request.status).label}”; only requests that are ready to plan can be added.`)
     setRequestsById((m) => ({ ...m, [request.id]: request }))
     setState((s) => {
       const shipment = fullShipment(request)
@@ -214,40 +216,62 @@ function Builder({ initialPlan, requests, vehicles, crew, notice, onReload }) {
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Link to={plan ? `/plans/${plan.id}` : '/queue'} className="text-sm text-blue-600 hover:underline">{plan ? '← Plan page' : '← Queue'}</Link>
-        <h1 className="text-xl font-bold">{plan ? `Plan ${plan.code}` : 'New distribution plan'}</h1>
-        {plan && <span className="rounded bg-gray-100 px-2 py-0.5 text-xs">{plan.status.replace('_', ' ')} · v{plan.version}</span>}
-        {dirty && !submitted && <span className="text-xs text-amber-700">Unsaved changes</span>}
-      </div>
-      <p role="status" className={status ? 'mb-3 rounded bg-gray-50 px-3 py-2 text-sm text-gray-700' : 'sr-only'}>{status}</p>
+      <PageHeader
+        back={plan ? { to: `/plans/${plan.id}`, label: `Plan ${plan.code}` } : { to: '/queue', label: 'Request queue' }}
+        title={plan ? <>Plan builder · <span className="font-mono">{plan.code}</span></> : 'New distribution plan'}
+        meta={<>
+          {plan && <StatusBadge kind="plan" status={plan.status} />}
+          {dirty && !submitted && <Badge tone="amber" dot>Unsaved changes</Badge>}
+        </>}
+        description="Split the requested quantities into shipments, put them on trips, give each trip a vehicle, driver and schedule, then submit the plan for approval."
+      />
+      <p role="status" className={status ? 'mb-4 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700' : 'sr-only'}>{status}</p>
 
       {submitted && (
-        <p className="mb-4 rounded bg-blue-50 px-3 py-2 text-sm text-blue-800">
+        <Alert tone="info" className="mb-5" title={plan.status === 'pending_approval' ? 'Submitted for approval' : `This plan is ${planStatus(plan.status).label.toLowerCase()}`}>
           {plan.status === 'pending_approval'
-            ? 'Submitted for approval — the Distribution Manager reviews it now. It can no longer be edited here.'
-            : `This plan is ${plan.status.replace('_', ' ')}; it is shown read-only.`}
-          {' '}<Link to={`/plans/${plan.id}`} className="font-medium underline">Open the plan page</Link>
-        </p>
+            ? 'A Distribution Manager reviews it now; it can no longer be edited here.'
+            : 'It is shown read-only.'}
+          {' '}<Link to={`/plans/${plan.id}`}>Open the plan page</Link>
+        </Alert>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-3">
-        <div className="space-y-4 xl:col-span-2">
+      {!submitted && (
+        <ol aria-label="How to build a plan" className="mb-6 grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ['Split the load', 'Check each request’s quantities; use “Split” to send part on another trip.'],
+            ['Assign trips', 'Give each trip a vehicle, a driver and a departure time.'],
+            ['Save and check', 'Saving runs the plan check. Fix every error; review warnings.'],
+            ['Submit', 'Send the plan to a Distribution Manager for approval.'],
+          ].map(([title, text], i) => (
+            <li key={title} className="flex gap-3 rounded-xl border border-slate-200 bg-white p-3">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-semibold text-blue-700">{i + 1}</span>
+              <span><span className="font-medium text-slate-900">{title}</span><span className="block text-xs text-slate-500">{text}</span></span>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <div className="min-w-0 space-y-6 xl:col-span-2">
           <ShipmentsSection
             state={state} requestsById={requestsById} tripLabels={tripLabels} validation={dirty ? null : validation} readOnly={readOnly}
             onChange={setState} onAddRequest={addRequest} onRemoveRequest={removeRequest}
             onAssign={(shipmentKey, tripKey) => setState((s) => assignShipment(s, shipmentKey, tripKey))}
           />
 
-          <section aria-labelledby="trips-heading" className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 id="trips-heading" className="font-semibold">Trips</h2>
+          <section aria-labelledby="trips-heading" className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 id="trips-heading" className="text-base font-semibold text-slate-900">Trips</h2>
+                <p className="text-sm text-slate-500">One trip is one vehicle going out. Several shipments on the same trip travel together.</p>
+              </div>
               {!readOnly && (
                 <button type="button" onClick={() => setState((s) => ({ ...s, trips: [...s.trips, emptyTrip(s.trips[0]?.tripDate)] }))}
-                  className="rounded border px-2 py-1 text-sm hover:bg-gray-100">+ Add trip</button>
+                  className="btn btn-secondary btn-sm"><Icon name="plus" className="size-3.5" />Add trip</button>
               )}
             </div>
-            {state.trips.length === 0 && <p className="text-sm text-gray-500">No trips yet.</p>}
+            {state.trips.length === 0 && <div className="card"><EmptyState icon="truck" title="No trips yet">Add a trip, then assign shipments to it.</EmptyState></div>}
             {state.trips.map((trip, i) => (
               <TripCard
                 key={trip.key} trip={trip} label={tripLabels[trip.key]} state={state} requestsById={requestsById}
@@ -258,52 +282,52 @@ function Builder({ initialPlan, requests, vehicles, crew, notice, onReload }) {
             ))}
           </section>
 
-          <label className="block rounded-lg border bg-white p-4 text-sm">
-            <span className="mb-1 block text-xs text-gray-500">Notes</span>
-            <textarea value={state.notes} disabled={readOnly} maxLength={2000} rows={2}
-              onChange={(e) => setState((s) => ({ ...s, notes: e.target.value }))} className="w-full rounded border px-2 py-1 disabled:bg-gray-50" />
+          <label className="card block p-5 text-sm">
+            <span className="field-label">Notes for the approver and the team</span>
+            <textarea value={state.notes} disabled={readOnly} maxLength={2000} rows={2} placeholder="Anything the manager or the drivers should know"
+              onChange={(e) => setState((s) => ({ ...s, notes: e.target.value }))} className="input" />
           </label>
         </div>
 
-        <aside className="space-y-4 xl:sticky xl:top-4 xl:self-start">
-          <ConstraintPanel validation={validation} dirty={dirty} saved={Boolean(plan)} checking={recheck.isPending}
-            onRecheck={() => recheck.mutate()} previews={previews} />
-
+        <aside className="min-w-0 space-y-4 xl:sticky xl:top-6 xl:self-start">
           {!submitted && (
-            <section aria-label="Save and submit" className="space-y-3 rounded-lg border bg-white p-4 text-sm">
+            <section aria-label="Save and submit" className="card space-y-3 p-5 text-sm">
               {problems.length > 0 && (
-                <ul role="alert" className="list-disc space-y-0.5 pl-5 text-red-700">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+                <Alert tone="error" title="Fix these before saving"><ul className="list-disc space-y-0.5 pl-4">{problems.map((p) => <li key={p}>{p}</li>)}</ul></Alert>
               )}
               {saveMessages.length > 0 && (
-                <div role="alert" className="text-red-700">
+                <Alert tone="error">
                   {saveError.status === 409
-                    ? <>The plan was changed elsewhere. <button type="button" onClick={onReload} className="underline">Reload the latest version</button> (your unsaved edits are dropped).</>
-                    : <ul className="list-disc pl-5">{saveMessages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
-                </div>
+                    ? <>The plan was changed elsewhere. <button type="button" onClick={() => onReload()} className="font-medium underline">Reload the latest version</button> (your unsaved edits are dropped).</>
+                    : <ul className="list-disc pl-4">{saveMessages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
+                </Alert>
               )}
-              <button type="button" onClick={trySave} disabled={save.isPending || (!dirty && Boolean(plan))}
-                className="w-full rounded border border-blue-600 px-3 py-1.5 text-blue-700 hover:bg-blue-50 disabled:opacity-50">
-                {save.isPending ? 'Saving…' : 'Save draft'}
+              <button type="button" onClick={trySave} disabled={save.isPending || (!dirty && Boolean(plan))} className="btn btn-secondary w-full">
+                <Icon name="save" />{save.isPending ? 'Saving…' : 'Save draft'}
               </button>
 
               {warnings > 0 && errors === 0 && !dirty && (
-                <label className="flex items-start gap-2 text-amber-800">
+                <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-amber-900">
                   <input type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} className="mt-0.5" />
                   I have reviewed the {warnings} warning(s) and submit anyway.
                 </label>
               )}
-              <button type="button" onClick={() => submit.mutate()} disabled={!canSubmit || submit.isPending}
-                className="w-full rounded bg-blue-600 px-3 py-1.5 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300">
-                {submit.isPending ? 'Submitting…' : 'Submit for approval'}
+              <button type="button" onClick={() => submit.mutate()} disabled={!canSubmit || submit.isPending} className="btn btn-primary w-full">
+                <Icon name="send" />{submit.isPending ? 'Submitting…' : 'Submit for approval'}
               </button>
-              <p className="text-xs text-gray-500">
-                {!plan && 'Save the draft first.'}
+              <p className="text-xs text-slate-500">
+                {!plan && 'Save the draft first — saving runs the plan check.'}
                 {plan && dirty && 'Save your changes before submitting.'}
-                {plan && !dirty && errors > 0 && 'Fix the constraint errors to submit (D-02).'}
+                {plan && !dirty && errors > 0 && 'Fix the errors in the plan check to submit.'}
+                {plan && !dirty && errors === 0 && warnings > 0 && !acknowledged && 'Tick the box to confirm you reviewed the warnings.'}
+                {canSubmit && 'Ready to submit.'}
               </p>
-              {submit.error && <p role="alert" className="text-red-700">{submit.error.message}</p>}
+              {submit.error && <Alert tone="error">{submit.error.message}</Alert>}
             </section>
           )}
+
+          <ConstraintPanel validation={validation} dirty={dirty} saved={Boolean(plan)} checking={recheck.isPending}
+            onRecheck={() => recheck.mutate()} previews={previews} />
         </aside>
       </div>
     </div>

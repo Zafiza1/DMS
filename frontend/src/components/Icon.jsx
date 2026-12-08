@@ -1,0 +1,66 @@
+/**
+ * Small inline stroke icons (24×24 grid, currentColor), so the app needs no icon package.
+ * Each entry is a list of shapes: a path `d`, `c:cx,cy,r` for a circle or `r:x,y,w,h,rx` for a rect.
+ */
+const ICONS = {
+  plus: ['M12 5v14', 'M5 12h14'],
+  inbox: ['M22 12h-6l-2 3h-4l-2-3H2', 'M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'],
+  filePlus: ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z', 'M14 2v6h6', 'M12 18v-6', 'M9 15h6'],
+  queue: ['M3 6h13', 'M3 12h13', 'M3 18h9', 'M19 6v12', 'm16 15 3 3 3-3'],
+  clipboard: ['r:8,2,8,4,1', 'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2', 'M9 12h6', 'M9 16h4'],
+  truck: ['M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2', 'M15 18H9', 'M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14', 'c:17,18,2', 'c:7,18,2'],
+  users: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'c:9,7,4', 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75'],
+  user: ['c:12,8,5', 'M20 21a8 8 0 0 0-16 0'],
+  logout: ['M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4', 'm16 17 5-5-5-5', 'M21 12H9'],
+  menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
+  x: ['M18 6 6 18', 'm6 6 12 12'],
+  chevronLeft: ['m15 18-6-6 6-6'],
+  chevronRight: ['m9 18 6-6-6-6'],
+  chevronDown: ['m6 9 6 6 6-6'],
+  arrowLeft: ['m12 19-7-7 7-7', 'M19 12H5'],
+  arrowRight: ['M5 12h14', 'm12 5 7 7-7 7'],
+  check: ['M20 6 9 17l-5-5'],
+  checkCircle: ['c:12,12,10', 'm9 12 2 2 4-4'],
+  xCircle: ['c:12,12,10', 'm15 9-6 6', 'm9 9 6 6'],
+  alert: ['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3', 'M12 9v4', 'M12 17h.01'],
+  info: ['c:12,12,10', 'M12 16v-4', 'M12 8h.01'],
+  search: ['c:11,11,8', 'm21 21-4.3-4.3'],
+  filter: ['M22 3H2l8 9.46V19l4 2v-8.54L22 3z'],
+  mapPin: ['M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z', 'c:12,10,3'],
+  package: ['m7.5 4.27 9 5.15', 'M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z', 'm3.3 7 8.7 5 8.7-5', 'M12 22V12'],
+  clock: ['c:12,12,10', 'M12 6v6l4 2'],
+  calendar: ['r:3,4,18,18,2', 'M16 2v4', 'M8 2v4', 'M3 10h18'],
+  history: ['M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8', 'M3 3v5h5', 'M12 7v5l4 2'],
+  pencil: ['M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'],
+  trash: ['M3 6h18', 'M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6', 'M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2'],
+  split: ['M16 3h5v5', 'M8 3H3v5', 'M12 22v-8.3a4 4 0 0 0-1.17-2.87L3 3', 'm15 9 6-6'],
+  route: ['c:6,19,3', 'M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15', 'c:18,5,3'],
+  refresh: ['M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8', 'M21 3v5h-5', 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16', 'M8 16H3v5'],
+  send: ['m22 2-7 20-4-9-9-4Z', 'M22 2 11 13'],
+  eye: ['M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z', 'c:12,12,3'],
+  save: ['M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z', 'M17 21v-8H7v8', 'M7 3v5h8'],
+  arrowUp: ['m18 15-6-6-6 6'],
+  arrowDown: ['m6 9 6 6 6-6'],
+  zap: ['M13 2 3 14h9l-1 8 10-12h-9l1-8z'],
+}
+
+export default function Icon({ name, className = 'size-4', strokeWidth = 2, title }) {
+  const shapes = ICONS[name] || []
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round"
+      className={`shrink-0 ${className}`} aria-hidden={title ? undefined : true} role={title ? 'img' : undefined}>
+      {title && <title>{title}</title>}
+      {shapes.map((shape, i) => {
+        if (shape.startsWith('c:')) {
+          const [cx, cy, r] = shape.slice(2).split(',')
+          return <circle key={i} cx={cx} cy={cy} r={r} />
+        }
+        if (shape.startsWith('r:')) {
+          const [x, y, width, height, rx] = shape.slice(2).split(',')
+          return <rect key={i} x={x} y={y} width={width} height={height} rx={rx} />
+        }
+        return <path key={i} d={shape} />
+      })}
+    </svg>
+  )
+}

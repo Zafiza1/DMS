@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
 import { Layout } from './components/Layout'
+import { Loading } from './components/ui'
 import FleetCrew from './pages/FleetCrew'
 import FleetCrewForm from './pages/FleetCrewForm'
 import FleetVehicleForm from './pages/FleetVehicleForm'
@@ -16,9 +17,20 @@ import Requests from './pages/Requests'
 
 function Protected({ children }) {
   const { user, loading } = useAuth()
-  if (loading) return <div className="flex min-h-screen items-center justify-center">Loading…</div>
+  if (loading) return <div className="flex min-h-screen items-center justify-center"><Loading /></div>
   if (!user) return <Navigate to="/login" replace />
   return children
+}
+
+/** Each role starts on the screen it works in most. */
+function Home() {
+  const { hasRole } = useAuth()
+  if (hasRole('planner')) return <Navigate to="/queue" replace />
+  if (hasRole('manager')) return <Navigate to="/plans" replace />
+  if (hasRole('approver')) return <Navigate to="/queue?status=submitted" replace />
+  if (hasRole('fleet_coordinator')) return <Navigate to="/fleet/vehicles" replace />
+  if (hasRole('warehouse', 'auditor')) return <Navigate to="/plans" replace />
+  return <Navigate to="/requests" replace />
 }
 
 export default function App() {
@@ -26,7 +38,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<Protected><Layout /></Protected>}>
-        <Route path="/" element={<Navigate to="/requests" replace />} />
+        <Route path="/" element={<Home />} />
         <Route path="/requests" element={<Requests />} />
         <Route path="/queue" element={<Queue />} />
         <Route path="/plans" element={<PlanList />} />

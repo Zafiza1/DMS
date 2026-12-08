@@ -1,59 +1,71 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
-import { StatusBadge } from '../components/Layout'
+import { useAuth } from '../auth/AuthContext'
+import Icon from '../components/Icon'
+import { Alert, Card, EmptyState, Loading, PageHeader, PriorityBadge, StatusBadge } from '../components/ui'
+import { formatDateTime } from '../format'
 
-export default function Requests({ queue = false }) {
+/** The signed-in user's own distribution requests, newest first. */
+export default function Requests() {
+  const { hasRole } = useAuth()
+  const seesAll = hasRole('planner', 'manager', 'admin', 'auditor')
+  const canCreate = hasRole('requester', 'approver', 'planner', 'admin', 'manager')
   const { data, isLoading, error } = useQuery({
-    queryKey: ['requests', queue ? 'queue' : 'mine'],
-    queryFn: () => api(`/requests?limit=50${queue ? '&status=submitted,in_review,validated' : ''}`),
+    queryKey: ['requests', 'mine'],
+    queryFn: () => api('/requests?limit=50'),
   })
-
-  if (isLoading) return <p className="text-gray-500">Loading…</p>
-  if (error) return <p className="text-red-600">{error.message}</p>
-
   const items = data?.data || []
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-bold">{queue ? 'Distribution Queue' : 'My Requests'}</h1>
-        {!queue && <Link to="/requests/new" className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700">+ New Request</Link>}
-      </div>
-      <div className="overflow-hidden rounded-lg border bg-white">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
-            <tr>
-              <th className="px-3 py-2">Code</th>
-              <th className="px-3 py-2">Type</th>
-              <th className="px-3 py-2">Requester</th>
-              <th className="px-3 py-2">Priority</th>
-              <th className="px-3 py-2">Needed by</th>
-              <th className="px-3 py-2">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.length === 0 && (
-              <tr><td colSpan={6} className="px-3 py-6 text-center text-gray-400">No requests</td></tr>
-            )}
-            {items.map((r) => (
-              <tr key={r.id} className="border-t hover:bg-gray-50">
-                <td className="px-3 py-2 font-mono">
-                  <Link to={`/requests/${r.id}`} className="text-blue-600 hover:underline">{r.code}</Link>
-                </td>
-                <td className="px-3 py-2">{r.type?.code}</td>
-                <td className="px-3 py-2">{r.requester?.name}</td>
-                <td className="px-3 py-2">
-                  <span className={r.priority === 'urgent' ? 'font-bold text-red-600' : ''}>{r.priority}</span>
-                  {r.isEmergency && <span className="ml-1 rounded bg-red-100 px-1 text-xs text-red-700">EMG</span>}
-                </td>
-                <td className="px-3 py-2">{r.neededBy ? new Date(r.neededBy).toLocaleString('id-ID') : '—'}</td>
-                <td className="px-3 py-2"><StatusBadge status={r.status} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <PageHeader
+        title={seesAll ? 'Requests' : 'My requests'}
+        description={seesAll
+          ? 'All distribution requests you can see, newest first. Open one to see where it is in the process.'
+          : 'Distribution requests you have submitted. Open one to see where it is in the process and what happens next.'}
+        actions={canCreate && <Link to="/requests/new" className="btn btn-primary"><Icon name="plus" />New request</Link>}
+      />
+
+      {error && <Alert tone="error" className="mb-4">Could not load your requests: {error.message}</Alert>}
+
+      <Card bodyClassName="">
+        {isLoading ? <div className="px-5"><Loading /></div> : error ? null : items.length === 0 ? (
+          <EmptyState icon="inbox" title="No requests yet"
+            action={canCreate && <Link to="/requests/new" className="btn btn-primary"><Icon name="plus" />Create your first request</Link>}>
+            When you need goods delivered, picked up or moved, create a request. Your department head approves it, then Distribution plans the trip.
+          </EmptyState>
+        ) : (
+          <div className="relative overflow-x-auto">
+            <table className="table">
+              <caption className="sr-only">My distribution requests</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Request</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Priority</th>
+                  <th scope="col">Needed by</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((r) => (
+                  <tr key={r.id}>
+                    <td>
+                      <Link to={`/requests/${r.id}`} className="link font-mono">{r.code}</Link>
+                      {r.requester?.name && <p className="text-xs text-slate-500">{r.requester.name}</p>}
+                    </td>
+                    <td className="text-slate-700">{r.type?.name || r.type?.code}</td>
+                    <td><PriorityBadge priority={r.priority} emergency={r.isEmergency} /></td>
+                    <td className="text-slate-700">{formatDateTime(r.neededBy)}</td>
+                    <td><StatusBadge status={r.status} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
     </div>
   )
 }
