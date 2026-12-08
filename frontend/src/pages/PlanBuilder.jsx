@@ -215,7 +215,7 @@ function Builder({ initialPlan, requests, vehicles, crew, notice, onReload }) {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Link to="/queue" className="text-sm text-blue-600 hover:underline">← Queue</Link>
+        <Link to={plan ? `/plans/${plan.id}` : '/queue'} className="text-sm text-blue-600 hover:underline">{plan ? '← Plan page' : '← Queue'}</Link>
         <h1 className="text-xl font-bold">{plan ? `Plan ${plan.code}` : 'New distribution plan'}</h1>
         {plan && <span className="rounded bg-gray-100 px-2 py-0.5 text-xs">{plan.status.replace('_', ' ')} · v{plan.version}</span>}
         {dirty && !submitted && <span className="text-xs text-amber-700">Unsaved changes</span>}
@@ -227,6 +227,7 @@ function Builder({ initialPlan, requests, vehicles, crew, notice, onReload }) {
           {plan.status === 'pending_approval'
             ? 'Submitted for approval — the Distribution Manager reviews it now. It can no longer be edited here.'
             : `This plan is ${plan.status.replace('_', ' ')}; it is shown read-only.`}
+          {' '}<Link to={`/plans/${plan.id}`} className="font-medium underline">Open the plan page</Link>
         </p>
       )}
 

@@ -2,11 +2,13 @@
 
 namespace App\Domain\Planning\Http\Controllers;
 
+use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Planning\Constraints\PlanConstraintChecker;
 use App\Domain\Planning\Enums\PlanStatus;
 use App\Domain\Planning\Http\Requests\PlanRequest;
 use App\Domain\Planning\Http\Resources\PlanResource;
 use App\Domain\Planning\Models\DistributionPlan;
+use App\Domain\Planning\Models\PlanVersion;
 use App\Domain\Planning\Services\PlanBuilder;
 use App\Domain\Planning\Services\PlanLifecycle;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -22,7 +24,7 @@ class PlanController extends Controller
     use AuthorizesRequests;
 
     private const DETAIL_RELATIONS = [
-        'creator:id,name',
+        'creator:id,name', 'submitter:id,name', 'approver:id,name',
         'shipments.request:id,code',
         'trips.vehicle', 'trips.crew.member:id,name', 'trips.jobs.shipment.request:id,code', 'trips.stops',
     ];
@@ -108,6 +110,35 @@ class PlanController extends Controller
         return $this->detail($this->lifecycle->reject($plan, $request->user(), $data['note']));
     }
 
+    /**
+     * Approved versions, newest first (FR-017): who approved what and which change produced it. The
+     * snapshot holds codes, crew ids and quantities; findings get the same redaction as the detail.
+     */
+    public function versions(Request $request, DistributionPlan $plan): JsonResponse
+    {
+        $this->authorize('view', $plan);
+        $redact = ! $request->user()->can('create', DistributionPlan::class);
+
+        $versions = PlanVersion::query()->with('creator:id,name')
+            ->where('plan_id', $plan->id)->orderByDesc('version')->limit(100)->get()
+            ->map(function (PlanVersion $v) use ($redact) {
+                $snapshot = $v->snapshot;
+                if ($redact) {
+                    $snapshot['violations_at_approval'] = $this->redactViolations($snapshot['violations_at_approval'] ?? []);
+                }
+
+                return [
+                    'version' => $v->version,
+                    'createdAt' => $v->created_at?->toIso8601String(),
+                    'createdBy' => $v->creator?->name,
+                    'change' => $snapshot['change'] ?? null,
+                    'snapshot' => $snapshot,
+                ];
+            });
+
+        return response()->json(['data' => $versions->values()]);
+    }
+
     public function cancel(Request $request, DistributionPlan $plan): PlanResource
     {
         $this->authorize('cancel', $plan);
@@ -125,13 +156,42 @@ class PlanController extends Controller
         $summary = $this->checker->summary($plan->fresh());
 
         if (! request()->user()?->can('create', DistributionPlan::class)) {
-            $summary['violations'] = array_map(function (array $violation) {
-                unset($violation['context']['other_trip']);
-
-                return $violation;
-            }, $summary['violations']);
+            $summary['violations'] = $this->redactViolations($summary['violations']);
         }
 
-        return (new PlanResource($plan->fresh(self::DETAIL_RELATIONS)))->withValidation($summary);
+        return (new PlanResource($plan->fresh(self::DETAIL_RELATIONS)))
+            ->withValidation($summary)
+            ->withLastDecision($this->lastDecision($plan));
+    }
+
+    /**
+     * Viewers who do not build plans (warehouse, fleet, auditor) do not get other plans' trip codes.
+     *
+     * @param  list<array<string, mixed>>  $violations
+     * @return list<array<string, mixed>>
+     */
+    private function redactViolations(array $violations): array
+    {
+        return array_map(function (array $violation): array {
+            unset($violation['context']['other_trip']);
+
+            return $violation;
+        }, $violations);
+    }
+
+    /** @return array{action: string, note: ?string, at: ?string, by: ?string}|null */
+    private function lastDecision(DistributionPlan $plan): ?array
+    {
+        $entry = AuditLog::query()->with('actor:id,name')
+            ->where('entity_type', $plan->getMorphClass())->where('entity_id', $plan->id)
+            ->whereIn('action', ['plan.rejected', 'plan.cancelled'])
+            ->orderByDesc('created_at')->orderByDesc('id')->first();
+
+        return $entry === null ? null : [
+            'action' => str_replace('plan.', '', $entry->action),
+            'note' => $entry->after['note'] ?? null,
+            'at' => $entry->created_at?->toIso8601String(),
+            'by' => $entry->actor?->name,
+        ];
     }
 }

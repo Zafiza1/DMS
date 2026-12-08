@@ -7,6 +7,8 @@ import FleetVehicleForm from './pages/FleetVehicleForm'
 import FleetVehicles from './pages/FleetVehicles'
 import Login from './pages/Login'
 import PlanBuilder from './pages/PlanBuilder'
+import PlanDetail from './pages/PlanDetail'
+import PlanList from './pages/PlanList'
 import Queue from './pages/Queue'
 import RequestDetail from './pages/RequestDetail'
 import RequestForm from './pages/RequestForm'
@@ -27,7 +29,9 @@ export default function App() {
         <Route path="/" element={<Navigate to="/requests" replace />} />
         <Route path="/requests" element={<Requests />} />
         <Route path="/queue" element={<Queue />} />
+        <Route path="/plans" element={<PlanList />} />
         <Route path="/plans/new" element={<PlanBuilder />} />
+        <Route path="/plans/:id" element={<PlanDetail />} />
         <Route path="/plans/:id/edit" element={<PlanBuilder />} />
         <Route path="/fleet" element={<Navigate to="/fleet/vehicles" replace />} />
         <Route path="/fleet/vehicles" element={<FleetVehicles />} />
