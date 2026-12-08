@@ -2,7 +2,8 @@ import Icon from '../Icon'
 import { Badge } from '../ui'
 import { ViolationList } from './ConstraintPanel'
 import { useState } from 'react'
-import { DRAG_TYPE, PLAN_TIME_ZONE_LABEL, STOP_ROLES, generateStops, moveItem, tripLoad, violationsFor } from './planModel'
+import { DRAG_TYPE, PLAN_TIME_ZONE_LABEL, STOP_ROLES, blockColor, generateStops, linesLoad, moveItem, plannableItems, tripLoad, vehicleKind, violationsFor } from './planModel'
+import VehicleIllustration from './VehicleIllustration'
 
 /**
  * One trip of the plan (FR-012/015, SCR-03 "Trips"): vehicle, driver and helpers, schedule, job order
@@ -48,6 +49,29 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
   const freeM3 = volume != null ? Math.max(0, Math.round((volume - load.m3) * 100) / 100) : null
   const freeText = [free != null && `${free.toLocaleString('en-GB')} kg`, freeM3 != null && `${freeM3.toLocaleString('en-GB')} m³`].filter(Boolean).join(' · ')
   const fullNow = (free != null && free <= 0) || (freeM3 != null && freeM3 <= 0)
+  // One block per shipment in the cargo space, sized by the limit that binds (weight or volume).
+  const byVolume = m3Pct != null && (kgPct == null || m3Pct > kgPct)
+  const fmtQty = (n) => Number(n).toLocaleString('en-GB', { maximumFractionDigits: 3 })
+  const blocks = trip.shipmentKeys.map((key) => {
+    const shipment = state.shipments.find((s) => s.key === key)
+    const request = shipment && requestsById[shipment.requestId]
+    if (!request) return null
+    const lines = plannableItems(request).map((item) => ({ item, qty: Number(shipment.qty[item.id]) || 0 }))
+    const l = linesLoad(lines)
+    const units = [...new Set(lines.filter((x) => x.qty > 0).map((x) => x.item.uom || 'unit'))]
+    const qtySum = lines.reduce((sum, x) => sum + x.qty, 0)
+    return {
+      key, kg: l.kg, m3: l.m3,
+      label: request.code,
+      sub: units.length === 1 ? `${fmtQty(qtySum)} ${units[0]}` : `${fmtQty(l.kg)} kg`,
+      color: blockColor(Math.max(0, (state.requestIds || []).indexOf(request.id))),
+    }
+  }).filter(Boolean)
+  const totalKg = blocks.reduce((sum, b) => sum + b.kg, 0)
+  const sized = blocks.map((b) => ({
+    ...b,
+    share: byVolume ? b.m3 / volume : capacity ? b.kg / capacity : (totalKg ? (b.kg / totalKg) * 0.6 : 0.6 / blocks.length),
+  }))
   const dropProps = readOnly || !onDropRequest ? {} : {
     onDragOver: (e) => {
       if (!e.dataTransfer.types.includes(DRAG_TYPE)) return
@@ -84,6 +108,10 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
           <button type="button" onClick={onRemove} aria-label={`Remove ${label}`} className="btn btn-ghost btn-sm ml-auto text-slate-500 hover:text-red-600"><Icon name="trash" className="size-3.5" />Remove trip</button>
         )}
       </header>
+      <div className="mb-2 flex justify-center rounded-lg bg-gradient-to-b from-sky-50 to-slate-50 px-2 pt-2" data-testid="trip-vehicle">
+        <VehicleIllustration kind={vehicleKind(vehicle?.type)} blocks={sized} fillPct={pct} dragging={dragging && !readOnly} over={over}
+          title={`${label}: ${vehicle ? `${vehicle.plateNo}, ${vehicle.type}` : 'no vehicle'}, ${pct == null ? 'capacity unknown' : `${pct}% full`}, ${blocks.length} shipment(s)`} />
+      </div>
       <div className="mb-4" data-testid="trip-capacity">
         <div className="mb-1 flex justify-between text-xs">
           <span className="font-medium text-slate-600">Load</span>
@@ -96,9 +124,6 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
             )}
             {load.weightUnknown && <span className="text-amber-700"> · some weights unknown</span>}
           </span>
-        </div>
-        <div className="h-2 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={pct == null ? 'Capacity unknown' : `${pct}% of capacity`}>
-          {pct != null && <div className={`h-full rounded-full ${pct > 100 ? 'bg-red-500' : pct > 85 ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${Math.min(pct, 100)}%` }} />}
         </div>
       </div>
       <ViolationList violations={issues} compact />

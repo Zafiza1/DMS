@@ -405,3 +405,20 @@ export function unloadShipment(state, shipmentKey) {
     trips: state.trips.map((t) => ({ ...t, shipmentKeys: t.shipmentKeys.filter((k) => k !== shipmentKey) })),
   }
 }
+
+/** Free-text vehicle type → drawing. */
+export function vehicleKind(type) {
+  const t = String(type || '').toLowerCase()
+  if (!t) return 'none'
+  if (/pick ?up/.test(t)) return 'pickup'
+  if (/\bvan\b|minibus|blind/.test(t)) return 'van'
+  if (/tank|tangki/.test(t)) return 'tanker'
+  if (/cylinder|tabung|silinder/.test(t)) return 'cylinder'
+  if (/wing/.test(t)) return 'wingbox'
+  return 'box'
+}
+
+/** Colour per request, the same on its waiting card and on the trips. */
+const BLOCK_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16', '#f97316']
+export const blockColor = (index) => BLOCK_COLORS[index % BLOCK_COLORS.length]
+

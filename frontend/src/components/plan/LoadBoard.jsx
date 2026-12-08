@@ -1,7 +1,7 @@
 import { CARGO_CLASSES } from '../../constants'
 import Icon from '../Icon'
 import { PriorityBadge } from '../ui'
-import { DRAG_TYPE, linesLoad, unloadedLines } from './planModel'
+import { DRAG_TYPE, blockColor, linesLoad, unloadedLines } from './planModel'
 import { RequestPicker } from './ShipmentsSection'
 
 const CARGO_LABELS = Object.fromEntries(CARGO_CLASSES)
@@ -56,6 +56,8 @@ export default function LoadBoard({ state, requestsById, tripLabels, readOnly, o
                 className={`rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-xs ${readOnly ? '' : 'cursor-grab hover:border-blue-300 hover:shadow-sm active:cursor-grabbing'}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   {!readOnly && <span className="text-slate-300" aria-hidden="true">⋮⋮</span>}
+                  <span className="flex size-7 items-center justify-center rounded-md text-white" aria-hidden="true"
+                    style={{ backgroundColor: blockColor(Math.max(0, requestIds.indexOf(request.id))) }}><Icon name="package" className="size-4" /></span>
                   <span className="font-mono font-semibold text-slate-900">{request.code}</span>
                   <PriorityBadge priority={request.priority} emergency={request.isEmergency} />
                   {partly && <span className="text-xs font-medium text-amber-700">partly loaded</span>}
