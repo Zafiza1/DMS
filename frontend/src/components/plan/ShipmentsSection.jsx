@@ -14,7 +14,7 @@ const CARGO_LABELS = Object.fromEntries(CARGO_CLASSES)
  * how much of each line the plan carries, and its shipments. Split adds a shipment; each shipment is
  * put on a trip with a dropdown (D-03 list/select assignment, no drag-drop).
  */
-export default function ShipmentsSection({ state, requestsById, tripLabels, validation, readOnly, onChange, onAddRequest, onRemoveRequest, onAssign }) {
+export default function ShipmentsSection({ state, requestsById, tripLabels, validation, readOnly, onChange, onRemoveRequest, onAssign }) {
   const requestIds = [...new Set(state.shipments.map((s) => s.requestId))]
 
   const setQty = (key, itemId, value) => onChange({
@@ -40,12 +40,11 @@ export default function ShipmentsSection({ state, requestsById, tripLabels, vali
     <section aria-labelledby="requests-heading" className="card p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 id="requests-heading" className="text-base font-semibold text-slate-900">Requests &amp; load split</h2>
-          <p className="text-sm text-slate-500">Each row is a shipment. Choose the trip it rides on; split a request to send part of it on another trip.</p>
+          <h2 id="requests-heading" className="text-base font-semibold text-slate-900">Loaded quantities</h2>
+          <p className="text-sm text-slate-500">Each row is one shipment on a trip. Change a quantity or move it to another trip if the automatic load needs adjusting.</p>
         </div>
-        {!readOnly && <RequestPicker exclude={requestIds} onPick={onAddRequest} />}
       </div>
-      {requestIds.length === 0 && <p className="rounded-lg bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">No requests yet — add validated requests to plan.</p>}
+      {requestIds.length === 0 && <p className="rounded-lg bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">Nothing loaded yet — drag a request onto a trip.</p>}
 
       <div className="space-y-4">
         {requestIds.map((requestId) => {
@@ -148,7 +147,7 @@ export default function ShipmentsSection({ state, requestsById, tripLabels, vali
 }
 
 /** Validated requests not yet in a live plan (T-029 queue filters), to add to this plan. */
-function RequestPicker({ exclude, onPick }) {
+export function RequestPicker({ exclude, onPick }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
