@@ -35,7 +35,10 @@ jobs:
       - name: Style (pint)
         run: vendor/bin/pint --test
       - name: Tests (phpunit)
-        run: php -d memory_limit=2G artisan test --compact
+        run: php -d memory_limit=2G artisan test --compact --log-junit="$RUNNER_TEMP/sqlite-junit.xml"
+      - name: Skipped-by-design report (SQLite)
+        if: always()
+        run: php ../ci/pg-report.php --sqlite "$RUNNER_TEMP/sqlite-junit.xml" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Dependency audit
         run: composer audit --no-interaction --abandoned=report
 
@@ -80,8 +83,17 @@ jobs:
           php artisan migrate:reset --force
           php artisan migrate --force
           php artisan db:seed --force
-      - name: Tests on PostgreSQL
-        run: php artisan migrate:fresh --force && php -d memory_limit=2G artisan test --compact
+      # T-037: ci/pg.sh creates dms_owner/dms_app, runs the `pgsql` group with CI_REQUIRE_PG=1 (fails, never
+      # skips, on a wrong engine; negative control against SQLite), then the full suite on PostgreSQL, and
+      # writes the PG-only report to the job summary. DB_USERNAME stays the service superuser `dms`.
+      - name: Tests on PostgreSQL (full suite + pgsql group + report)
+        working-directory: .
+        env:
+          PG_SUPER_USER: dms
+          PG_SUPER_PASSWORD: dms
+          DB_USERNAME: dms
+          DB_PASSWORD: dms
+        run: bash ci/pg.sh
 
   frontend:
     runs-on: ubuntu-latest
