@@ -1,17 +1,17 @@
-# Graph Report - DMS  (2026-12-08)
+# Graph Report - dms-cr  (2026-12-10)
 
 ## Corpus Check
-- 181 files · ~113,995 words
+- 191 files · ~205,971 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 23 file(s) not represented in the graph (top: (none) 20, .example 1, .xml 1)
+- Unclassified: 24 file(s) not represented in the graph (top: (none) 21, .example 1, .xml 1)
 
 ## Summary
-- 1635 nodes · 3845 edges · 117 communities (71 shown, 46 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 85 edges (avg confidence: 0.85)
+- 1784 nodes · 4507 edges · 123 communities (71 shown, 52 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 89 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a597773f`
+- Built from commit: `ce0350be`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,7 +19,7 @@
 - PlanBuilder.jsx
 - PlanBuilderApiTest
 - Illuminate\Database\Migrations\Migration
-- frontend/package.json
+- backend/package.json
 - api
 - App\Models\User
 - RequestStatus
@@ -28,7 +28,7 @@
 - composer.json
 - require-dev
 - scripts
-- VehicleStatus
+- ui.jsx
 - bootstrap/app.php
 - RequestListQuery.php
 - config
@@ -44,7 +44,7 @@
 - Illuminate\Http\Request
 - DistributionValidationTest
 - PlanDetail.jsx
-- PlanLifecycle.php
+- App\Domain\Requests\Models\DistributionRequest
 - with
 - Illuminate\Database\Eloquent\Relations\BelongsTo
 - TestCase
@@ -83,22 +83,22 @@
 - env
 - AuthContext.jsx
 - postgres
-- PlanVersion.php
+- PlanGherkinGapsTest
 - App\Domain\Planning\Models\PlanChangeRequest
 - DistributionPlan
 - frontend
 - secrets
-- .hasAnyRole
+- frontend/package.json
 - Illuminate\Support\Collection
 - VehicleAvailability
-- .record
+- {closure#1}
 - RequestQueueTest
 - on
 - PlanBuilder.php
 - PlanConstraintChecker.php
 - StorePlanChangeRequest.php
 - ConstraintViolation
-- PlanChangeApplier
+- PlanRequest.php
 - TripStatus
 - api.php
 - App\Domain\Requests\Enums\CargoClass
@@ -108,51 +108,58 @@
 - VehicleAvailability.php
 - App\Domain\Planning\Models\DistributionPlan
 - RequestListQuery
-- CargoCompatibilityRuleController.php
+- PlanChangeController
 - PlanResource.php
 - PlanStatus
-- PlanSnapshot.php
+- App\Domain\Planning\Models\Shipment
 - PlanChangeApplier.php
-- PlanningSchemaTest.php
-- App\Domain\Planning\Models\CargoCompatibilityRule
+- PlanStateTransitionMatrixTest
+- CrewRole
 - UserFactory
 - Illuminate\Http\JsonResponse
 - 0001_01_01_000001_create_cache_table.php
 - VehicleAvailability
-- ChangeNotApplicable
+- PlanningRbacMatrixTest
+- App\Domain\Planning\Models\Trip
+- Illuminate\Database\Seeder
+- CargoRuleHseGateTest
+- backend/vite.config.js
+- dependencies
+- scripts
+- scripts
 
 ## God Nodes (most connected - your core abstractions)
-1. `ConstraintEngineTest` - 40 edges
-2. `api()` - 38 edges
-3. `DistributionRequest` - 34 edges
-4. `DistributionPlan` - 33 edges
-5. `DistributionValidationTest` - 31 edges
-6. `PlanLifecycleTest` - 28 edges
-7. `PlanBuilderApiTest` - 27 edges
-8. `useAuth()` - 27 edges
-9. `FleetApiTest` - 26 edges
-10. `PlanChangeTest` - 26 edges
+1. `Icon()` - 51 edges
+2. `ConstraintEngineTest` - 40 edges
+3. `api()` - 38 edges
+4. `DistributionRequest` - 34 edges
+5. `Alert()` - 33 edges
+6. `DistributionPlan` - 33 edges
+7. `DistributionValidationTest` - 31 edges
+8. `useAuth()` - 30 edges
+9. `Builder()` - 28 edges
+10. `PlanLifecycleTest` - 28 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `FleetCrew()` --indirect_call--> `retryNetworkOnly()`  [INFERRED]
+  frontend/src/pages/FleetCrew.jsx → frontend/src/pages/FleetModel.js
+- `FleetVehicleForm()` --indirect_call--> `retryNetworkOnly()`  [INFERRED]
+  frontend/src/pages/FleetVehicleForm.jsx → frontend/src/pages/FleetModel.js
 - `FleetVehicles()` --indirect_call--> `retryNetworkOnly()`  [INFERRED]
   frontend/src/pages/FleetVehicles.jsx → frontend/src/pages/FleetModel.js
 - `tailwindcss@^4.3.5` --declares--> `tailwindcss`  [EXTRACTED]
   frontend/package.json → backend/package.json
 - `@tailwindcss/vite@^4.3.5` --declares--> `@tailwindcss/vite`  [EXTRACTED]
   frontend/package.json → backend/package.json
-- `{closure#2}()` --references--> `PlanVersion`  [EXTRACTED]
-  backend/app/Domain/Planning/Http/Controllers/PlanController.php → backend/app/Domain/Planning/Models/PlanVersion.php
-- `{closure#3}()` --references_constant--> `DistributionPlan`  [EXTRACTED]
-  backend/tests/Feature/PlanningAuthorizationTest.php → backend/app/Domain/Planning/Models/DistributionPlan.php
 
 ## Import Cycles
 - None detected.
 
-## Communities (117 total, 46 thin omitted)
+## Communities (123 total, 52 thin omitted)
 
 ### Community 0 - "PlanBuilder.jsx"
-Cohesion: 0.15
-Nodes (33): ConstraintPanel(), assignShipment(), dateInPlanZone(), DEPOT_LABEL, emptyTrip(), fullShipment(), generateStops(), initialState() (+25 more)
+Cohesion: 0.12
+Nodes (45): CARGO_LABELS, fmt(), LoadBoard(), assignShipment(), dateInPlanZone(), DEPOT_LABEL, DRAG_TYPE, emptyTrip() (+37 more)
 
 ### Community 1 - "PlanBuilderApiTest"
 Cohesion: 0.23
@@ -162,25 +169,21 @@ Nodes (3): {closure#1}(), {closure#2}(), PlanBuilderApiTest
 Cohesion: 0.15
 Nodes (4): {closure#1}(), {closure#1}(), {closure#1}(), {closure#2}()
 
-### Community 3 - "frontend/package.json"
-Cohesion: 0.06
-Nodes (42): devDependencies, concurrently@^10.0.3, laravel-vite-plugin@^3.1, tailwindcss@^4.0.0, @tailwindcss/vite@^4.0.0, vite@^8.0.0, tailwindcss, @tailwindcss/vite (+34 more)
+### Community 3 - "backend/package.json"
+Cohesion: 0.14
+Nodes (17): devDependencies, concurrently@^10.0.3, tailwindcss@^4.0.0, @tailwindcss/vite@^4.0.0, vite@^8.0.0, tailwindcss, @tailwindcss/vite, vite (+9 more)
 
 ### Community 4 - "api"
-Cohesion: 0.17
-Nodes (29): api(), FleetCrew(), CrewEditor(), FleetCrewForm(), CREW_ROLES, fieldErrors(), FLEET_MAINTAINERS, FLEET_READERS (+21 more)
+Cohesion: 0.13
+Nodes (31): ICONS, PageHeader(), CARGO_CLASSES, vehicleStatus(), CrewEditor(), FleetCrewForm(), CREW_ROLES, fieldErrors() (+23 more)
 
 ### Community 5 - "App\Models\User"
-Cohesion: 0.14
-Nodes (18): DistributionPlanPolicy, {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}() (+10 more)
+Cohesion: 0.09
+Nodes (22): {closure#1}(), CargoCompatibilityRulePolicy, PlanChangeRequestPolicy, DistributionRequestPolicy, GET /(), {closure#1}(), {closure#10}(), {closure#11}() (+14 more)
 
 ### Community 6 - "RequestStatus"
 Cohesion: 0.10
 Nodes (18): ApprovalAction, Approve, EmergencyApprove, Reject, Revision, Validate, RequestStatus, Cancelled (+10 more)
-
-### Community 8 - "DmsSeeder.php"
-Cohesion: 0.15
-Nodes (3): DatabaseSeeder, DmsSeeder, FleetSeeder
 
 ### Community 9 - "composer.json"
 Cohesion: 0.22
@@ -194,17 +197,13 @@ Nodes (9): require-dev, fakerphp/faker, laravel/boost, laravel/pail, laravel/pao
 Cohesion: 0.22
 Nodes (9): scripts, dev, post-autoload-dump, post-create-project-cmd, post-root-package-install, post-update-cmd, pre-package-uninstall, setup (+1 more)
 
-### Community 12 - "VehicleStatus"
-Cohesion: 0.18
-Nodes (7): VehicleStatus, Assigned, Available, Downtime, Maintenance, Retired, {closure#4}()
+### Community 12 - "ui.jsx"
+Cohesion: 0.10
+Nodes (26): ALERTS, DOTS, KINDS, TONES, APPROVAL_ACTIONS, CHANGE_STATUS, DIRECTIONS, LOCATION_ROLES (+18 more)
 
 ### Community 13 - "bootstrap/app.php"
 Cohesion: 0.32
 Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
-
-### Community 14 - "RequestListQuery.php"
-Cohesion: 0.10
-Nodes (3): {closure#11}(), {closure#19}(), {closure#20}()
 
 ### Community 15 - "config"
 Cohesion: 0.29
@@ -235,40 +234,40 @@ Cohesion: 0.67
 Nodes (3): extra, laravel, dont-discover
 
 ### Community 36 - "Illuminate\Http\Request"
-Cohesion: 0.08
-Nodes (8): VehicleResource, PlanChangeController, PlanChangeResource, CargoCompatibilityRuleResource, RequestApprovalResource, RequestAttachmentResource, RequestItemResource, RequestLocationResource
+Cohesion: 0.10
+Nodes (6): VehicleResource, CargoCompatibilityRuleResource, RequestApprovalResource, RequestAttachmentResource, RequestItemResource, RequestLocationResource
 
 ### Community 38 - "PlanDetail.jsx"
-Cohesion: 0.17
-Nodes (28): ViolationList(), readableErrors(), toIso(), toLocalInput(), PlanChangeForm(), scheduleOf(), ChangeItem(), ChangeList() (+20 more)
+Cohesion: 0.14
+Nodes (36): Icon(), ConstraintPanel(), ViolationList(), PLAN_TIME_ZONE_LABEL, readableErrors(), toIso(), toLocalInput(), Badge() (+28 more)
 
-### Community 39 - "PlanLifecycle.php"
-Cohesion: 0.18
-Nodes (5): {closure#10}(), {closure#11}(), {closure#13}(), {closure#3}(), {closure#7}()
+### Community 39 - "App\Domain\Requests\Models\DistributionRequest"
+Cohesion: 0.11
+Nodes (6): {closure#10}(), {closure#11}(), {closure#3}(), {closure#7}(), {closure#8}(), {closure#11}()
 
 ### Community 40 - "with"
 Cohesion: 0.18
 Nodes (17): steps, steps, GITHUB_TOKEN, steps, steps, env, name, run (+9 more)
 
 ### Community 41 - "Illuminate\Database\Eloquent\Relations\BelongsTo"
-Cohesion: 0.09
-Nodes (8): PlanChangeSource, DriverException, Planner, WarehouseDeviation, PlanChangeRequest, TripCrew, TripJob, RequestApproval
+Cohesion: 0.08
+Nodes (5): PlanChangeRequest, PlanVersion, TripJob, TripStop, RequestApproval
 
 ### Community 43 - "App\Domain\Requests\Models\DistributionRequest"
-Cohesion: 0.15
-Nodes (5): {closure#8}(), {closure#1}(), DistributionRequestController, DistributionRequestResource, RequestService
+Cohesion: 0.18
+Nodes (3): {closure#1}(), DistributionRequestController, DistributionRequestResource
 
 ### Community 47 - "Illuminate\Database\Schema\Blueprint"
 Cohesion: 0.25
 Nodes (11): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), {closure#8}() (+3 more)
 
 ### Community 48 - "CargoClass"
-Cohesion: 0.11
-Nodes (8): VehicleRequest, CargoClass, Fragile, General, Hazardous, LiquidGas, PressurizedGas, StoreDistributionRequest
+Cohesion: 0.17
+Nodes (7): CargoClass, Fragile, General, Hazardous, LiquidGas, PressurizedGas, StoreDistributionRequest
 
 ### Community 50 - "CrewMemberRequest.php"
-Cohesion: 0.40
-Nodes (3): {closure#1}(), {closure#2}(), {closure#15}()
+Cohesion: 0.25
+Nodes (4): {closure#1}(), {closure#2}(), CrewMemberRequest, {closure#15}()
 
 ### Community 51 - "TripJobStatus"
 Cohesion: 0.18
@@ -279,36 +278,32 @@ Cohesion: 0.18
 Nodes (8): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), {closure#8}()
 
 ### Community 53 - "PlanChangeKind"
-Cohesion: 0.25
-Nodes (7): PlanChangeKind, Crew, Other, Qty, Schedule, Split, Vehicle
+Cohesion: 0.14
+Nodes (11): PlanChangeKind, Crew, Other, Qty, Schedule, Split, Vehicle, PlanChangeSource (+3 more)
 
 ### Community 54 - "2026_12_04_000000_add_distribution_validation_fields.php"
 Cohesion: 0.22
 Nodes (6): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}()
-
-### Community 55 - "PlanRequest"
-Cohesion: 0.25
-Nodes (4): {closure#1}(), {closure#2}(), {closure#4}(), PlanRequest
 
 ### Community 58 - "2026_12_03_050100_create_distribution_requests_tables.php"
 Cohesion: 0.25
 Nodes (5): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}()
 
 ### Community 59 - "DistributionPlan"
-Cohesion: 0.18
+Cohesion: 0.12
 Nodes (4): {closure#2}(), PlanController, PlanResource, DistributionPlan
 
 ### Community 60 - "Illuminate\Database\Eloquent\Concerns\HasUuids"
-Cohesion: 0.10
-Nodes (9): AuditLog, AuditLogger, Permission, CargoCompatibilityRule, {closure#1}(), RequestAttachment, RequestItem, RequestLocation (+1 more)
+Cohesion: 0.12
+Nodes (7): AuditLog, Permission, CargoCompatibilityRule, RequestAttachment, RequestItem, RequestLocation, RequestType
 
 ### Community 61 - "DistributionRequest"
-Cohesion: 0.08
+Cohesion: 0.09
 Nodes (5): Department, {closure#2}(), DistributionRequest, {closure#3}(), DistributionRequestFactory
 
 ### Community 62 - "CrewMemberController.php"
-Cohesion: 0.16
-Nodes (5): {closure#3}(), {closure#4}(), CrewMemberController, CrewMemberRequest, CrewMemberResource
+Cohesion: 0.15
+Nodes (6): {closure#3}(), {closure#4}(), CrewMemberController, CrewMemberResource, CargoCompatibilityRuleController, {closure#1}()
 
 ### Community 64 - "0001_01_01_000000_create_users_table.php"
 Cohesion: 0.33
@@ -323,8 +318,8 @@ Cohesion: 0.33
 Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
 
 ### Community 68 - "App.jsx"
-Cohesion: 0.20
-Nodes (18): App(), Protected(), useAuth(), Layout(), STATUS_COLORS, StatusBadge(), CARGO_CLASSES, FleetVehicles() (+10 more)
+Cohesion: 0.21
+Nodes (25): App(), Home(), Protected(), useAuth(), Layout(), Alert(), Card(), EmptyState() (+17 more)
 
 ### Community 70 - "ShipmentStatus"
 Cohesion: 0.18
@@ -332,7 +327,7 @@ Nodes (10): ShipmentStatus, Cancelled, Closed, Delivered, InTransit, Loaded, Pen
 
 ### Community 73 - "Illuminate\Database\Eloquent\Factories\Factory"
 Cohesion: 0.14
-Nodes (6): CrewRole, Crew, Driver, Helper, CrewMember, CrewMemberFactory
+Nodes (3): CrewMember, CrewMemberFactory, DistributionPlanFactory
 
 ### Community 74 - "ci.yml"
 Cohesion: 0.20
@@ -343,20 +338,16 @@ Cohesion: 0.20
 Nodes (10): env, runs-on, timeout-minutes, DB_CONNECTION, DB_DATABASE, DB_HOST, DB_PASSWORD, DB_PORT (+2 more)
 
 ### Community 76 - "AuthContext.jsx"
-Cohesion: 0.18
-Nodes (13): dependencies, react@^19.3.1, react-dom@^19.3.1, react-router-dom@^7.18.7, @tanstack/react-query@^5.108.4, getToken(), setToken(), AuthContext (+5 more)
+Cohesion: 0.30
+Nodes (9): api(), getToken(), setToken(), AuthContext, AuthProvider(), queryClient, PLAN_STATUSES, react (+1 more)
 
 ### Community 77 - "postgres"
 Cohesion: 0.22
 Nodes (9): services, POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, env, image, options, ports (+1 more)
 
 ### Community 79 - "App\Domain\Planning\Models\PlanChangeRequest"
-Cohesion: 0.17
-Nodes (6): PlanChangeDecided, PlanChangeRequested, {closure#3}(), {closure#4}(), PlanChangeService, PlanChangeRequestPolicy
-
-### Community 80 - "DistributionPlan"
-Cohesion: 0.14
-Nodes (3): Shipment, DistributionPlanFactory, ShipmentFactory
+Cohesion: 0.11
+Nodes (13): PlanChangeDecided, PlanChangeRequested, {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), PlanChangeService (+5 more)
 
 ### Community 81 - "frontend"
 Cohesion: 0.29
@@ -366,33 +357,29 @@ Nodes (7): defaults, run, defaults, runs-on, timeout-minutes, frontend, working-
 Cohesion: 0.29
 Nodes (7): secrets, permissions, contents, pull-requests, permissions, runs-on, timeout-minutes
 
-### Community 84 - "Illuminate\Support\Collection"
-Cohesion: 0.28
-Nodes (3): {closure#8}(), {closure#9}(), PlanConstraintChecker
+### Community 83 - "frontend/package.json"
+Cohesion: 0.17
+Nodes (15): devDependencies, oxlint@^1.94.0, @types/react@^19.3.0, @types/react-dom@^19.3.0, vite@^8.4.0, @vitejs/plugin-react@^6.3.0, vite, name (+7 more)
 
 ### Community 85 - "VehicleAvailability"
-Cohesion: 0.19
-Nodes (4): {closure#5}(), {closure#6}(), {closure#7}(), VehicleController
-
-### Community 86 - ".record"
-Cohesion: 0.13
-Nodes (12): {closure#1}(), {closure#2}(), {closure#5}(), ConstraintRefusal, PlanChangeStatus, Approved, Cancelled, Pending (+4 more)
+Cohesion: 0.09
+Nodes (12): VehicleStatus, Assigned, Available, Downtime, Maintenance, Retired, {closure#4}(), {closure#5}() (+4 more)
 
 ### Community 88 - "on"
 Cohesion: 0.50
 Nodes (4): on, pull_request, push, branches
 
 ### Community 89 - "PlanBuilder.php"
-Cohesion: 0.11
-Nodes (4): {closure#1}(), {closure#2}(), PlanBuilder, CodeSequence
-
-### Community 90 - "PlanConstraintChecker.php"
-Cohesion: 0.17
-Nodes (4): {closure#2}(), {closure#3}(), {closure#4}(), {closure#6}()
+Cohesion: 0.08
+Nodes (7): ChangeNotApplicable, PlanChangeApplier, {closure#1}(), {closure#2}(), PlanBuilder, RequestService, CodeSequence
 
 ### Community 92 - "ConstraintViolation"
-Cohesion: 0.19
+Cohesion: 0.24
 Nodes (4): ConstraintViolation, RuleSeverity, Error, Warning
+
+### Community 93 - "PlanRequest.php"
+Cohesion: 0.18
+Nodes (3): VehicleRequest, {closure#2}(), {closure#4}()
 
 ### Community 94 - "TripStatus"
 Cohesion: 0.17
@@ -403,56 +390,76 @@ Cohesion: 0.09
 Nodes (8): VehicleOwnership, Own, Rental, Vendor, Vehicle, Trip, TripFactory, VehicleFactory
 
 ### Community 98 - "Queue.jsx"
-Cohesion: 0.27
-Nodes (12): Queue(), STATUS_OPTIONS, age(), DEFAULTS, endOfLocalDay(), FILTER_KEYS, FINISHED, isOverdue() (+4 more)
+Cohesion: 0.24
+Nodes (14): Pagination(), planStatus(), priority(), Queue(), STATUS_OPTIONS, age(), DEFAULTS, endOfLocalDay() (+6 more)
 
 ### Community 99 - "StopRole"
-Cohesion: 0.15
-Nodes (7): StopRole, Delivery, Depot, Pickup, Return, ServicePoint, TripStop
+Cohesion: 0.29
+Nodes (6): StopRole, Delivery, Depot, Pickup, Return, ServicePoint
 
 ### Community 100 - "VehicleAvailability.php"
-Cohesion: 0.25
-Nodes (3): {closure#2}(), {closure#7}(), {closure#10}()
+Cohesion: 0.22
+Nodes (4): {closure#1}(), {closure#2}(), {closure#7}(), {closure#10}()
 
 ### Community 101 - "App\Domain\Planning\Models\DistributionPlan"
-Cohesion: 0.25
-Nodes (4): {closure#1}(), {closure#2}(), PlanLifecycle, PlanSnapshot
+Cohesion: 0.13
+Nodes (6): DistributionPlanPolicy, {closure#2}(), {closure#4}(), {closure#5}(), PlanLifecycle, PlanSnapshot
 
 ### Community 104 - "PlanResource.php"
-Cohesion: 0.18
-Nodes (3): {closure#10}(), {closure#5}(), {closure#7}()
+Cohesion: 0.17
+Nodes (4): {closure#10}(), {closure#5}(), {closure#7}(), {closure#9}()
 
 ### Community 105 - "PlanStatus"
 Cohesion: 0.29
 Nodes (6): PlanStatus, Active, Cancelled, Draft, PendingApproval, Superseded
 
-### Community 106 - "PlanSnapshot.php"
-Cohesion: 0.20
-Nodes (6): {closure#8}(), {closure#7}(), {closure#8}(), {closure#1}(), {closure#2}(), {closure#3}()
+### Community 106 - "App\Domain\Planning\Models\Shipment"
+Cohesion: 0.09
+Nodes (11): {closure#8}(), {closure#7}(), {closure#8}(), {closure#13}(), {closure#1}(), {closure#2}(), {closure#3}(), {closure#1}() (+3 more)
 
 ### Community 107 - "PlanChangeApplier.php"
-Cohesion: 0.13
-Nodes (6): {closure#10}(), {closure#11}(), {closure#2}(), {closure#4}(), {closure#7}(), {closure#9}()
+Cohesion: 0.15
+Nodes (4): {closure#10}(), {closure#11}(), {closure#2}(), {closure#4}()
+
+### Community 109 - "CrewRole"
+Cohesion: 0.20
+Nodes (5): CrewRole, Crew, Driver, Helper, TripCrew
+
+### Community 116 - "App\Domain\Planning\Models\Trip"
+Cohesion: 0.38
+Nodes (5): {closure#8}(), {closure#9}(), {closure#7}(), {closure#2}(), {closure#3}()
+
+### Community 120 - "dependencies"
+Cohesion: 0.33
+Nodes (6): dependencies, react@^19.3.1, react-dom@^19.3.1, react-router-dom@^7.18.7, @tanstack/react-query@^5.108.4, react-dom
+
+### Community 121 - "scripts"
+Cohesion: 0.40
+Nodes (5): scripts, build, dev, lint, preview
+
+### Community 122 - "scripts"
+Cohesion: 0.67
+Nodes (3): scripts, build, dev
 
 ## Knowledge Gaps
 - **89 isolated node(s):** `Active`, `Cancelled`, `Draft`, `PendingApproval`, `Superseded` (+84 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 479 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **46 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 527 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **52 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `DistributionValidationTest` connect `DistributionValidationTest` to `App\Models\User`, `ConstraintEngineTest.php`?**
-  _High betweenness centrality (0.033) - this node is a cross-community bridge._
+- **Why does `FleetApiTest` connect `FleetApiTest` to `App\Models\User`, `ConstraintEngineTest.php`?**
+  _High betweenness centrality (0.030) - this node is a cross-community bridge._
 - **What connects `Active`, `Cancelled`, `Draft` to the rest of the system?**
   _89 weakly-connected nodes found - possible missing edges._
 - **Should `PlanBuilder.jsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.1465149359886202 - nodes in this community are weakly interconnected._
-- **Why does `RequestStatus` connect `RequestStatus` to `App\Domain\Requests\Models\DistributionRequest`?**
-  _High betweenness centrality (0.028) - this node is a cross-community bridge._
-- **Should `frontend/package.json` be split into smaller, more focused modules?**
-  _Cohesion score 0.05585106382978723 - nodes in this community are weakly interconnected._
-- **Why does `DistributionRequest` connect `DistributionRequest` to `App\Domain\Requests\Enums\CargoClass`, `DistributionValidationTest`, `RequestListQuery`, `PlanningAuthorizationTest`, `Illuminate\Database\Eloquent\Relations\BelongsTo`, `VehicleStatus`, `RequestListQuery.php`, `DistributionPlan`, `.hasAnyRole`, `Illuminate\Database\Eloquent\Concerns\HasUuids`, `ConstraintEngineTest.php`?**
-  _High betweenness centrality (0.027) - this node is a cross-community bridge._
-- **Should `App\Models\User` be split into smaller, more focused modules?**
-  _Cohesion score 0.13793103448275862 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.11510204081632654 - nodes in this community are weakly interconnected._
+- **Why does `PlanBuilderApiTest` connect `PlanBuilderApiTest` to `App\Models\User`, `ConstraintEngineTest.php`?**
+  _High betweenness centrality (0.030) - this node is a cross-community bridge._
+- **Should `backend/package.json` be split into smaller, more focused modules?**
+  _Cohesion score 0.1437908496732026 - nodes in this community are weakly interconnected._
+- **Why does `DistributionRequest` connect `DistributionRequest` to `App\Domain\Requests\Enums\CargoClass`, `App\Models\User`, `RequestListQuery`, `App\Domain\Requests\Models\DistributionRequest`, `DistributionValidationTest`, `Illuminate\Database\Eloquent\Relations\BelongsTo`, `DistributionPlan`, `VehicleAvailability`, `PlanChangeTest`, `Illuminate\Database\Eloquent\Concerns\HasUuids`, `ConstraintEngineTest.php`?**
+  _High betweenness centrality (0.026) - this node is a cross-community bridge._
+- **Should `api` be split into smaller, more focused modules?**
+  _Cohesion score 0.13090418353576247 - nodes in this community are weakly interconnected._
