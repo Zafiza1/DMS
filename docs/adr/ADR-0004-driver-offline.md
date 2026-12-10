@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Accepted |
+| Status | Accepted; extended by ADR-0006 (driver/helper PWA, server-authoritative replay supersedes "timestamp wins" for field events) |
 | Date | 2026-12-03 |
 | Deciders | system-architect (pending human approval) |
 | Related | SRS-N-005, FR-040–045, UI-UX SCR-06 |
