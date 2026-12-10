@@ -181,6 +181,7 @@ Four web roles and two field roles replace the nine roles of v0.1. The authorita
 | Supervisor merges planner and fleet duties **(CR-0001)** | Audit of expiry edits, Manager notified near trips, loading check by a second Supervisor (CR-0001 §3b) | security-engineer |
 | Role cutover revokes all sessions and can lock people out **(CR-0001)** | Sign-off list, two Managers and two Super Admins before go-live, rehearsed rollback (UF-20) | devops-engineer |
 | Single Super Admin or Manager cannot approve or confirm **(CR-0001)** | Go-live condition OQ-11; no override | product owner |
+| **Known defect for S8 (S7 review):** `personal_access_tokens` uses bigint morphs (`morphs('tokenable')`) while `users.id` is a UUID, so token creation fails on PostgreSQL (the SQLite test database hides it) | Migration 018 changes the table to `uuidMorphs('tokenable')`, run **after** the cutover token purge (the table is empty then, so no data conversion); add a PostgreSQL test that creates and uses a token for a UUID user; the web idle timeout, per-token `expires_at` and global `expiration` (null or at least 1440) are configured in the same change | backend-engineer, database-engineer |
 | Scale growth beyond 100 DR/day | Modular monolith scales vertically first; revisit at >500/day | system-architect |
 | Surat Jalan legal format unknown | Template placeholder; block SJ issuance config until format approved | product-analyst |
 
@@ -197,6 +198,7 @@ Four web roles and two field roles replace the nine roles of v0.1. The authorita
 ## 13. Change Log
 | Version | Date | Change |
 |---|---|---|
+| 0.2 (S7 review alignment) | 2026-12-10 | S7 review alignment: new risk row for the S8 defect (bigint token morphs versus UUID `users.id`, fix `uuidMorphs` in migration 018 after the cutover token purge); no other architecture change (roles, token lifetime, events immutability and `field_event_reviews` are specified in API-SPEC and ADR-0006) |
 | 0.2 (S5 review fixes) | 2026-12-10 | S5 review fixes (security-engineer, backend-engineer): token decision closed (bearer in IndexedDB, device binding, stricter CSP); privileged-account four-eyes, downtime and checklist-template rules in §6a; existing-versus-new work statement in §7 (error envelope, abilities, renames, pagination); ADR-0005 and ADR-0006 hardened (cursor guards, SSRF, production mock guard, per-user ids, assist flow) |
 | 0.2 | 2026-12-10 | CR-0001 / APR-0008: context and container views updated (four web roles, field app PWA, ERP pull); new modules Locations, Readiness, Field and ERP integration in `Integrations`; role model §6a (`dist_admin`, token abilities, separation of duties service); scheduler and queue in stack; error catalogue and `no-store` in §7; ERP row in §8; new risks; ADR-0005 and ADR-0006 added; ADR-0004 relationship noted. Stack stays React 19 + Vite + Tailwind (field app included) |
 | 0.1 | 2026-12-03 | Initial architecture |
