@@ -4,7 +4,7 @@
 |---|---|
 | Document ID | CR-0001 |
 | Version | 0.3 |
-| Status | Pending approval (APR-0008) |
+| Status | Approved 2026-12-10 (APR-0008) |
 | Author | product-analyst |
 | Date | 2026-12-10 |
 | Source | Meeting between the product owner (Zafiza1) and their manager, reported in session on 2026-12-10 (14 points, quoted below) |
