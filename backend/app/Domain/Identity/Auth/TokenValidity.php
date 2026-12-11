@@ -45,6 +45,7 @@ class TokenValidity
         $user = $token->tokenable;
         $privileged = $user !== null && $user->roles()
             ->whereIn('code', (array) config('sanctum.privileged_roles'))
+            ->whereNull('roles.retired_at') // a retired role is never privileged
             ->exists(); // current roles, read from the DB on every request
 
         return (int) config($privileged ? 'sanctum.privileged_idle_minutes' : 'sanctum.web_idle_minutes');

@@ -41,13 +41,23 @@ class User extends Authenticatable
         return $this->belongsToMany(Role::class, 'user_role');
     }
 
+    /** A retired role (`retired_at` set) never counts: it contributes no role and no permission. */
     public function hasRole(string $code): bool
     {
-        return $this->roles->contains('code', $code);
+        return $this->roles->contains(fn (Role $role) => $role->code === $code && ! $role->isRetired());
     }
 
     public function hasAnyRole(array $codes): bool
     {
-        return $this->roles->whereIn('code', $codes)->isNotEmpty();
+        return $this->roles->contains(fn (Role $role) => in_array($role->code, $codes, true) && ! $role->isRetired());
+    }
+
+    /** Permission held through any active (non-retired) role; read from the role tables, never from a token. */
+    public function hasPermission(string $code): bool
+    {
+        $roles = $this->roles->reject(fn (Role $role) => $role->isRetired());
+        $roles->loadMissing('permissions');
+
+        return $roles->contains(fn (Role $role) => $role->permissions->contains('code', $code));
     }
 }

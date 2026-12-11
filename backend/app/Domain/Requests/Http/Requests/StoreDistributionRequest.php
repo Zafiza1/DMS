@@ -16,7 +16,7 @@ class StoreDistributionRequest extends FormRequest
 
         return $user !== null
             && $user->is_active
-            && ($user->hasRole(Role::REQUESTER) || $user->hasAnyRole([Role::APPROVER, Role::PLANNER, Role::ADMIN, Role::MANAGER]));
+            && $user->hasPermission('request:enter');
     }
 
     public function rules(): array

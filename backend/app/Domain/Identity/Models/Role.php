@@ -11,23 +11,23 @@ class Role extends Model
 {
     use HasUuids;
 
-    public const REQUESTER = 'requester';
-
-    public const APPROVER = 'approver';
-
-    public const PLANNER = 'planner';
-
-    public const FLEET_COORDINATOR = 'fleet_coordinator';
-
-    public const WAREHOUSE = 'warehouse';
-
-    public const DRIVER = 'driver';
-
-    public const ADMIN = 'admin';
+    public const SUPER_ADMIN = 'super_admin';
 
     public const MANAGER = 'manager';
 
-    public const AUDITOR = 'auditor';
+    public const SUPERVISOR = 'supervisor';
+
+    public const DIST_ADMIN = 'dist_admin';
+
+    public const DRIVER = 'driver';
+
+    public const HELPER = 'helper';
+
+    /** The six active roles (SECURITY-PLAN §5.2). Retired codes live in {@see RetiredRoles}. */
+    public const ACTIVE = [self::SUPER_ADMIN, self::MANAGER, self::SUPERVISOR, self::DIST_ADMIN, self::DRIVER, self::HELPER];
+
+    /** Roles that sign in through the field app (`roles.channel = field`); everything else active is `web`. */
+    public const FIELD = [self::DRIVER, self::HELPER];
 
     protected $fillable = ['code', 'name', 'channel', 'retired_at'];
 

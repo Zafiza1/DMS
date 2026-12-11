@@ -2,7 +2,6 @@
 
 namespace App\Domain\Planning\Policies;
 
-use App\Domain\Identity\Models\Role;
 use App\Domain\Planning\Enums\PlanChangeStatus;
 use App\Domain\Planning\Models\PlanChangeRequest;
 use App\Models\User;
@@ -12,13 +11,13 @@ class PlanChangeRequestPolicy
 {
     public function view(User $user, PlanChangeRequest $change): bool
     {
-        return $user->is_active && $user->hasAnyRole([Role::PLANNER, Role::MANAGER, Role::ADMIN, Role::AUDITOR, Role::FLEET_COORDINATOR, Role::WAREHOUSE]);
+        return $user->is_active && $user->hasPermission('plan:view');
     }
 
     public function decide(User $user, PlanChangeRequest $change): bool
     {
         return $user->is_active
-            && $user->hasRole(Role::MANAGER)
+            && $user->hasPermission('plan_change:approve')
             && $change->status === PlanChangeStatus::Pending
             && $user->id !== $change->requested_by;
     }
@@ -26,6 +25,7 @@ class PlanChangeRequestPolicy
     public function cancel(User $user, PlanChangeRequest $change): bool
     {
         return $user->is_active
+            && $user->hasPermission('plan_change:cancel')
             && $change->status === PlanChangeStatus::Pending
             && $user->id === $change->requested_by;
     }

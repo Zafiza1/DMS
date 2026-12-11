@@ -37,9 +37,6 @@ use Illuminate\Validation\Rule;
  */
 class RequestListQuery
 {
-    /** Roles that see every request; an approver sees their department; everyone else their own. */
-    private const DISTRIBUTION_ROLES = [Role::ADMIN, Role::MANAGER, Role::PLANNER, Role::AUDITOR];
-
     /** Far-future stand-in so requests without a deadline sort last (portable across SQLite and PostgreSQL). */
     private const NO_DEADLINE = '9999-12-31 23:59:59';
 
@@ -79,12 +76,8 @@ class RequestListQuery
 
     private function scope(Builder $query, User $user): void
     {
-        if ($user->hasAnyRole(self::DISTRIBUTION_ROLES)) {
-            return;
-        }
-        if ($user->hasRole(Role::APPROVER) && $user->department_id) {
-            $query->where('department_id', $user->department_id);
-
+        // `request:view` sees every request (no department scoping, SP §5.1); anyone else only their own.
+        if ($user->hasPermission('request:view')) {
             return;
         }
         $query->where('requester_user_id', $user->id);
