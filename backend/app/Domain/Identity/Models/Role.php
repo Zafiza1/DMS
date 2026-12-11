@@ -23,7 +23,7 @@ class Role extends Model
 
     public const HELPER = 'helper';
 
-    /** The six active roles (SECURITY-PLAN §5.2). Retired codes live in {@see RetiredRoles}. */
+    /** The six active roles (SECURITY-PLAN §5.2). The seven retired codes are kept apart from authorization code. */
     public const ACTIVE = [self::SUPER_ADMIN, self::MANAGER, self::SUPERVISOR, self::DIST_ADMIN, self::DRIVER, self::HELPER];
 
     /** Roles that sign in through the field app (`roles.channel = field`); everything else active is `web`. */

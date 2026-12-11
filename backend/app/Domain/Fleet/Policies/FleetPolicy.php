@@ -33,6 +33,18 @@ class FleetPolicy
         return $this->create($user);
     }
 
+    /** Creating a downtime block by hand (`fleet:downtime-create`, Supervisor only; SOD-09). */
+    public function createDowntime(User $user, Vehicle $vehicle): bool
+    {
+        return $user->is_active && $user->hasPermission('fleet:downtime-create');
+    }
+
+    /** Clearing a downtime block (`fleet:clear-downtime`, Supervisor only; SOD-09). */
+    public function clearDowntime(User $user, Vehicle $vehicle): bool
+    {
+        return $user->is_active && $user->hasPermission('fleet:clear-downtime');
+    }
+
     public function delete(User $user, Vehicle|CrewMember $record): bool
     {
         return false;

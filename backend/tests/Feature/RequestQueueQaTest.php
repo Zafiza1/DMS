@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Domain\Identity\Models\Role;
+use App\Domain\Identity\Models\Department;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Shipment;
 use App\Domain\Requests\Models\DistributionRequest;
@@ -125,13 +125,15 @@ class RequestQueueQaTest extends TestCase
 
     public function test_approver_scope_and_region_wildcards(): void
     {
-        $approver = User::whereHas('roles', fn ($q) => $q->where('name', Role::MANAGER))->whereNotNull('department_id')->first();
-        if ($approver) {
-            $in = $this->mk(['department_id' => $approver->department_id]);
-            $this->mk();
-            $codes = array_column($this->q('', $approver)->json('data'), 'code');
-            $this->assertContains($in->code, $codes);
-            $this->assertCount(DistributionRequest::where('department_id', $approver->department_id)->count(), $codes);
+        // No department scoping (SP §5.1): a request:view holder sees requests of every department.
+        $sales = Department::where('code', 'SALES')->firstOrFail();
+        $purchasing = Department::where('code', 'PURCHASING')->firstOrFail();
+        $a = $this->mk(['department_id' => $sales->id]);
+        $b = $this->mk(['department_id' => $purchasing->id]);
+        foreach (['distadmin@dms.local', 'manager@dms.local'] as $email) {
+            $codes = array_column($this->q('limit=100', User::where('email', $email)->firstOrFail())->json('data'), 'code');
+            $this->assertContains($a->code, $codes, "{$email} sees SALES");
+            $this->assertContains($b->code, $codes, "{$email} sees PURCHASING");
         }
         $r = $this->mk();
         $r->locations()->update(['location_name' => 'Gudang_A\\B', 'address' => 'x']);

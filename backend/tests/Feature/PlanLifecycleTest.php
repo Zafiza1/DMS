@@ -130,7 +130,7 @@ class PlanLifecycleTest extends TestCase
     {
         $id = $this->submitted()['plan']['id'];
 
-        foreach ([$this->planner, $this->user('superadmin@dms.local'), $this->user('superadmin@dms.local'), $this->user('supervisor@dms.local')] as $user) {
+        foreach ([$this->planner, $this->user('superadmin@dms.local'), $this->user('distadmin@dms.local'), $this->user('driver@dms.local')] as $user) {
             $this->actingAs($user)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertForbidden();
         }
         $this->assertSame('pending_approval', DistributionPlan::find($id)->status->value);

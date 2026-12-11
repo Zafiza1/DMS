@@ -75,11 +75,10 @@ class RequestListQuery
 
     private function scope(Builder $query, User $user): void
     {
-        // `request:view` sees every request (no department scoping, SP §5.1); anyone else only their own.
-        if ($user->hasPermission('request:view')) {
-            return;
+        // `request:view` sees every request (no department scoping, SP §5.1); anyone else sees nothing (fail closed).
+        if (! $user->hasPermission('request:view')) {
+            $query->whereRaw('1 = 0');
         }
-        $query->where('requester_user_id', $user->id);
     }
 
     /** @param  array<string, mixed>  $filters  validated new-style filters */

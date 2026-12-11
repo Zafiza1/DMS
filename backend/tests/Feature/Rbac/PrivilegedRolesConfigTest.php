@@ -5,6 +5,7 @@ namespace Tests\Feature\Rbac;
 use App\Domain\Identity\Models\RetiredRoles;
 use App\Domain\Identity\Models\Role;
 use Database\Seeders\RbacSeeder;
+use Illuminate\Support\Facades\DB;
 use Tests\Feature\Auth\AuthTokenTestCase;
 
 /** T-049 (T-051 review F5, T-045 review F11): privileged_roles names only existing, active roles. */
@@ -39,6 +40,21 @@ class PrivilegedRolesConfigTest extends AuthTokenTestCase
         $this->me($token)->assertOk();
         $this->travel(45)->minutes(); // over the privileged 30 min, under the normal 60 min
         $this->me($token)->assertOk();
+    }
+
+    public function test_retired_code_with_null_retired_at_and_unknown_code_are_not_privileged(): void
+    {
+        // An unseeded old database: the retired code exists without retired_at; and an unknown code.
+        DB::table('roles')->where('code', RetiredRoles::ADMIN)->update(['retired_at' => null]);
+        config(['sanctum.privileged_roles' => [RetiredRoles::ADMIN, 'ghost']]);
+
+        foreach ([RetiredRoles::ADMIN, 'ghost'] as $code) {
+            $token = $this->loginToken($this->userWithRole($code));
+            $this->me($token)->assertOk();
+            $this->travel(45)->minutes();
+            $this->me($token)->assertOk();
+            $this->travelBack();
+        }
     }
 
     public function test_active_privileged_roles_still_idle_out_at_30_minutes(): void

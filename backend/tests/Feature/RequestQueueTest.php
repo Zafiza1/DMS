@@ -127,11 +127,11 @@ class RequestQueueTest extends TestCase
     public function test_request_view_holders_see_every_request(): void
     {
         $sales = User::where('email', 'distadmin@dms.local')->firstOrFail();
-        $mine = $this->validated(['requester_user_id' => $sales->id, 'department_id' => $sales->department_id]);
-        $other = $this->validated();
+        $mine = $this->validated(['requester_user_id' => $sales->id, 'department_id' => $sales->department_id, 'priority' => 'urgent']);
+        $other = $this->validated(['priority' => 'low']);
 
         // No owner or department scoping any more (SP §5.1): every request:view holder reads every request.
         $codes = array_column($this->actingAs($sales)->getJson('/api/v1/requests?sort=priority')->assertOk()->json('data'), 'code');
-        $this->assertEqualsCanonicalizing([$mine->code, $other->code], $codes);
+        $this->assertSame([$mine->code, $other->code], $codes, 'urgent before low: the sort=priority order is kept');
     }
 }

@@ -17,8 +17,7 @@ class DistributionRequestPolicy
     /** No department scoping any more (SP §5.1): every `request:view` holder reads every request. */
     public function view(User $user, DistributionRequest $request): bool
     {
-        return $user->is_active
-            && ($user->hasPermission('request:view') || $user->id === $request->requester_user_id);
+        return $user->is_active && $user->hasPermission('request:view');
     }
 
     public function create(User $user): bool

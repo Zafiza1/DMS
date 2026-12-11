@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Roles, permission catalogue and the role to permission matrix (SECURITY-PLAN §5.1, §5.2; T-049).
  *
- * Idempotent: running it twice changes nothing. It never reuses a retired code, never clears an existing
- * `retired_at`, leaves retired roles with no permission, and removes permission rows that are not in the
+ * Idempotent: running it twice changes nothing. It never reuses a retired code, never rewrites an existing
+ * `retired_at` of a retired role (an active role's `retired_at` is reset to null), leaves retired roles with no permission, and removes permission rows that are not in the
  * catalogue (the Sprint 1 and 2 codes). It does not touch `user_role`: moving users off retired roles is
  * the 020 cutover (T-054).
  */
@@ -39,6 +39,11 @@ class RbacSeeder extends Seeder
                 $role->retired_at = null;
                 $role->save();
                 $roles[$code] = $role;
+            }
+
+            // Every role outside the six active ones holds nothing: the retired seven, and any unknown code.
+            foreach (Role::whereNotIn('code', Role::ACTIVE)->get() as $other) {
+                $other->permissions()->sync([]);
             }
 
             foreach (RetiredRoles::CODES as $code) {

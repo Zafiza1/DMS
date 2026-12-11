@@ -6,7 +6,9 @@ use App\Domain\Identity\Models\Permission;
 use App\Domain\Identity\Models\RetiredRoles;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Rbac\PermissionCatalogue;
+use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DmsSeeder;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,6 +28,9 @@ class RbacCatalogueTest extends TestCase
 
     /** Column order of the §5.1 table after the code and meaning columns. */
     private const COLUMNS = [Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN, Role::DRIVER, Role::HELPER];
+
+    /** @var array<string, array<string, string>> raw cell text by permission code and role, filled by matrixFromPlan() */
+    private array $cells = [];
 
     protected function setUp(): void
     {
@@ -94,6 +99,7 @@ class RbacCatalogueTest extends TestCase
                 }
             }
             $rows[$code] = [$cells[1], $roles];
+            $this->cells[$code] = array_combine(self::COLUMNS, array_slice($cells, 2, 6));
         }
 
         return $rows;
@@ -116,6 +122,14 @@ class RbacCatalogueTest extends TestCase
     {
         $expected = $this->matrixFromPlan();
         $this->assertCount(53, $expected, 'the plan table has 53 permission rows');
+
+        // The deviation cells: if the plan text changes, this fails and someone must decide again (T-049 deviations).
+        $this->assertSame('own draft only (`request:enter`)', $this->cells['request:cancel'][Role::DIST_ADMIN]);
+        $this->assertSame('add via request form only (`request:enter`)', $this->cells['location:manage'][Role::DIST_ADMIN]);
+        $this->assertSame('template only', $this->cells['readiness:view'][Role::DRIVER]);
+        $this->assertSame('template only', $this->cells['readiness:view'][Role::HELPER]);
+        $this->assertSame('v ‡', $this->cells['admin:users'][Role::MANAGER]);
+        $this->assertSame('v ‡', $this->cells['admin:roles'][Role::MANAGER]);
 
         $this->assertEqualsCanonicalizing(array_keys($expected), Permission::pluck('code')->all(), 'permission codes');
         $this->assertEqualsCanonicalizing(array_keys($expected), PermissionCatalogue::codes(), 'catalogue class codes');
@@ -227,9 +241,9 @@ class RbacCatalogueTest extends TestCase
     public function test_retired_roles_have_no_permissions(): void
     {
         // Pre-seed grants as an old database would have them, then re-run the seeder.
-        $old = Permission::create(['code' => 'warehouse:operate', 'description' => 'old']);
+        $grant = Permission::where('code', 'plan:build')->firstOrFail();
         foreach (RetiredRoles::CODES as $code) {
-            Role::where('code', $code)->firstOrFail()->permissions()->attach($old->id);
+            Role::where('code', $code)->firstOrFail()->permissions()->attach($grant->id);
         }
         $this->seed(RbacSeeder::class);
 
@@ -255,44 +269,89 @@ class RbacCatalogueTest extends TestCase
         $this->assertFalse($user->hasPermission('plan:build'));
     }
 
+    public function test_retired_code_without_retired_at_and_unknown_code_hold_nothing(): void
+    {
+        // An unseeded old database: retired codes exist with retired_at NULL and still carry grants.
+        $grant = Permission::where('code', 'plan:build')->firstOrFail();
+        $old = Role::create(['code' => 'planner_copy_check', 'name' => 'x']); // unknown code with a catalogue permission
+        $old->permissions()->attach($grant->id);
+        DB::table('roles')->where('code', RetiredRoles::PLANNER)->update(['retired_at' => null]);
+        Role::where('code', RetiredRoles::PLANNER)->firstOrFail()->permissions()->attach($grant->id);
+
+        $user = User::factory()->create(['is_active' => true]);
+        $user->roles()->attach(Role::whereIn('code', [RetiredRoles::PLANNER, 'planner_copy_check'])->pluck('id'));
+        $user = $user->fresh();
+
+        $this->assertFalse($user->hasRole(RetiredRoles::PLANNER), 'retired code with retired_at NULL');
+        $this->assertFalse($user->hasRole('planner_copy_check'), 'unknown code');
+        $this->assertFalse($user->hasAnyRole([RetiredRoles::PLANNER, 'planner_copy_check']));
+        $this->assertFalse($user->hasPermission('plan:build'));
+
+        // The seeder empties the grants of every role outside the six, unknown codes included, and re-retires the old code.
+        $this->seed(RbacSeeder::class);
+        $this->assertSame(0, Role::where('code', 'planner_copy_check')->firstOrFail()->permissions()->count());
+        $this->assertSame(0, Role::where('code', RetiredRoles::PLANNER)->firstOrFail()->permissions()->count());
+        $this->assertNotNull(Role::where('code', RetiredRoles::PLANNER)->value('retired_at'));
+    }
+
+    public function test_a_user_without_request_view_cannot_read_a_request_they_entered(): void
+    {
+        $this->seed(DmsSeeder::class);
+        $driver = User::where('email', 'driver@dms.local')->firstOrFail();
+        $request = DistributionRequest::factory()->create(['requester_user_id' => $driver->id, 'status' => 'in_review']);
+
+        $this->assertFalse($driver->can('view', $request));
+        $this->actingAs($driver)->getJson("/api/v1/requests/{$request->id}")->assertForbidden();
+        $this->actingAs($driver)->getJson('/api/v1/requests')->assertForbidden();
+    }
+
+    public function test_production_seeding_creates_the_catalogue_but_no_demo_user(): void
+    {
+        $this->app['env'] = 'production';
+
+        $this->app->make(DatabaseSeeder::class)->run(); // direct call: db:seed would prompt in production
+
+        $this->assertSame(0, User::count(), 'no demo account in production');
+        $this->assertSame(13, Role::count());
+        $this->assertSame(53, Permission::count());
+        $this->assertNotEmpty(Role::where('code', Role::SUPER_ADMIN)->firstOrFail()->permissions()->pluck('code')->all());
+    }
+
     public function test_no_policy_references_retired_role(): void
     {
         $retired = RetiredRoles::CODES;
         $constants = array_map(fn ($c) => 'Role::'.strtoupper($c), $retired);
-        $files = array_merge(
-            glob(base_path('app/Domain/*/Policies/*.php')),
-            glob(base_path('app/Domain/*/Policies/**/*.php')),
-            glob(base_path('database/seeders/*.php')),
-            glob(base_path('app/Domain/*/Http/Requests/*.php')),
-            glob(base_path('app/Domain/*/Http/Queries/*.php')),
-        );
-        $this->assertNotEmpty($files);
+        // The only places allowed to name retired roles: their own constant holder and the seeder that retires them.
+        $allowed = ['app/Domain/Identity/Models/RetiredRoles.php', 'database/seeders/RbacSeeder.php'];
 
-        foreach (array_unique($files) as $file) {
-            $source = file_get_contents($file);
-            foreach ($constants as $const) {
-                $this->assertStringNotContainsString($const, $source, "{$file} references {$const}");
+        $files = [];
+        foreach ([base_path('app'), base_path('database/seeders')] as $dir) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)) as $file) {
+                if ($file->isFile() && $file->getExtension() === 'php') {
+                    $files[] = str_replace('\\', '/', substr($file->getPathname(), strlen(base_path()) + 1));
+                }
             }
-            foreach ($retired as $code) {
-                $this->assertDoesNotMatchRegularExpression('/[\'"]'.$code.'[\'"]/', $source, "{$file} names retired role '{$code}'");
-            }
-            $this->assertStringNotContainsString('RetiredRoles::', str_replace('RetiredRoles::CODES', '', $source), "{$file} uses a retired role constant");
         }
+        $this->assertNotEmpty($files);
+        $this->assertContains('app/Domain/Fleet/Policies/FleetPolicy.php', $files, 'the scan reaches the policies');
 
-        // Any hasRole/hasAnyRole call anywhere in app/ names only active roles.
-        $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(base_path('app')));
-        foreach ($iterator as $file) {
-            if (! $file->isFile() || $file->getExtension() !== 'php') {
+        foreach ($files as $relative) {
+            if (in_array($relative, $allowed, true)) {
                 continue;
             }
-            $source = file_get_contents($file->getPathname());
-            if (preg_match_all('/hasA?n?y?Role\(([^)]*)\)/', $source, $calls)) {
-                foreach ($calls[1] as $args) {
-                    foreach ($retired as $code) {
-                        $this->assertStringNotContainsString("'{$code}'", $args, "{$file->getPathname()} role check names '{$code}'");
-                    }
-                    $this->assertStringNotContainsString('RetiredRoles', $args);
-                }
+            $source = file_get_contents(base_path($relative));
+            foreach ($constants as $const) {
+                $this->assertStringNotContainsString($const, $source, "{$relative} references {$const}");
+            }
+            $this->assertStringNotContainsString('RetiredRoles', $source, "{$relative} uses RetiredRoles");
+            $strict = str_contains($relative, '/Policies/') || str_starts_with($relative, 'database/seeders');
+            foreach ($retired as $code) {
+                // Policies and seeders name no retired code at all; elsewhere the enum value 'planner'
+                // (plan change source) is legitimate, so only role checks are inspected.
+                $pattern = $strict
+                    ? '/[\x27\x22]'.$code.'[\x27\x22]/'
+                    : '/hasA?n?y?Role\([^)]*[\x27\x22]'.$code.'[\x27\x22]/';
+                $this->assertDoesNotMatchRegularExpression($pattern, $source, "{$relative} names retired role '{$code}'");
             }
         }
     }
