@@ -830,9 +830,9 @@
     "semantic_hash": ""
   },
   "docs/database/DATABASE-SCHEMA.md": {
-    "mtime": 1796963067.2721584,
-    "seen": 1796963191.4342535,
-    "ast_hash": "ff77f16bb69330a47c90778c25bdb955",
+    "mtime": 1796963472.3858263,
+    "seen": 1796963745.8872511,
+    "ast_hash": "1eb7d5f645d31e34a1af1695becad1b6",
     "semantic_hash": ""
   },
   "docs/design/UI-UX.md": {
@@ -1814,15 +1814,15 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Models/RoleChangeRequest.php": {
-    "mtime": 1796962500.7505672,
-    "seen": 1796963191.4335337,
-    "ast_hash": "1200a48bd976f4050e77743788c31107",
+    "mtime": 1796963472.3828244,
+    "seen": 1796963745.886661,
+    "ast_hash": "1f34c470728661e46045b382bcb3a46d",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Models/RoleMigrationBatch.php": {
-    "mtime": 1796962500.779971,
-    "seen": 1796963191.4335363,
-    "ast_hash": "453b5d5cd512e7324699acf9929180ac",
+    "mtime": 1796963472.3838253,
+    "seen": 1796963745.886664,
+    "ast_hash": "b522bac0a104109e879e6c7f23dbbb7b",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Models/RolePermissionSnapshot.php": {
@@ -1856,21 +1856,27 @@
     "semantic_hash": ""
   },
   "backend/database/migrations/2026_12_05_190000_019_create_role_tables.php": {
-    "mtime": 1796962562.6089306,
-    "seen": 1796963191.4338508,
-    "ast_hash": "01b0f2210aa8a309b5121110a7ec7608",
+    "mtime": 1796963472.349152,
+    "seen": 1796963745.8869245,
+    "ast_hash": "0c193f7d054d975d5ed45b8b244f0b6f",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/RoleTablesPgTest.php": {
-    "mtime": 1796962926.242613,
-    "seen": 1796963191.4339137,
-    "ast_hash": "0de80d5984befab3a500a72fd47cc970",
+    "mtime": 1796963472.411944,
+    "seen": 1796963745.8869815,
+    "ast_hash": "6225dbeccd5bafda74a2cb4816d03eb3",
     "semantic_hash": ""
   },
   "backend/tests/Feature/RoleTablesSchemaTest.php": {
-    "mtime": 1796962627.9415724,
-    "seen": 1796963191.433951,
-    "ast_hash": "9104a24b44f1decccc8c9ece56c2971a",
+    "mtime": 1796963489.039418,
+    "seen": 1796963745.8870168,
+    "ast_hash": "0476d9693fc92c2d9831953cd2191492",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-045-SECURITY-REVIEW.md": {
+    "mtime": 1796963424.6706114,
+    "seen": 1796963745.8872437,
+    "ast_hash": "2061504b2281a8d2fcf98646a7c8f810",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
