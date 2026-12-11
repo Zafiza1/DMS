@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Domain\Fleet\Models\CrewLeave;
+use App\Domain\Fleet\Models\TripReadinessWarning;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Fleet\Models\VehicleAttachment;
 use App\Domain\Fleet\Models\VehicleBlock;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -97,6 +100,10 @@ class VehicleBlockMigrationTest extends TestCase
         $this->assertSame('maintenance', $block->first()->block_type);
     }
 
+    /**
+     * Backlog name kept for traceability (T-040 `::partial_index_enforced`). The index is non-unique, so "enforced"
+     * means: it exists with the `WHERE cleared_at IS NULL` predicate and the planner uses it for the active-set lookup.
+     */
     public function test_partial_index_enforced(): void
     {
         $sql = DB::getDriverName() === 'pgsql'
@@ -151,8 +158,7 @@ class VehicleBlockMigrationTest extends TestCase
 
     public function test_down_refuses_when_a_later_table_references_a_new_table(): void
     {
-        $block = VehicleBlock::factory()->create();
-        CrewLeave::factory()->create();
+        $block = VehicleBlock::factory()->create(['origin' => 'migration']); // only migration blocks: the data guard lets down() reach the FK check
         Schema::create('t040_refs', function ($table) {
             $table->uuid('id')->primary();
             $table->foreignUuid('block_id')->nullable()->constrained('vehicle_blocks');
@@ -169,6 +175,79 @@ class VehicleBlockMigrationTest extends TestCase
         }
         $this->assertTrue(Schema::hasTable('vehicle_blocks'));
         $this->assertSame(1, VehicleBlock::count());
-        $this->assertSame(1, CrewLeave::count());
+
+    }
+
+    public function test_down_refuses_when_operational_data_exists(): void
+    {
+        $cases = [
+            'manual block' => [fn () => VehicleBlock::factory()->create(['origin' => 'manual']), 'vehicle_blocks'],
+            'checklist block' => [fn () => VehicleBlock::factory()->downtime()->create(['origin' => 'checklist']), 'vehicle_blocks'],
+            'crew leave' => [fn () => CrewLeave::factory()->create(), 'crew_leaves'],
+            'vehicle attachment' => [fn () => VehicleAttachment::factory()->create(), 'vehicle_attachments'],
+            'readiness warning' => [fn () => TripReadinessWarning::factory()->create(), 'trip_readiness_warnings'],
+        ];
+        $tables = ['vehicle_blocks', 'vehicle_attachments', 'crew_leaves', 'trip_readiness_warnings', 'shifts', 'app_settings'];
+
+        foreach ($cases as $label => [$makeRow, $table]) {
+            $makeRow();
+            $before = collect($tables)->mapWithKeys(fn ($t) => [$t => DB::table($t)->count()])->all();
+
+            try {
+                $this->migration()->down();
+                $this->fail("down() must refuse while a {$label} exists");
+            } catch (RuntimeException $e) {
+                $this->assertStringContainsString($table, $e->getMessage(), $label);
+            }
+
+            $after = collect($tables)->mapWithKeys(fn ($t) => [$t => DB::table($t)->count()])->all();
+            $this->assertSame($before, $after, "{$label}: nothing was changed");
+            $this->assertTrue(Schema::hasColumn('vehicles', 'home_depot_id'), "{$label}: columns untouched");
+            $this->assertTrue(Schema::hasColumn('crew_members', 'id_number'));
+
+            foreach (['vehicle_attachments', 'trip_readiness_warnings', 'crew_leaves', 'vehicle_blocks'] as $t) {
+                DB::table($t)->delete();
+            }
+        }
+    }
+
+    public function test_down_drops_migration_blocks_and_seeds_when_no_operational_data_exists(): void
+    {
+        Vehicle::factory()->create(['status' => 'maintenance']);
+        $this->migration()->backfillBlocks();
+        $this->assertSame(1, VehicleBlock::where('origin', 'migration')->count());
+
+        $this->migration()->down();
+
+        $this->assertFalse(Schema::hasTable('vehicle_blocks'));
+        $this->assertFalse(Schema::hasColumn('vehicles', 'home_depot_id'));
+        $this->assertFalse(Schema::hasColumn('vehicles', 'updated_by'));
+    }
+
+    public function test_the_vehicle_checks_and_foreign_keys_survive_down_and_up(): void
+    {
+        $row = fn (array $o = []) => array_merge([
+            'id' => (string) Str::uuid(), 'plate_no' => 'B '.random_int(1000, 9999).' CHK', 'type' => 'box_truck', 'ownership' => 'own',
+            'capacity_weight_kg' => 1, 'eligible_cargo' => '[]', 'status' => 'available', 'created_at' => now(), 'updated_at' => now(),
+        ], $o);
+        $refused = function (array $override, string $needle) use ($row) {
+            try {
+                DB::transaction(fn () => DB::table('vehicles')->insert($row($override)));
+                $this->fail('insert should have been refused: '.json_encode($override));
+            } catch (QueryException $e) {
+                $this->assertStringContainsStringIgnoringCase($needle, $e->getMessage());
+            }
+        };
+
+        // Dropping the FK columns must not rebuild vehicles without its enum CHECKs (SQLite).
+        $this->migration()->down();
+        $refused(['status' => 'flying'], 'check constraint');
+        $refused(['ownership' => 'stolen'], 'check constraint');
+
+        // After up(), both the CHECKs and the new FKs are enforced.
+        $this->migration()->up();
+        $refused(['status' => 'flying'], 'check constraint');
+        $refused(['home_depot_id' => (string) Str::uuid()], 'foreign key constraint');
+        $refused(['updated_by' => (string) Str::uuid()], 'foreign key constraint');
     }
 }

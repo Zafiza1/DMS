@@ -27,14 +27,28 @@ class FleetDetailSchemaTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** Runs the closure in its own transaction and asserts the database refused it with a non-unique error. */
-    private function assertRefused(callable $statement, string $why): void
+    /**
+     * Runs the closure in its own transaction and asserts the database refused it for the stated reason:
+     * 'fk' (23503), 'check' (23514), 'notnull' (23502) on PostgreSQL, and the matching SQLite message.
+     */
+    private function assertRefused(callable $statement, string $why, string $kind): void
     {
+        $expected = [
+            'fk' => ['23503', 'FOREIGN KEY constraint failed'],
+            'check' => ['23514', 'CHECK constraint failed'],
+            'notnull' => ['23502', 'NOT NULL constraint failed'],
+        ][$kind];
+
         try {
             DB::transaction($statement);
             $this->fail("expected the database to refuse: {$why}");
         } catch (QueryException $e) {
             $this->assertNotInstanceOf(UniqueConstraintViolationException::class, $e, $why);
+            if (DB::getDriverName() === 'pgsql') {
+                $this->assertSame($expected[0], $e->errorInfo[0] ?? null, "{$why}: ".$e->getMessage());
+            } else {
+                $this->assertStringContainsString($expected[1], $e->getMessage(), $why);
+            }
         }
     }
 
@@ -90,11 +104,32 @@ class FleetDetailSchemaTest extends TestCase
     public function test_adding_the_detail_columns_keeps_the_vehicle_value_set_checks(): void
     {
         // Regression: on SQLite an ALTER with a foreign key rebuilds the table and drops enum CHECKs.
-        $this->assertRefused(fn () => DB::table('vehicles')->insert($this->rawVehicle(['status' => 'flying'])), 'status');
-        $this->assertRefused(fn () => DB::table('vehicles')->insert($this->rawVehicle(['ownership' => 'stolen'])), 'ownership');
+        $this->assertRefused(fn () => DB::table('vehicles')->insert($this->rawVehicle(['status' => 'flying'])), 'status', 'check');
+        $this->assertRefused(fn () => DB::table('vehicles')->insert($this->rawVehicle(['ownership' => 'stolen'])), 'ownership', 'check');
         $this->assertRefused(fn () => DB::table('crew_members')->insert([
             'id' => (string) Str::uuid(), 'name' => 'x', 'role' => 'pilot', 'created_at' => now(), 'updated_at' => now(),
-        ]), 'crew role');
+        ]), 'crew role', 'check');
+    }
+
+    public function test_home_depot_and_updated_by_are_restricted_foreign_keys_on_both_engines(): void
+    {
+        $this->sqliteForeignKeysAreOn();
+        $depot = Location::factory()->warehouse()->create();
+        $user = User::factory()->create();
+        $vehicle = Vehicle::factory()->create(['home_depot_id' => $depot->id, 'updated_by' => $user->id]);
+
+        $this->assertRefused(fn () => DB::table('locations')->where('id', $depot->id)->delete(), 'depot referenced by a vehicle', 'fk');
+        $this->assertRefused(fn () => DB::table('users')->where('id', $user->id)->delete(), 'updated_by user', 'fk');
+        $this->assertRefused(fn () => DB::table('vehicles')->insert($this->rawVehicle(['home_depot_id' => (string) Str::uuid()])), 'unknown depot', 'fk');
+        $this->assertRefused(fn () => DB::table('vehicles')->insert($this->rawVehicle(['updated_by' => (string) Str::uuid()])), 'unknown updater', 'fk');
+        $this->assertSame(1, DB::table('locations')->where('id', $depot->id)->count());
+        $this->assertSame($depot->id, $vehicle->fresh()->homeDepot->id);
+
+        // Once the vehicle lets go of them, they can be deleted.
+        $vehicle->update(['home_depot_id' => null, 'updated_by' => null]);
+        DB::table('locations')->where('id', $depot->id)->delete();
+        DB::table('users')->where('id', $user->id)->delete();
+        $this->assertSame(0, DB::table('locations')->where('id', $depot->id)->count());
     }
 
     public function test_vehicle_block_foreign_keys_restrict_deletes(): void
@@ -103,11 +138,11 @@ class FleetDetailSchemaTest extends TestCase
         $user = User::factory()->create();
         $block = VehicleBlock::factory()->downtime()->cleared()->create(['created_by' => $user->id, 'cleared_by' => $user->id]);
 
-        $this->assertRefused(fn () => DB::table('vehicles')->where('id', $block->vehicle_id)->delete(), 'vehicle with block history');
-        $this->assertRefused(fn () => DB::table('users')->where('id', $user->id)->delete(), 'creator/clearer');
+        $this->assertRefused(fn () => DB::table('vehicles')->where('id', $block->vehicle_id)->delete(), 'vehicle with block history', 'fk');
+        $this->assertRefused(fn () => DB::table('users')->where('id', $user->id)->delete(), 'creator/clearer', 'fk');
         $this->assertSame($user->id, $block->fresh()->creator->id);
         $this->assertSame($user->id, $block->fresh()->clearer->id);
-        $this->assertRefused(fn () => VehicleBlock::factory()->create(['vehicle_id' => (string) Str::uuid()]), 'unknown vehicle');
+        $this->assertRefused(fn () => VehicleBlock::factory()->create(['vehicle_id' => (string) Str::uuid()]), 'unknown vehicle', 'fk');
     }
 
     public function test_vehicle_block_value_sets_and_defaults(): void
@@ -119,10 +154,10 @@ class FleetDetailSchemaTest extends TestCase
         ], $o);
 
         foreach (['block_type' => 'broken', 'origin' => 'robot'] as $column => $bad) {
-            $this->assertRefused(fn () => DB::table('vehicle_blocks')->insert($row([$column => $bad])), "{$column}={$bad}");
+            $this->assertRefused(fn () => DB::table('vehicle_blocks')->insert($row([$column => $bad])), "{$column}={$bad}", 'check');
         }
-        $this->assertRefused(fn () => DB::table('vehicle_blocks')->insert($row(['reason' => null])), 'reason is required');
-        $this->assertRefused(fn () => DB::table('vehicle_blocks')->insert($row(['starts_at' => null])), 'starts_at is required');
+        $this->assertRefused(fn () => DB::table('vehicle_blocks')->insert($row(['reason' => null])), 'reason is required', 'notnull');
+        $this->assertRefused(fn () => DB::table('vehicle_blocks')->insert($row(['starts_at' => null])), 'starts_at is required', 'notnull');
 
         $id = (string) Str::uuid();
         DB::table('vehicle_blocks')->insert($row(['id' => $id]));
@@ -171,8 +206,8 @@ class FleetDetailSchemaTest extends TestCase
             'size_bytes' => 5, 'original_name' => 'b.jpg', 'created_at' => now(), 'updated_at' => now(),
         ], $o);
 
-        $this->assertRefused(fn () => DB::table('vehicle_attachments')->insert($row(['kind' => 'selfie'])), 'kind');
-        $this->assertRefused(fn () => DB::table('vehicle_attachments')->insert($row(['file_path' => null])), 'file_path');
+        $this->assertRefused(fn () => DB::table('vehicle_attachments')->insert($row(['kind' => 'selfie'])), 'kind', 'check');
+        $this->assertRefused(fn () => DB::table('vehicle_attachments')->insert($row(['file_path' => null])), 'file_path', 'notnull');
         DB::table('vehicle_attachments')->insert($row(['size_bytes' => 5_000_000_000])); // bigint
         $this->assertSame(5_000_000_000, (int) DB::table('vehicle_attachments')->value('size_bytes'));
         $this->assertContains('vehicle_id,kind', collect(Schema::getIndexes('vehicle_attachments'))->map(fn ($i) => implode(',', $i['columns']))->all());
@@ -207,9 +242,9 @@ class FleetDetailSchemaTest extends TestCase
         $leave = CrewLeave::factory()->create(['created_by' => $user->id]);
         $this->assertSame('2026-12-14', $leave->fresh()->from_date->toDateString());
 
-        $this->assertRefused(fn () => DB::table('users')->where('id', $user->id)->delete(), 'leave creator');
-        $this->assertRefused(fn () => CrewLeave::factory()->create(['crew_member_id' => (string) Str::uuid()]), 'unknown crew member');
-        $this->assertRefused(fn () => CrewLeave::factory()->create(['from_date' => null]), 'from_date required');
+        $this->assertRefused(fn () => DB::table('users')->where('id', $user->id)->delete(), 'leave creator', 'fk');
+        $this->assertRefused(fn () => CrewLeave::factory()->create(['crew_member_id' => (string) Str::uuid()]), 'unknown crew member', 'fk');
+        $this->assertRefused(fn () => CrewLeave::factory()->create(['from_date' => null]), 'from_date required', 'notnull');
         CrewLeave::factory()->create(['crew_member_id' => $leave->crew_member_id, 'reason' => null]); // reason optional, overlap allowed
 
         $this->assertContains('crew_member_id,from_date,to_date', collect(Schema::getIndexes('crew_leaves'))->map(fn ($i) => implode(',', $i['columns']))->all());
@@ -259,8 +294,8 @@ class FleetDetailSchemaTest extends TestCase
             'id' => (string) Str::uuid(), 'trip_id' => $trip->id, 'resource_type' => 'crew', 'resource_id' => (string) Str::uuid(),
             'code' => 'CREW_DOCUMENT_EXPIRED', 'document' => 'sim',
         ], $o);
-        $this->assertRefused(fn () => DB::table('trip_readiness_warnings')->insert($row(['resource_type' => 'driver'])), 'resource_type');
-        $this->assertRefused(fn () => DB::table('trip_readiness_warnings')->insert($row(['document' => null])), 'document is NOT NULL');
+        $this->assertRefused(fn () => DB::table('trip_readiness_warnings')->insert($row(['resource_type' => 'driver'])), 'resource_type', 'check');
+        $this->assertRefused(fn () => DB::table('trip_readiness_warnings')->insert($row(['document' => null])), 'document is NOT NULL', 'notnull');
 
         $id = (string) Str::uuid();
         DB::table('trip_readiness_warnings')->insert($row(['id' => $id]));
@@ -331,7 +366,7 @@ class FleetDetailSchemaTest extends TestCase
         AppSetting::create(['key' => 'custom_key', 'value' => ['a' => 1], 'updated_by' => $user->id]);
         $this->assertSame(['a' => 1], AppSetting::find('custom_key')->value);
 
-        $this->assertRefused(fn () => DB::table('users')->where('id', $user->id)->delete(), 'settings editor');
+        $this->assertRefused(fn () => DB::table('users')->where('id', $user->id)->delete(), 'settings editor', 'fk');
         $this->expectException(UniqueConstraintViolationException::class);
         DB::table('app_settings')->insert(['key' => 'custom_key', 'value' => '1']);
     }

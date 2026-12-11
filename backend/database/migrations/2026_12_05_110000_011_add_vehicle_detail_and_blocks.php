@@ -30,12 +30,14 @@ use Illuminate\Support\Str;
  * required, to_date >= from_date) are PostgreSQL only: SQLite cannot add a CHECK outside create table through
  * the schema builder (same limit as migration 010); the API validates them on both engines. Partial indexes
  * (`idx_vb_active_vehicle`, `uq_trw_open`) are created with DB::statement and work on both.
- * SQLite: `vehicles.home_depot_id` and `updated_by` are plain nullable uuid columns WITHOUT a foreign key. Adding a FK
- * to an existing SQLite table makes Laravel rebuild it and the rebuild silently drops the table's enum CHECKs
- * (`status`, `ownership`); PostgreSQL gets the real RESTRICT FKs and the tests prove them there.
+ * SQLite: `vehicles.home_depot_id` and `updated_by` are added with a raw native `ALTER TABLE ... ADD COLUMN ... REFERENCES ... ON DELETE
+ * RESTRICT`. The schema builder would rebuild the table for a FK column and silently drop its enum CHECKs (`status`,
+ * `ownership`), so it is not used for these two columns.
  * `vehicle_blocks.trip_checklist_id` has no FK yet: `trip_checklists` is created by 017 which adds it.
  *
- * ROLLBACK: down() drops the new tables and columns. It stops, and changes nothing, when another table still
+ * ROLLBACK: down() drops the new tables and columns. It stops, and changes nothing, when `vehicle_blocks` holds rows with
+ * origin other than `migration`, or `crew_leaves`, `vehicle_attachments` or `trip_readiness_warnings` hold any row (operational
+ * data that cannot be rebuilt; migration-origin blocks alone may be dropped), and when another table still
  * has rows pointing at a table this migration created (roll back the later migrations first).
  */
 return new class extends Migration
@@ -102,14 +104,23 @@ return new class extends Migration
             $table->integer('odometer_km')->nullable();
             $table->date('odometer_read_on')->nullable();
             $table->string('required_license_class', 10)->nullable();
-            $this->pg() ? $table->foreignUuid('home_depot_id')->nullable()->constrained('locations')->restrictOnDelete() : $table->uuid('home_depot_id')->nullable();
+            if ($this->pg()) {
+                $table->foreignUuid('home_depot_id')->nullable()->constrained('locations')->restrictOnDelete();
+            }
             $table->string('gps_device_id', 60)->nullable();
             $table->string('vendor_name', 120)->nullable();
             $table->string('contract_no', 60)->nullable();
             $table->date('contract_from')->nullable();
             $table->date('contract_to')->nullable();
-            $this->pg() ? $table->foreignUuid('updated_by')->nullable()->constrained('users')->restrictOnDelete() : $table->uuid('updated_by')->nullable();
+            if ($this->pg()) {
+                $table->foreignUuid('updated_by')->nullable()->constrained('users')->restrictOnDelete();
+            }
         });
+        if (! $this->pg()) {
+            // Native ADD COLUMN with an inline REFERENCES: keeps the table CHECKs (no Laravel table rebuild) and enforces RESTRICT.
+            DB::statement('ALTER TABLE vehicles ADD COLUMN home_depot_id varchar NULL REFERENCES locations(id) ON DELETE RESTRICT');
+            DB::statement('ALTER TABLE vehicles ADD COLUMN updated_by varchar NULL REFERENCES users(id) ON DELETE RESTRICT');
+        }
         $this->addCheck('vehicles', 'vehicles_year_range', 'year IS NULL OR year BETWEEN 1980 AND 2100');
         $this->addCheck('vehicles', 'vehicles_odometer_nonneg', 'odometer_km IS NULL OR odometer_km >= 0');
         $this->addCheck('vehicles', 'vehicles_contract_order', 'contract_from IS NULL OR contract_to IS NULL OR contract_to >= contract_from');
@@ -259,8 +270,22 @@ return new class extends Migration
         return $created;
     }
 
+    /** Operational data cannot be rebuilt: stop before dropping anything. Migration-origin blocks alone may be dropped. */
+    private function refuseWhenOperationalDataExists(): void
+    {
+        if (Schema::hasTable('vehicle_blocks') && DB::table('vehicle_blocks')->where('origin', '<>', 'migration')->exists()) {
+            throw new RuntimeException('Migration 011 down refused: vehicle_blocks holds manual or checklist blocks. Export or clear them first.');
+        }
+        foreach (['crew_leaves', 'vehicle_attachments', 'trip_readiness_warnings'] as $table) {
+            if (Schema::hasTable($table) && DB::table($table)->exists()) {
+                throw new RuntimeException("Migration 011 down refused: {$table} holds rows. Export or clear them first.");
+            }
+        }
+    }
+
     public function down(): void
     {
+        $this->refuseWhenOperationalDataExists();
         foreach (self::NEW_TABLES as $name) {
             if (! Schema::hasTable($name)) {
                 continue;
