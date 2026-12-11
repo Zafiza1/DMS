@@ -4,11 +4,15 @@ namespace App\Domain\Fleet\Models;
 
 use App\Domain\Fleet\Enums\VehicleOwnership;
 use App\Domain\Fleet\Enums\VehicleStatus;
+use App\Domain\Locations\Models\Location;
 use App\Domain\Requests\Enums\CargoClass;
+use App\Models\User;
 use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Vehicle extends Model
 {
@@ -18,6 +22,10 @@ class Vehicle extends Model
     protected $fillable = [
         'plate_no', 'type', 'ownership', 'capacity_weight_kg', 'capacity_volume_m3',
         'capacity_dims', 'equipment', 'eligible_cargo', 'status',
+        'brand', 'model', 'year', 'colour', 'chassis_no', 'engine_no', 'stnk_no', 'kir_no', 'insurance_policy_no',
+        'stnk_expires_on', 'kir_expires_on', 'insurance_expires_on', 'tax_due_on', 'fuel_type', 'odometer_km',
+        'odometer_read_on', 'required_license_class', 'home_depot_id', 'gps_device_id', 'vendor_name', 'contract_no',
+        'contract_from', 'contract_to', 'updated_by',
     ];
 
     protected function casts(): array
@@ -30,6 +38,15 @@ class Vehicle extends Model
             'capacity_dims' => 'array',
             'equipment' => 'array',
             'eligible_cargo' => 'array',
+            'year' => 'integer',
+            'odometer_km' => 'integer',
+            'stnk_expires_on' => 'date',
+            'kir_expires_on' => 'date',
+            'insurance_expires_on' => 'date',
+            'tax_due_on' => 'date',
+            'odometer_read_on' => 'date',
+            'contract_from' => 'date',
+            'contract_to' => 'date',
         ];
     }
 
@@ -37,6 +54,26 @@ class Vehicle extends Model
     public function canCarry(CargoClass $cargoClass): bool
     {
         return in_array($cargoClass->value, $this->eligible_cargo ?? [], true);
+    }
+
+    public function homeDepot(): BelongsTo
+    {
+        return $this->belongsTo(Location::class, 'home_depot_id');
+    }
+
+    public function updater(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    public function blocks(): HasMany
+    {
+        return $this->hasMany(VehicleBlock::class);
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(VehicleAttachment::class);
     }
 
     protected static function newFactory(): VehicleFactory
