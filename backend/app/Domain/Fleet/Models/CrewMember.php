@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Driver, helper or crew; `user_id` is null for external (rental/vendor) crew (APR-0005 D-07). */
 class CrewMember extends Model
@@ -16,19 +17,32 @@ class CrewMember extends Model
     /** @use HasFactory<CrewMemberFactory> */
     use HasFactory, HasUuids;
 
-    protected $fillable = ['user_id', 'name', 'role', 'phone', 'license_no', 'is_active'];
+    protected $fillable = [
+        'user_id', 'name', 'role', 'phone', 'license_no', 'is_active',
+        'license_class', 'license_expires_on', 'id_number', 'photo_path',
+    ];
+
+    /** National ID is restricted PII (DATABASE-SCHEMA 5.4): never serialised. */
+    protected $hidden = ['id_number'];
 
     protected function casts(): array
     {
         return [
             'role' => CrewRole::class,
             'is_active' => 'boolean',
+            'license_expires_on' => 'date',
+            'id_number' => 'encrypted',
         ];
     }
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function leaves(): HasMany
+    {
+        return $this->hasMany(CrewLeave::class);
     }
 
     protected static function newFactory(): CrewMemberFactory
