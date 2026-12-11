@@ -27,9 +27,8 @@ class RoleMigrationBatch extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'label', 'taken_at', 'taken_by', 'signed_off_by_manager', 'signed_off_by_super_admin', 'signed_off_at',
-        'applied_at', 'status', 'notes',
-    ];
+        'label', 'taken_at', 'taken_by', 'notes',
+    ]; // sign-offs, status and applied_at are set explicitly by the cutover command, never mass-assigned
 
     protected function casts(): array
     {

@@ -79,7 +79,7 @@ class RoleTablesPgTest extends PgTestCase
         foreach ([
             'role_change_requests_change_type_check', 'role_change_requests_status_check', 'role_change_requests_not_self_check',
             'role_change_requests_confirmer_not_requester_check', 'role_change_requests_confirmer_not_target_check',
-            'role_change_requests_confirmation_needed_check', 'role_migration_batches_status_check',
+            'role_change_requests_confirmation_needed_check', 'role_change_requests_cancel_by_requester_check', 'role_migration_batches_applied_status_check', 'role_migration_batches_status_check',
             'role_migration_batches_signoff_before_apply_check', 'roles_channel_check',
         ] as $name) {
             $this->assertContains($name, $names);
@@ -92,6 +92,8 @@ class RoleTablesPgTest extends PgTestCase
         $this->assertSqlState('23514', fn () => DB::table('role_change_requests')->insert($this->change(['requires_confirmation' => true, 'status' => 'applied'])), 'applied without confirmer');
         $this->assertSqlState('23514', fn () => DB::table('role_change_requests')->insert($this->change(['status' => 'applied', 'decided_by' => $user->id, 'requested_by' => $user->id])), 'requester confirms');
         $this->assertSqlState('23514', fn () => DB::table('role_change_requests')->insert($this->change(['status' => 'applied', 'decided_by' => $user->id, 'target_user_id' => $user->id])), 'target confirms');
+        $this->assertSqlState('23514', fn () => DB::table('role_change_requests')->insert($this->change(['status' => 'cancelled', 'decided_by' => $user->id])), 'third party cancels');
+        $this->assertSqlState('23514', fn () => DB::table('role_migration_batches')->insert(['id' => (string) Str::uuid(), 'label' => 'b3', 'status' => 'applied']), 'applied status without applied_at');
         $this->assertSqlState('23514', fn () => DB::table('role_migration_batches')->insert(['id' => (string) Str::uuid(), 'label' => 'b1', 'status' => 'done']), 'batch status');
         $this->assertSqlState('23514', fn () => DB::table('role_migration_batches')->insert(['id' => (string) Str::uuid(), 'label' => 'b2', 'applied_at' => now()]), 'applied without sign-offs');
         $this->assertSqlState('23514', fn () => DB::table('roles')->insert(['id' => (string) Str::uuid(), 'code' => 'x', 'name' => 'x', 'channel' => 'mobile']), 'channel');

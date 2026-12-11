@@ -132,6 +132,7 @@ return new class extends Migration
                 CONSTRAINT role_change_requests_not_self_check CHECK (requested_by <> target_user_id),
                 CONSTRAINT role_change_requests_confirmer_not_requester_check CHECK (decided_by IS NULL OR status = 'cancelled' OR decided_by <> requested_by),
                 CONSTRAINT role_change_requests_confirmer_not_target_check CHECK (decided_by IS NULL OR status = 'cancelled' OR decided_by <> target_user_id),
+                CONSTRAINT role_change_requests_cancel_by_requester_check CHECK (status <> 'cancelled' OR decided_by IS NULL OR decided_by = requested_by),
                 CONSTRAINT role_change_requests_confirmation_needed_check CHECK (NOT requires_confirmation OR status <> 'applied' OR decided_by IS NOT NULL)
             )
             SQL);
@@ -160,6 +161,7 @@ return new class extends Migration
                 notes text NULL,
                 CONSTRAINT role_migration_batches_label_unique UNIQUE (label),
                 CONSTRAINT role_migration_batches_status_check CHECK (status IN ('taken','applied','rolled_back','closed')),
+                CONSTRAINT role_migration_batches_applied_status_check CHECK (status <> 'applied' OR (applied_at IS NOT NULL AND signed_off_by_manager IS NOT NULL AND signed_off_by_super_admin IS NOT NULL)),
                 CONSTRAINT role_migration_batches_signoff_before_apply_check CHECK (applied_at IS NULL OR (signed_off_by_manager IS NOT NULL AND signed_off_by_super_admin IS NOT NULL))
             )
             SQL);

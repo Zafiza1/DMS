@@ -12,8 +12,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Four-eyes change request (DATABASE-SCHEMA 10.2, API 5.9). The row CHECKs (no self change, confirmer is neither
  * requester nor target, confirmation required before `applied`) are database-enforced. `payload` never holds a
- * password, hash, token or secret: the T-053 service rejects extra keys. Not mass-assignable beyond what the
- * service sets; decisions go through the service, not the model.
+ * password, hash, token or secret: the T-053 service rejects extra keys. Security-relevant columns
+ * (requested_by, requires_confirmation, status, decided_by, decided_at) are NOT mass-assignable: the
+ * service sets them explicitly (attribute assignment or forceFill), never from request input.
  */
 class RoleChangeRequest extends Model
 {
@@ -37,8 +38,7 @@ class RoleChangeRequest extends Model
     public const STATUS_EXPIRED = 'expired';
 
     protected $fillable = [
-        'target_user_id', 'requested_by', 'add_roles', 'remove_roles', 'change_type', 'payload', 'reason',
-        'requires_confirmation', 'status', 'decided_by', 'decided_at', 'expires_at',
+        'target_user_id', 'add_roles', 'remove_roles', 'change_type', 'payload', 'reason', 'expires_at',
     ];
 
     protected function casts(): array

@@ -257,7 +257,9 @@ class RoleTablesSchemaTest extends TestCase
     public function test_batch_status_check(): void
     {
         foreach (['taken', 'applied', 'rolled_back', 'closed'] as $i => $status) {
-            RoleMigrationBatch::factory()->create(['label' => "b$i", 'status' => $status]);
+            $status === 'applied'
+                ? RoleMigrationBatch::factory()->applied()->create(['label' => "b$i"])
+                : RoleMigrationBatch::factory()->create(['label' => "b$i", 'status' => $status]);
         }
         $this->assertSame(4, RoleMigrationBatch::count());
 
@@ -435,6 +437,72 @@ class RoleTablesSchemaTest extends TestCase
 
         $this->migration()->down();
         $this->migration()->up();
+    }
+
+    public function test_cancel_is_requester_only(): void
+    {
+        $target = User::factory()->create();
+        $requester = User::factory()->create();
+        $other = User::factory()->create();
+        $base = ['target_user_id' => $target->id, 'requested_by' => $requester->id, 'status' => 'cancelled'];
+
+        $this->assertRejected(fn () => DB::table('role_change_requests')->insert($this->rcr($base + ['decided_by' => $target->id])), 'target cancelled', 'role_change_requests_cancel_by_requester_check');
+        $this->assertRejected(fn () => DB::table('role_change_requests')->insert($this->rcr($base + ['decided_by' => $other->id])), 'third party cancelled', 'role_change_requests_cancel_by_requester_check');
+        DB::table('role_change_requests')->insert($this->rcr($base + ['decided_by' => $requester->id]));
+        DB::table('role_change_requests')->insert($this->rcr(['status' => 'cancelled'])); // no decider recorded
+        $this->assertSame(2, DB::table('role_change_requests')->count());
+    }
+
+    public function test_update_path_violations_are_rejected(): void
+    {
+        $change = RoleChangeRequest::factory()->create();
+        $id = $change->id;
+        $this->assertRejected(fn () => DB::table('role_change_requests')->where('id', $id)->update(['status' => 'applied', 'decided_by' => $change->requested_by]), 'requester confirmed via UPDATE', 'role_change_requests_confirmer_not_requester_check');
+        $this->assertRejected(fn () => DB::table('role_change_requests')->where('id', $id)->update(['status' => 'applied', 'decided_by' => $change->target_user_id]), 'target confirmed via UPDATE', 'role_change_requests_confirmer_not_target_check');
+        $this->assertRejected(fn () => DB::table('role_change_requests')->where('id', $id)->update(['status' => 'cancelled', 'decided_by' => $change->target_user_id]), 'target cancelled via UPDATE', 'role_change_requests_cancel_by_requester_check');
+
+        $needs = RoleChangeRequest::factory()->needsConfirmation()->create();
+        $this->assertRejected(fn () => DB::table('role_change_requests')->where('id', $needs->id)->update(['status' => 'applied']), 'applied without confirmer via UPDATE', 'role_change_requests_confirmation_needed_check');
+        $this->assertSame('pending', DB::table('role_change_requests')->where('id', $id)->value('status'));
+    }
+
+    public function test_requires_confirmation_has_no_default(): void
+    {
+        $row = $this->rcr();
+        unset($row['requires_confirmation']);
+        $this->assertRejected(fn () => DB::table('role_change_requests')->insert($row), 'insert without requires_confirmation accepted', 'requires_confirmation');
+    }
+
+    public function test_batch_applied_status_needs_applied_at_and_both_sign_offs(): void
+    {
+        $this->assertRejected(fn () => RoleMigrationBatch::factory()->signedOff()->create(['status' => 'applied']), 'applied status without applied_at', 'role_migration_batches_applied_status_check');
+        $this->assertRejected(fn () => RoleMigrationBatch::factory()->create(['status' => 'applied', 'applied_at' => now()]), 'applied status without sign-offs');
+        $open = RoleMigrationBatch::factory()->create();
+        $this->assertRejected(fn () => DB::table('role_migration_batches')->where('id', $open->id)->update(['status' => 'applied']), 'update to applied status alone', 'role_migration_batches_applied_status_check');
+        $this->assertSame(RoleMigrationBatch::STATUS_APPLIED, RoleMigrationBatch::factory()->applied()->create()->fresh()->status);
+    }
+
+    public function test_decision_and_sign_off_columns_are_not_mass_assignable(): void
+    {
+        $a = User::factory()->create();
+        $b = User::factory()->create();
+        $change = new RoleChangeRequest([
+            'target_user_id' => $a->id, 'requested_by' => $b->id, 'requires_confirmation' => false, 'status' => 'applied',
+            'decided_by' => $b->id, 'decided_at' => now(), 'change_type' => 'roles', 'reason' => 'x', 'expires_at' => now()->addDay(),
+        ]);
+        foreach (['requested_by', 'requires_confirmation', 'status', 'decided_by', 'decided_at'] as $attribute) {
+            $this->assertNull($change->getAttribute($attribute), $attribute);
+        }
+        $this->assertSame($a->id, $change->target_user_id);
+
+        $batch = new RoleMigrationBatch([
+            'label' => 'x', 'status' => 'applied', 'applied_at' => now(), 'signed_off_by_manager' => $a->id,
+            'signed_off_by_super_admin' => $b->id, 'signed_off_at' => now(),
+        ]);
+        foreach (['status', 'applied_at', 'signed_off_by_manager', 'signed_off_by_super_admin', 'signed_off_at'] as $attribute) {
+            $this->assertNull($batch->getAttribute($attribute), $attribute);
+        }
+        $this->assertSame('x', $batch->label);
     }
 
     private function assertDownRefused(string $needle): void
