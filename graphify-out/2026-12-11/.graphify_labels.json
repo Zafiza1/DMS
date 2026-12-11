@@ -10,7 +10,6 @@
   "18": "psr-4",
   "19": "require",
   "20": "logging.php",
-  "21": "sanctum.php",
   "22": "console.php",
   "23": "ExampleTest",
   "24": "artisan",
