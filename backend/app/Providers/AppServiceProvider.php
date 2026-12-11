@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Policies\FleetPolicy;
+use App\Domain\Identity\Auth\TokenValidity;
 use App\Domain\Planning\Models\CargoCompatibilityRule;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\PlanChangeRequest;
@@ -15,6 +16,7 @@ use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Policies\DistributionRequestPolicy;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -31,6 +33,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Sanctum::authenticateAccessTokensUsing(TokenValidity::check(...));
+
         Gate::policy(DistributionRequest::class, DistributionRequestPolicy::class);
         Gate::policy(DistributionPlan::class, DistributionPlanPolicy::class);
         Gate::policy(PlanChangeRequest::class, PlanChangeRequestPolicy::class);

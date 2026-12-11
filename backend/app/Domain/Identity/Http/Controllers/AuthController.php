@@ -3,6 +3,7 @@
 namespace App\Domain\Identity\Http\Controllers;
 
 use App\Domain\Audit\Services\AuditLogger;
+use App\Domain\Identity\Auth\TokenIssuer;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,7 +27,7 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['email' => ['Invalid credentials.']]);
         }
 
-        $token = $user->createToken($data['device_name'] ?? 'api')->plainTextToken;
+        $token = TokenIssuer::issueWeb($user, $data['device_name'] ?? 'api')->plainTextToken;
 
         AuditLogger::record('auth.login', $user);
 

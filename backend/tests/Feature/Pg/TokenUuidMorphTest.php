@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Pg;
 
+use App\Domain\Identity\Auth\TokenIssuer;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
@@ -71,7 +72,7 @@ class TokenUuidMorphTest extends PgTestCase
     public function test_token_create_read_authenticate_on_uuid_owner(): void
     {
         $user = User::factory()->create();
-        $plain = $user->createToken('t')->plainTextToken;
+        $plain = TokenIssuer::issueWeb($user, 't')->plainTextToken;
 
         $this->assertSame(1, DB::table('personal_access_tokens')->where('tokenable_id', $user->id)->count());
         $this->withHeader('Authorization', 'Bearer '.$plain)
