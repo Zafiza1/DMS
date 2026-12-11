@@ -380,14 +380,14 @@
     "semantic_hash": "84625c52e743b1a4178bb27b7afb3615"
   },
   "backend/tests/Feature/DistributionRequestTest.php": {
-    "mtime": 1796952585.9301462,
-    "seen": 1796953240.9229562,
+    "mtime": 1796953946.1141796,
+    "seen": 1796954365.1621284,
     "ast_hash": "f5788bae3dfc831e9e9206db71a623d6",
     "semantic_hash": ""
   },
   "backend/tests/Feature/ExampleTest.php": {
-    "mtime": 1796952585.9301462,
-    "seen": 1796953240.922961,
+    "mtime": 1796953946.179542,
+    "seen": 1796954365.1621354,
     "ast_hash": "0f4d91c9c5bbcd4e2f46cf885acb7fb6",
     "semantic_hash": "0f4d91c9c5bbcd4e2f46cf885acb7fb6"
   },
@@ -506,8 +506,8 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/DistributionValidationTest.php": {
-    "mtime": 1796952585.9301462,
-    "seen": 1796953240.9229586,
+    "mtime": 1796953946.1526463,
+    "seen": 1796954365.1621318,
     "ast_hash": "39767262839db7eeced9baad57cc5dcb",
     "semantic_hash": ""
   },
@@ -1112,14 +1112,14 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/FleetMasterDataTest.php": {
-    "mtime": 1796952585.9301462,
-    "seen": 1796953240.922966,
+    "mtime": 1796953946.250982,
+    "seen": 1796954365.1621401,
     "ast_hash": "7bd17b0e2a5599345706a5fb762f8a67",
     "semantic_hash": ""
   },
   "backend/tests/Feature/PlanningSchemaTest.php": {
-    "mtime": 1796952585.9431398,
-    "seen": 1796953240.9229908,
+    "mtime": 1796953946.5660765,
+    "seen": 1796954365.1621742,
     "ast_hash": "70688795197d91f52289077e17750a13",
     "semantic_hash": ""
   },
@@ -1166,8 +1166,8 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/PlanningAuthorizationTest.php": {
-    "mtime": 1796952585.9431398,
-    "seen": 1796953240.9229867,
+    "mtime": 1796953946.4994464,
+    "seen": 1796954365.1621685,
     "ast_hash": "db285cf4bb1a558fce1ec9cca988403e",
     "semantic_hash": ""
   },
@@ -1214,8 +1214,8 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/FleetApiTest.php": {
-    "mtime": 1796952585.9301462,
-    "seen": 1796953240.9229636,
+    "mtime": 1796953946.2194083,
+    "seen": 1796954365.1621377,
     "ast_hash": "87d8d0a61483421e30932de41355254c",
     "semantic_hash": ""
   },
@@ -1250,8 +1250,8 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/ConstraintEngineTest.php": {
-    "mtime": 1796952585.9301462,
-    "seen": 1796953240.922954,
+    "mtime": 1796953946.0789862,
+    "seen": 1796954365.1621253,
     "ast_hash": "fba2a431426aaa3e264ac07081c52638",
     "semantic_hash": ""
   },
@@ -1292,8 +1292,8 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/PlanBuilderApiTest.php": {
-    "mtime": 1796952585.9301462,
-    "seen": 1796953240.9229734,
+    "mtime": 1796953946.2860296,
+    "seen": 1796954365.1621532,
     "ast_hash": "8f1529fc6d51defd13911317b035c6c4",
     "semantic_hash": ""
   },
@@ -1304,8 +1304,8 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/PlanLifecycleTest.php": {
-    "mtime": 1796952585.9301462,
-    "seen": 1796953240.9229822,
+    "mtime": 1796953946.4195678,
+    "seen": 1796954365.1621628,
     "ast_hash": "dc391988f5465463c8ef9e3978ff32ee",
     "semantic_hash": ""
   },
@@ -1376,14 +1376,14 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/PlanChangeQaTest.php": {
-    "mtime": 1796952585.9301462,
-    "seen": 1796953240.922976,
+    "mtime": 1796953946.3142502,
+    "seen": 1796954365.1621559,
     "ast_hash": "83e7959203cd3037c50d8b109658246c",
     "semantic_hash": ""
   },
   "backend/tests/Feature/PlanChangeTest.php": {
-    "mtime": 1796952585.9301462,
-    "seen": 1796953240.9229782,
+    "mtime": 1796953946.3538792,
+    "seen": 1796954365.1621578,
     "ast_hash": "3b5a821101d21b7a419b0a5fd00d52e0",
     "semantic_hash": ""
   },
@@ -1394,14 +1394,14 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/RequestQueueQaTest.php": {
-    "mtime": 1796952585.9431398,
-    "seen": 1796953240.922995,
+    "mtime": 1796953946.6195335,
+    "seen": 1796954365.1621792,
     "ast_hash": "92ef55258d3e6de8f873cac708646c18",
     "semantic_hash": ""
   },
   "backend/tests/Feature/RequestQueueTest.php": {
-    "mtime": 1796952585.9431398,
-    "seen": 1796953240.9229975,
+    "mtime": 1796953946.6636925,
+    "seen": 1796954365.1621814,
     "ast_hash": "39a4d3cf109fc7e622739e73f8513d9c",
     "semantic_hash": ""
   },
@@ -1508,32 +1508,32 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/CargoRuleHseGateTest.php": {
-    "mtime": 1796952585.9301462,
-    "seen": 1796953240.9229481,
+    "mtime": 1796953946.0065784,
+    "seen": 1796954365.1621194,
     "ast_hash": "02b37be91ee5ecc69c9ed42d223b803f",
     "semantic_hash": ""
   },
   "backend/tests/Feature/CargoRuleMatrixTest.php": {
-    "mtime": 1796952585.9301462,
-    "seen": 1796953240.9229507,
+    "mtime": 1796953946.0326402,
+    "seen": 1796954365.1621225,
     "ast_hash": "414cfb1d25826c91c23f57d9c8ac0303",
     "semantic_hash": ""
   },
   "backend/tests/Feature/PlanGherkinGapsTest.php": {
-    "mtime": 1796952585.9301462,
-    "seen": 1796953240.92298,
+    "mtime": 1796953946.379438,
+    "seen": 1796954365.1621602,
     "ast_hash": "843b63e093647f098814e718662ef495",
     "semantic_hash": ""
   },
   "backend/tests/Feature/PlanStateTransitionMatrixTest.php": {
-    "mtime": 1796952585.9426737,
-    "seen": 1796953240.9229844,
+    "mtime": 1796953946.4617429,
+    "seen": 1796954365.1621654,
     "ast_hash": "aaa8b342c57bebcaec4492cd86396cdb",
     "semantic_hash": ""
   },
   "backend/tests/Feature/PlanningRbacMatrixTest.php": {
-    "mtime": 1796952585.9431398,
-    "seen": 1796953240.922989,
+    "mtime": 1796953946.5262241,
+    "seen": 1796954365.162171,
     "ast_hash": "fde5da4d3c8e9654546c7da4fc3b1f51",
     "semantic_hash": ""
   },
@@ -1616,8 +1616,8 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/PgHarnessTest.php": {
-    "mtime": 1796952585.9301462,
-    "seen": 1796953240.9229686,
+    "mtime": 1796953946.8083074,
+    "seen": 1796954365.1621442,
     "ast_hash": "9c072f895a2d74d44ed62ac94e5274e8",
     "semantic_hash": ""
   },
@@ -1658,33 +1658,51 @@
     "semantic_hash": ""
   },
   "backend/app/Console/Commands/RevokeAllTokens.php": {
-    "mtime": 1796952903.4714174,
-    "seen": 1796953240.922574,
-    "ast_hash": "472a22ed1f6480d04818bca99c468120",
+    "mtime": 1796953947.0826747,
+    "seen": 1796954365.16169,
+    "ast_hash": "15002fe1a9424683398bd3d15ce6c972",
     "semantic_hash": ""
   },
   "backend/database/migrations/2026_12_05_000000_018a_fix_token_and_session_uuid_owner.php": {
-    "mtime": 1796952903.4506202,
-    "seen": 1796953240.9229195,
-    "ast_hash": "91cb482f097a40c0f3b042c6fcd4a02b",
+    "mtime": 1796953947.1929278,
+    "seen": 1796954365.1620505,
+    "ast_hash": "942d4631bc009ba8e07c92b8a196b29e",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/TokenUuidMorphTest.php": {
-    "mtime": 1796952930.1713612,
-    "seen": 1796953240.9229708,
-    "ast_hash": "78132cc753f2603606cc5cf9dbfe9f08",
+    "mtime": 1796953946.9511335,
+    "seen": 1796954365.1621506,
+    "ast_hash": "4dcc04c3b28fcde1f0c3a56292f4205f",
     "semantic_hash": ""
   },
   "backend/tests/Feature/RealLoginTest.php": {
-    "mtime": 1796952903.5005674,
-    "seen": 1796953240.922993,
+    "mtime": 1796953946.6004593,
+    "seen": 1796954365.1621766,
     "ast_hash": "e22e6a0c46c78fe2b250af509ec73e44",
     "semantic_hash": ""
   },
   "backend/tests/Feature/TokenMigrationGuardTest.php": {
-    "mtime": 1796952938.6381185,
-    "seen": 1796953240.9229999,
-    "ast_hash": "76af08b9024191cf1611f091c5f6797e",
+    "mtime": 1796953946.77169,
+    "seen": 1796954365.1621861,
+    "ast_hash": "bf790c5f5763d767b2e1bd93e08f6bbd",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/Pg/TokenMigrationGuardPgTest.php": {
+    "mtime": 1796953946.873001,
+    "seen": 1796954365.1621475,
+    "ast_hash": "277e520deb26118707f0f6ab25d6a3a3",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/RevokeAllTokensTest.php": {
+    "mtime": 1796953946.7142036,
+    "seen": 1796954365.162184,
+    "ast_hash": "8cd615a6f46a8b07367e819d88829e43",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-038-SECURITY-REVIEW.md": {
+    "mtime": 1796953873.7922163,
+    "seen": 1796954365.1625574,
+    "ast_hash": "31614bb19628de5fbec2b564f04ab68f",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
