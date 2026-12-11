@@ -21,6 +21,12 @@ class TokenValidity
             return false;
         }
 
+        // Deactivation revokes access (SECURITY-PLAN 4.2): no owner or an inactive owner is refused.
+        $owner = $token->tokenable;
+        if ($owner === null || ! $owner->is_active) {
+            return false;
+        }
+
         // Idle limit applies to web tokens only; field (24 h) and field-assist tokens live to expires_at.
         if (! $token->can(TokenIssuer::WEB)) {
             return true;

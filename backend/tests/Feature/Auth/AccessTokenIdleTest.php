@@ -95,4 +95,28 @@ class AccessTokenIdleTest extends AuthTokenTestCase
         $this->travel(5)->hours(); // past 24 h absolute
         $this->me($token)->assertStatus(401);
     }
+
+    public function test_field_token_refused_after_24h(): void
+    {
+        $user = $this->userWithRole('driver');
+        $token = $this->insertToken($user, ['field'], now()->addHours(24));
+        $this->me($token)->assertOk();
+        $this->travel(24)->hours();
+        $this->travel(1)->minutes();
+        $this->me($token)->assertStatus(401);
+    }
+
+    public function test_deactivated_user_tokens_refused(): void
+    {
+        $user = $this->userWithRole('requester');
+        $web = $this->loginToken($user);
+        $field = $this->insertToken($user, ['field'], now()->addHours(24));
+        $this->me($web)->assertOk();
+        $this->me($field)->assertOk();
+
+        $user->forceFill(['is_active' => false])->save();
+
+        $this->me($web)->assertStatus(401);
+        $this->me($field)->assertStatus(401);
+    }
 }

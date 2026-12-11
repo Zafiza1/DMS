@@ -47,4 +47,16 @@ class TokenLifetimePgTest extends PgTestCase
 
         $this->me($id.'|'.$plain)->assertStatus(401);
     }
+
+    public function test_deactivated_user_refused_on_postgres(): void
+    {
+        $user = User::factory()->create(['email' => 'pg.off@dms.local']);
+        $token = $this->postJson('/api/v1/auth/login', ['email' => 'pg.off@dms.local', 'password' => 'password'])
+            ->assertOk()->json('token');
+        $this->me($token)->assertOk();
+
+        $user->forceFill(['is_active' => false])->save();
+
+        $this->me($token)->assertStatus(401);
+    }
 }
