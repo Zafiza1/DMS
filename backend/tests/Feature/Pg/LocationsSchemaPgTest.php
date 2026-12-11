@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Pg;
 
+use App\Domain\Requests\Models\DistributionRequest;
+use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -81,26 +83,36 @@ class LocationsSchemaPgTest extends PgTestCase
 
     public function test_unique_indexes_exist_and_erp_partner_code_allows_many_nulls(): void
     {
-        $indexes = collect(DB::select("select indexname from pg_indexes where schemaname = 'public' and tablename in ('locations','data_migration_log')"))->pluck('indexname');
-        foreach (['locations_code_unique', 'locations_erp_partner_code_unique', 'locations_migration_key_unique', 'uq_dml_entity_field', 'locations_region_index', 'locations_is_active_type_index'] as $name) {
-            $this->assertContains($name, $indexes->all());
+        $unique = collect(DB::select(
+            "select a.attname c from pg_index i join pg_class t on t.oid = i.indrelid join pg_attribute a on a.attrelid = t.oid and a.attnum = any(i.indkey)
+             where t.relname = 'locations' and i.indisunique and i.indnatts = 1"
+        ))->pluck('c')->all();
+        foreach (['code', 'erp_partner_code', 'migration_key'] as $column) {
+            $this->assertContains($column, $unique);
+        }
+
+        $names = collect(DB::select("select indexname from pg_indexes where schemaname = 'public' and tablename in ('locations','data_migration_log')"))->pluck('indexname')->all();
+        foreach (['uq_dml_entity_field', 'locations_region_index', 'locations_is_active_type_index'] as $name) {
+            $this->assertContains($name, $names);
         }
 
         DB::table('locations')->insert($this->row());
         DB::table('locations')->insert($this->row());
-        $this->assertSame('23505', $this->failCode($this->row(['code' => 'dup']), $this->row(['code' => 'dup'])));
+        $this->assertSame(2, DB::table('locations')->whereNull('erp_partner_code')->whereNull('migration_key')->count());
+
+        foreach (['erp_partner_code' => 'ERP-1', 'migration_key' => str_repeat('a', 64), 'code' => 'LOC-DUP'] as $column => $value) {
+            DB::table('locations')->insert($this->row([$column => $value]));
+            $this->assertRejected([$column => $value], '23505');
+        }
     }
 
-    private function failCode(array $first, array $second): ?string
+    public function test_database_defaults_apply_without_the_model(): void
     {
-        DB::table('locations')->insert($first);
-        try {
-            DB::transaction(fn () => DB::table('locations')->insert($second));
-        } catch (QueryException $e) {
-            return $e->errorInfo[0] ?? null;
-        }
-
-        return null;
+        $id = (string) Str::uuid();
+        DB::table('locations')->insert(['id' => $id, 'code' => 'LOC-DEF', 'name' => 'x', 'type' => 'other', 'address' => 'a', 'created_at' => now(), 'updated_at' => now()]);
+        $row = DB::table('locations')->where('id', $id)->first();
+        $this->assertSame('master', $row->source);
+        $this->assertTrue($row->is_active);
     }
 
     public function test_attribution_fks_are_restrict_and_request_fk_is_set_null(): void
@@ -114,6 +126,21 @@ class LocationsSchemaPgTest extends PgTestCase
         $this->assertSame('RESTRICT', $actions['created_by']);
         $this->assertSame('RESTRICT', $actions['updated_by']);
         $this->assertSame('SET NULL', $actions['created_via_request_id']);
+
+        // Behaviour, not only metadata.
+        $user = User::factory()->create();
+        $request = DistributionRequest::factory()->create();
+        $row = $this->row(['created_by' => $user->id, 'created_via_request_id' => $request->id]);
+        DB::table('locations')->insert($row);
+
+        try {
+            DB::transaction(fn () => DB::table('users')->where('id', $user->id)->delete());
+            $this->fail('deleting the creating user must be refused');
+        } catch (QueryException $e) {
+            $this->assertSame('23503', $e->errorInfo[0] ?? null);
+        }
+        DB::table('distribution_requests')->where('id', $request->id)->delete();
+        $this->assertNull(DB::table('locations')->where('id', $row['id'])->value('created_via_request_id'));
     }
 
     public function test_down_refuses_when_referenced_and_changes_nothing(): void

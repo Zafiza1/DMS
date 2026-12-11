@@ -6,6 +6,7 @@ use App\Domain\Locations\Enums\LocationSource;
 use App\Domain\Locations\Enums\LocationType;
 use App\Domain\Locations\Models\DataMigrationLog;
 use App\Domain\Locations\Models\Location;
+use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -90,11 +91,50 @@ class LocationsSchemaTest extends TestCase
 
     public function test_created_by_is_restricted_and_created_via_request_nulls_out(): void
     {
-        $user = User::factory()->create();
-        Location::factory()->create(['created_by' => $user->id, 'updated_by' => $user->id]);
+        if (DB::getDriverName() === 'sqlite') {
+            $this->assertSame(1, (int) DB::selectOne('PRAGMA foreign_keys')->foreign_keys, 'FK enforcement must be on');
+        }
 
-        $this->assertSame(1, Location::where('created_by', $user->id)->count());
-        $this->assertSame($user->id, Location::first()->creator->id);
+        $user = User::factory()->create();
+        $request = DistributionRequest::factory()->create();
+        $location = Location::factory()->create(['created_by' => $user->id, 'updated_by' => $user->id, 'created_via_request_id' => $request->id]);
+
+        // RESTRICT: a user who created a location cannot be deleted.
+        try {
+            DB::transaction(fn () => DB::table('users')->where('id', $user->id)->delete());
+            $this->fail('deleting the creating user must be refused');
+        } catch (QueryException $e) {
+            $this->assertNotInstanceOf(UniqueConstraintViolationException::class, $e);
+        }
+        $this->assertSame(1, DB::table('users')->where('id', $user->id)->count());
+
+        // SET NULL: deleting the originating request keeps the location.
+        DB::table('distribution_requests')->where('id', $request->id)->delete();
+        $this->assertNull($location->fresh()->created_via_request_id);
+        $this->assertSame($user->id, $location->fresh()->creator->id);
+    }
+
+    public function test_database_defaults_and_not_null_address(): void
+    {
+        $id = (string) Str::uuid();
+        DB::table('locations')->insert(['id' => $id, 'code' => 'LOC-DEF', 'name' => 'x', 'type' => 'other', 'address' => 'a', 'created_at' => now(), 'updated_at' => now()]);
+        $row = DB::table('locations')->where('id', $id)->first();
+        $this->assertSame('master', $row->source);
+        $this->assertEquals(1, $row->is_active);
+
+        try {
+            DB::transaction(fn () => DB::table('locations')->insert(['id' => (string) Str::uuid(), 'code' => 'LOC-NOADDR', 'name' => 'x', 'type' => 'other', 'created_at' => now(), 'updated_at' => now()]));
+            $this->fail('address is NOT NULL');
+        } catch (QueryException $e) {
+            $this->assertNotInstanceOf(UniqueConstraintViolationException::class, $e);
+        }
+    }
+
+    public function test_region_and_active_type_indexes_exist(): void
+    {
+        $columns = collect(Schema::getIndexes('locations'))->map(fn ($i) => implode(',', $i['columns']))->all();
+        $this->assertContains('region', $columns);
+        $this->assertContains('is_active,type', $columns);
     }
 
     public function test_data_migration_log_key_is_unique_per_entity_and_field(): void
@@ -106,6 +146,8 @@ class LocationsSchemaTest extends TestCase
         DataMigrationLog::factory()->create(['entity_id' => $entity, 'field' => 'other_field']);
         DataMigrationLog::factory()->create(['entity_id' => $entity, 'field' => 'location_id', 'migration' => '015_request_data_migration']);
         DataMigrationLog::factory()->create(['field' => 'location_id']);
+        // entity_type is part of the key: varying it alone is allowed.
+        DataMigrationLog::factory()->create(['entity_id' => $entity, 'field' => 'location_id', 'entity_type' => 'other_entity']);
 
         $this->expectException(UniqueConstraintViolationException::class);
         DataMigrationLog::factory()->create(['entity_id' => $entity, 'field' => 'location_id']);
