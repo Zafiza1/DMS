@@ -512,7 +512,7 @@ Laravel's table: `id bigint PK · tokenable_type/tokenable_id · name · token(6
 
 ### 10.3 Cutover rollback tables
 - `role_migration_batches`: `id uuid PK · label varchar(60) UK (e.g. cr-0001-cutover) · taken_at · taken_by FK→users NULL · signed_off_by_manager FK→users NULL · signed_off_by_super_admin FK→users NULL · signed_off_at NULL · status varchar(12) CHECK in (taken, applied, rolled_back, closed) · notes text`. Cutover refuses to start unless both sign-offs are set (UF-20 step 2); a CHECK `applied_at IS NULL OR (signed_off_by_manager IS NOT NULL AND signed_off_by_super_admin IS NOT NULL)` could also enforce it (add `applied_at`).
-- `user_role_snapshots`: `batch_id FK CASCADE · user_id FK CASCADE · role_id FK · PK(batch_id, user_id, role_id)` = the old `user_role` rows.
+- `user_role_snapshots`: `batch_id FK RESTRICT · user_id FK RESTRICT · role_id FK RESTRICT · PK(batch_id, user_id, role_id)` = the old `user_role` rows (T-045: `user_id` was written CASCADE, which contradicts append-only; all snapshot FKs are RESTRICT).
 - `user_status_snapshots`: `batch_id · user_id · was_active bool · PK(batch_id, user_id)`: needed to reactivate users the cutover deactivated (users left with no role have no `user_role_snapshots` row).
 - `role_permission_snapshots`: `batch_id · role_id · permission_id · PK(...)`: permissions stripped from retired roles.
 `user_role_snapshots`, `user_status_snapshots`, `role_permission_snapshots` are **append-only by trigger** (UPDATE, DELETE, TRUNCATE refused; their FKs to the batch are `RESTRICT`, not `CASCADE`). `role_migration_batches` is mutable only in `status`, `applied_at` and the sign-off columns (once each, NULL to value) and is never deleted. Classification Confidential (who held which privilege) · Retention §15.

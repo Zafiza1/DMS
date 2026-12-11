@@ -29,7 +29,17 @@ class Role extends Model
 
     public const AUDITOR = 'auditor';
 
-    protected $fillable = ['code', 'name'];
+    protected $fillable = ['code', 'name', 'channel', 'retired_at'];
+
+    protected function casts(): array
+    {
+        return ['retired_at' => 'datetime'];
+    }
+
+    public function isRetired(): bool
+    {
+        return $this->retired_at !== null;
+    }
 
     public function permissions(): BelongsToMany
     {
@@ -38,6 +48,6 @@ class Role extends Model
 
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'user_role');
+        return $this->belongsToMany(User::class, 'user_role')->withPivot(['granted_at', 'granted_by', 'role_change_request_id']);
     }
 }
