@@ -22,6 +22,11 @@ class LocationsSchemaTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function fleetDetail(): object
+    {
+        return require database_path('migrations/2026_12_05_110000_011_add_vehicle_detail_and_blocks.php');
+    }
+
     private function migration(): object
     {
         return require database_path('migrations/2026_12_05_100000_010_create_locations_and_data_migration_log.php');
@@ -173,11 +178,13 @@ class LocationsSchemaTest extends TestCase
     {
         $migration = $this->migration();
 
+        $this->fleetDetail()->down(); // 011 references locations (home_depot_id): roll back in reverse order
         $migration->down();
         $this->assertFalse(Schema::hasTable('locations'));
         $this->assertFalse(Schema::hasTable('data_migration_log'));
 
         $migration->up();
+        $this->fleetDetail()->up();
         $this->assertTrue(Schema::hasTable('locations'));
         $this->assertTrue(Schema::hasTable('data_migration_log'));
         $this->assertTrue(Schema::hasColumns('locations', ['code', 'erp_partner_code', 'migration_key', 'created_via_request_id']));
@@ -218,8 +225,10 @@ class LocationsSchemaTest extends TestCase
         $this->assertTrue(Schema::hasTable('data_migration_log'));
 
         DB::table('data_migration_log')->update(['rolled_back_at' => now()]);
+        $this->fleetDetail()->down(); // 011 references locations (home_depot_id): roll back in reverse order
         $this->migration()->down();
         $this->assertFalse(Schema::hasTable('locations'));
         $this->migration()->up(); // leave the schema as found
+        $this->fleetDetail()->up();
     }
 }
