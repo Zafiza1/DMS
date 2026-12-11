@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Console\Commands\Migration013Rollback;
+use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Locations\Models\Location;
 use App\Domain\Requests\Models\DistributionRequest;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
@@ -37,6 +39,24 @@ class LocationMigrationTest extends TestCase
         ], $extra));
 
         return $id;
+    }
+
+    /** Runs the rollback command inside maintenance mode (the command refuses otherwise). */
+    private function runRollback(array $args = ['--force' => true, '--reason' => 'test rollback'], bool $maintenance = true): array
+    {
+        if ($maintenance) {
+            Artisan::call('down');
+        }
+        try {
+            $exit = Artisan::call('dms:migration-013-rollback', $args);
+            $output = Artisan::output();
+        } finally {
+            if ($maintenance) {
+                Artisan::call('up');
+            }
+        }
+
+        return ['exit' => $exit, 'output' => $output];
     }
 
     private function logRows(): Collection
@@ -156,7 +176,7 @@ class LocationMigrationTest extends TestCase
         $this->migration()->linkStops();
         $master = Location::factory()->create(['source' => 'master']);
 
-        $this->artisan('dms:migration-013-rollback --force')->assertSuccessful();
+        $this->assertSame(0, $this->runRollback()['exit']);
 
         $this->assertSame(0, DB::table('request_locations')->whereNotNull('location_id')->count(), 'every stop restored to NULL');
         $this->assertSame([$master->id], Location::pluck('id')->all(), 'only the master location is left');
@@ -165,7 +185,7 @@ class LocationMigrationTest extends TestCase
         $this->assertSame(1, DB::table('audit_logs')->where('action', 'migration.013.rollback')->count());
 
         // Second run: nothing live, nothing changes.
-        $this->artisan('dms:migration-013-rollback --force')->assertSuccessful();
+        $this->assertSame(0, $this->runRollback()['exit']);
         $this->assertSame(1, DB::table('audit_logs')->where('action', 'migration.013.rollback')->count());
 
         // 010 can be rolled back after the procedure: the log is clean and nothing references locations.
@@ -190,8 +210,7 @@ class LocationMigrationTest extends TestCase
         $master = Location::factory()->create(['source' => 'master']);
         DB::table('request_locations')->where('id', $moved)->update(['location_id' => $master->id]);
 
-        $exit = Artisan::call('dms:migration-013-rollback', ['--force' => true]);
-        $output = Artisan::output();
+        ['exit' => $exit, 'output' => $output] = $this->runRollback();
 
         $this->assertSame(0, $exit);
         $this->assertNull(DB::table('request_locations')->where('id', $a)->value('location_id'));
@@ -242,10 +261,215 @@ class LocationMigrationTest extends TestCase
         }
 
         DB::table('data_migration_log')->update(['rolled_back_at' => null]);
-        $this->artisan('dms:migration-013-rollback --force')->assertSuccessful();
+        $this->assertSame(0, $this->runRollback()['exit']);
         $migration->down();
         $this->assertFalse(Schema::hasColumn('request_locations', 'location_id'));
         $migration->up();
         $this->assertTrue(Schema::hasColumn('request_locations', 'location_id'));
+    }
+
+    public function test_rollback_refuses_outside_maintenance_and_without_reason(): void
+    {
+        $this->stop('Gudang A', 'Jl. A');
+        $this->migration()->linkStops();
+
+        $result = $this->runRollback(['--force' => true, '--reason' => 'x'], maintenance: false);
+        $this->assertSame(1, $result['exit']);
+        $this->assertStringContainsString('not in maintenance mode', $result['output']);
+
+        $result = $this->runRollback(['--force' => true]);
+        $this->assertSame(1, $result['exit']);
+        $this->assertStringContainsString('--reason is required', $result['output']);
+
+        $this->assertSame(1, DB::table('request_locations')->whereNotNull('location_id')->count(), 'nothing changed');
+        $this->assertSame(1, $this->logRows()->whereNull('rolled_back_at')->count());
+        $this->assertSame(0, DB::table('audit_logs')->where('action', 'migration.013.rollback')->count());
+    }
+
+    public function test_rollback_audit_row_records_who_why_and_db_user(): void
+    {
+        $this->stop('Gudang A', 'Jl. A');
+        $this->migration()->linkStops();
+
+        $this->assertSame(0, $this->runRollback(['--force' => true, '--reason' => 'cutover rehearsal undo'])['exit']);
+
+        $after = json_decode((string) DB::table('audit_logs')->where('action', 'migration.013.rollback')->value('after'), true);
+        $this->assertSame('cutover rehearsal undo', $after['reason']);
+        $this->assertTrue($after['forced']);
+        $this->assertNotSame('', (string) $after['operator']);
+        $this->assertNotSame('', (string) $after['host']);
+        $this->assertArrayHasKey('db_user', $after);
+        if (DB::getDriverName() === 'pgsql') {
+            $this->assertNotEmpty($after['db_user']);
+        } else {
+            $this->assertNull($after['db_user']);
+        }
+    }
+
+    public function test_rollback_does_not_delete_migration_locations_outside_the_log(): void
+    {
+        $this->stop('Gudang A', 'Jl. A');
+        $this->migration()->linkStops();
+        $foreign = Location::factory()->create(['source' => 'migration']);
+        DB::table('locations')->where('id', $foreign->id)->update(['migration_key' => str_repeat('a', 64)]);
+
+        $this->assertSame(0, $this->runRollback()['exit']);
+
+        $this->assertSame([$foreign->id], Location::pluck('id')->all(), 'only locations named in the log are candidates');
+    }
+
+    public function test_rollback_chunks_lookups_and_stamps(): void
+    {
+        foreach (range(1, 4) as $n) {
+            foreach (range(1, 2) as $copy) {
+                $this->stop("Gudang {$n}", "Jl. {$n}");
+            }
+        }
+        $this->stop('Gudang 1', 'Jl. 1');
+        $this->migration()->linkStops();
+        $this->assertSame(9, $this->logRows()->count());
+
+        $command = app(Migration013Rollback::class);
+        $command->chunkSize = 2;
+        $report = $command->rollback('chunk test', true);
+
+        $this->assertSame(9, $report['log_rows']);
+        $this->assertSame(9, $report['stops_restored']);
+        $this->assertSame(4, $report['locations_deleted']);
+        $this->assertSame(0, DB::table('request_locations')->whereNotNull('location_id')->count());
+        $this->assertSame(0, Location::count());
+        $this->assertSame(0, DB::table('data_migration_log')->whereNull('rolled_back_at')->count());
+    }
+
+    public function test_rollback_keeps_location_referenced_by_vehicle_depot(): void
+    {
+        $this->stop('Gudang A', 'Jl. A');
+        $this->migration()->linkStops();
+        $locationId = Location::firstOrFail()->id;
+        Vehicle::factory()->create(['home_depot_id' => $locationId]);
+
+        $this->assertSame(0, $this->runRollback()['exit']);
+
+        $this->assertNotNull(DB::table('locations')->where('id', $locationId)->first());
+        $this->assertSame(0, DB::table('data_migration_log')->whereNull('rolled_back_at')->count());
+    }
+
+    public function test_rollback_keeps_location_with_updated_by(): void
+    {
+        $this->stop('Gudang A', 'Jl. A');
+        $this->migration()->linkStops();
+        $user = User::factory()->create();
+        DB::table('locations')->update(['updated_by' => $user->id]);
+
+        $result = $this->runRollback();
+
+        $this->assertSame(1, Location::count());
+        $this->assertStringContainsString('kept: edited since the migration', $result['output']);
+    }
+
+    public function test_every_location_pointing_column_has_a_foreign_key_to_locations(): void
+    {
+        // Allow-list: columns named like a location that point somewhere else on purpose.
+        $allowed = ['trip_stops.request_location_id'];
+        $missing = [];
+        foreach (Schema::getTables() as $table) {
+            $name = $table['name'];
+            $foreignColumns = [];
+            foreach (Schema::getForeignKeys($name) as $fk) {
+                if ($fk['foreign_table'] === 'locations') {
+                    $foreignColumns = array_merge($foreignColumns, $fk['columns']);
+                }
+            }
+            foreach (Schema::getColumnListing($name) as $column) {
+                $locationLike = $column === 'home_depot_id' || str_ends_with($column, 'location_id');
+                if ($locationLike && ! in_array($column, $foreignColumns, true) && ! in_array("{$name}.{$column}", $allowed, true)) {
+                    $missing[] = "{$name}.{$column}";
+                }
+            }
+        }
+        $this->assertSame([], $missing, 'a new location-pointing column needs an FK to locations (the 013 rollback relies on the FK scan) or an allow-list entry');
+    }
+
+    public function test_down_refuses_on_a_live_log_row_alone(): void
+    {
+        DB::table('data_migration_log')->insert([
+            'id' => (string) Str::uuid(), 'migration' => Migration013Rollback::MIGRATION, 'entity_type' => 'request_location',
+            'entity_id' => (string) Str::uuid(), 'field' => 'location_id', 'new_value' => json_encode(['location_id' => (string) Str::uuid()]),
+        ]);
+
+        try {
+            $this->migration()->down();
+            $this->fail('down() must refuse on a live log row');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('live 013 rows', $e->getMessage());
+        }
+        $this->assertTrue(Schema::hasColumn('request_locations', 'location_id'));
+    }
+
+    public function test_stop_already_linked_elsewhere_stays_put_and_is_not_logged(): void
+    {
+        $master = Location::factory()->create(['source' => 'master']);
+        $linked = $this->stop('Gudang A', 'Jl. A', ['location_id' => $master->id]);
+        $free = $this->stop('Gudang A', 'Jl. A');
+
+        $this->assertSame(['locations' => 1, 'stops' => 1], $this->migration()->linkStops());
+
+        $this->assertSame($master->id, DB::table('request_locations')->where('id', $linked)->value('location_id'));
+        $this->assertNotSame($master->id, DB::table('request_locations')->where('id', $free)->value('location_id'));
+        $this->assertSame([$free], $this->logRows()->pluck('entity_id')->all());
+    }
+
+    public function test_address_and_name_are_trimmed_on_the_location(): void
+    {
+        $this->stop("  Gudang \t A ", "  Jl. A\n  ");
+        $this->migration()->linkStops();
+
+        $location = Location::firstOrFail();
+        $this->assertSame('Gudang A', $location->name);
+        $this->assertSame('Jl. A', $location->address);
+    }
+
+    public function test_crossing_the_statement_chunk_in_the_forward_migration(): void
+    {
+        $request = DistributionRequest::factory()->create()->id;
+        foreach (range(1, 120) as $n) {
+            $this->stop("Site {$n}", "Street {$n}", ['request_id' => $request]);
+        }
+        foreach (range(1, 205) as $n) {
+            $this->stop('Big Site', 'Big Street', ['request_id' => $request]);
+        }
+
+        $this->assertSame(['locations' => 121, 'stops' => 325], $this->migration()->linkStops());
+
+        $this->assertSame(121, Location::count());
+        $this->assertSame(325, $this->logRows()->count());
+        $this->assertSame(0, DB::table('request_locations')->whereNull('location_id')->count());
+        $this->assertSame(1, DB::table('request_locations')->where('location_name', 'Big Site')->distinct()->count('location_id'));
+        $this->assertSame(['locations' => 0, 'stops' => 0], $this->migration()->linkStops());
+    }
+
+    public function test_code_collision_fails_loudly_naming_the_key(): void
+    {
+        Location::factory()->create(['code' => 'LOC-M-000001', 'source' => 'master']);
+        $this->stop('Gudang A', 'Jl. A');
+
+        try {
+            $this->migration()->linkStops();
+            $this->fail('a code collision must not silently skip the stop');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString(hash('sha256', 'gudang a|jl. a'), $e->getMessage());
+        }
+        $this->assertSame(0, DB::table('request_locations')->whereNotNull('location_id')->count(), 'the transaction rolled back');
+    }
+
+    public function test_no_contact_value_leaks_into_log_audit_or_output(): void
+    {
+        $this->stop('Gudang A', 'Jl. A', ['contact_name' => 'Rahasia Budi', 'contact_phone' => '0812-SECRET-99']);
+        $this->migration()->linkStops();
+        $result = $this->runRollback();
+
+        $dump = json_encode(DB::table('data_migration_log')->get()).json_encode(DB::table('audit_logs')->get()).$result['output'];
+        $this->assertStringNotContainsString('Rahasia Budi', $dump);
+        $this->assertStringNotContainsString('0812-SECRET-99', $dump);
     }
 }

@@ -31,6 +31,7 @@ return new class extends Migration
 
     public const CODE_PREFIX = 'LOC-M';
 
+    /** Rows per statement (SQLite allows 999 bind variables); tests cross it. */
     private const CHUNK = 100;
 
     public function up(): void
@@ -62,8 +63,10 @@ return new class extends Migration
     {
         return DB::transaction(function () {
             // Oldest first, so the last stop of a group is the latest one.
-            $stops = DB::table('request_locations')->whereNull('location_id')
-                ->orderBy('created_at')->orderBy('seq')->orderBy('id')->get();
+            // NULL created_at sorts first on both engines (IS NOT NULL is 0 for NULL), so the order is deterministic.
+            $query = DB::table('request_locations')->whereNull('location_id')
+                ->orderByRaw('(created_at IS NOT NULL)')->orderBy('created_at')->orderBy('seq')->orderBy('id');
+            $stops = DB::getDriverName() === 'pgsql' ? $query->lockForUpdate()->get() : $query->get();
 
             $groups = [];
             foreach ($stops as $stop) {
@@ -123,11 +126,15 @@ return new class extends Migration
 
             $linked = 0;
             foreach ($groups as $key => $group) {
+                if (! isset($ids[$key])) {
+                    throw new RuntimeException("Migration 013 could not create or find the location for key {$key} (code collision with an existing location?).");
+                }
                 $locationId = $ids[$key];
                 foreach (array_chunk($group['stop_ids'], self::CHUNK) as $stopIds) {
                     $linked += DB::table('request_locations')->whereIn('id', $stopIds)->whereNull('location_id')
                         ->update(['location_id' => $locationId]);
-                    $this->logStops($stopIds, $locationId, $now);
+                    // Log only the stops this update really linked.
+                    $this->logStops(DB::table('request_locations')->whereIn('id', $stopIds)->where('location_id', $locationId)->pluck('id')->all(), $locationId, $now);
                 }
             }
 
@@ -138,6 +145,9 @@ return new class extends Migration
     /** One log row per stop. A row rolled back earlier is revived (the stop is linked again). */
     private function logStops(array $stopIds, string $locationId, $now): void
     {
+        if ($stopIds === []) {
+            return;
+        }
         $newValue = json_encode(['location_id' => $locationId]);
         $match = ['migration' => self::NAME, 'entity_type' => 'request_location', 'field' => 'location_id'];
 
