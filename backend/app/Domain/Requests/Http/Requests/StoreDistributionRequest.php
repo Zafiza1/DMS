@@ -2,7 +2,6 @@
 
 namespace App\Domain\Requests\Http\Requests;
 
-use App\Domain\Identity\Models\Role;
 use App\Domain\Requests\Enums\CargoClass;
 use App\Domain\Requests\Models\RequestType;
 use Illuminate\Foundation\Http\FormRequest;

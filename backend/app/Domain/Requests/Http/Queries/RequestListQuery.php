@@ -2,7 +2,6 @@
 
 namespace App\Domain\Requests\Http\Queries;
 
-use App\Domain\Identity\Models\Role;
 use App\Domain\Planning\Enums\ShipmentStatus;
 use App\Domain\Planning\Models\Shipment;
 use App\Domain\Planning\Services\PlanBuilder;

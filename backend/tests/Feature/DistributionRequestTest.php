@@ -31,8 +31,8 @@ class DistributionRequestTest extends TestCase
         parent::setUp();
         $this->seed(DmsSeeder::class);
 
-        $this->requester = User::where('email', 'sales@dms.local')->firstOrFail();
-        $this->approver = User::where('email', 'sales.head@dms.local')->firstOrFail();
+        $this->requester = User::where('email', 'distadmin@dms.local')->firstOrFail();
+        $this->approver = User::where('email', 'manager@dms.local')->firstOrFail();
         $this->manager = User::where('email', 'manager@dms.local')->firstOrFail();
         $this->typeId = RequestType::where('code', 'DLV')->value('id');
 
@@ -41,7 +41,8 @@ class DistributionRequestTest extends TestCase
             'department_id' => $otherDept->id,
             'password' => Hash::make('password'),
         ]);
-        $this->otherDeptApprover->roles()->attach(Role::where('code', Role::APPROVER)->firstOrFail());
+        // Department scoping is gone (SP §5.1): a user without request:validate cannot decide, whatever the department.
+        $this->otherDeptApprover->roles()->attach(Role::where('code', Role::DIST_ADMIN)->firstOrFail());
     }
 
     private function payload(array $overrides = []): array
@@ -121,7 +122,7 @@ class DistributionRequestTest extends TestCase
     public function test_requester_cannot_approve_own_request(): void
     {
         // Give requester approver role in same dept to test self-approval block.
-        $this->requester->roles()->attach(Role::where('code', Role::APPROVER)->firstOrFail());
+        $this->requester->roles()->attach(Role::where('code', Role::MANAGER)->firstOrFail());
         $dr = $this->createRequest();
 
         $this->actingAs($this->requester)
@@ -183,7 +184,7 @@ class DistributionRequestTest extends TestCase
         ]);
 
         // Planner cannot emergency approve
-        $planner = User::where('email', 'planner@dms.local')->firstOrFail();
+        $planner = User::where('email', 'supervisor@dms.local')->firstOrFail();
         $this->actingAs($planner)
             ->postJson("/api/v1/requests/{$dr->id}/emergency-approve")
             ->assertForbidden();
@@ -194,19 +195,20 @@ class DistributionRequestTest extends TestCase
             ->assertJsonPath('data.status', 'validated');
     }
 
-    public function test_requester_sees_only_own_requests(): void
+    public function test_request_view_holders_see_every_request_not_only_their_own(): void
     {
         $this->createRequest();
         $other = User::factory()->create([
             'department_id' => $this->requester->department_id,
             'password' => Hash::make('password'),
         ]);
-        $other->roles()->attach(Role::where('code', Role::REQUESTER)->firstOrFail());
+        $other->roles()->attach(Role::where('code', Role::DIST_ADMIN)->firstOrFail());
         $this->actingAs($other)->postJson('/api/v1/requests', $this->payload());
 
+        // No owner or department scoping any more (SP §5.1): every request:view holder reads every request.
         $response = $this->actingAs($this->requester)->getJson('/api/v1/requests');
         $response->assertOk();
-        $this->assertCount(1, $response->json('data'));
+        $this->assertCount(2, $response->json('data'));
     }
 
     public function test_api_is_served_under_v1_only(): void

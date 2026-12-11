@@ -34,11 +34,18 @@ class DistributionValidationTest extends TestCase
         parent::setUp();
         $this->seed(DmsSeeder::class);
 
-        $this->requester = User::where('email', 'sales@dms.local')->firstOrFail();
-        $this->approver = User::where('email', 'sales.head@dms.local')->firstOrFail();
-        $this->planner = User::where('email', 'planner@dms.local')->firstOrFail();
+        $this->requester = User::where('email', 'distadmin@dms.local')->firstOrFail();
+        $this->approver = User::where('email', 'manager@dms.local')->firstOrFail();
+        $this->planner = User::where('email', 'supervisor@dms.local')->firstOrFail();
         $this->manager = User::where('email', 'manager@dms.local')->firstOrFail();
-        $this->admin = User::where('email', 'admin@dms.local')->firstOrFail();
+        $this->admin = User::where('email', 'superadmin@dms.local')->firstOrFail();
+
+        // Multi-role users (SOD-15): the checks below are per record, so these users also hold dist_admin and enter requests themselves.
+        $entry = Role::where('code', Role::DIST_ADMIN)->firstOrFail();
+        foreach ([$this->planner, $this->manager, $this->admin] as $user) {
+            $user->roles()->attach($entry);
+            $user->unsetRelation('roles');
+        }
     }
 
     private function payload(array $overrides = []): array
@@ -87,7 +94,7 @@ class DistributionValidationTest extends TestCase
             ->assertJsonPath('data.status', 'validated')
             ->assertJsonPath('data.priority', 'high')
             ->assertJsonPath('data.requestedPriority', 'normal')
-            ->assertJsonPath('data.validatedBy', 'Planner');
+            ->assertJsonPath('data.validatedBy', 'Supervisor');
 
         $this->assertDatabaseHas('distribution_requests', ['id' => $dr->id, 'validated_by' => $this->planner->id]);
         $this->assertDatabaseHas('request_approvals', ['distribution_request_id' => $dr->id, 'action' => 'approve', 'approver_user_id' => $this->approver->id]);
@@ -108,7 +115,7 @@ class DistributionValidationTest extends TestCase
     {
         $dr = $this->approvedRequest();
 
-        foreach ([$this->requester, $this->approver] as $user) {
+        foreach ([$this->requester, User::where('email', 'driver@dms.local')->firstOrFail()] as $user) {
             $this->actingAs($user)
                 ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'high'])
                 ->assertForbidden();
@@ -189,7 +196,7 @@ class DistributionValidationTest extends TestCase
     {
         $dr = $this->createRequest(null, ['is_emergency' => true, 'emergency_reason' => 'Stok customer habis']);
 
-        foreach ([$this->admin, $this->planner, $this->approver] as $user) {
+        foreach ([$this->admin, $this->planner, $this->requester] as $user) {
             $this->actingAs($user)
                 ->postJson("/api/v1/requests/{$dr->id}/emergency-approve")
                 ->assertForbidden();
@@ -373,7 +380,7 @@ class DistributionValidationTest extends TestCase
     {
         $dr = $this->approvedRequest();
         $warehouse = User::factory()->create(['department_id' => $this->planner->department_id]);
-        $warehouse->roles()->attach(Role::where('code', Role::WAREHOUSE)->firstOrFail());
+        $warehouse->roles()->attach(Role::where('code', Role::HELPER)->firstOrFail());
 
         $this->actingAs($warehouse)
             ->postJson("/api/v1/requests/{$dr->id}/validate", ['decision' => 'validate', 'priority' => 'low'])

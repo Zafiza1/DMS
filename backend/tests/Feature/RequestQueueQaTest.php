@@ -23,7 +23,7 @@ class RequestQueueQaTest extends TestCase
     {
         parent::setUp();
         $this->seed(DmsSeeder::class);
-        $this->planner = User::where('email', 'planner@dms.local')->firstOrFail();
+        $this->planner = User::where('email', 'supervisor@dms.local')->firstOrFail();
     }
 
     private function mk(array $a = []): DistributionRequest
@@ -81,7 +81,10 @@ class RequestQueueQaTest extends TestCase
 
             return count(DB::getQueryLog());
         };
-        $this->mk();
+        $first = $this->mk();
+        $plan = DistributionPlan::factory()->create(['status' => 'draft']);
+        Shipment::factory()->create(['plan_id' => $plan->id, 'distribution_request_id' => $first->id]);
+        $count(0); // warm-up: the acting user's roles and permissions are read once and then cached on the model
         $base = $count(1);
         foreach (range(1, 15) as $i) {
             $r = $this->mk();
@@ -122,7 +125,7 @@ class RequestQueueQaTest extends TestCase
 
     public function test_approver_scope_and_region_wildcards(): void
     {
-        $approver = User::whereHas('roles', fn ($q) => $q->where('name', Role::APPROVER))->whereNotNull('department_id')->first();
+        $approver = User::whereHas('roles', fn ($q) => $q->where('name', Role::MANAGER))->whereNotNull('department_id')->first();
         if ($approver) {
             $in = $this->mk(['department_id' => $approver->department_id]);
             $this->mk();

@@ -18,7 +18,7 @@ class DmsSeeder extends Seeder
         );
 
         $this->call(RbacSeeder::class);
-        $roles = Role::whereIn('code', Role::ACTIVE)->get()->keyBy('code');
+        $roles = Role::whereIn('code', Role::ACTIVE)->get()->keyBy('code')->toBase();
 
         foreach ([
             'DLV' => 'Sales Delivery', 'PUP' => 'Purchase Pickup', 'RET' => 'Return Pickup',

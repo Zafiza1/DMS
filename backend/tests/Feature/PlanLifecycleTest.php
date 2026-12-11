@@ -28,7 +28,7 @@ class PlanLifecycleTest extends TestCase
     {
         parent::setUp();
         $this->seed(DmsSeeder::class);
-        $this->planner = User::where('email', 'planner@dms.local')->firstOrFail();
+        $this->planner = User::where('email', 'supervisor@dms.local')->firstOrFail();
         $this->manager = User::where('email', 'manager@dms.local')->firstOrFail();
     }
 
@@ -82,7 +82,7 @@ class PlanLifecycleTest extends TestCase
             ->assertJsonPath('data.errors', 1)
             ->assertJsonPath('data.violations.0.code', 'CAPACITY_WEIGHT');
 
-        foreach (['fleet@dms.local', 'auditor@dms.local', 'admin@dms.local'] as $email) {
+        foreach (['superadmin@dms.local', 'distadmin@dms.local', 'driver@dms.local'] as $email) {
             $this->actingAs($this->user($email))->postJson("/api/v1/plans/{$id}/validate")->assertForbidden();
         }
     }
@@ -130,7 +130,7 @@ class PlanLifecycleTest extends TestCase
     {
         $id = $this->submitted()['plan']['id'];
 
-        foreach ([$this->planner, $this->user('admin@dms.local'), $this->user('auditor@dms.local'), $this->user('fleet@dms.local')] as $user) {
+        foreach ([$this->planner, $this->user('superadmin@dms.local'), $this->user('superadmin@dms.local'), $this->user('supervisor@dms.local')] as $user) {
             $this->actingAs($user)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertForbidden();
         }
         $this->assertSame('pending_approval', DistributionPlan::find($id)->status->value);
@@ -198,7 +198,7 @@ class PlanLifecycleTest extends TestCase
             ->assertJsonPath('data.approvedById', $this->manager->id)
             ->assertJsonPath('data.approvedBy', $this->manager->name);
 
-        $this->actingAs($this->user('auditor@dms.local'))->getJson("/api/v1/plans/{$id}/versions")
+        $this->actingAs($this->user('superadmin@dms.local'))->getJson("/api/v1/plans/{$id}/versions")
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.version', 1)
@@ -206,7 +206,7 @@ class PlanLifecycleTest extends TestCase
             ->assertJsonPath('data.0.change', null)
             ->assertJsonPath('data.0.snapshot.plan.version', 1);
 
-        $this->actingAs($this->user('sales@dms.local'))->getJson("/api/v1/plans/{$id}/versions")->assertForbidden();
+        $this->actingAs($this->user('driver@dms.local'))->getJson("/api/v1/plans/{$id}/versions")->assertForbidden();
     }
 
     public function test_versions_hide_other_plans_trip_codes_from_non_builders(): void
@@ -220,7 +220,7 @@ class PlanLifecycleTest extends TestCase
         $this->actingAs($this->planner)->getJson("/api/v1/plans/{$id}/versions")
             ->assertJsonPath('data.0.snapshot.violations_at_approval.0.context.other_trip', $first['plan']['trips'][0]['code']);
 
-        foreach (['auditor@dms.local', 'fleet@dms.local'] as $email) {
+        foreach (['superadmin@dms.local', 'distadmin@dms.local'] as $email) {
             $this->actingAs($this->user($email))->getJson("/api/v1/plans/{$id}/versions")->assertOk()
                 ->assertJsonPath('data.0.snapshot.violations_at_approval.0.code', 'VEHICLE_TENTATIVELY_BOOKED')
                 ->assertJsonMissingPath('data.0.snapshot.violations_at_approval.0.context.other_trip');
@@ -269,7 +269,7 @@ class PlanLifecycleTest extends TestCase
 
         $active = $this->submitted();
         $id = $active['plan']['id'];
-        $validator = $this->user('admin@dms.local');
+        $validator = $this->user('superadmin@dms.local');
         $active['request']->update(['validated_by' => $validator->id, 'validated_at' => '2026-12-04 08:00:00']);
         $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertOk();
 
@@ -371,8 +371,8 @@ class PlanLifecycleTest extends TestCase
         $planner = $this->actingAs($this->planner)->getJson("/api/v1/plans/{$id}")->assertOk()->getContent();
         $this->assertStringContainsString('TRIP-SECRET', $planner);
 
-        $warehouse = User::factory()->create();
-        $warehouse->roles()->attach(Role::where('code', 'warehouse')->firstOrFail());
+        $warehouse = User::factory()->create(); // a read-only plan viewer: Admin Distribusi
+        $warehouse->roles()->attach(Role::where('code', Role::DIST_ADMIN)->firstOrFail());
         $body = $this->actingAs($warehouse)->getJson("/api/v1/plans/{$id}")->assertOk();
         $this->assertStringNotContainsString('TRIP-SECRET', $body->getContent());
         $this->assertContains('VEHICLE_DOUBLE_BOOKED', array_column($body->json('data.validation.violations'), 'code'));
