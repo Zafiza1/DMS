@@ -830,9 +830,9 @@
     "semantic_hash": ""
   },
   "docs/database/DATABASE-SCHEMA.md": {
-    "mtime": 1796963335.6432362,
-    "seen": 1796963698.884409,
-    "ast_hash": "bb01b7090595c1c8d64cfa5158fdb396",
+    "mtime": 1796964219.1007519,
+    "seen": 1796964700.566802,
+    "ast_hash": "52ed9de3dc6d91772e847f8a6a86330c",
     "semantic_hash": ""
   },
   "docs/design/UI-UX.md": {
@@ -1910,9 +1910,9 @@
     "semantic_hash": ""
   },
   "backend/database/migrations/2026_12_05_110000_011_add_vehicle_detail_and_blocks.php": {
-    "mtime": 1796963336.6066418,
-    "seen": 1796963698.8839712,
-    "ast_hash": "3eac81b35d35ecfc60e7534d530b2f36",
+    "mtime": 1796964062.169911,
+    "seen": 1796964700.5664692,
+    "ast_hash": "d952c86b1ae67defa04faacd2872cea1",
     "semantic_hash": ""
   },
   "backend/database/migrations/2026_12_05_120000_012_crew_role_report.php": {
@@ -1928,9 +1928,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/FleetDetailSchemaTest.php": {
-    "mtime": 1796963336.843642,
-    "seen": 1796963698.884029,
-    "ast_hash": "bf2d30354300021b435583e1bf97a14b",
+    "mtime": 1796964040.4764352,
+    "seen": 1796964700.566523,
+    "ast_hash": "dc23624c9c7f68fb117412af62e52606",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/FleetDetailSchemaPgTest.php": {
@@ -1940,9 +1940,15 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/VehicleBlockMigrationTest.php": {
-    "mtime": 1796963336.9564207,
-    "seen": 1796963698.8840802,
-    "ast_hash": "78ec846eb6f7d72b14640d192aeb5614",
+    "mtime": 1796964651.8505652,
+    "seen": 1796964700.5665717,
+    "ast_hash": "b121d600d57e62268d2a43c30db9744f",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-040-QA-REVIEW.md": {
+    "mtime": 1796963938.633991,
+    "seen": 1796964700.5667953,
+    "ast_hash": "9543074d1fdbdc13227d38facd3399d6",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
