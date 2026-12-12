@@ -331,28 +331,45 @@ class RequestDataMigrationTest extends TestCase
         $this->assertEquals($original, array_map(fn ($id) => (array) $this->row($id), [$submitted, $emergency, $urgent]));
     }
 
+    public function test_rerun_after_rollback_logs_the_state_it_found(): void
+    {
+        $id = $this->legacy(['is_emergency' => true, 'priority' => 'normal', 'emergency_reason' => 'Alasan asli yang cukup panjang']);
+        $this->migration()->migrate();
+        $this->runRollback();
+        DB::table('distribution_requests')->where('id', $id)->update(['priority' => 'high']); // changed while rolled back
+
+        $this->migration()->migrate();
+
+        $log = $this->logRows('priority')->firstWhere('entity_id', $id);
+        $this->assertSame(['priority' => 'high'], json_decode($log->old_value, true), 'a revived row logs the priority found now');
+        $this->assertNull($log->rolled_back_at);
+        $this->runRollback();
+        $this->assertSame('high', $this->row($id)->priority);
+    }
+
     public function test_rollback_restores_unchanged_rows(): void
     {
         $submitted = $this->legacy(['status' => 'submitted']);
         $emergency = $this->legacy(['is_emergency' => true, 'priority' => 'low', 'emergency_reason' => 'ab']);
         $legacy = $this->legacy(['priority' => 'urgent']);
+        $alreadyUrgent = $this->legacy(['is_emergency' => true, 'priority' => 'urgent', 'emergency_reason' => 'Sudah urgent sebelum migrasi']);
         $other = $this->legacy(['status' => 'validated']);
-        $original = array_map(fn ($id) => (array) $this->row($id), [$submitted, $emergency, $legacy, $other]);
+        $original = array_map(fn ($id) => (array) $this->row($id), [$submitted, $emergency, $legacy, $alreadyUrgent, $other]);
         $this->migration()->migrate();
 
         $result = $this->runRollback();
 
         $this->assertSame(0, $result['exit']);
         $this->assertStringContainsString('Restored', $result['output']);
-        $this->assertEquals($original, array_map(fn ($id) => (array) $this->row($id), [$submitted, $emergency, $legacy, $other]));
-        $this->assertCount(4, $this->logRows());
+        $this->assertEquals($original, array_map(fn ($id) => (array) $this->row($id), [$submitted, $emergency, $legacy, $alreadyUrgent, $other]));
+        $this->assertCount(6, $this->logRows());
         $this->assertSame(0, $this->logRows()->whereNull('rolled_back_at')->count(), 'every log row is stamped');
-        $this->assertCount(3, $this->auditRows('request.migration_reverted'));
+        $this->assertCount(4, $this->auditRows('request.migration_reverted'));
         $summary = DB::table('audit_logs')->where('action', 'migration.015.rollback')->get();
         $this->assertCount(1, $summary);
         $after = json_decode($summary[0]->after, true);
-        $this->assertSame(4, $after['log_rows']);
-        $this->assertSame(4, $after['fields_restored']);
+        $this->assertSame(6, $after['log_rows']);
+        $this->assertSame(5, $after['fields_restored'], 'a priority the migration did not change is not counted as restored');
         $this->assertSame(0, $after['fields_skipped']);
         foreach (['operator', 'host', 'forced', 'reason', 'env', 'db_user'] as $key) {
             $this->assertArrayHasKey($key, $after);
@@ -380,7 +397,7 @@ class RequestDataMigrationTest extends TestCase
 
         $result = $this->runRollback();
 
-        $this->assertStringContainsString("Request {$validated} field status left alone", $result['output']);
+        $this->assertStringContainsString("Request {$validated} field status left alone: status is validated now, not in_review", $result['output']);
         $this->assertStringContainsString("Request {$repriced} field priority left alone", $result['output']);
         $this->assertStringContainsString("Request {$edited} field urgent_reason_legacy left alone", $result['output']);
 

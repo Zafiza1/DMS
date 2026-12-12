@@ -176,6 +176,7 @@ class DistributionRequestTest extends TestCase
             'code' => 'DR-000777',
             'request_type_id' => $this->typeId,
             'requester_user_id' => $this->requester->id,
+            'entered_by' => $this->requester->id, // 014 CHECK on PostgreSQL: a manual request names who keyed it in
             'department_id' => $this->requester->department_id,
             'priority' => 'urgent',
             'is_emergency' => true,
