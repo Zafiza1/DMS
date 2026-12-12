@@ -21,6 +21,17 @@ class RoleAdminPgTest extends PgTestCase
     /** @var list<string> */
     private array $userIds = [];
 
+    private bool $seededHere = false;
+
+    /** Committed data (the children need it): seed only when the roles are absent, and remove what we added afterwards. */
+    private function seedRoles(): void
+    {
+        if (! DB::table('roles')->exists()) {
+            $this->seededHere = true;
+            $this->seed(RbacSeeder::class);
+        }
+    }
+
     protected function tearDown(): void
     {
         if ($this->userIds !== []) {
@@ -30,6 +41,11 @@ class RoleAdminPgTest extends PgTestCase
             DB::table('audit_logs')->whereIn('actor_user_id', $this->userIds)->delete();
             DB::table('role_change_requests')->whereIn('target_user_id', $this->userIds)->delete();
             DB::table('users')->whereIn('id', $this->userIds)->delete();
+        }
+        if ($this->seededHere) {
+            DB::table('role_permission')->delete();
+            DB::table('permissions')->delete();
+            DB::table('roles')->delete();
         }
         parent::tearDown();
     }
@@ -59,7 +75,7 @@ class RoleAdminPgTest extends PgTestCase
 
     public function test_concurrent_confirm_applies_once(): void
     {
-        $this->seed(RbacSeeder::class);
+        $this->seedRoles();
         $requester = $this->make(Role::SUPER_ADMIN);
         $confirmerA = $this->make(Role::SUPER_ADMIN);
         $confirmerB = $this->make(Role::MANAGER);
@@ -91,7 +107,7 @@ class RoleAdminPgTest extends PgTestCase
 
     public function test_non_uuid_route_params_are_404_not_500(): void
     {
-        $this->seed(RbacSeeder::class);
+        $this->seedRoles();
         $sa = $this->make(Role::SUPER_ADMIN);
         foreach (['not-a-uuid', '123', str_repeat('a', 80)] as $bad) {
             $this->actingAs($sa)->getJson("/api/v1/admin/users/{$bad}")->assertNotFound();
@@ -103,7 +119,7 @@ class RoleAdminPgTest extends PgTestCase
 
     public function test_search_and_filters_run_on_postgres(): void
     {
-        $this->seed(RbacSeeder::class);
+        $this->seedRoles();
         $sa = $this->make(Role::SUPER_ADMIN);
         $this->make(Role::SUPERVISOR);
         $this->actingAs($sa)->getJson('/api/v1/admin/users?role=supervisor&active=true&q=50%25_')->assertOk();
