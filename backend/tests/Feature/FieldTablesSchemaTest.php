@@ -415,6 +415,10 @@ class FieldTablesSchemaTest extends TestCase
 
     public function test_named_indexes_exist_and_review_queue_index_is_partial(): void
     {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('SQLite catalogue; PostgreSQL is covered by FieldTablesPgTest.');
+        }
+
         $names = collect(DB::select("select name from sqlite_master where type = 'index'"))->pluck('name')->all();
         foreach ([
             'uq_fu_signature', 'uq_field_uploads_storage_path', 'field_events_trip_id_received_at_index', 'field_events_trip_id_status_index',
