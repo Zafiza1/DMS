@@ -27,6 +27,9 @@ class FleetDetailSchemaTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Unique per test: random plates collided (vehicles_plate_no_unique) now and then. */
+    private int $plateSeq = 0;
+
     /**
      * Runs the closure in its own transaction and asserts the database refused it for the stated reason:
      * 'fk' (23503), 'check' (23514), 'notnull' (23502) on PostgreSQL, and the matching SQLite message.
@@ -62,7 +65,7 @@ class FleetDetailSchemaTest extends TestCase
     private function rawVehicle(array $override = []): array
     {
         return array_merge([
-            'id' => (string) Str::uuid(), 'plate_no' => 'B '.random_int(1000, 9999).' RAW', 'type' => 'box_truck', 'ownership' => 'own',
+            'id' => (string) Str::uuid(), 'plate_no' => 'B '.(1000 + ++$this->plateSeq).' RAW', 'type' => 'box_truck', 'ownership' => 'own',
             'capacity_weight_kg' => 1000, 'eligible_cargo' => json_encode(['general']), 'created_at' => now(), 'updated_at' => now(),
         ], $override);
     }
