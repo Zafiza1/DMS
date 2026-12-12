@@ -73,6 +73,26 @@ class CrewPiiMigrationTest extends TestCase
         return ['exit' => $exit, 'output' => $output];
     }
 
+    /** Makes every UPDATE of crew_members fail, to prove the failure message carries no value. Both engines. */
+    private function blockUpdates(): void
+    {
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("create function crew_block_fn() returns trigger language plpgsql as $$ begin raise exception 'blocked'; end $$");
+            DB::statement('create trigger crew_block before update on crew_members for each row execute function crew_block_fn()');
+
+            return;
+        }
+        DB::statement("create trigger crew_block before update on crew_members begin select raise(abort, 'blocked'); end");
+    }
+
+    private function unblockUpdates(): void
+    {
+        DB::statement('drop trigger crew_block'.(DB::getDriverName() === 'pgsql' ? ' on crew_members' : ''));
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('drop function crew_block_fn()');
+        }
+    }
+
     public function test_raw_sql_is_ciphertext(): void
     {
         $a = $this->legacy();
@@ -228,7 +248,7 @@ class CrewPiiMigrationTest extends TestCase
     public function test_failed_statement_does_not_leak_the_plaintext(): void
     {
         $id = $this->legacy();
-        DB::statement("create trigger crew_block before update on crew_members begin select raise(abort, 'blocked'); end");
+        $this->blockUpdates();
 
         try {
             $this->migration()->migrate();
@@ -240,7 +260,7 @@ class CrewPiiMigrationTest extends TestCase
                 $this->assertStringNotContainsString($secret, $e->getMessage());
             }
         } finally {
-            DB::statement('drop trigger crew_block');
+            $this->unblockUpdates();
         }
         $this->assertSame(self::LICENSE, $this->raw($id, 'license_no'));
     }
@@ -419,12 +439,12 @@ class CrewPiiMigrationTest extends TestCase
         $a = $this->legacy();
         $this->migration()->migrate();
         $cipher = $this->raw($a, 'license_no');
-        DB::statement("create trigger crew_block before update on crew_members begin select raise(abort, 'blocked'); end");
+        $this->blockUpdates();
 
         try {
             $result = $this->decrypt();
         } finally {
-            DB::statement('drop trigger crew_block');
+            $this->unblockUpdates();
         }
 
         $this->assertSame(1, $result['exit']);
