@@ -164,7 +164,7 @@ class ReadinessSchemaPgTest extends PgTestCase
 
     public function test_seed_on_postgres(): void
     {
-        $this->assertSame(9, ChecklistItem::count());
+        $this->assertSame(8, ChecklistItem::count());
         $this->assertSame(5, ChecklistItem::where('critical', true)->count());
         $this->assertSame('false', (string) DB::table('app_settings')->where('key', 'checklist_critical_default')->value('value'));
         $this->assertFalse(AppSetting::findOrFail('checklist_critical_default')->value);
@@ -181,7 +181,7 @@ class ReadinessSchemaPgTest extends PgTestCase
         $this->assertSame(0, DB::selectOne("select count(*) c from pg_constraint where conname = 'vehicle_blocks_trip_checklist_id_foreign'")->c);
 
         $this->migration()->up();
-        $this->assertSame(9, ChecklistItem::count());
+        $this->assertSame(8, ChecklistItem::count());
         $this->assertSame(1, DB::selectOne("select count(*) c from pg_constraint where conname = 'vehicle_blocks_trip_checklist_id_foreign'")->c);
 
         AppSetting::findOrFail('checklist_critical_default')->forceFill(['value' => true])->save();
@@ -202,7 +202,7 @@ class ReadinessSchemaPgTest extends PgTestCase
         foreach (self::TABLES as $table) {
             $this->assertTrue(Schema::hasTable($table), $table);
         }
-        $this->assertSame(9, ChecklistItem::count());
+        $this->assertSame(8, ChecklistItem::count());
         $this->assertNotNull(AppSetting::find('checklist_critical_default'));
     }
 

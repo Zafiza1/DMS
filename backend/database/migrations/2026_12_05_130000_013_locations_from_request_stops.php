@@ -16,7 +16,9 @@ use Illuminate\Support\Str;
  * `LOC-M-000001...` from `code_sequences`, `migration_key = sha256(lower(name) | lower(address))`). Contact,
  * time window and coordinates come from the latest stop of that key. Every linked stop gets a
  * `data_migration_log` row (field `location_id`, old NULL). A re-run changes nothing: the key is unique
- * (`insertOrIgnore`), only stops still NULL are linked, and log rows are insert-or-ignore. Different spellings
+ * (`insertOrIgnore`), only stops still NULL are linked, and log rows are insert-or-ignore. Stops whose name AND address are both
+ * blank (empty, whitespace or NULL) are skipped (PO decision 2026-12-12): no location, no log row, `location_id` stays
+ * NULL on every run. Different spellings
  * of one place (other than case and whitespace) stay separate locations; merging them is master-data work.
  *
  * ROLLBACK: the data undo is the procedure `php artisan dms:migration-013-rollback` (DATABASE-SCHEMA 13.1 and
@@ -54,6 +56,12 @@ return new class extends Migration
         return hash('sha256', $normalise($name).'|'.$normalise($address));
     }
 
+    /** Blank = NULL, empty or whitespace only. */
+    public static function isBlank(?string $v): bool
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', (string) $v)) === '';
+    }
+
     /**
      * Creates the missing locations and links the unlinked stops. Idempotent.
      *
@@ -70,6 +78,10 @@ return new class extends Migration
 
             $groups = [];
             foreach ($stops as $stop) {
+                // PO decision 2026-12-12: a stop with blank name AND blank address gets no location (stays NULL).
+                if (self::isBlank($stop->location_name) && self::isBlank($stop->address)) {
+                    continue;
+                }
                 $key = self::keyFor($stop->location_name, $stop->address);
                 $groups[$key]['stop_ids'][] = $stop->id;
                 $groups[$key]['latest'] = $stop;

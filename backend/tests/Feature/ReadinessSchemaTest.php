@@ -26,10 +26,10 @@ class ReadinessSchemaTest extends TestCase
 
     private const TABLES = ['checklist_items', 'checklist_item_changes', 'trip_checklists', 'trip_checklist_results', 'trip_check_ins', 'trip_loading_checks'];
 
-    /** key => critical (DB 9.1, provisional until Fleet and HSE answer OQ-S6-6). */
+    /** key => critical (DB 9.1; PO decision 2026-12-12: APAR is the one fire-extinguisher item, critical). */
     private const SEED = [
-        'tyres' => true, 'brakes' => true, 'lights' => true, 'oil_coolant' => false, 'fire_extinguisher' => true,
-        'cylinder_rack_straps' => true, 'apar' => false, 'p3k' => false, 'documents_on_board' => false,
+        'tyres' => true, 'brakes' => true, 'lights' => true, 'oil_coolant' => false, 'apar' => true,
+        'cylinder_rack_straps' => true, 'p3k' => false, 'documents_on_board' => false,
     ];
 
     private function migration(): object
@@ -60,8 +60,8 @@ class ReadinessSchemaTest extends TestCase
         $items = ChecklistItem::orderBy('sort_order')->get();
 
         $this->assertSame(array_keys(self::SEED), $items->pluck('item_key')->all());
-        $this->assertSame(9, $items->count());
-        $this->assertCount(9, $items->pluck('sort_order')->unique(), 'a stable display order');
+        $this->assertSame(8, $items->count());
+        $this->assertCount(8, $items->pluck('sort_order')->unique(), 'a stable display order');
         foreach ($items as $item) {
             $this->assertTrue($item->is_active, $item->item_key);
             $this->assertNotSame('', trim($item->label), $item->item_key);
@@ -77,13 +77,21 @@ class ReadinessSchemaTest extends TestCase
         $this->assertSame(5, ChecklistItem::where('critical', true)->count());
     }
 
+    public function test_fire_extinguisher_and_apar_are_one_critical_item(): void
+    {
+        $this->assertNull(ChecklistItem::where('item_key', 'fire_extinguisher')->first());
+        $apar = ChecklistItem::where('item_key', 'apar')->firstOrFail();
+        $this->assertTrue($apar->critical);
+        $this->assertSame('APAR (alat pemadam api ringan)', $apar->label);
+    }
+
     public function test_seed_runs_again_without_overwriting_an_edit(): void
     {
         ChecklistItem::where('item_key', 'tyres')->firstOrFail()->forceFill(['label' => 'Ban (edit)', 'critical' => false])->save();
 
         $this->migration()->seed();
 
-        $this->assertSame(9, ChecklistItem::count());
+        $this->assertSame(8, ChecklistItem::count());
         $tyres = ChecklistItem::where('item_key', 'tyres')->firstOrFail();
         $this->assertSame('Ban (edit)', $tyres->label);
         $this->assertFalse($tyres->critical);
@@ -107,7 +115,7 @@ class ReadinessSchemaTest extends TestCase
         $this->assertSame(3, AppSetting::count());
 
         $this->migration()->up();
-        $this->assertSame(9, ChecklistItem::count(), 'up() seeds again');
+        $this->assertSame(8, ChecklistItem::count(), 'up() seeds again');
         $this->assertFalse(AppSetting::findOrFail('checklist_critical_default')->value);
     }
 
