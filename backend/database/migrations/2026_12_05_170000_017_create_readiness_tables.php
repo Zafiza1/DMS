@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\SqliteTableRebuilder;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -15,7 +16,7 @@ use Illuminate\Support\Str;
  *
  * Engine notes: raw DDL on both engines so named CHECKs sit inside CREATE TABLE (as 018b). The partial unique
  * `uq_cic_pending` is accepted by both engines. SQLite cannot add a FK to an existing column, so the FK on
- * vehicle_blocks is added by rebuilding that table from its stored DDL (CHECKs, FKs and indexes are kept).
+ * vehicle_blocks is added by rebuilding that table from its stored DDL in one transaction (SqliteTableRebuilder; CHECKs, FKs and indexes are kept).
  *
  * SEED (insert-if-missing, never overwrites): the nine items of OQ-3 / DB 9.1 with the PROVISIONAL critical flags
  * (OQ-S6-6, still open with Fleet and HSE): to change the list edit ITEMS below, nothing else reads it.
@@ -170,7 +171,7 @@ return new class extends Migration
                 decided_at $ts NULL,
                 CONSTRAINT checklist_item_changes_kind_check CHECK (kind IN ('create','update','deactivate')),
                 CONSTRAINT checklist_item_changes_status_check CHECK (status IN ('pending','confirmed','rejected','cancelled')),
-                CONSTRAINT checklist_item_changes_four_eyes_check CHECK (decided_by IS NULL OR decided_by <> requested_by)
+                CONSTRAINT checklist_item_changes_four_eyes_check CHECK (decided_by IS NULL OR status = 'cancelled' OR decided_by <> requested_by)
             )
             SQL);
 
@@ -264,7 +265,7 @@ return new class extends Migration
             return;
         }
 
-        $this->sqliteSetColumnReference('vehicle_blocks', 'trip_checklist_id', 'references "trip_checklists"("id") on delete set null');
+        SqliteTableRebuilder::setColumnReference('vehicle_blocks', 'trip_checklist_id', 'references "trip_checklists"("id") on delete set null');
     }
 
     private function dropBlockForeignKey(bool $pg): void
@@ -279,39 +280,6 @@ return new class extends Migration
             return;
         }
 
-        $this->sqliteSetColumnReference('vehicle_blocks', 'trip_checklist_id', null);
-    }
-
-    /**
-     * SQLite has no ALTER ... ADD CONSTRAINT: rebuild the table from its stored DDL with an inline column reference
-     * added (or removed when $reference is null), copy the rows and recreate the indexes. Nothing else in the DDL
-     * changes, so CHECKs and other FKs survive (the schema builder would drop the CHECKs). Runs inside the migration
-     * transaction; no other table references the rebuilt table.
-     */
-    private function sqliteSetColumnReference(string $table, string $column, ?string $reference): void
-    {
-        $ddl = DB::selectOne("select sql from sqlite_master where type = 'table' and name = ?", [$table])->sql;
-        $indexes = array_map(
-            fn ($row) => $row->sql,
-            DB::select("select sql from sqlite_master where type = 'index' and tbl_name = ? and sql is not null", [$table])
-        );
-
-        $pattern = '/("'.preg_quote($column, '/').'" varchar)( references "[a-z_]+"\("id"\) on delete set null)?(,)/';
-        $rebuilt = preg_replace($pattern, '${1}'.($reference === null ? '' : ' '.$reference).'${3}', $ddl, 1, $count);
-        if ($count !== 1) {
-            throw new RuntimeException("Migration 017: cannot find column {$column} in the stored DDL of {$table}.");
-        }
-        $rebuilt = preg_replace('/^CREATE TABLE "'.preg_quote($table, '/').'"/', 'CREATE TABLE "'.$table.'__rebuild"', $rebuilt, 1, $named);
-        if ($named !== 1) {
-            throw new RuntimeException("Migration 017: unexpected stored DDL of {$table}.");
-        }
-
-        DB::statement($rebuilt);
-        DB::statement("INSERT INTO \"{$table}__rebuild\" SELECT * FROM \"{$table}\"");
-        DB::statement("DROP TABLE \"{$table}\"");
-        DB::statement("ALTER TABLE \"{$table}__rebuild\" RENAME TO \"{$table}\"");
-        foreach ($indexes as $index) {
-            DB::statement($index);
-        }
+        SqliteTableRebuilder::setColumnReference('vehicle_blocks', 'trip_checklist_id', null);
     }
 };

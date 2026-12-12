@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\SqliteTableRebuilder;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\Schema;
  * emit them; same approach as 018b). On SQLite uuid is varchar, json is text, timestamps are datetime.
  * `uq_erp_run_active` (one queued/running run per system) is a partial unique index, accepted by both engines.
  * SQLite cannot add a FK to an existing column, so the FK on request_warnings is added by rebuilding that table
- * from its own stored DDL (CHECKs, FKs and indexes are kept; see sqliteSetColumnReference()).
+ * from its own stored DDL in one transaction (CHECKs, FKs and indexes are kept; see SqliteTableRebuilder).
  *
  * Delete actions: users RESTRICT everywhere (attribution, DB 18.2); erp_sync_runs.system and the other `system`
  * FKs RESTRICT (history must not lose its connection; DB is silent, this is consistent with 3.2);
@@ -224,7 +225,7 @@ return new class extends Migration
             return;
         }
 
-        $this->sqliteSetColumnReference('request_warnings', 'raised_by_run_id', 'references "erp_sync_runs"("id") on delete set null');
+        SqliteTableRebuilder::setColumnReference('request_warnings', 'raised_by_run_id', 'references "erp_sync_runs"("id") on delete set null');
     }
 
     private function dropWarningForeignKey(bool $pg): void
@@ -239,39 +240,6 @@ return new class extends Migration
             return;
         }
 
-        $this->sqliteSetColumnReference('request_warnings', 'raised_by_run_id', null);
-    }
-
-    /**
-     * SQLite has no ALTER ... ADD CONSTRAINT: rebuild the table from its stored DDL with an inline column reference
-     * added (or removed when $reference is null), copy the rows and recreate the indexes. Nothing else in the DDL
-     * changes, so CHECKs and other FKs survive (the schema builder would drop the CHECKs). Runs inside the migration
-     * transaction; no other table references the rebuilt table.
-     */
-    private function sqliteSetColumnReference(string $table, string $column, ?string $reference): void
-    {
-        $ddl = DB::selectOne("select sql from sqlite_master where type = 'table' and name = ?", [$table])->sql;
-        $indexes = array_map(
-            fn ($row) => $row->sql,
-            DB::select("select sql from sqlite_master where type = 'index' and tbl_name = ? and sql is not null", [$table])
-        );
-
-        $pattern = '/("'.preg_quote($column, '/').'" varchar)( references "[a-z_]+"\("id"\) on delete set null)?(,)/';
-        $rebuilt = preg_replace($pattern, '${1}'.($reference === null ? '' : ' '.$reference).'${3}', $ddl, 1, $count);
-        if ($count !== 1) {
-            throw new RuntimeException("Migration 016: cannot find column {$column} in the stored DDL of {$table}.");
-        }
-        $rebuilt = preg_replace('/^CREATE TABLE "'.preg_quote($table, '/').'"/', 'CREATE TABLE "'.$table.'__rebuild"', $rebuilt, 1, $named);
-        if ($named !== 1) {
-            throw new RuntimeException("Migration 016: unexpected stored DDL of {$table}.");
-        }
-
-        DB::statement($rebuilt);
-        DB::statement("INSERT INTO \"{$table}__rebuild\" SELECT * FROM \"{$table}\"");
-        DB::statement("DROP TABLE \"{$table}\"");
-        DB::statement("ALTER TABLE \"{$table}__rebuild\" RENAME TO \"{$table}\"");
-        foreach ($indexes as $index) {
-            DB::statement($index);
-        }
+        SqliteTableRebuilder::setColumnReference('request_warnings', 'raised_by_run_id', null);
     }
 };
