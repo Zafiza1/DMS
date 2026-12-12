@@ -18,8 +18,8 @@ use Illuminate\Support\Str;
  * `uq_cic_pending` is accepted by both engines. SQLite cannot add a FK to an existing column, so the FK on
  * vehicle_blocks is added by rebuilding that table from its stored DDL in one transaction (SqliteTableRebuilder; CHECKs, FKs and indexes are kept).
  *
- * SEED (insert-if-missing, never overwrites): the nine items of OQ-3 / DB 9.1 with the PROVISIONAL critical flags
- * (OQ-S6-6, still open with Fleet and HSE): to change the list edit ITEMS below, nothing else reads it.
+ * SEED (insert-if-missing, never overwrites): the eight items of OQ-3 / DB 9.1 (fire extinguisher and APAR are one critical item,
+ * PO decision 2026-12-12, OQ-S6-6 closed): to change the list edit ITEMS below, nothing else reads it.
  * `checklist_critical_default = false` (product owner decision 2026-12-12): a newly added checklist item is not
  * critical by default; making it critical needs Manager confirmation (SOD-18).
  *
@@ -49,15 +49,14 @@ return new class extends Migration
 
     private const SETTING_KEY = 'checklist_critical_default';
 
-    /** [item_key, label, critical, sort_order]: DB 9.1 / OQ-3, critical flags provisional (OQ-S6-6). */
+    /** [item_key, label, critical, sort_order]: DB 9.1 / OQ-3, PO decision 2026-12-12: APAR is one critical item (OQ-S6-6). */
     private const ITEMS = [
         ['tyres', 'Ban', true, 10],
         ['brakes', 'Rem', true, 20],
         ['lights', 'Lampu', true, 30],
         ['oil_coolant', 'Oli dan pendingin', false, 40],
-        ['fire_extinguisher', 'Alat pemadam api', true, 50],
+        ['apar', 'APAR (alat pemadam api ringan)', true, 50],
         ['cylinder_rack_straps', 'Rak dan tali tabung', true, 60],
-        ['apar', 'APAR', false, 70],
         ['p3k', 'P3K', false, 80],
         ['documents_on_board', 'Dokumen di kendaraan', false, 90],
     ];
