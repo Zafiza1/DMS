@@ -2,7 +2,6 @@
 
 namespace App\Domain\Planning\Policies;
 
-use App\Domain\Identity\Models\Role;
 use App\Domain\Planning\Models\CargoCompatibilityRule;
 use App\Models\User;
 
@@ -15,12 +14,12 @@ class CargoCompatibilityRulePolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->is_active && $user->hasAnyRole([Role::PLANNER, Role::MANAGER, Role::ADMIN, Role::AUDITOR, Role::FLEET_COORDINATOR]);
+        return $user->is_active && $user->hasPermission('cargo_rules:view');
     }
 
     public function update(User $user, CargoCompatibilityRule $rule): bool
     {
-        return $user->is_active && $user->hasRole(Role::MANAGER);
+        return $user->is_active && $user->hasPermission('cargo_rules:manage');
     }
 
     public function create(User $user): bool

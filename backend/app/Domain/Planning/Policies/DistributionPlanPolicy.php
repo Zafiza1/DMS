@@ -2,7 +2,6 @@
 
 namespace App\Domain\Planning\Policies;
 
-use App\Domain\Identity\Models\Role;
 use App\Domain\Planning\Enums\PlanStatus;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Models\User;
@@ -13,13 +12,9 @@ use App\Models\User;
  */
 class DistributionPlanPolicy
 {
-    private const VIEWERS = [Role::PLANNER, Role::MANAGER, Role::ADMIN, Role::AUDITOR, Role::FLEET_COORDINATOR, Role::WAREHOUSE];
-
-    private const BUILDERS = [Role::PLANNER, Role::MANAGER];
-
     public function viewAny(User $user): bool
     {
-        return $user->is_active && $user->hasAnyRole(self::VIEWERS);
+        return $user->is_active && $user->hasPermission('plan:view');
     }
 
     public function view(User $user, DistributionPlan $plan): bool
@@ -29,7 +24,7 @@ class DistributionPlanPolicy
 
     public function create(User $user): bool
     {
-        return $user->is_active && $user->hasAnyRole(self::BUILDERS);
+        return $user->is_active && $user->hasPermission('plan:build');
     }
 
     public function update(User $user, DistributionPlan $plan): bool
@@ -50,7 +45,7 @@ class DistributionPlanPolicy
     public function approve(User $user, DistributionPlan $plan): bool
     {
         return $user->is_active
-            && $user->hasRole(Role::MANAGER)
+            && $user->hasPermission('plan:approve')
             && $plan->status === PlanStatus::PendingApproval
             && $plan->submitted_by !== null // fail closed: an unrecorded submitter cannot be checked for SoD
             && $user->id !== $plan->created_by
@@ -63,7 +58,7 @@ class DistributionPlanPolicy
         return $this->approve($user, $plan);
     }
 
-    /** Drafts and pending plans: builders. Active plans carry dispatched work: manager only. */
+    /** Drafts and pending plans: `plan:build`. Active plans carry dispatched work: `plan:approve` (Manager) only. */
     public function cancel(User $user, DistributionPlan $plan): bool
     {
         if (! $user->is_active) {
@@ -71,8 +66,8 @@ class DistributionPlanPolicy
         }
 
         return match ($plan->status) {
-            PlanStatus::Draft, PlanStatus::PendingApproval => $user->hasAnyRole(self::BUILDERS),
-            PlanStatus::Active => $user->hasRole(Role::MANAGER),
+            PlanStatus::Draft, PlanStatus::PendingApproval => $user->hasPermission('plan:build'),
+            PlanStatus::Active => $user->hasPermission('plan:approve'),
             default => false,
         };
     }

@@ -31,7 +31,7 @@ class PlanBuilderApiTest extends TestCase
     {
         parent::setUp();
         $this->seed(DmsSeeder::class);
-        $this->planner = User::where('email', 'planner@dms.local')->firstOrFail();
+        $this->planner = User::where('email', 'supervisor@dms.local')->firstOrFail();
     }
 
     private function request(float $qty = 100, string $class = 'general', float $weightKg = 1500, string $status = 'validated'): DistributionRequest
@@ -407,16 +407,16 @@ class PlanBuilderApiTest extends TestCase
         $request = $this->request();
         $payload = ['shipments' => [['key' => 's1', 'distribution_request_id' => $request->id, 'planned_qty' => [$this->line($request, 100)]]], 'trips' => []];
 
-        foreach (['sales@dms.local', 'fleet@dms.local', 'admin@dms.local', 'auditor@dms.local'] as $email) {
+        foreach (['distadmin@dms.local', 'superadmin@dms.local', 'driver@dms.local', 'helper@dms.local'] as $email) {
             $this->actingAs(User::where('email', $email)->firstOrFail())->postJson('/api/v1/plans', $payload)->assertForbidden();
         }
 
         $id = $this->actingAs(User::where('email', 'manager@dms.local')->firstOrFail())->postJson('/api/v1/plans', $payload)->assertCreated()->json('data.id');
 
-        foreach (['fleet@dms.local', 'auditor@dms.local', 'planner@dms.local'] as $email) {
+        foreach (['supervisor@dms.local', 'superadmin@dms.local', 'distadmin@dms.local'] as $email) {
             $this->actingAs(User::where('email', $email)->firstOrFail())->getJson("/api/v1/plans/{$id}")->assertOk();
         }
-        $this->actingAs(User::where('email', 'sales@dms.local')->firstOrFail())->getJson("/api/v1/plans/{$id}")->assertForbidden();
+        $this->actingAs(User::where('email', 'driver@dms.local')->firstOrFail())->getJson("/api/v1/plans/{$id}")->assertForbidden();
         $this->actingAs($this->planner)->getJson('/api/v1/plans?status=draft')->assertOk()->assertJsonCount(1, 'data');
         $this->actingAs($this->planner)->getJson('/api/v1/plans?status=bogus')->assertUnprocessable();
     }
@@ -430,7 +430,7 @@ class PlanBuilderApiTest extends TestCase
             'trips' => [$this->trip(Vehicle::factory()->create(), ['s1'], $driver)],
         ])->json('data.id');
 
-        $body = $this->actingAs(User::where('email', 'fleet@dms.local')->firstOrFail())->getJson("/api/v1/plans/{$id}")->assertOk()->getContent();
+        $body = $this->actingAs(User::where('email', 'supervisor@dms.local')->firstOrFail())->getJson("/api/v1/plans/{$id}")->assertOk()->getContent();
         $this->assertStringNotContainsString('0819999', $body);
         $this->assertStringNotContainsString('SIM-SECRET', $body);
     }

@@ -35,7 +35,7 @@ class PlanChangeTest extends TestCase
     {
         parent::setUp();
         $this->seed(DmsSeeder::class);
-        $this->planner = User::where('email', 'planner@dms.local')->firstOrFail();
+        $this->planner = User::where('email', 'supervisor@dms.local')->firstOrFail();
         $this->manager = User::where('email', 'manager@dms.local')->firstOrFail();
     }
 
@@ -149,7 +149,7 @@ class PlanChangeTest extends TestCase
         $body = ['trips' => [['trip_id' => $active['trip']->id, 'vehicle_id' => Vehicle::factory()->create(['capacity_weight_kg' => 3000])->id]]];
 
         $byPlanner = $this->change($active['plan'], 'vehicle', $body)->assertCreated()->json('data.id');
-        foreach ([$this->planner, $this->user('admin@dms.local'), $this->user('auditor@dms.local'), $this->user('fleet@dms.local')] as $user) {
+        foreach ([$this->planner, $this->user('superadmin@dms.local'), $this->user('distadmin@dms.local'), $this->user('driver@dms.local')] as $user) {
             $this->actingAs($user)->postJson("/api/v1/plan-changes/{$byPlanner}/approve")->assertForbidden();
             $this->actingAs($user)->postJson("/api/v1/plan-changes/{$byPlanner}/reject", ['note' => 'Tidak perlu'])->assertForbidden();
         }
@@ -166,7 +166,7 @@ class PlanChangeTest extends TestCase
         $active = $this->activePlan();
         $body = ['trips' => [['trip_id' => $active['trip']->id, 'shift' => 'siang']]];
 
-        foreach (['admin@dms.local', 'auditor@dms.local', 'fleet@dms.local'] as $email) {
+        foreach (['superadmin@dms.local', 'distadmin@dms.local', 'driver@dms.local'] as $email) {
             $this->change($active['plan'], 'schedule', $body, $this->user($email))->assertForbidden();
         }
 
@@ -334,12 +334,12 @@ class PlanChangeTest extends TestCase
         $active = $this->activePlan();
         $id = $this->change($active['plan'], 'schedule', ['trips' => [['trip_id' => $active['trip']->id, 'shift' => 'siang']]])->json('data.id');
 
-        foreach (['auditor@dms.local', 'fleet@dms.local'] as $email) {
+        foreach (['superadmin@dms.local', 'supervisor@dms.local', 'distadmin@dms.local'] as $email) {
             $this->actingAs($this->user($email))->getJson("/api/v1/plans/{$active['plan']->id}/changes")->assertOk()->assertJsonPath('data.0.id', $id);
             $this->actingAs($this->user($email))->getJson("/api/v1/plan-changes/{$id}")->assertOk()->assertJsonPath('data.reason', 'Truk utama masuk bengkel');
         }
-        $this->actingAs($this->user('sales@dms.local'))->getJson("/api/v1/plans/{$active['plan']->id}/changes")->assertForbidden();
-        $this->actingAs($this->user('sales@dms.local'))->getJson("/api/v1/plan-changes/{$id}")->assertForbidden();
+        $this->actingAs($this->user('driver@dms.local'))->getJson("/api/v1/plans/{$active['plan']->id}/changes")->assertForbidden();
+        $this->actingAs($this->user('driver@dms.local'))->getJson("/api/v1/plan-changes/{$id}")->assertForbidden();
     }
 
     public function test_shipments_that_have_moved_on_cannot_be_put_on_or_taken_off_trips(): void

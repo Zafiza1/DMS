@@ -11,67 +11,48 @@ class DistributionRequestPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->is_active && $user->hasAnyRole([
-            Role::REQUESTER, Role::APPROVER, Role::PLANNER, Role::WAREHOUSE,
-            Role::ADMIN, Role::MANAGER, Role::AUDITOR,
-        ]);
+        return $user->is_active && $user->hasPermission('request:view');
     }
 
+    /** No department scoping any more (SP §5.1): every `request:view` holder reads every request. */
     public function view(User $user, DistributionRequest $request): bool
     {
-        if (! $user->is_active) {
-            return false;
-        }
-
-        if ($user->hasAnyRole([Role::ADMIN, Role::MANAGER, Role::AUDITOR, Role::PLANNER])) {
-            return true;
-        }
-
-        if ($user->id === $request->requester_user_id) {
-            return true;
-        }
-
-        // Approvers may view requests of their own department.
-        return $user->hasRole(Role::APPROVER) && $user->department_id === $request->department_id;
+        return $user->is_active && $user->hasPermission('request:view');
     }
 
     public function create(User $user): bool
     {
-        return $user->is_active && $user->hasAnyRole([
-            Role::REQUESTER, Role::APPROVER, Role::PLANNER, Role::ADMIN, Role::MANAGER,
-        ]);
+        return $user->is_active && $user->hasPermission('request:enter');
     }
 
     public function update(User $user, DistributionRequest $request): bool
     {
         // Only the requester may edit, and only while revision is requested.
-        return $user->id === $request->requester_user_id
+        return $user->is_active
+            && $user->hasPermission('request:enter')
+            && $user->id === $request->requester_user_id
             && $request->status === RequestStatus::Revision;
     }
 
     public function submit(User $user, DistributionRequest $request): bool
     {
-        return $user->id === $request->requester_user_id
+        return $user->is_active
+            && $user->hasPermission('request:enter')
+            && $user->id === $request->requester_user_id
             && in_array($request->status, [RequestStatus::Revision, RequestStatus::Rejected], true);
     }
 
+    /**
+     * Transitional (Sprint 2 flow until T-056 removes department approval): a freshly submitted request is
+     * released by a `request:validate` holder (Manager, Supervisor) who did not submit it. The retired
+     * department-head and admin authority is not recreated for any role.
+     */
     public function decide(User $user, DistributionRequest $request): bool
     {
-        // Dept approval happens only on a freshly submitted request, and nobody —
-        // admin included — may approve a request they submitted (APR-0004).
-        if (! $user->is_active
-            || $request->status !== RequestStatus::Submitted
-            || $user->id === $request->requester_user_id) {
-            return false;
-        }
-
-        if ($user->hasRole(Role::ADMIN)) {
-            return true;
-        }
-
-        // Dept head approves requests of their own department.
-        return $user->hasRole(Role::APPROVER)
-            && $user->department_id === $request->department_id;
+        return $user->is_active
+            && $user->hasPermission('request:validate')
+            && $request->status === RequestStatus::Submitted
+            && $user->id !== $request->requester_user_id;
     }
 
     /** Distribution validation & operational priority (FR-007, concept §5 stage 2). */
@@ -80,7 +61,7 @@ class DistributionRequestPolicy
         return $user->is_active
             && $request->status === RequestStatus::InReview
             && $user->id !== $request->requester_user_id
-            && $user->hasAnyRole([Role::PLANNER, Role::MANAGER, Role::ADMIN]);
+            && $user->hasPermission('request:validate');
     }
 
     /** Expedited path: Distribution Manager only (APR-0004). */
@@ -95,11 +76,17 @@ class DistributionRequestPolicy
 
     public function cancel(User $user, DistributionRequest $request): bool
     {
-        if ($user->hasAnyRole([Role::ADMIN, Role::MANAGER, Role::PLANNER])) {
+        if (! $user->is_active) {
+            return false;
+        }
+
+        if ($user->hasPermission('request:cancel')) {
             return true;
         }
 
-        return $user->id === $request->requester_user_id
+        // Entering user: own request only (SP: own draft; the draft state arrives with T-056).
+        return $user->hasPermission('request:enter')
+            && $user->id === $request->requester_user_id
             && ! $request->status->isTerminal();
     }
 }

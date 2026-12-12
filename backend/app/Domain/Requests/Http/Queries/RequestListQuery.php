@@ -2,7 +2,6 @@
 
 namespace App\Domain\Requests\Http\Queries;
 
-use App\Domain\Identity\Models\Role;
 use App\Domain\Planning\Enums\ShipmentStatus;
 use App\Domain\Planning\Models\Shipment;
 use App\Domain\Planning\Services\PlanBuilder;
@@ -37,9 +36,6 @@ use Illuminate\Validation\Rule;
  */
 class RequestListQuery
 {
-    /** Roles that see every request; an approver sees their department; everyone else their own. */
-    private const DISTRIBUTION_ROLES = [Role::ADMIN, Role::MANAGER, Role::PLANNER, Role::AUDITOR];
-
     /** Far-future stand-in so requests without a deadline sort last (portable across SQLite and PostgreSQL). */
     private const NO_DEADLINE = '9999-12-31 23:59:59';
 
@@ -79,15 +75,10 @@ class RequestListQuery
 
     private function scope(Builder $query, User $user): void
     {
-        if ($user->hasAnyRole(self::DISTRIBUTION_ROLES)) {
-            return;
+        // `request:view` sees every request (no department scoping, SP §5.1); anyone else sees nothing (fail closed).
+        if (! $user->hasPermission('request:view')) {
+            $query->whereRaw('1 = 0');
         }
-        if ($user->hasRole(Role::APPROVER) && $user->department_id) {
-            $query->where('department_id', $user->department_id);
-
-            return;
-        }
-        $query->where('requester_user_id', $user->id);
     }
 
     /** @param  array<string, mixed>  $filters  validated new-style filters */

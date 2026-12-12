@@ -35,9 +35,9 @@ class PlanGherkinGapsTest extends TestCase
     {
         parent::setUp();
         $this->seed(DmsSeeder::class);
-        $this->planner = User::where('email', 'planner@dms.local')->firstOrFail();
+        $this->planner = User::where('email', 'supervisor@dms.local')->firstOrFail();
         $this->manager = User::where('email', 'manager@dms.local')->firstOrFail();
-        $this->fleet = User::where('email', 'fleet@dms.local')->firstOrFail();
+        $this->fleet = User::where('email', 'supervisor@dms.local')->firstOrFail();
     }
 
     private function dr(float $qty = 100, string $class = 'general', float $weightKg = 500): DistributionRequest

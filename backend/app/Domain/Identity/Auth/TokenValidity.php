@@ -2,6 +2,7 @@
 
 namespace App\Domain\Identity\Auth;
 
+use App\Domain\Identity\Models\Role;
 use Laravel\Sanctum\PersonalAccessToken;
 
 /**
@@ -45,6 +46,8 @@ class TokenValidity
         $user = $token->tokenable;
         $privileged = $user !== null && $user->roles()
             ->whereIn('code', (array) config('sanctum.privileged_roles'))
+            ->whereIn('code', Role::ACTIVE) // only an active role is privileged: seeded active code AND not retired
+            ->whereNull('roles.retired_at')
             ->exists(); // current roles, read from the DB on every request
 
         return (int) config($privileged ? 'sanctum.privileged_idle_minutes' : 'sanctum.web_idle_minutes');

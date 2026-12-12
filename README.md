@@ -56,13 +56,12 @@ SKIP_GITLEAKS=1 bash ci/run.sh  # jika gitleaks belum terpasang (tetap jalan di 
 
 | Email | Role | Password |
 |---|---|---|
-| sales@dms.local | requester (Sales) | password |
-| sales.head@dms.local | approver (Sales head) | password |
-| planner@dms.local | planner | password |
-| manager@dms.local | distribution manager | password |
-| admin@dms.local | admin | password |
-| fleet@dms.local | fleet coordinator | password |
-| auditor@dms.local | auditor (read-only) | password |
+| superadmin@dms.local | super_admin | password |
+| manager@dms.local | manager (Distribution Manager) | password |
+| supervisor@dms.local | supervisor | password |
+| distadmin@dms.local | dist_admin (Admin Distribusi) | password |
+| driver@dms.local | driver (field) | password |
+| helper@dms.local | helper (field) | password |
 
 ## Status Sprint 1
 

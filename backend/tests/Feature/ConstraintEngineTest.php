@@ -467,14 +467,15 @@ class ConstraintEngineTest extends TestCase
     {
         $this->seed(DmsSeeder::class);
         $rule = CargoCompatibilityRule::query()->firstOrFail();
-        $planner = User::where('email', 'planner@dms.local')->firstOrFail();
-        $admin = User::where('email', 'admin@dms.local')->firstOrFail();
+        $planner = User::where('email', 'supervisor@dms.local')->firstOrFail();
+        $admin = User::where('email', 'superadmin@dms.local')->firstOrFail();
         $manager = User::where('email', 'manager@dms.local')->firstOrFail();
 
         $this->actingAs($planner)->getJson('/api/v1/cargo-rules')->assertOk()->assertJsonCount(10, 'data');
         $this->actingAs($planner)->patchJson("/api/v1/cargo-rules/{$rule->id}", ['is_allowed' => true, 'note' => 'Planner mencoba ubah'])->assertForbidden();
         $this->actingAs($admin)->patchJson("/api/v1/cargo-rules/{$rule->id}", ['is_allowed' => true, 'note' => 'Admin mencoba ubah'])->assertForbidden();
-        $this->actingAs(User::where('email', 'sales@dms.local')->firstOrFail())->getJson('/api/v1/cargo-rules')->assertForbidden();
+        $this->actingAs(User::where('email', 'distadmin@dms.local')->firstOrFail())->getJson('/api/v1/cargo-rules')->assertOk(); // the four web roles read (SP §5.1a)
+        $this->actingAs(User::where('email', 'driver@dms.local')->firstOrFail())->getJson('/api/v1/cargo-rules')->assertForbidden();
 
         $this->actingAs($manager)->patchJson("/api/v1/cargo-rules/{$rule->id}", ['is_allowed' => true])
             ->assertUnprocessable()->assertJsonValidationErrors(['note']);
