@@ -47,6 +47,9 @@ class DistributionRequestController extends Controller
                 'code' => $this->requests->nextCode(),
                 'request_type_id' => $data['request_type_id'],
                 'requester_user_id' => $user->id,
+                // 014 CHECK: a manual request names who keyed it in. T-056 replaces this whole intake.
+                'entered_by' => $user->id,
+                'submitted_by' => $user->id,
                 'department_id' => $user->department_id,
                 'business_ref_type' => $data['business_ref_type'] ?? null,
                 'business_ref_no' => $data['business_ref_no'] ?? null,

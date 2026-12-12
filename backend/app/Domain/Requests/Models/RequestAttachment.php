@@ -13,7 +13,7 @@ class RequestAttachment extends Model
 
     protected $fillable = [
         'distribution_request_id', 'file_path', 'mime',
-        'size_bytes', 'original_name', 'uploaded_by',
+        'size_bytes', 'original_name', 'uploaded_by', 'purpose',
     ];
 
     public function request(): BelongsTo
