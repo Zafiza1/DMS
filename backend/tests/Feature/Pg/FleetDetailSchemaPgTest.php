@@ -23,6 +23,9 @@ class FleetDetailSchemaPgTest extends PgTestCase
 {
     use DatabaseTransactions;
 
+    /** Unique per test: random plates collided (vehicles_plate_no_unique) now and then. */
+    private int $plateSeq = 0;
+
     /** Runs one statement in a savepoint and asserts the SQLSTATE (23514 check, 23505 unique, 23503 fk). */
     private function assertRejected(callable $statement, string $sqlState, string $why): void
     {
@@ -37,7 +40,7 @@ class FleetDetailSchemaPgTest extends PgTestCase
     private function vehicleRow(array $o = []): array
     {
         return array_merge([
-            'id' => (string) Str::uuid(), 'plate_no' => 'B '.random_int(1000, 9999).' PG', 'type' => 'box_truck', 'ownership' => 'own',
+            'id' => (string) Str::uuid(), 'plate_no' => 'B '.(1000 + ++$this->plateSeq).' PG', 'type' => 'box_truck', 'ownership' => 'own',
             'capacity_weight_kg' => 1000, 'eligible_cargo' => json_encode(['general']), 'created_at' => now(), 'updated_at' => now(),
         ], $o);
     }

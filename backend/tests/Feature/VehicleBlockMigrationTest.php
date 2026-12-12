@@ -20,6 +20,9 @@ class VehicleBlockMigrationTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Unique per test: random plates collided (vehicles_plate_no_unique) now and then. */
+    private int $plateSeq = 0;
+
     private function migration(): object
     {
         return require database_path('migrations/2026_12_05_110000_011_add_vehicle_detail_and_blocks.php');
@@ -227,7 +230,7 @@ class VehicleBlockMigrationTest extends TestCase
     public function test_the_vehicle_checks_and_foreign_keys_survive_down_and_up(): void
     {
         $row = fn (array $o = []) => array_merge([
-            'id' => (string) Str::uuid(), 'plate_no' => 'B '.random_int(1000, 9999).' CHK', 'type' => 'box_truck', 'ownership' => 'own',
+            'id' => (string) Str::uuid(), 'plate_no' => 'B '.(1000 + ++$this->plateSeq).' CHK', 'type' => 'box_truck', 'ownership' => 'own',
             'capacity_weight_kg' => 1, 'eligible_cargo' => '[]', 'status' => 'available', 'created_at' => now(), 'updated_at' => now(),
         ], $o);
         $refused = function (array $override, string $needle) use ($row) {
