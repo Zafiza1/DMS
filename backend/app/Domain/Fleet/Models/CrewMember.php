@@ -32,6 +32,7 @@ class CrewMember extends Model
             'is_active' => 'boolean',
             'license_expires_on' => 'date',
             'id_number' => 'encrypted',
+            'license_no' => 'encrypted',
         ];
     }
 
