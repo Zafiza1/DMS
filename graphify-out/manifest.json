@@ -830,9 +830,9 @@
     "semantic_hash": ""
   },
   "docs/database/DATABASE-SCHEMA.md": {
-    "mtime": 1797045172.1829898,
-    "seen": 1797046144.684483,
-    "ast_hash": "4cdb0d7ce4ea1c9329e4118ee665d82a",
+    "mtime": 1797048604.191869,
+    "seen": 1797049258.4349737,
+    "ast_hash": "bacd53e2a716a84c96915edb8e32556f",
     "semantic_hash": ""
   },
   "docs/design/UI-UX.md": {
@@ -2282,27 +2282,39 @@
     "semantic_hash": ""
   },
   "backend/app/Console/Commands/CrewPii.php": {
-    "mtime": 1797045760.32603,
-    "seen": 1797046144.6836147,
-    "ast_hash": "6c5add09a9a38d7a4a479d5edec19c90",
+    "mtime": 1797048541.019358,
+    "seen": 1797049258.433894,
+    "ast_hash": "0787101c22a3320659970db0eb9689b8",
     "semantic_hash": ""
   },
   "backend/database/migrations/2026_12_05_220000_022_encrypt_crew_pii.php": {
-    "mtime": 1797045675.0372474,
-    "seen": 1797046144.6840694,
-    "ast_hash": "6429bb38bf718b6da55dd63bd8482840",
+    "mtime": 1797048583.0736463,
+    "seen": 1797049258.4345179,
+    "ast_hash": "69fc919b7032c499dee1407e238eb784",
     "semantic_hash": ""
   },
   "backend/tests/Feature/CrewPiiMigrationTest.php": {
-    "mtime": 1797046380.9492743,
-    "seen": 1797047071.9716766,
-    "ast_hash": "bb09ce9d5756b87bd55efbef6adcbfe1",
+    "mtime": 1797048734.7690933,
+    "seen": 1797049258.4345675,
+    "ast_hash": "617f3fd4fdd71a627867a80b6ffa0d54",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/CrewPiiPgTest.php": {
-    "mtime": 1797045858.7721517,
-    "seen": 1797046144.684139,
-    "ast_hash": "bf7f72a62b21e8773670a8cead87ab02",
+    "mtime": 1797048486.9840806,
+    "seen": 1797049258.4345942,
+    "ast_hash": "04d6de4589b9157bb6dc144e1dc9f36a",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-047-QA-REVIEW.md": {
+    "mtime": 1797048274.286636,
+    "seen": 1797049258.4349592,
+    "ast_hash": "8bfc5510444bc09f788087c06498fa58",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-047-SECURITY-REVIEW.md": {
+    "mtime": 1797047594.8883884,
+    "seen": 1797049258.4349613,
+    "ast_hash": "5f0f28e6b7a02ea114f2e9ded08fdfd9",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
