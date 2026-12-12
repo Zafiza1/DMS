@@ -6,6 +6,8 @@ use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Policies\FleetPolicy;
 use App\Domain\Identity\Auth\TokenValidity;
+use App\Domain\Locations\Models\Location;
+use App\Domain\Locations\Policies\LocationPolicy;
 use App\Domain\Planning\Models\CargoCompatibilityRule;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\PlanChangeRequest;
@@ -43,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(DistributionPlan::class, DistributionPlanPolicy::class);
         Gate::policy(PlanChangeRequest::class, PlanChangeRequestPolicy::class);
         Gate::policy(CargoCompatibilityRule::class, CargoCompatibilityRulePolicy::class);
+        Gate::policy(Location::class, LocationPolicy::class);
         Gate::policy(Vehicle::class, FleetPolicy::class);
         Gate::policy(CrewMember::class, FleetPolicy::class);
     }
