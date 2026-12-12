@@ -3,6 +3,9 @@
 use App\Domain\Fleet\Http\Controllers\CrewMemberController;
 use App\Domain\Fleet\Http\Controllers\VehicleController;
 use App\Domain\Identity\Http\Controllers\AuthController;
+use App\Domain\Locations\Http\Controllers\LocationController;
+use App\Domain\Locations\Http\Controllers\LocationMigrationController;
+use App\Domain\Locations\Http\Controllers\RequestLocationController;
 use App\Domain\Planning\Changes\Http\PlanChangeController;
 use App\Domain\Planning\Http\Controllers\CargoCompatibilityRuleController;
 use App\Domain\Planning\Http\Controllers\PlanController;
@@ -30,6 +33,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/requests/{distributionRequest}/validate', [DistributionRequestController::class, 'validateRequest']);
     Route::post('/requests/{distributionRequest}/emergency-approve', [DistributionRequestController::class, 'emergencyApprove']);
     Route::post('/requests/{distributionRequest}/cancel', [DistributionRequestController::class, 'cancel']);
+    // Locations master data (T-055, API-SPEC 5.4a). No DELETE route by design (405); uuid params 404 on other input.
+    Route::get('/locations', [LocationController::class, 'index']);
+    Route::post('/locations', [LocationController::class, 'store'])->middleware('throttle:60,1,locations-write');
+    Route::post('/locations/migrate-from-requests', [LocationMigrationController::class, 'store'])->middleware('throttle:3,1,locations-migrate');
+    Route::get('/locations/{location}', [LocationController::class, 'show'])->whereUuid('location');
+    Route::patch('/locations/{location}', [LocationController::class, 'update'])->whereUuid('location')->middleware('throttle:60,1,locations-write');
+    Route::post('/requests/{distributionRequest}/locations', [RequestLocationController::class, 'store'])->whereUuid('distributionRequest')->middleware('throttle:60,1,locations-write');
     // Fleet master data (T-024, API-SPEC §5.4) — no delete routes by design.
     Route::get('/vehicles', [VehicleController::class, 'index']);
     Route::post('/vehicles', [VehicleController::class, 'store']);

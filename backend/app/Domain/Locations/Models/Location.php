@@ -14,7 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Master location (CR-05, FR-008; DATABASE-SCHEMA section 4). Deactivate, never hard-delete a used row.
- * `migration_key` is set only by migration 013 (T-041), so it is not mass assignable.
+ * Trust columns (`source`, `created_via_request_id`, `created_by`, `updated_by`, `migration_key`) are not mass
+ * assignable: the services set them with forceFill from the actor and route (T-042 review, T-055).
  */
 class Location extends Model
 {
@@ -24,7 +25,7 @@ class Location extends Model
     protected $fillable = [
         'code', 'name', 'type', 'address', 'city', 'region', 'latitude', 'longitude',
         'contact_name', 'contact_phone', 'time_window_start', 'time_window_end', 'access_notes',
-        'is_active', 'erp_partner_code', 'source', 'created_via_request_id', 'created_by', 'updated_by',
+        'is_active', 'erp_partner_code',
     ];
 
     protected function casts(): array
