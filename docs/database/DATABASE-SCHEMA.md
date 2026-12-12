@@ -400,6 +400,7 @@ Ids exposed to the field app are UUIDs (UUIDv4 or app-generated), never sequenti
 
 ### 8.2 `field_uploads` (photos and signatures)
 `id uuid PK · user_id FK→users RESTRICT · client_upload_id uuid · trip_id FK→trips RESTRICT · stop_id FK→trip_stops RESTRICT · kind varchar(10) CHECK in (photo, signature) · storage_path varchar(500) (random name, private disk) · mime varchar(40) CHECK in (image/jpeg, image/png, image/webp) · size_bytes int CHECK > 0 · width int · height int · sha256 char(64) · captured_at timestamp NULL (from the event; EXIF location is stripped) · received_at · attached_event_id uuid NULL FK→field_events RESTRICT · assist_session_id uuid NULL FK→field_assist_sessions RESTRICT · created_at`. `attached_event_id` is the one column set after insert (the event arrives after its photo); `field_uploads` is therefore **not** append-only, but a trigger allows changing `attached_event_id` only from NULL to a value and nothing else.
+- **(T-044 review)** CHECK `width > 0 AND height > 0` (`field_uploads_dimensions_check`); **UNIQUE `uq_field_uploads_storage_path (storage_path)`**: no two rows may point at one file, so a retention delete cannot remove another row's file.
 - **UNIQUE `(user_id, client_upload_id)`** (same upload id for the same user returns the existing row; ADR-0006 D7).
 - **Partial unique** `uq_fu_signature` on `(stop_id) WHERE kind = 'signature'`: one signature per stop (limit from ADR-0006 D7). The 6-photo-per-stop limit is checked by the API (`UPLOAD_LIMIT_REACHED`) under the trip lock, not by a constraint.
 - Index `(trip_id, stop_id)`. Size limits (5 MB photo, 200 KB signature) and the 25-megapixel refusal are application checks on the file.
@@ -421,6 +422,7 @@ Ids exposed to the field app are UUIDs (UUIDv4 or app-generated), never sequenti
 | driver_disputed_at | timestamp | yes | | CHECK not both confirmed and disputed: `driver_confirmed_at IS NULL OR driver_disputed_at IS NULL` |
 | dispute_note | varchar(255) | yes | | Closed catalogue or short text; **[PII-lite]** |
 | created_at / updated_at | timestamp | no | | |
+- **(T-044 review)** CHECK `review_outcome IS NULL OR reviewed_by IS NOT NULL` (`field_event_reviews_outcome_reviewer_check`): a decision always has an attributable reviewer.
 - Mutable only in the columns above. A trigger rejects any change to `id`, `field_event_id`, `created_at`, and rejects overwriting a confirm/dispute timestamp that is already set (decisions are written once; a changed mind is a new audited review action, not an edit). Every change writes `audit_logs` (`field.review`, `field.confirm`, `field.dispute`). Index `(needs_review) WHERE needs_review` for the Supervisor queue.
 - Classification Confidential · Retention as `field_events`.
 
@@ -438,6 +440,7 @@ Ids exposed to the field app are UUIDs (UUIDv4 or app-generated), never sequenti
 | driver_disputed_at | timestamp | yes | | Driver disputes; raises review rows. CHECK not both set |
 | dispute_note | varchar(255) | yes | | |
 | created_at | timestamp | no | | |
+- **(T-044 review)** CHECKs: `ended_at`, `driver_confirmed_at` and `driver_disputed_at` are each NULL or `>= issued_at`. `issued_at` must come from the server clock (the 15 minute CHECK is relative to it).
 - Only `ended_at`, `driver_confirmed_at`, `driver_disputed_at`, `dispute_note` may change, each only from NULL to a value (trigger). Identity, supervisor, driver, device and times are immutable.
 - Index `(driver_user_id, issued_at)`, `(supervisor_user_id, issued_at)`, `(device_id)`. `field_events.assist_session_id` and `field_uploads.assist_session_id` point here with `RESTRICT`: attribution survives; a session is never deleted. Classification Confidential · Retention as `field_events`.
 
@@ -535,7 +538,7 @@ Laravel's table: `id bigint PK · tokenable_type/tokenable_id · name · token(6
 | erp_sync_runs | `(system, started_at)`, `(status, finished_at)` | btree | log list, banner |
 | erp_sync_failures | `UNIQUE(system, doc_type, doc_no)`; `(quarantined_at)` | btree | quarantine list |
 | field_events | `UNIQUE(user_id, client_event_id)`; `(trip_id, received_at)`; `(trip_id, status)` | btree | idempotent replay, trip board |
-| field_uploads | `UNIQUE(user_id, client_upload_id)`; `uq_fu_signature (stop_id) WHERE kind='signature'` | unique, partial unique | idempotent upload, one signature per stop |
+| field_uploads | `UNIQUE(user_id, client_upload_id)`; `uq_fu_signature (stop_id) WHERE kind='signature'`; `uq_field_uploads_storage_path (storage_path)` (T-044 review) | unique, partial unique | idempotent upload, one signature per stop, one file per row |
 | trip_check_ins | `UNIQUE(trip_id, crew_member_id)` | unique | second check-in no-op |
 | trip_checklists | `UNIQUE(trip_id, vehicle_id)` | unique | `CHECKLIST_ALREADY_SUBMITTED` |
 | role_change_requests | `(target_user_id) WHERE status='pending'` | partial unique | one pending change per user |

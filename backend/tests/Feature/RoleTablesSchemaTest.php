@@ -10,6 +10,7 @@ use App\Domain\Identity\Models\RolePermissionSnapshot;
 use App\Domain\Identity\Models\UserRoleSnapshot;
 use App\Domain\Identity\Models\UserStatusSnapshot;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -484,6 +485,8 @@ class RoleTablesSchemaTest extends TestCase
 
     public function test_decision_and_sign_off_columns_are_not_mass_assignable(): void
     {
+        // This test asserts the silent drop itself; the app boots with the strict mode (T-044 review F1) on every test.
+        Model::preventSilentlyDiscardingAttributes(false);
         $a = User::factory()->create();
         $b = User::factory()->create();
         $change = new RoleChangeRequest([
