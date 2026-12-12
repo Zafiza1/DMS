@@ -186,7 +186,7 @@ class LocationMigrationTest extends TestCase
         $this->assertSame(0, DB::table('locations')->where('name', '')->where('address', '')->count());
         foreach ($blank as $id) {
             $this->assertNull(DB::table('request_locations')->where('id', $id)->value('location_id'), 'blank stop stays NULL');
-            $this->assertSame(0, DB::table('data_migration_log')->where('record_id', $id)->count(), 'no log row for a blank stop');
+            $this->assertSame(0, DB::table('data_migration_log')->where('entity_id', $id)->count(), 'no log row for a blank stop');
         }
         $this->assertNotNull(DB::table('request_locations')->where('id', $nameOnly)->value('location_id'));
         $this->assertNotNull(DB::table('request_locations')->where('id', $addressOnly)->value('location_id'));
