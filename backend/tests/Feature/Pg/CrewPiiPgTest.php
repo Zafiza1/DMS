@@ -119,6 +119,49 @@ class CrewPiiPgTest extends PgTestCase
         $this->migration()->migrate();
     }
 
+    public function test_forward_update_binds_no_plaintext_on_postgresql(): void
+    {
+        $this->legacy('SIM-BIND-PLAIN', '3171234567890055');
+        $bindings = [];
+        DB::listen(function ($query) use (&$bindings) {
+            $bindings = array_merge($bindings, array_map('strval', $query->bindings));
+        });
+
+        $this->migration()->migrate();
+
+        $this->assertNotEmpty($bindings);
+        $this->assertNotContains('SIM-BIND-PLAIN', $bindings, 'no old-value predicate: the row is locked FOR UPDATE');
+        $this->assertNotContains('3171234567890055', $bindings);
+    }
+
+    public function test_log_settings_are_readable_and_the_default_ci_server_passes_the_preflight(): void
+    {
+        $rows = DB::select('select name, setting from pg_settings where name in (?,?,?,?,?)', CrewPii::PG_LOG_SETTINGS);
+        $settings = array_column(array_map(fn ($r) => (array) $r, $rows), 'setting', 'name');
+
+        $this->assertSame(['log_min_duration_statement', 'log_min_error_statement', 'log_parameter_max_length', 'log_parameter_max_length_on_error', 'log_statement'], collect(array_keys($settings))->sort()->values()->all());
+        $problems = CrewPii::pgLoggingProblems($settings);
+        $this->assertSame([], $problems, 'the throwaway CI server logs no parameters; a developer server that does must say --accept-pg-logging');
+    }
+
+    public function test_command_refuses_when_the_server_logs_parameters_unless_accepted(): void
+    {
+        $id = $this->legacy('SIM-PG-LOG');
+        $this->migration()->migrate();
+        DB::statement("select set_config('log_parameter_max_length_on_error', '-1', true)");   // may be superuser only
+        $args = ['--decrypt' => true, '--approved' => 'APR-0042', '--reason' => 'x', '--force' => true];
+
+        $exit = Artisan::call('dms:crew-pii', $args);
+        $this->assertSame(1, $exit);
+        $this->assertStringContainsString('log_parameter_max_length_on_error', Artisan::output());
+        $this->assertSame(CrewPii::ENCRYPTED, CrewPii::classify(DB::table('crew_members')->where('id', $id)->value('license_no')));
+
+        $this->assertSame(0, Artisan::call('dms:crew-pii', $args + ['--accept-pg-logging' => true]));
+        $after = json_decode(DB::table('audit_logs')->where('action', 'migration.022.decrypt')->sole()->after, true);
+        $this->assertTrue($after['pg_logging_accepted']);
+        $this->assertSame('-1', $after['pg_logging']['log_parameter_max_length_on_error']);
+    }
+
     private function tryLock($connection): bool
     {
         $got = (bool) $connection->selectOne('select pg_try_advisory_lock(hashtext(?)) as ok', [CrewPii::LOCK])->ok;

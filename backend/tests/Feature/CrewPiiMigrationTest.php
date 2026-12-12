@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Console\Commands\CrewPii;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Support\OperatorIdentity;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Contracts\Foundation\MaintenanceMode as MaintenanceModeContract;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
@@ -14,6 +16,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -25,6 +28,41 @@ class CrewPiiMigrationTest extends TestCase
     private const LICENSE = 'SIM-B2-RAHASIA-0001';
 
     private const KTP = '3171234567890001';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setMaintenance(false);
+    }
+
+    /** A fake maintenance driver: the real one writes storage/framework/down, shared by parallel runs (T-047 review F9). */
+    private function setMaintenance(bool $down): void
+    {
+        $this->app->instance(MaintenanceModeContract::class, new class($down) implements MaintenanceModeContract
+        {
+            public function __construct(private bool $down) {}
+
+            public function activate(array $payload): void
+            {
+                $this->down = true;
+            }
+
+            public function deactivate(): void
+            {
+                $this->down = false;
+            }
+
+            public function active(): bool
+            {
+                return $this->down;
+            }
+
+            public function data(): array
+            {
+                return [];
+            }
+        });
+    }
 
     private function migration(): object
     {
@@ -59,14 +97,14 @@ class CrewPiiMigrationTest extends TestCase
         $args += ['--decrypt' => true, '--approved' => 'APR-0042', '--reason' => 'rehearsal on a copy', '--force' => true];
         $args = array_filter($args, fn ($v) => $v !== null);
         if ($maintenance) {
-            Artisan::call('down');
+            $this->setMaintenance(true);
         }
         try {
             $exit = Artisan::call('dms:crew-pii', $args);
             $output = Artisan::output();
         } finally {
             if ($maintenance) {
-                Artisan::call('up');
+                $this->setMaintenance(false);
             }
         }
 
@@ -229,11 +267,11 @@ class CrewPiiMigrationTest extends TestCase
         $this->assertSame(self::LICENSE, $this->raw($id, 'license_no'));
         $this->assertSame(0, $this->logRows()->count());
 
-        Artisan::call('down');
+        $this->setMaintenance(true);
         try {
             $this->assertSame(2, $this->migration()->migrate()['fields']);
         } finally {
-            Artisan::call('up');
+            $this->setMaintenance(false);
         }
     }
 
@@ -386,6 +424,15 @@ class CrewPiiMigrationTest extends TestCase
         }
     }
 
+    /** A live 022 log pair, as if 022 had encrypted that value. */
+    private function logPair(string $id, string $field): void
+    {
+        DB::table('data_migration_log')->insert([
+            'id' => (string) Str::uuid(), 'migration' => CrewPii::MIGRATION, 'entity_type' => CrewPii::ENTITY, 'entity_id' => $id,
+            'field' => $field, 'old_value' => null, 'new_value' => json_encode(['encrypted' => true]), 'migrated_at' => now(), 'rolled_back_at' => null,
+        ]);
+    }
+
     public function test_decrypt_is_idempotent_leaves_plaintext_and_lists_undecryptable_values(): void
     {
         $stranger = (new Encrypter(random_bytes(32), config('app.cipher')))->encryptString('SIM-STRANGER');
@@ -393,6 +440,10 @@ class CrewPiiMigrationTest extends TestCase
         $this->migration()->migrate();
         $b = $this->legacy($stranger, null);
         $d = $this->legacy('SIM-PLAIN-AFTER', null);
+        $this->logPair($b, 'license_no');
+        $this->logPair($d, 'license_no');
+        $gone = (string) Str::uuid();
+        $this->logPair($gone, 'id_number');
 
         $first = $this->decrypt();
 
@@ -403,8 +454,12 @@ class CrewPiiMigrationTest extends TestCase
         $this->assertStringContainsString("Crew member {$b} field license_no left alone", $first['output']);
         $this->assertStringNotContainsString('SIM-STRANGER', $first['output']);
         $after = json_decode(DB::table('audit_logs')->where('action', 'migration.022.decrypt')->sole()->after, true);
-        $this->assertSame([['crew_member_id' => $b, 'field' => 'license_no', 'reason' => 'looks encrypted but does not decrypt with APP_KEY or APP_PREVIOUS_KEYS']], $after['skipped']);
+        $this->assertEqualsCanonicalizing([
+            ['crew_member_id' => $b, 'field' => 'license_no', 'reason' => 'looks encrypted but does not decrypt with APP_KEY or APP_PREVIOUS_KEYS'],
+            ['crew_member_id' => $gone, 'field' => 'id_number', 'reason' => 'the crew member no longer exists'],
+        ], $after['skipped']);
         $this->assertSame(1, $after['fields_plaintext']);
+        $this->assertSame(0, $this->logRows()->whereNull('rolled_back_at')->count());
 
         $audits = DB::table('audit_logs')->count();
         $second = $this->decrypt();
@@ -413,25 +468,200 @@ class CrewPiiMigrationTest extends TestCase
         $this->assertSame($audits, DB::table('audit_logs')->count(), 'a no-op run writes no audit row');
     }
 
-    public function test_decrypt_chunks_and_decrypts_values_the_log_does_not_know(): void
+    public function test_decrypt_touches_only_what_022_encrypted(): void
+    {
+        // id_number had the cast before 022: this ciphertext was written by the application, 022 never touched it.
+        $appKtp = Crypt::encryptString('3171999999999999');
+        $a = $this->legacy('SIM-OLD', null);
+        $b = $this->legacy('SIM-OLD-2', $appKtp);
+        $this->migration()->migrate();
+        $this->assertSame($appKtp, $this->raw($b, 'id_number'), 'migration leaves it alone');
+        $late = CrewMember::factory()->create(['license_no' => 'SIM-LATE', 'id_number' => '3171000000000001']);   // written by the app after 022
+        $lateRaw = [$this->raw($late->id, 'license_no'), $this->raw($late->id, 'id_number')];
+
+        $this->assertSame(0, $this->decrypt()['exit']);
+
+        $this->assertSame('SIM-OLD', $this->raw($a, 'license_no'));
+        $this->assertSame('SIM-OLD-2', $this->raw($b, 'license_no'));
+        $this->assertSame($appKtp, $this->raw($b, 'id_number'), 'app-encrypted id_number stays ciphertext');
+        $this->assertSame($lateRaw, [$this->raw($late->id, 'license_no'), $this->raw($late->id, 'id_number')], 'a row written after 022 stays ciphertext');
+        $this->assertSame('3171000000000001', $late->fresh()->id_number);
+        $after = json_decode(DB::table('audit_logs')->where('action', 'migration.022.decrypt')->sole()->after, true);
+        $this->assertSame(2, $after['fields_decrypted']);
+        $this->assertSame(2, $after['log_rows']);
+    }
+
+    public function test_decrypt_chunks_by_crew_member(): void
     {
         $ids = [];
         for ($i = 0; $i < 7; $i++) {
             $ids[] = $this->legacy(sprintf('SIM-%02d', $i), null);
         }
         $this->migration()->migrate();
-        $late = CrewMember::factory()->create(['license_no' => 'SIM-LATE']);   // encrypted by the cast, never logged
         $command = $this->app->make(CrewPii::class);
         $command->chunkSize = 3;
-        $this->app->instance(CrewPii::class, $command);
 
         $report = $command->decrypt('APR-0042', 'chunk test');
 
-        $this->assertSame(8, $report['fields_decrypted']);
+        $this->assertSame(7, $report['fields_decrypted']);
         $this->assertSame(7, $report['log_rows']);
-        $this->assertSame('SIM-LATE', $this->raw($late->id, 'license_no'));
         $this->assertSame('SIM-06', $this->raw($ids[6], 'license_no'));
-        $this->assertSame(8, DB::table('audit_logs')->where('action', 'crew.pii_decrypted')->count());
+        $this->assertSame(7, DB::table('audit_logs')->where('action', 'crew.pii_decrypted')->count());
+    }
+
+    public function test_model_throws_on_a_plaintext_value_so_the_cast_and_022_ship_together(): void
+    {
+        $id = $this->legacy();
+
+        $this->expectException(DecryptException::class);
+        CrewMember::findOrFail($id)->license_no;
+    }
+
+    public function test_after_decrypt_the_running_release_cannot_read_and_the_command_says_what_to_do(): void
+    {
+        $id = $this->legacy();
+        $this->migration()->migrate();
+        $result = $this->decrypt();
+
+        $this->assertStringContainsString('migrate:rollback --step=1', $result['output']);
+        $this->assertStringContainsString('deploy the previous release', $result['output']);
+        $this->assertStringContainsString('php artisan up', $result['output']);
+        try {
+            CrewMember::findOrFail($id)->license_no;
+            $this->fail('the strict cast must throw on the plaintext the decrypt wrote');
+        } catch (DecryptException) {
+            $this->assertSame(self::LICENSE, $this->raw($id, 'license_no'));
+        }
+    }
+
+    public function test_migration_logs_no_plaintext_in_any_log_message(): void
+    {
+        $this->legacy();
+        $this->legacy('SIM-B1-0002', '3171234567890002');
+        $messages = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $e) use (&$messages) {
+            $messages[] = $e->message.json_encode($e->context);
+        });
+
+        $this->migration()->migrate();
+        $this->migration()->migrate();
+        $this->decrypt();
+        $this->migration()->migrate();
+
+        $this->assertNotEmpty($messages, 'the listener saw the migration log line');
+        foreach ([self::LICENSE, self::KTP, 'SIM-B1-0002', '3171234567890002'] as $secret) {
+            $this->assertStringNotContainsString($secret, implode('|', $messages));
+        }
+    }
+
+    public function test_updated_at_is_untouched_by_migrate_and_decrypt(): void
+    {
+        $stamp = '2026-01-02 03:04:05';
+        $id = $this->legacy(extra: ['updated_at' => $stamp]);
+
+        $this->migration()->migrate();
+        $this->assertSame($stamp, (string) $this->raw($id, 'updated_at'));
+
+        $this->decrypt();
+        $this->assertSame($stamp, (string) $this->raw($id, 'updated_at'));
+    }
+
+    public function test_confirmation_declined_changes_nothing(): void
+    {
+        $id = $this->legacy();
+        $this->migration()->migrate();
+        $cipher = $this->raw($id, 'license_no');
+        $audits = DB::table('audit_logs')->count();
+
+        $this->artisan('dms:crew-pii', ['--decrypt' => true, '--approved' => 'APR-0042', '--reason' => 'rehearsal'])
+            ->expectsConfirmation('Decrypt crew license_no and id_number back to PLAINTEXT in the database?', 'no')
+            ->assertExitCode(1);
+
+        $this->assertSame($cipher, $this->raw($id, 'license_no'));
+        $this->assertSame($audits, DB::table('audit_logs')->count());
+        $this->assertNull($this->logRows()->first()->rolled_back_at);
+    }
+
+    public function test_reason_is_asked_when_missing_and_confirmation_accepted(): void
+    {
+        $id = $this->legacy();
+        $this->migration()->migrate();
+
+        $this->artisan('dms:crew-pii', ['--decrypt' => true, '--approved' => 'APR-0042'])
+            ->expectsQuestion('Reason for the decrypt (recorded in the audit log; no personal data)', 'asked reason')
+            ->expectsConfirmation('Decrypt crew license_no and id_number back to PLAINTEXT in the database?', 'yes')
+            ->assertExitCode(0);
+
+        $this->assertSame(self::LICENSE, $this->raw($id, 'license_no'));
+        $this->assertSame('asked reason', json_decode(DB::table('audit_logs')->where('action', 'migration.022.decrypt')->sole()->after, true)['reason']);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function boundaryValues(): array
+    {
+        return [
+            'multibyte' => ['SIM-ñ-日本-😀'],
+            'whitespace only' => ['   '],
+            'empty string' => [''],
+            'exactly 40 chars' => [str_repeat('A', 40)],
+            'longer than the old column' => [str_repeat('Ω', 120)],
+            'valid base64 json, not a payload' => [base64_encode('{"a":1}')],
+            'payload-shaped but not a real payload' => [base64_encode('{"iv":"a","value":"b","mac":"c"}')],
+        ];
+    }
+
+    #[DataProvider('boundaryValues')]
+    public function test_boundary_values_round_trip(string $value): void
+    {
+        $this->assertSame(CrewPii::PLAINTEXT, CrewPii::classify($value));
+        $id = $this->legacy($value, null);
+
+        $this->assertSame(1, $this->migration()->migrate()['fields']);
+        $this->assertNotSame($value, $this->raw($id, 'license_no'));
+        $this->assertSame($value, CrewMember::findOrFail($id)->license_no);
+
+        $this->assertSame(0, $this->decrypt()['exit']);
+        $this->assertSame($value, $this->raw($id, 'license_no'));
+    }
+
+    public function test_only_a_real_payload_shape_is_foreign(): void
+    {
+        $real = (new Encrypter(random_bytes(32), config('app.cipher')))->encryptString('x');
+        $this->assertTrue(CrewPii::looksLikePayload($real));
+        $this->assertSame(CrewPii::FOREIGN, CrewPii::classify($real));
+
+        $parts = json_decode(base64_decode($real), true);
+        foreach ([['iv' => 'AAAA'], ['mac' => 'zz'], ['value' => ''], ['value' => '***'], ['mac' => '']] as $change) {
+            $this->assertFalse(CrewPii::looksLikePayload(base64_encode(json_encode($change + $parts))), json_encode($change));
+        }
+        $this->assertTrue(CrewPii::looksLikePayload(base64_encode(json_encode(['mac' => '', 'tag' => base64_encode('t')] + $parts))), 'AEAD payload with a tag');
+    }
+
+    /** @return array<string, array{array<string, string>, int}> */
+    public static function pgSettings(): array
+    {
+        $quiet = ['log_statement' => 'none', 'log_min_duration_statement' => '-1', 'log_min_error_statement' => 'error', 'log_parameter_max_length' => '-1', 'log_parameter_max_length_on_error' => '0'];
+
+        return [
+            'quiet' => [$quiet, 0],
+            'log_statement all' => [['log_statement' => 'all'] + $quiet, 1],
+            'log_statement mod' => [['log_statement' => 'mod'] + $quiet, 1],
+            'log_statement ddl' => [['log_statement' => 'ddl'] + $quiet, 0],
+            'duration 0' => [['log_min_duration_statement' => '0'] + $quiet, 1],
+            'duration 250' => [['log_min_duration_statement' => '250'] + $quiet, 1],
+            'params on error' => [['log_parameter_max_length_on_error' => '-1'] + $quiet, 1],
+            'params on error but error statements off' => [['log_parameter_max_length_on_error' => '-1', 'log_min_error_statement' => 'panic'] + $quiet, 0],
+            'everything but parameters cut' => [['log_statement' => 'all', 'log_min_duration_statement' => '0', 'log_parameter_max_length' => '0'] + $quiet, 0],
+            'all three' => [['log_statement' => 'all', 'log_min_duration_statement' => '0', 'log_parameter_max_length_on_error' => '64'] + $quiet, 3],
+            'PostgreSQL 12 (settings missing), log_statement all' => [['log_statement' => 'all', 'log_min_duration_statement' => '-1', 'log_min_error_statement' => 'error'], 1],
+        ];
+    }
+
+    /** @param  array<string, string>  $settings */
+    #[DataProvider('pgSettings')]
+    public function test_pg_logging_preflight_rules(array $settings, int $problems): void
+    {
+        $this->assertCount($problems, CrewPii::pgLoggingProblems($settings));
     }
 
     public function test_failed_decrypt_statement_does_not_leak_and_changes_nothing(): void

@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
  *
  * Data: every non-NULL `license_no` / `id_number` that is still plaintext becomes `Crypt::encryptString(value)`,
  * exactly what the model `encrypted` cast writes and reads. Per row: one conditional UPDATE
- * (`WHERE id = ? AND col = <old value>`), the row count must be 1, the ciphertext is decrypted back and compared
+ * (`WHERE id = ? AND col = <old value>` on SQLite; on PostgreSQL only `WHERE id = ?`, the row is already locked FOR UPDATE and a bound plaintext would reach the server log), the row count must be 1, the ciphertext is decrypted back and compared
  * before it is written, and a failing statement is rethrown WITHOUT the SQL (the bindings are the secret).
  * Chunks of CHUNK rows by id, one transaction, one PostgreSQL advisory lock shared with `dms:crew-pii`.
  *
@@ -36,6 +36,9 @@ use Illuminate\Support\Str;
  * Backups taken before 022 hold plaintext: list them in the deployment log and destroy them per the backup policy
  * once the result is verified (13.4a). Deploy the model cast and this migration together, in maintenance mode: the
  * `license_no` cast cannot read a plaintext value.
+ *
+ * Deploy: ship the model cast and run 022 TOGETHER in maintenance mode; the strict `encrypted` cast throws
+ * DecryptException on a plaintext value (runbook: DATABASE-SCHEMA 13.4a).
  *
  * ROLLBACK: the data undo is the approved procedure `php artisan dms:crew-pii --decrypt --approved=APR-nnnn
  * --reason="..."` (maintenance mode, audited, plaintext never printed or logged); it stamps `rolled_back_at` on
@@ -86,8 +89,13 @@ return new class extends Migration
             $guarded = false;
             $now = now();
             $last = null;
+            $cap = intdiv((int) DB::table('crew_members')->count(), self::CHUNK) + 3;
+            $iterations = 0;
 
             while (true) {
+                if (++$iterations > $cap) {
+                    throw new RuntimeException('Migration 022: the chunk loop did not finish within its iteration cap (cursor bug?); nothing was applied.');
+                }
                 $query = DB::table('crew_members')->select(['id', ...CrewPii::FIELDS])
                     ->where(fn ($q) => $q->whereNotNull('license_no')->orWhereNotNull('id_number'))
                     ->orderBy('id')->limit(self::CHUNK);
@@ -157,14 +165,20 @@ return new class extends Migration
     }
 
     /** One conditional UPDATE; the statement and its bindings are never shown (they hold the plaintext). */
-    private function writeRow(string $id, array $old, array $set): void
+    private function writeRow(string $id, #[SensitiveParameter] array $old, #[SensitiveParameter] array $set): void
     {
         try {
-            $done = DB::table('crew_members')->where('id', $id)->where(function ($q) use ($old) {
-                foreach ($old as $field => $value) {
-                    $q->where($field, $value);
-                }
-            })->update($set);
+            $update = DB::table('crew_members')->where('id', $id);
+            // PostgreSQL: the row is locked FOR UPDATE in this transaction, and a bound plaintext predicate would reach
+            // the server log (T-047 security review F3). SQLite has neither a row lock nor a server log.
+            if (DB::getDriverName() !== 'pgsql') {
+                $update->where(function ($q) use ($old) {
+                    foreach ($old as $field => $value) {
+                        $q->where($field, $value);
+                    }
+                });
+            }
+            $done = $update->update($set);
         } catch (Throwable) {
             throw new RuntimeException("Migration 022: the update of crew member {$id} failed (database error, statement not shown because it holds PII); nothing was applied.");
         }
