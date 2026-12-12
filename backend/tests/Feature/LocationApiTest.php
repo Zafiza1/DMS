@@ -473,4 +473,31 @@ class LocationApiTest extends TestCase
         $this->assertSame(['LOC-T-000001', 'LOC-T-000002'], $after['codes']);
         $this->assertFalse($after['codes_truncated']);
     }
+
+    public function test_time_window_end_must_be_after_start_on_all_routes(): void
+    {
+        $request = $this->editableRequest();
+        $routes = [
+            fn (array $w) => $this->as('supervisor')->postJson('/api/v1/locations', $this->payload($w + ['code' => 'TW-'.Str::random(5), 'name' => Str::random(8)])),
+            fn (array $w) => $this->as('dist_admin')->postJson("/api/v1/requests/{$request->id}/locations", $this->payload($w + ['name' => Str::random(8)])),
+        ];
+        foreach ($routes as $call) {
+            $call(['time_window_start' => '18:00', 'time_window_end' => '06:00'])->assertUnprocessable()->assertJsonValidationErrors('time_window_end');
+            $call(['time_window_start' => '08:00', 'time_window_end' => '08:00'])->assertUnprocessable()->assertJsonValidationErrors('time_window_end');
+            $call(['time_window_start' => '08:00', 'time_window_end' => '17:00'])->assertCreated();
+            $call(['time_window_start' => '08:00'])->assertCreated();
+            $call(['time_window_end' => '17:00'])->assertCreated();
+        }
+
+        $location = Location::factory()->create(['time_window_start' => '08:00:00', 'time_window_end' => '17:00:00']);
+        $patch = fn (array $b) => $this->as('supervisor')->patchJson("/api/v1/locations/{$location->id}", $b);
+        $patch(['time_window_start' => '18:00', 'time_window_end' => '06:00'])->assertUnprocessable()->assertJsonValidationErrors('time_window_end');
+        $patch(['time_window_end' => '07:00'])->assertUnprocessable()->assertJsonValidationErrors('time_window_end');   // against stored start 08:00
+        $patch(['time_window_start' => '17:00'])->assertUnprocessable()->assertJsonValidationErrors('time_window_end'); // equal to stored end
+        $patch(['time_window_start' => '18:00'])->assertUnprocessable();
+        $patch(['time_window_end' => '09:00'])->assertOk();
+        $patch(['time_window_start' => '08:30'])->assertOk();
+        $patch(['time_window_start' => null])->assertOk();
+        $patch(['time_window_end' => '01:00'])->assertOk(); // no start left: nothing to compare
+    }
 }
