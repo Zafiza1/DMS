@@ -830,9 +830,9 @@
     "semantic_hash": ""
   },
   "docs/database/DATABASE-SCHEMA.md": {
-    "mtime": 1797053187.107479,
-    "seen": 1797053207.0044546,
-    "ast_hash": "610e3754bfcab36addb86bc1a3ed980d",
+    "mtime": 1797056499.0983305,
+    "seen": 1797056512.4024491,
+    "ast_hash": "502089f7980b125a791ed8aa68818679",
     "semantic_hash": ""
   },
   "docs/design/UI-UX.md": {
@@ -938,9 +938,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Models/CrewMember.php": {
-    "mtime": 1797045172.580349,
-    "seen": 1797050977.3994062,
-    "ast_hash": "01c2e7eb688b642d808214c3df6ee8b1",
+    "mtime": 1797056499.0864775,
+    "seen": 1797056512.4015372,
+    "ast_hash": "f0d4b883a3418b49dcea0c3c2982d19a",
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Models/Vehicle.php": {
@@ -1652,9 +1652,9 @@
     "semantic_hash": ""
   },
   "docs/plans/SPRINT-BACKLOG-S3.md": {
-    "mtime": 1797050384.986473,
-    "seen": 1797050977.400176,
-    "ast_hash": "6d789f3c0ae3c8ea48e75391e89b408e",
+    "mtime": 1797056504.7866347,
+    "seen": 1797056512.4024653,
+    "ast_hash": "a269784387a26d4cc0fe9bde4f7fbea1",
     "semantic_hash": ""
   },
   "backend/app/Console/Commands/RevokeAllTokens.php": {
@@ -2519,6 +2519,42 @@
     "mtime": 1797050384.986473,
     "seen": 1797050977.4001446,
     "ast_hash": "08019419504f3a26d4b66f09e2aab47c",
+    "semantic_hash": ""
+  },
+  "backend/app/Console/Commands/CrewPii.php": {
+    "mtime": 1797056499.0864775,
+    "seen": 1797056512.4014697,
+    "ast_hash": "0787101c22a3320659970db0eb9689b8",
+    "semantic_hash": ""
+  },
+  "backend/database/migrations/2026_12_05_220000_022_encrypt_crew_pii.php": {
+    "mtime": 1797056499.0934174,
+    "seen": 1797056512.4019442,
+    "ast_hash": "69fc919b7032c499dee1407e238eb784",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/CrewPiiMigrationTest.php": {
+    "mtime": 1797056499.0944145,
+    "seen": 1797056512.4019873,
+    "ast_hash": "617f3fd4fdd71a627867a80b6ffa0d54",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/Pg/CrewPiiPgTest.php": {
+    "mtime": 1797056499.0963209,
+    "seen": 1797056512.4020174,
+    "ast_hash": "04d6de4589b9157bb6dc144e1dc9f36a",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-047-QA-REVIEW.md": {
+    "mtime": 1797056499.0973585,
+    "seen": 1797056512.4024267,
+    "ast_hash": "8bfc5510444bc09f788087c06498fa58",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-047-SECURITY-REVIEW.md": {
+    "mtime": 1797056499.0983305,
+    "seen": 1797056512.4024296,
+    "ast_hash": "5f0f28e6b7a02ea114f2e9ded08fdfd9",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
