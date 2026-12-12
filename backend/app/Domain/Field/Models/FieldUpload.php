@@ -31,6 +31,9 @@ class FieldUpload extends Model
 
     protected $fillable = ['client_upload_id', 'trip_id', 'stop_id', 'kind', 'captured_at'];
 
+    /** The private-disk path never reaches a client: files are served through an authorised route. */
+    protected $hidden = ['storage_path'];
+
     protected function casts(): array
     {
         return [

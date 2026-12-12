@@ -52,6 +52,14 @@ return new class extends Migration
 
     public function down(): void
     {
+        // PostgreSQL: ACCESS EXCLUSIVE blocks every concurrent reader and writer (INSERT included) until this
+        // transaction ends, so no row can slip in between the emptiness check and the drop. SHARE would also
+        // block INSERT but must be upgraded by DROP TABLE (deadlock risk with another SHARE holder). Laravel runs
+        // migrations in a transaction on PostgreSQL, so the lock lasts until the drop commits.
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('LOCK TABLE '.implode(', ', self::TABLES_DROP_ORDER).' IN ACCESS EXCLUSIVE MODE');
+        }
+
         foreach (self::TABLES_DROP_ORDER as $table) {
             if (Schema::hasTable($table) && DB::table($table)->exists()) {
                 throw new RuntimeException("Migration 018b down refused: {$table} still has rows (field event log and its audit trail). Export or purge it deliberately first.");
@@ -95,7 +103,10 @@ return new class extends Migration
                 created_at $ts NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 CONSTRAINT field_assist_sessions_not_self_check CHECK (supervisor_user_id <> driver_user_id),
                 CONSTRAINT field_assist_sessions_ttl_check CHECK (expires_at > issued_at AND expires_at <= $limit),
-                CONSTRAINT field_assist_sessions_confirm_or_dispute_check CHECK (driver_confirmed_at IS NULL OR driver_disputed_at IS NULL)
+                CONSTRAINT field_assist_sessions_confirm_or_dispute_check CHECK (driver_confirmed_at IS NULL OR driver_disputed_at IS NULL),
+                CONSTRAINT field_assist_sessions_ended_after_issued_check CHECK (ended_at IS NULL OR ended_at >= issued_at),
+                CONSTRAINT field_assist_sessions_confirmed_after_issued_check CHECK (driver_confirmed_at IS NULL OR driver_confirmed_at >= issued_at),
+                CONSTRAINT field_assist_sessions_disputed_after_issued_check CHECK (driver_disputed_at IS NULL OR driver_disputed_at >= issued_at)
             )
             SQL);
 
@@ -174,11 +185,13 @@ return new class extends Migration
                 CONSTRAINT field_uploads_user_client_upload_unique UNIQUE (user_id, client_upload_id),
                 CONSTRAINT field_uploads_kind_check CHECK (kind IN ('photo','signature')),
                 CONSTRAINT field_uploads_mime_check CHECK (mime IN ('image/jpeg','image/png','image/webp')),
-                CONSTRAINT field_uploads_size_check CHECK (size_bytes > 0)
+                CONSTRAINT field_uploads_size_check CHECK (size_bytes > 0),
+                CONSTRAINT field_uploads_dimensions_check CHECK (width > 0 AND height > 0)
             )
             SQL);
 
         DB::statement("CREATE UNIQUE INDEX uq_fu_signature ON field_uploads (stop_id) WHERE kind = 'signature'");
+        DB::statement('CREATE UNIQUE INDEX uq_field_uploads_storage_path ON field_uploads (storage_path)');
         DB::statement('CREATE INDEX field_uploads_trip_id_stop_id_index ON field_uploads (trip_id, stop_id)');
     }
 
@@ -228,6 +241,7 @@ return new class extends Migration
                 CONSTRAINT field_event_reviews_field_event_unique UNIQUE (field_event_id),
                 CONSTRAINT field_event_reviews_outcome_check CHECK (review_outcome IS NULL OR review_outcome IN ('confirmed','dismissed','escalated')),
                 CONSTRAINT field_event_reviews_reviewer_pair_check CHECK ((reviewed_by IS NULL) = (reviewed_at IS NULL)),
+                CONSTRAINT field_event_reviews_outcome_reviewer_check CHECK (review_outcome IS NULL OR reviewed_by IS NOT NULL),
                 CONSTRAINT field_event_reviews_confirm_or_dispute_check CHECK (driver_confirmed_at IS NULL OR driver_disputed_at IS NULL)
             )
             SQL);

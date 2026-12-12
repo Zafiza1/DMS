@@ -23,6 +23,8 @@ class FieldDevice extends Model
 
     protected $fillable = ['device_id', 'device_name'];
 
+    protected $hidden = ['token_id', 'device_name'];
+
     protected function casts(): array
     {
         return [

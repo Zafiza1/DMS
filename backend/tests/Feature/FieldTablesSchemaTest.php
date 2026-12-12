@@ -11,6 +11,7 @@ use App\Domain\Field\Models\FieldUpload;
 use App\Domain\Field\Models\TripAssignmentHistory;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Planning\Models\Trip;
+use App\Domain\Planning\Models\TripStop;
 use App\Models\User;
 use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Database\QueryException;
@@ -183,7 +184,8 @@ class FieldTablesSchemaTest extends TestCase
         DB::table('field_uploads')->where('id', $upload->id)->update(['attached_event_id' => $event->id]);
 
         $this->assertTrue($upload->fresh()->attachedEvent->is($event));
-        $this->assertTrue($upload->stop->is($upload->stop));
+        $this->assertTrue($upload->stop->is(TripStop::find($upload->stop_id)));
+        $this->assertSame($upload->trip_id, $upload->stop->trip_id);
     }
 
     public function test_discard_checks_and_idempotency(): void
@@ -319,21 +321,113 @@ class FieldTablesSchemaTest extends TestCase
 
     public function test_security_columns_are_not_mass_assignable(): void
     {
-        $event = new FieldEvent(['user_id' => 'x', 'status' => 'accepted', 'code' => 'x', 'received_at' => now(), 'assist_session_id' => 'x', 'token_id' => 1, 'device_id' => 'x', 'on_behalf' => true]);
-        $this->assertSame([], $event->getAttributes());
-
-        $upload = new FieldUpload(['user_id' => 'x', 'storage_path' => 'x', 'sha256' => 'x', 'attached_event_id' => 'x', 'assist_session_id' => 'x']);
-        $this->assertSame([], $upload->getAttributes());
-
-        $review = new FieldEventReview(['reviewed_by' => 'x', 'review_outcome' => 'confirmed', 'driver_confirmed_at' => now(), 'needs_review' => false]);
-        $this->assertSame([], $review->getAttributes());
-
-        $device = new FieldDevice(['user_id' => 'x', 'revoked_at' => now(), 'revoked_by' => 'x', 'token_id' => 1]);
-        $this->assertSame([], $device->getAttributes());
-
-        // Totally guarded models throw instead of silently discarding.
+        // The app runs with Model::preventSilentlyDiscardingAttributes: a guarded column fails loudly (T-044 review F1).
+        $this->assertThrows(fn () => new FieldEvent(['user_id' => 'x']), MassAssignmentException::class);
+        $this->assertThrows(fn () => new FieldEvent(['status' => 'accepted', 'code' => 'x']), MassAssignmentException::class);
+        $this->assertThrows(fn () => new FieldEvent(['assist_session_id' => 'x', 'token_id' => 1, 'device_id' => 'x']), MassAssignmentException::class);
+        $this->assertThrows(fn () => new FieldEvent(['received_at' => now(), 'on_behalf' => true, 'clock_skew_ms' => 1, 'late_after_token_expiry' => true]), MassAssignmentException::class);
+        $this->assertThrows(fn () => new FieldEvent(['original_client_at' => now()]), MassAssignmentException::class);
+        $this->assertThrows(fn () => new FieldUpload(['user_id' => 'x', 'storage_path' => 'x', 'sha256' => 'x']), MassAssignmentException::class);
+        $this->assertThrows(fn () => new FieldUpload(['attached_event_id' => 'x', 'assist_session_id' => 'x']), MassAssignmentException::class);
+        $this->assertThrows(fn () => new FieldEventReview(['reviewed_by' => 'x', 'review_outcome' => 'confirmed']), MassAssignmentException::class);
+        $this->assertThrows(fn () => new FieldEventReview(['driver_confirmed_at' => now(), 'needs_review' => false]), MassAssignmentException::class);
+        $this->assertThrows(fn () => new FieldDevice(['user_id' => 'x', 'revoked_at' => now(), 'revoked_by' => 'x', 'token_id' => 1]), MassAssignmentException::class);
         $this->assertThrows(fn () => new FieldAssistSession(['supervisor_user_id' => 'x', 'expires_at' => now()]), MassAssignmentException::class);
         $this->assertThrows(fn () => new TripAssignmentHistory(['trip_id' => 'x', 'removed_at' => now()]), MassAssignmentException::class);
+    }
+
+    public function test_guarded_columns_persist_through_the_intended_force_path(): void
+    {
+        $session = (new FieldAssistSession)->forceFill([
+            'device_id' => $device = (string) Str::uuid(), 'supervisor_user_id' => User::factory()->create()->id,
+            'driver_user_id' => User::factory()->create()->id, 'issued_at' => now()->startOfSecond(), 'expires_at' => now()->startOfSecond()->addMinutes(10),
+        ]);
+        $session->save();
+
+        $event = (new FieldEvent)->forceFill([
+            'user_id' => User::factory()->create()->id, 'client_event_id' => (string) Str::uuid(), 'trip_id' => Trip::factory()->create()->id,
+            'type' => 'trip.start', 'plan_version' => 2, 'payload' => ['a' => 1], 'payload_hash' => str_repeat('a', 64),
+            'status' => 'accepted', 'client_at' => now(), 'received_at' => now(), 'clock_skew_ms' => 400000,
+            'late_after_token_expiry' => true, 'token_id' => 42, 'device_id' => $device, 'assist_session_id' => $session->id,
+            'original_client_at' => now()->subHour()->startOfSecond(),
+        ]);
+        $event->save();
+
+        $fresh = FieldEvent::find($event->id);
+        $this->assertSame(400000, $fresh->clock_skew_ms);
+        $this->assertTrue($fresh->late_after_token_expiry);
+        $this->assertSame(42, $fresh->token_id);
+        $this->assertSame($device, $fresh->device_id);
+        $this->assertSame($session->id, $fresh->assist_session_id);
+        $this->assertNotNull($fresh->original_client_at);
+    }
+
+    public function test_sensitive_columns_are_hidden_from_serialisation(): void
+    {
+        $event = FieldEvent::factory()->create(['token_id' => 7, 'device_id' => (string) Str::uuid()])->toArray();
+        $this->assertArrayNotHasKey('token_id', $event);
+        $this->assertArrayNotHasKey('device_id', $event);
+        $this->assertArrayHasKey('payload', $event);
+
+        $this->assertArrayNotHasKey('storage_path', FieldUpload::factory()->create()->toArray());
+
+        $device = FieldDevice::factory()->create(['token_id' => 9])->toArray();
+        $this->assertArrayNotHasKey('token_id', $device);
+        $this->assertArrayNotHasKey('device_name', $device);
+    }
+
+    public function test_upload_size_and_dimension_boundaries(): void
+    {
+        $this->assertSame(1, FieldUpload::factory()->create(['size_bytes' => 1])->size_bytes);
+        $this->assertRejected(fn () => FieldUpload::factory()->create(['size_bytes' => 0]), 'size 0');
+        $this->assertRejected(fn () => FieldUpload::factory()->create(['size_bytes' => -1]), 'size -1');
+        $this->assertSame(1, FieldUpload::factory()->create(['width' => 1, 'height' => 1])->width);
+        $this->assertRejected(fn () => FieldUpload::factory()->create(['width' => 0]), 'width 0');
+        $this->assertRejected(fn () => FieldUpload::factory()->create(['height' => 0]), 'height 0');
+        $this->assertRejected(fn () => FieldUpload::factory()->create(['height' => -5]), 'height negative');
+    }
+
+    public function test_storage_path_is_unique(): void
+    {
+        $first = FieldUpload::factory()->create();
+
+        $this->assertRejected(fn () => FieldUpload::factory()->create(['storage_path' => $first->storage_path]), 'shared file path');
+    }
+
+    public function test_review_outcome_needs_a_reviewer(): void
+    {
+        $reviewer = User::factory()->create();
+
+        $this->assertRejected(fn () => FieldEventReview::factory()->create(['review_outcome' => 'confirmed']), 'outcome without reviewer');
+        $this->assertNotNull(FieldEventReview::factory()->create(['review_outcome' => 'dismissed', 'reviewed_by' => $reviewer->id, 'reviewed_at' => now()])->id);
+        $this->assertNotNull(FieldEventReview::factory()->create(['review_outcome' => null])->id);
+    }
+
+    public function test_assist_session_lifecycle_times_are_not_before_issue(): void
+    {
+        $issued = now()->startOfSecond();
+
+        foreach (['ended_at', 'driver_confirmed_at', 'driver_disputed_at'] as $column) {
+            $this->assertRejected(fn () => FieldAssistSession::factory()->create(['issued_at' => $issued, 'expires_at' => $issued->copy()->addMinutes(10), $column => $issued->copy()->subSecond()]), "$column before issue");
+            $this->assertNotNull(FieldAssistSession::factory()->create(['issued_at' => $issued, 'expires_at' => $issued->copy()->addMinutes(10), $column => $issued])->getRawOriginal($column), "$column at issue is allowed");
+        }
+    }
+
+    public function test_named_indexes_exist_and_review_queue_index_is_partial(): void
+    {
+        $names = collect(DB::select("select name from sqlite_master where type = 'index'"))->pluck('name')->all();
+        foreach ([
+            'uq_fu_signature', 'uq_field_uploads_storage_path', 'field_events_trip_id_received_at_index', 'field_events_trip_id_status_index',
+            'field_events_user_id_received_at_index', 'field_uploads_trip_id_stop_id_index', 'field_event_discards_trip_id_received_at_index',
+            'field_assist_sessions_driver_user_id_issued_at_index', 'field_assist_sessions_supervisor_user_id_issued_at_index',
+            'field_assist_sessions_device_id_index', 'field_devices_device_id_index', 'trip_assignment_history_user_id_trip_id_index',
+            'field_event_reviews_needs_review_index',
+        ] as $name) {
+            $this->assertContains($name, $names);
+        }
+
+        $sql = DB::selectOne("select sql from sqlite_master where name = 'field_event_reviews_needs_review_index'")->sql;
+        $this->assertStringContainsString('WHERE needs_review = 1', $sql);
     }
 
     public function test_up_down_up_round_trip(): void

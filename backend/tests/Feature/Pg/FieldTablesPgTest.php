@@ -9,6 +9,7 @@ use App\Domain\Field\Models\FieldEventDiscard;
 use App\Domain\Field\Models\FieldEventReview;
 use App\Domain\Field\Models\FieldUpload;
 use App\Domain\Field\Models\TripAssignmentHistory;
+use App\Domain\Planning\Models\Trip;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -106,7 +107,9 @@ class FieldTablesPgTest extends PgTestCase
 
         foreach ([
             'field_events_type_check', 'field_events_status_check', 'field_events_on_behalf_check', 'field_events_code_check',
-            'field_uploads_kind_check', 'field_uploads_mime_check', 'field_uploads_size_check',
+            'field_uploads_kind_check', 'field_uploads_mime_check', 'field_uploads_size_check', 'field_uploads_dimensions_check',
+            'field_event_reviews_outcome_reviewer_check', 'field_assist_sessions_ended_after_issued_check',
+            'field_assist_sessions_confirmed_after_issued_check', 'field_assist_sessions_disputed_after_issued_check',
             'field_event_discards_reason_code_check',
             'field_event_reviews_outcome_check', 'field_event_reviews_reviewer_pair_check', 'field_event_reviews_confirm_or_dispute_check',
             'field_assist_sessions_not_self_check', 'field_assist_sessions_ttl_check', 'field_assist_sessions_confirm_or_dispute_check',
@@ -128,6 +131,40 @@ class FieldTablesPgTest extends PgTestCase
         $this->assertSqlState('23514', fn () => FieldEventReview::factory()->create(['review_outcome' => 'maybe']), 'outcome');
         $this->assertSqlState('23514', fn () => FieldEventReview::factory()->create(['reviewed_by' => User::factory()->create()->id]), 'reviewer pair');
         $this->assertSqlState('23514', fn () => FieldEventReview::factory()->create(['driver_confirmed_at' => now(), 'driver_disputed_at' => now()]), 'confirm and dispute');
+    }
+
+    public function test_new_review_checks_boundaries(): void
+    {
+        $this->assertSame(1, FieldUpload::factory()->create(['size_bytes' => 1, 'width' => 1, 'height' => 1])->size_bytes);
+        $this->assertSqlState('23514', fn () => FieldUpload::factory()->create(['size_bytes' => 0]), 'size 0');
+        $this->assertSqlState('23514', fn () => FieldUpload::factory()->create(['width' => 0]), 'width 0');
+        $this->assertSqlState('23514', fn () => FieldUpload::factory()->create(['height' => -1]), 'height negative');
+
+        $first = FieldUpload::factory()->create();
+        $this->assertSqlState('23505', fn () => FieldUpload::factory()->create(['storage_path' => $first->storage_path]), 'shared storage path');
+
+        $this->assertSqlState('23514', fn () => FieldEventReview::factory()->create(['review_outcome' => 'confirmed']), 'outcome without reviewer');
+        $reviewer = User::factory()->create();
+        $this->assertNotNull(FieldEventReview::factory()->create(['review_outcome' => 'confirmed', 'reviewed_by' => $reviewer->id, 'reviewed_at' => now()])->id);
+
+        $issued = now()->startOfSecond();
+        foreach (['ended_at', 'driver_confirmed_at', 'driver_disputed_at'] as $column) {
+            $this->assertSqlState('23514', fn () => FieldAssistSession::factory()->create(['issued_at' => $issued, 'expires_at' => $issued->copy()->addMinutes(10), $column => $issued->copy()->subSecond()]), "$column before issue");
+            $this->assertNotNull(FieldAssistSession::factory()->create(['issued_at' => $issued, 'expires_at' => $issued->copy()->addMinutes(10), $column => $issued])->id);
+        }
+    }
+
+    public function test_guarded_columns_persist_on_postgres_through_force_fill(): void
+    {
+        $event = (new FieldEvent)->forceFill([
+            'user_id' => User::factory()->create()->id, 'client_event_id' => (string) Str::uuid(), 'trip_id' => Trip::factory()->create()->id,
+            'type' => 'trip.start', 'plan_version' => 1, 'payload' => ['a' => 1], 'payload_hash' => str_repeat('b', 64), 'status' => 'accepted',
+            'client_at' => now(), 'received_at' => now(), 'token_id' => 99, 'device_id' => (string) Str::uuid(), 'clock_skew_ms' => 5,
+        ]);
+        $event->save();
+
+        $this->assertSame(99, FieldEvent::find($event->id)->token_id);
+        $this->assertArrayNotHasKey('device_id', FieldEvent::find($event->id)->toArray());
     }
 
     public function test_assist_session_limit_is_15_minutes_and_not_self(): void
@@ -179,7 +216,7 @@ class FieldTablesPgTest extends PgTestCase
 
         foreach ([
             'field_events_trip_id_received_at_index', 'field_events_trip_id_status_index', 'field_events_user_id_received_at_index',
-            'field_uploads_trip_id_stop_id_index', 'field_event_discards_trip_id_received_at_index',
+            'field_uploads_trip_id_stop_id_index', 'uq_field_uploads_storage_path', 'field_event_discards_trip_id_received_at_index',
             'field_assist_sessions_driver_user_id_issued_at_index', 'field_assist_sessions_supervisor_user_id_issued_at_index', 'field_assist_sessions_device_id_index',
             'field_devices_device_id_index', 'trip_assignment_history_user_id_trip_id_index',
         ] as $name) {

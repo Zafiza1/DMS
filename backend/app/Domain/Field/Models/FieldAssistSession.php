@@ -13,7 +13,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Supervisor assist session, max 15 minutes (DATABASE-SCHEMA 8.3b, S7-07). Identity, parties, device and times
  * are immutable (T-046 trigger); only the four close/confirm columns move, each NULL to a value. Nothing is
- * mass-assignable: the assist service sets every column.
+ * mass-assignable: the assist service sets every column with forceFill()/forceCreate(). `issued_at` must come from
+ * the server clock, never a request (the CHECKs only bound the window relative to it).
  */
 class FieldAssistSession extends Model
 {

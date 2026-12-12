@@ -18,6 +18,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * the model has no `updated_at`. Everything mutable about an event lives in FieldEventReview. The recorder
  * (`user_id`), outcome (`status`, `code`, `message`), server time, token/device and assist attribution are NOT
  * mass-assignable: the batch processor sets them from the authenticated context, never from request input.
+ * `original_client_at` is copied by the server from the rejected original on a resend (never client-supplied).
+ *
+ * T-044 review F1: the app runs with Model::preventSilentlyDiscardingAttributes, so create()/fill() with a guarded
+ * column throws. Services write the guarded columns with forceFill()/forceCreate() (a test covers that path).
  */
 class FieldEvent extends Model
 {
@@ -35,8 +39,11 @@ class FieldEvent extends Model
     public const TYPES = ['checkin', 'checklist.submit', 'trip.start', 'stop.arrive', 'stop.complete', 'stop.depart', 'evidence.attach', 'trip.finish'];
 
     protected $fillable = [
-        'client_event_id', 'trip_id', 'stop_id', 'on_behalf_of', 'type', 'plan_version', 'payload', 'client_at', 'original_client_at',
+        'client_event_id', 'trip_id', 'stop_id', 'on_behalf_of', 'type', 'plan_version', 'payload', 'client_at',
     ];
+
+    /** token_id and device_id are internal correlation data: never serialised (Resources are the contract). */
+    protected $hidden = ['token_id', 'device_id'];
 
     protected function casts(): array
     {
