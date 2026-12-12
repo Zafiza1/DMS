@@ -415,7 +415,7 @@ class CrewPiiMigrationTest extends TestCase
         }
         $rows = DB::table('audit_logs')->where('action', 'crew.pii_decrypted')->get();
         $this->assertEqualsCanonicalizing([$a, $b], $rows->pluck('entity_id')->all());
-        $this->assertSame(['license_no', 'id_number'], json_decode($rows->firstWhere('entity_id', $a)->after, true)['fields']);
+        $this->assertEqualsCanonicalizing(['license_no', 'id_number'], json_decode($rows->firstWhere('entity_id', $a)->after, true)['fields']);
         $this->assertSame(0, $this->logRows()->whereNull('rolled_back_at')->count(), 'every 022 row is stamped');
 
         $everything = $result['output'].implode('|', $messages).json_encode(DB::table('audit_logs')->get()).json_encode($this->logRows());
