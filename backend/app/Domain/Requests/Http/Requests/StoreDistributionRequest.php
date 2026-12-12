@@ -2,7 +2,6 @@
 
 namespace App\Domain\Requests\Http\Requests;
 
-use App\Domain\Identity\Models\Role;
 use App\Domain\Requests\Enums\CargoClass;
 use App\Domain\Requests\Models\RequestType;
 use Illuminate\Foundation\Http\FormRequest;
@@ -16,7 +15,7 @@ class StoreDistributionRequest extends FormRequest
 
         return $user !== null
             && $user->is_active
-            && ($user->hasRole(Role::REQUESTER) || $user->hasAnyRole([Role::APPROVER, Role::PLANNER, Role::ADMIN, Role::MANAGER]));
+            && $user->hasPermission('request:enter');
     }
 
     public function rules(): array

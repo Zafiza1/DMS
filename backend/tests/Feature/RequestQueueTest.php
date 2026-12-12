@@ -22,7 +22,7 @@ class RequestQueueTest extends TestCase
     {
         parent::setUp();
         $this->seed(DmsSeeder::class);
-        $this->planner = User::where('email', 'planner@dms.local')->firstOrFail();
+        $this->planner = User::where('email', 'supervisor@dms.local')->firstOrFail();
     }
 
     /** @param  array<string, mixed>  $attributes */
@@ -124,13 +124,14 @@ class RequestQueueTest extends TestCase
         $this->assertSame([$inside->code], $this->codes('status=validated&dueBefore=2026-12-07T16:59:59.999Z'));
     }
 
-    public function test_requesters_still_see_only_their_own_requests(): void
+    public function test_request_view_holders_see_every_request(): void
     {
-        $sales = User::where('email', 'sales@dms.local')->firstOrFail();
-        $mine = $this->validated(['requester_user_id' => $sales->id, 'department_id' => $sales->department_id]);
-        $this->validated();
+        $sales = User::where('email', 'distadmin@dms.local')->firstOrFail();
+        $mine = $this->validated(['requester_user_id' => $sales->id, 'department_id' => $sales->department_id, 'priority' => 'urgent']);
+        $other = $this->validated(['priority' => 'low']);
 
+        // No owner or department scoping any more (SP §5.1): every request:view holder reads every request.
         $codes = array_column($this->actingAs($sales)->getJson('/api/v1/requests?sort=priority')->assertOk()->json('data'), 'code');
-        $this->assertSame([$mine->code], $codes);
+        $this->assertSame([$mine->code, $other->code], $codes, 'urgent before low: the sort=priority order is kept');
     }
 }

@@ -56,12 +56,12 @@ return [
     | Token lifetimes (SECURITY-PLAN 4.2, PC-02). Set per token as expires_at by
     | App\Domain\Identity\Auth\TokenIssuer; the global `expiration` above must stay null.
     | Idle limits are enforced in App\Domain\Identity\Auth\TokenValidity.
-    | 'admin' is the current name of the Super Admin role until T-049 renames it.
+    | privileged_roles are active role codes (checked against roles by PrivilegedRolesConfigTest); retired roles never count.
     */
     'web_lifetime_minutes' => 600,
     'web_idle_minutes' => 60,
     'privileged_idle_minutes' => 30,
-    'privileged_roles' => ['super_admin', 'admin', 'manager'],
+    'privileged_roles' => ['super_admin', 'manager'],
     'field_lifetime_minutes' => 1440,
 
     /*

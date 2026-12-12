@@ -92,6 +92,14 @@ class VehicleController extends Controller
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
+        // Downtime is a Supervisor decision (SOD-09/10): creating and clearing it have their own permissions.
+        if ($data['status'] === VehicleStatus::Downtime->value && $vehicle->status !== VehicleStatus::Downtime) {
+            $this->authorize('createDowntime', $vehicle);
+        }
+        if ($vehicle->status === VehicleStatus::Downtime && $data['status'] !== VehicleStatus::Downtime->value) {
+            $this->authorize('clearDowntime', $vehicle);
+        }
+
         DB::transaction(function () use ($vehicle, $data) {
             $before = $vehicle->status->value;
             $vehicle->update(['status' => $data['status']]);

@@ -9,7 +9,7 @@ class AccessTokenIdleTest extends AuthTokenTestCase
 {
     public function test_idle_61_min_gives_401(): void
     {
-        $token = $this->loginToken($this->userWithRole('requester'));
+        $token = $this->loginToken($this->userWithRole('dist_admin'));
         $this->me($token)->assertOk();
         $this->travel(61)->minutes();
         $this->me($token)->assertStatus(401);
@@ -17,7 +17,7 @@ class AccessTokenIdleTest extends AuthTokenTestCase
 
     public function test_idle_59_min_passes_and_refreshes(): void
     {
-        $token = $this->loginToken($this->userWithRole('requester'));
+        $token = $this->loginToken($this->userWithRole('dist_admin'));
         $this->me($token)->assertOk();
         $before = $this->lastUsed($token);
 
@@ -32,14 +32,14 @@ class AccessTokenIdleTest extends AuthTokenTestCase
 
     public function test_never_used_token_idles_from_created_at(): void
     {
-        $token = $this->loginToken($this->userWithRole('requester'));
+        $token = $this->loginToken($this->userWithRole('dist_admin'));
         $this->travel(61)->minutes();
         $this->me($token)->assertStatus(401);
     }
 
     public function test_manager_and_super_admin_31_min_idle_gives_401(): void
     {
-        foreach (['manager', 'super_admin', 'admin'] as $role) {
+        foreach (['manager', 'super_admin'] as $role) {
             $token = $this->loginToken($this->userWithRole($role));
             $this->me($token)->assertOk();
             $this->travel(29)->minutes();
@@ -63,7 +63,7 @@ class AccessTokenIdleTest extends AuthTokenTestCase
 
     public function test_refused_request_does_not_refresh_last_used_at(): void
     {
-        $token = $this->loginToken($this->userWithRole('requester'));
+        $token = $this->loginToken($this->userWithRole('dist_admin'));
         $this->me($token)->assertOk();
         $before = $this->lastUsed($token);
 
@@ -77,7 +77,7 @@ class AccessTokenIdleTest extends AuthTokenTestCase
     public function test_callback_runs_before_last_used_at_written(): void
     {
         // If last_used_at were written first, the callback would see "now" and a 61 min idle token would pass.
-        $user = $this->userWithRole('requester');
+        $user = $this->userWithRole('dist_admin');
         $token = $this->insertToken($user, ['web'], now()->addHours(5), now()->subMinutes(61), now()->subHours(2));
         $this->me($token)->assertStatus(401);
 
@@ -108,7 +108,7 @@ class AccessTokenIdleTest extends AuthTokenTestCase
 
     public function test_deactivated_user_tokens_refused(): void
     {
-        $user = $this->userWithRole('requester');
+        $user = $this->userWithRole('dist_admin');
         $web = $this->loginToken($user);
         $field = $this->insertToken($user, ['field'], now()->addHours(24));
         $this->me($web)->assertOk();

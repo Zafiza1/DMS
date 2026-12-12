@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Identity\Models\RetiredRoles;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Planning\Models\CargoCompatibilityRule;
 use App\Domain\Planning\Models\DistributionPlan;
@@ -20,9 +21,11 @@ class PlanningAuthorizationTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** The six active roles plus the seven retired ones: a retired role must never authorize anything. */
     private const ROLES = [
-        Role::REQUESTER, Role::APPROVER, Role::PLANNER, Role::FLEET_COORDINATOR,
-        Role::WAREHOUSE, Role::DRIVER, Role::ADMIN, Role::MANAGER, Role::AUDITOR,
+        Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN, Role::DRIVER, Role::HELPER,
+        RetiredRoles::REQUESTER, RetiredRoles::APPROVER, RetiredRoles::PLANNER, RetiredRoles::FLEET_COORDINATOR,
+        RetiredRoles::WAREHOUSE, RetiredRoles::ADMIN, RetiredRoles::AUDITOR,
     ];
 
     protected function setUp(): void
@@ -54,8 +57,8 @@ class PlanningAuthorizationTest extends TestCase
     /** @return array<string, array{0: string, 1: string[], 2: string}> */
     public static function planAbilities(): array
     {
-        $viewers = [Role::PLANNER, Role::MANAGER, Role::ADMIN, Role::AUDITOR, Role::FLEET_COORDINATOR, Role::WAREHOUSE];
-        $builders = [Role::PLANNER, Role::MANAGER];
+        $viewers = [Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN];
+        $builders = [Role::SUPERVISOR, Role::MANAGER];
 
         return [
             'view draft' => ['view', $viewers, 'draft'],
@@ -120,7 +123,7 @@ class PlanningAuthorizationTest extends TestCase
     {
         $vehicle = Vehicle::factory()->create();
         $rule = CargoCompatibilityRule::query()->firstOrFail();
-        $requester = $this->userWithRole(Role::PLANNER);
+        $requester = $this->userWithRole(Role::SUPERVISOR);
         $change = PlanChangeRequest::create([
             'plan_id' => DistributionPlan::factory()->active()->create()->id, 'kind' => 'qty', 'reason' => 'x',
             'proposed_change' => [], 'requested_by' => $requester->id, 'requested_at' => now(),
@@ -160,7 +163,7 @@ class PlanningAuthorizationTest extends TestCase
         $pending = $this->plan('pending_approval');
         $active = $this->plan('active');
 
-        $this->assertOnlyRoles([Role::PLANNER, Role::MANAGER], fn (User $user) => $user->can('cancel', $pending), 'cancel pending');
+        $this->assertOnlyRoles([Role::SUPERVISOR, Role::MANAGER], fn (User $user) => $user->can('cancel', $pending), 'cancel pending');
         $this->assertOnlyRoles([], fn (User $user) => $user->can('validate', $active), 'validate active');
     }
 
@@ -171,10 +174,10 @@ class PlanningAuthorizationTest extends TestCase
         $this->assertFalse($this->userWithRole(Role::MANAGER)->can('approve', $plan));
     }
 
-    public function test_user_with_planner_and_manager_roles_approves_only_plans_of_others(): void
+    public function test_user_with_supervisor_and_manager_roles_approves_only_plans_of_others(): void
     {
         // Decision (T-023): SoD is per plan, not per role combination.
-        $dual = $this->userWithRole(Role::PLANNER);
+        $dual = $this->userWithRole(Role::SUPERVISOR);
         $dual->roles()->attach(Role::where('code', Role::MANAGER)->firstOrFail());
 
         $theirs = $this->plan('pending_approval');
@@ -188,7 +191,7 @@ class PlanningAuthorizationTest extends TestCase
 
     public function test_decided_or_withdrawn_change_requests_are_final(): void
     {
-        $requester = $this->userWithRole(Role::PLANNER);
+        $requester = $this->userWithRole(Role::SUPERVISOR);
 
         foreach (['rejected', 'cancelled'] as $status) {
             $change = PlanChangeRequest::create([
@@ -210,12 +213,12 @@ class PlanningAuthorizationTest extends TestCase
         $this->app->make(DmsSeeder::class)->run(); // direct call: db:seed would prompt in production
 
         $this->assertSame(0, User::count());
-        $this->assertSame(9, Role::count(), 'reference data is still seeded');
+        $this->assertSame(13, Role::count(), 'reference data is still seeded: six active and seven retired roles');
     }
 
     public function test_plan_create_matrix(): void
     {
-        $this->assertOnlyRoles([Role::PLANNER, Role::MANAGER], fn (User $user) => $user->can('create', DistributionPlan::class), 'create');
+        $this->assertOnlyRoles([Role::SUPERVISOR, Role::MANAGER], fn (User $user) => $user->can('create', DistributionPlan::class), 'create');
     }
 
     public function test_manager_cannot_approve_a_plan_they_built_or_submitted(): void
@@ -240,7 +243,7 @@ class PlanningAuthorizationTest extends TestCase
 
     public function test_change_request_decided_by_manager_other_than_requester(): void
     {
-        $planner = $this->userWithRole(Role::PLANNER);
+        $planner = $this->userWithRole(Role::SUPERVISOR);
         $plan = DistributionPlan::factory()->active()->create();
         $change = PlanChangeRequest::create([
             'plan_id' => $plan->id, 'kind' => 'vehicle', 'reason' => 'Truk mogok', 'proposed_change' => [],
@@ -249,7 +252,7 @@ class PlanningAuthorizationTest extends TestCase
 
         $this->assertOnlyRoles([Role::MANAGER], fn (User $user) => $user->can('decide', $change), 'decide');
         $this->assertTrue($planner->can('cancel', $change));
-        $this->assertFalse($this->userWithRole(Role::PLANNER)->can('cancel', $change), 'only the requester cancels');
+        $this->assertFalse($this->userWithRole(Role::SUPERVISOR)->can('cancel', $change), 'only the requester cancels');
 
         $managerRequester = $this->userWithRole(Role::MANAGER);
         $own = PlanChangeRequest::create([
@@ -264,8 +267,8 @@ class PlanningAuthorizationTest extends TestCase
 
     public function test_fleet_master_data_matrix(): void
     {
-        $readers = [Role::FLEET_COORDINATOR, Role::ADMIN, Role::PLANNER, Role::MANAGER, Role::AUDITOR];
-        $maintainers = [Role::FLEET_COORDINATOR, Role::ADMIN];
+        $readers = [Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN];
+        $maintainers = [Role::SUPER_ADMIN, Role::SUPERVISOR];
         $vehicle = Vehicle::factory()->create();
         $crew = CrewMember::factory()->create();
 
@@ -282,7 +285,7 @@ class PlanningAuthorizationTest extends TestCase
         $rule = CargoCompatibilityRule::query()->firstOrFail();
 
         $this->assertOnlyRoles(
-            [Role::PLANNER, Role::MANAGER, Role::ADMIN, Role::AUDITOR, Role::FLEET_COORDINATOR],
+            [Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN],
             fn (User $user) => $user->can('viewAny', CargoCompatibilityRule::class),
             'viewAny rules'
         );
@@ -291,9 +294,9 @@ class PlanningAuthorizationTest extends TestCase
         $this->assertOnlyRoles([], fn (User $user) => $user->can('delete', $rule), 'delete rule');
     }
 
-    public function test_permission_catalog_keeps_manager_only_decisions_away_from_admin(): void
+    public function test_permission_catalog_keeps_manager_only_decisions_away_from_super_admin(): void
     {
-        $admin = Role::where('code', Role::ADMIN)->firstOrFail()->permissions()->pluck('code')->all();
+        $admin = Role::where('code', Role::SUPER_ADMIN)->firstOrFail()->permissions()->pluck('code')->all();
         $manager = Role::where('code', Role::MANAGER)->firstOrFail()->permissions()->pluck('code')->all();
 
         foreach (['plan:approve', 'plan_change:approve', 'cargo_rules:manage'] as $code) {

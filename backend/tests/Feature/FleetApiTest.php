@@ -27,8 +27,9 @@ class FleetApiTest extends TestCase
     {
         parent::setUp();
         $this->seed(DmsSeeder::class);
-        $this->fleet = User::where('email', 'fleet@dms.local')->firstOrFail();
-        $this->planner = User::where('email', 'planner@dms.local')->firstOrFail();
+        $this->fleet = User::where('email', 'supervisor@dms.local')->firstOrFail();
+        // Read-only fleet user (fleet:view without fleet:manage): the Manager.
+        $this->planner = User::where('email', 'manager@dms.local')->firstOrFail();
     }
 
     private function vehiclePayload(array $overrides = []): array
@@ -66,7 +67,7 @@ class FleetApiTest extends TestCase
 
     public function test_requester_cannot_read_fleet_data(): void
     {
-        $requester = User::where('email', 'sales@dms.local')->firstOrFail();
+        $requester = User::where('email', 'driver@dms.local')->firstOrFail(); // field roles hold no fleet:view
 
         $this->actingAs($requester)->getJson('/api/v1/vehicles')->assertForbidden();
         $this->actingAs($requester)->getJson('/api/v1/crew')->assertForbidden();
@@ -217,7 +218,7 @@ class FleetApiTest extends TestCase
             ->assertJsonPath('data.phone', '0811111')
             ->assertJsonPath('data.licenseNo', 'SIM-1');
 
-        foreach ([$this->planner, $this->userWithRole(Role::AUDITOR), User::where('email', 'manager@dms.local')->firstOrFail()] as $reader) {
+        foreach ([$this->planner, $this->userWithRole(Role::DIST_ADMIN)] as $reader) {
             $this->actingAs($reader)->getJson("/api/v1/crew/{$crew->id}")
                 ->assertOk()
                 ->assertJsonPath('data.hasLogin', true)
@@ -229,7 +230,7 @@ class FleetApiTest extends TestCase
 
     public function test_login_link_must_be_an_active_driver(): void
     {
-        foreach ([User::where('email', 'admin@dms.local')->firstOrFail(), $this->userWithRole(Role::DRIVER, active: false)] as $login) {
+        foreach ([User::where('email', 'superadmin@dms.local')->firstOrFail(), $this->userWithRole(Role::DRIVER, active: false)] as $login) {
             $this->actingAs($this->fleet)
                 ->postJson('/api/v1/crew', ['name' => 'X', 'role' => 'helper', 'user_id' => $login->id])
                 ->assertUnprocessable()
@@ -292,7 +293,7 @@ class FleetApiTest extends TestCase
     public function test_auditor_reads_show_and_unknown_or_anonymous_requests_fail(): void
     {
         $vehicle = Vehicle::factory()->create();
-        $auditor = $this->userWithRole(Role::AUDITOR);
+        $auditor = $this->userWithRole(Role::MANAGER); // read-only fleet role
 
         $this->actingAs($auditor)->getJson("/api/v1/vehicles/{$vehicle->id}")->assertOk()->assertJsonPath('data.id', $vehicle->id);
         $this->actingAs($auditor)->postJson('/api/v1/vehicles', $this->vehiclePayload())->assertForbidden();
@@ -327,7 +328,7 @@ class FleetApiTest extends TestCase
     public function test_admin_maintains_fleet_too(): void
     {
         $admin = User::factory()->create();
-        $admin->roles()->attach(Role::where('code', Role::ADMIN)->firstOrFail());
+        $admin->roles()->attach(Role::where('code', Role::SUPER_ADMIN)->firstOrFail());
 
         $this->actingAs($admin)->postJson('/api/v1/vehicles', $this->vehiclePayload())->assertCreated();
     }

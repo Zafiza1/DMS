@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Identity\Models\RetiredRoles;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Planning\Models\CargoCompatibilityRule;
 use App\Domain\Planning\Models\DistributionPlan;
@@ -26,21 +27,23 @@ class PlanningRbacMatrixTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Six active roles plus the seven retired ones (a retired role must be denied everywhere). T-050 rewrites this matrix. */
     private const ALL_ROLES = [
-        Role::REQUESTER, Role::APPROVER, Role::PLANNER, Role::FLEET_COORDINATOR,
-        Role::WAREHOUSE, Role::DRIVER, Role::ADMIN, Role::MANAGER, Role::AUDITOR,
+        Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN, Role::DRIVER, Role::HELPER,
+        RetiredRoles::REQUESTER, RetiredRoles::APPROVER, RetiredRoles::PLANNER, RetiredRoles::FLEET_COORDINATOR,
+        RetiredRoles::WAREHOUSE, RetiredRoles::ADMIN, RetiredRoles::AUDITOR,
     ];
 
     /** Roles that read plans / changes (DistributionPlanPolicy::VIEWERS). */
-    private const PLAN_VIEWERS = [Role::PLANNER, Role::MANAGER, Role::ADMIN, Role::AUDITOR, Role::FLEET_COORDINATOR, Role::WAREHOUSE];
+    private const PLAN_VIEWERS = [Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN];
 
-    private const BUILDERS = [Role::PLANNER, Role::MANAGER];
+    private const BUILDERS = [Role::SUPERVISOR, Role::MANAGER];
 
-    private const FLEET_READERS = [Role::FLEET_COORDINATOR, Role::ADMIN, Role::PLANNER, Role::MANAGER, Role::AUDITOR];
+    private const FLEET_READERS = [Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN];
 
-    private const FLEET_MAINTAINERS = [Role::FLEET_COORDINATOR, Role::ADMIN];
+    private const FLEET_MAINTAINERS = [Role::SUPER_ADMIN, Role::SUPERVISOR];
 
-    private const RULE_READERS = [Role::PLANNER, Role::MANAGER, Role::ADMIN, Role::AUDITOR, Role::FLEET_COORDINATOR];
+    private const RULE_READERS = [Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN];
 
     /** @var array<string, User|null> role code, "inactive_<role>" or "anonymous" => principal */
     private array $principals = [];
@@ -53,7 +56,7 @@ class PlanningRbacMatrixTest extends TestCase
         foreach (self::ALL_ROLES as $role) {
             $this->principals[$role] = $this->userWithRole($role);
         }
-        foreach ([Role::MANAGER, Role::PLANNER, Role::FLEET_COORDINATOR] as $role) {
+        foreach ([Role::MANAGER, Role::SUPERVISOR, Role::SUPER_ADMIN] as $role) {
             $this->principals["inactive_{$role}"] = $this->userWithRole($role, false);
         }
         $this->principals['anonymous'] = null;
@@ -102,7 +105,7 @@ class PlanningRbacMatrixTest extends TestCase
             ['show plan change', 'active', 'GET', '/plan-changes/{change}', 'none', self::PLAN_VIEWERS, 200],
             ['approve plan change', 'active', 'POST', '/plan-changes/{change}/approve', 'none', [Role::MANAGER], 200],
             ['reject plan change', 'active', 'POST', '/plan-changes/{change}/reject', 'note', [Role::MANAGER], 200],
-            ['cancel plan change (requester only)', 'active', 'POST', '/plan-changes/{change}/cancel', 'none', [Role::PLANNER], 200],
+            ['cancel plan change (requester only)', 'active', 'POST', '/plan-changes/{change}/cancel', 'none', [Role::SUPERVISOR], 200],
 
             ['list cargo rules', 'draft', 'GET', '/cargo-rules', 'none', self::RULE_READERS, 200],
             ['update cargo rule', 'draft', 'PATCH', '/cargo-rules/{rule}', 'rule_patch', [Role::MANAGER], 200],
@@ -154,7 +157,7 @@ class PlanningRbacMatrixTest extends TestCase
     {
         $fixture = $this->fixture('draft');
 
-        foreach (['inactive_manager', 'inactive_planner', 'inactive_fleet_coordinator'] as $name) {
+        foreach (['inactive_manager', 'inactive_supervisor', 'inactive_super_admin'] as $name) {
             $this->actingAs($this->principals[$name]);
             $this->getJson('/api/v1/plans')->assertForbidden();
             $this->getJson("/api/v1/plans/{$fixture['plan']->id}")->assertForbidden();
@@ -186,7 +189,7 @@ class PlanningRbacMatrixTest extends TestCase
             $uri
         );
 
-        foreach ([Role::MANAGER, Role::ADMIN, Role::FLEET_COORDINATOR] as $role) {
+        foreach ([Role::MANAGER, Role::SUPER_ADMIN, Role::SUPERVISOR] as $role) {
             $this->actingAs($this->principals[$role])->json($method, '/api/v1'.$uri)->assertStatus(405);
         }
         $this->assertNotNull(DistributionPlan::find($fixture['plan']->id));
@@ -201,7 +204,7 @@ class PlanningRbacMatrixTest extends TestCase
      */
     private function fixture(string $state, bool $withChange = false): array
     {
-        $planner = $this->principals[Role::PLANNER];
+        $planner = $this->principals[Role::SUPERVISOR];
         $manager = $this->principals[Role::MANAGER];
         $request = DistributionRequest::factory()->withCargo(100, 'general', 500)->create(['status' => 'validated'])->fresh(['items', 'locations']);
         $spare = DistributionRequest::factory()->withCargo(10, 'general', 50)->create(['status' => 'validated'])->fresh(['items', 'locations']);

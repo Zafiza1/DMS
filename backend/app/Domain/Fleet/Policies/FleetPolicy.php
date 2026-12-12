@@ -4,23 +4,18 @@ namespace App\Domain\Fleet\Policies;
 
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
-use App\Domain\Identity\Models\Role;
 use App\Models\User;
 
 /**
  * Fleet master data — vehicles and crew (SECURITY-PLAN §5 "Fleet master data"):
- * fleet coordinator and admin maintain it; planning roles and auditors read it.
+ * Supervisor and Super Admin maintain it (`fleet:manage`); Manager and Admin Distribusi read it (`fleet:view`).
  * Records are never hard-deleted: vehicles are retired, crew deactivated.
  */
 class FleetPolicy
 {
-    private const READERS = [Role::FLEET_COORDINATOR, Role::ADMIN, Role::PLANNER, Role::MANAGER, Role::AUDITOR];
-
-    private const MAINTAINERS = [Role::FLEET_COORDINATOR, Role::ADMIN];
-
     public function viewAny(User $user): bool
     {
-        return $user->is_active && $user->hasAnyRole(self::READERS);
+        return $user->is_active && $user->hasPermission('fleet:view');
     }
 
     public function view(User $user, Vehicle|CrewMember $record): bool
@@ -30,12 +25,24 @@ class FleetPolicy
 
     public function create(User $user): bool
     {
-        return $user->is_active && $user->hasAnyRole(self::MAINTAINERS);
+        return $user->is_active && $user->hasPermission('fleet:manage');
     }
 
     public function update(User $user, Vehicle|CrewMember $record): bool
     {
         return $this->create($user);
+    }
+
+    /** Creating a downtime block by hand (`fleet:downtime-create`, Supervisor only; SOD-09). */
+    public function createDowntime(User $user, Vehicle $vehicle): bool
+    {
+        return $user->is_active && $user->hasPermission('fleet:downtime-create');
+    }
+
+    /** Clearing a downtime block (`fleet:clear-downtime`, Supervisor only; SOD-09). */
+    public function clearDowntime(User $user, Vehicle $vehicle): bool
+    {
+        return $user->is_active && $user->hasPermission('fleet:clear-downtime');
     }
 
     public function delete(User $user, Vehicle|CrewMember $record): bool
