@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Schema;
  * down() must not drop it (T-041 QA F2, DATABASE-SCHEMA 13).
  *
  * Engine notes: value-set CHECKs are named CHECKs on PostgreSQL and enum() on SQLite. Row CHECKs that span
- * columns or alter an existing table (`entered_by` for manual rows, the ERP key set, `erp_revision >= 0`,
+ * columns or alter an existing table (`entered_by` for manual rows and NULL for ERP rows, the ERP key set and its absence on manual rows, `erp_revision >= 0`,
  * the `urgent_reason` length) are PostgreSQL only (SQLite cannot add a CHECK to an existing table without a
  * rebuild that would drop the others); the API enforces them there. On SQLite the nullability change
  * (a table rebuild by Laravel) runs first and the new columns are added afterwards with native ADD COLUMN,
@@ -133,6 +133,10 @@ return new class extends Migration
         }
         $this->addCheck('distribution_requests', 'distribution_requests_entered_by_check', "source = 'erp' OR entered_by IS NOT NULL");
         $this->addCheck('distribution_requests', 'distribution_requests_erp_key_check', "source <> 'erp' OR (erp_system IS NOT NULL AND erp_doc_type IS NOT NULL AND erp_doc_no IS NOT NULL AND erp_revision IS NOT NULL)");
+        // Both directions of the source discriminator (T-042 security review F4): an ERP row has no human author,
+        // a manual row carries no ERP identity.
+        $this->addCheck('distribution_requests', 'distribution_requests_erp_no_author_check', "source <> 'erp' OR entered_by IS NULL");
+        $this->addCheck('distribution_requests', 'distribution_requests_manual_no_erp_check', "source = 'erp' OR (erp_system IS NULL AND erp_doc_type IS NULL AND erp_doc_no IS NULL AND erp_revision IS NULL AND erp_payload_hash IS NULL)");
         $this->addCheck('distribution_requests', 'distribution_requests_erp_revision_check', 'erp_revision IS NULL OR erp_revision >= 0');
         $this->addCheck('distribution_requests', 'distribution_requests_urgent_reason_length', 'urgent_reason IS NULL OR char_length(btrim(urgent_reason)) BETWEEN 10 AND 500');
 
@@ -213,7 +217,7 @@ return new class extends Migration
             }
         });
         if ($this->pg()) {
-            foreach (['source_check', 'channel_check', 'entered_by_check', 'erp_key_check', 'erp_revision_check', 'urgent_reason_length'] as $suffix) {
+            foreach (['source_check', 'channel_check', 'entered_by_check', 'erp_key_check', 'erp_no_author_check', 'manual_no_erp_check', 'erp_revision_check', 'urgent_reason_length'] as $suffix) {
                 DB::statement("ALTER TABLE distribution_requests DROP CONSTRAINT IF EXISTS distribution_requests_{$suffix}");
             }
         }

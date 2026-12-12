@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Domain\Audit\Models\AuditLog;
+use App\Support\OperatorIdentity;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -32,6 +32,12 @@ class Migration015Rollback extends Command
     /** Requests per chunk (up to four log rows each; bind-limit safe on SQLite); tests may lower it. */
     public int $chunkSize = 200;
 
+    /** Longest accepted --reason. */
+    public const MAX_REASON = 500;
+
+    /** Skipped entries kept in the run audit row (tests may lower it). */
+    public int $maxSkippedAudited = 500;
+
     protected $signature = 'dms:migration-015-rollback {--force : Do not ask for confirmation} {--reason= : Why the rollback is run (required, recorded in the audit log)}';
 
     protected $description = 'Undo data migration 015: restore status, priority and urgent_reason of still-unchanged requests from data_migration_log, list the rest, stamp rolled_back_at on every log row. Needs maintenance mode and a reason.';
@@ -47,10 +53,15 @@ class Migration015Rollback extends Command
         $forced = (bool) $this->option('force');
         $reason = trim((string) $this->option('reason'));
         if ($reason === '' && ! $forced) {
-            $reason = trim((string) $this->ask('Reason for the rollback (recorded in the audit log)'));
+            $reason = trim((string) $this->ask('Reason for the rollback (recorded in the audit log; no personal data)'));
         }
         if ($reason === '') {
             $this->error('Refused: --reason is required (it is recorded in the audit log).');
+
+            return self::FAILURE;
+        }
+        if (mb_strlen($reason) > self::MAX_REASON || preg_match('/[\x00-\x1F\x7F]/', $reason)) {
+            $this->error('Refused: --reason must be at most '.self::MAX_REASON.' characters and contain no control characters.');
 
             return self::FAILURE;
         }
@@ -87,6 +98,11 @@ class Migration015Rollback extends Command
     {
         return DB::transaction(function () use ($reason, $forced) {
             $lock = DB::getDriverName() === 'pgsql';
+            if ($lock) {
+                // Two rollback runs cannot overlap: the second waits, then finds nothing live.
+                DB::select("select pg_advisory_xact_lock(hashtext('dms:migration-015-rollback'))");
+            }
+            $runId = (string) Str::uuid();
             $report = ['log_rows' => 0, 'fields_restored' => 0, 'requests_restored' => 0, 'fields_skipped' => 0, 'skipped' => []];
             $now = now();
             $last = null;
@@ -121,7 +137,7 @@ class Migration015Rollback extends Command
                     $report['fields_restored'] += count($fields);
                 }
                 $report['requests_restored'] += count($restored);
-                $this->auditRestored($restored, $now);
+                $this->auditRestored($restored, $now, $runId);
 
                 DB::table('data_migration_log')->whereIn('id', $logs->pluck('id')->all())->whereNull('rolled_back_at')->update(['rolled_back_at' => $now]);
             }
@@ -130,21 +146,24 @@ class Migration015Rollback extends Command
                 return $report;
             }
 
-            AuditLog::create([
-                'action' => 'migration.015.rollback',
-                'entity_type' => 'data_migration_log',
-                'after' => [
+            DB::table('audit_logs')->insert([
+                'id' => $runId, 'actor_user_id' => null, 'action' => 'migration.015.rollback',
+                'entity_type' => 'data_migration_log', 'entity_id' => null, 'before' => null,
+                'after' => json_encode([
                     'log_rows' => $report['log_rows'],
                     'fields_restored' => $report['fields_restored'],
                     'requests_restored' => $report['requests_restored'],
                     'fields_skipped' => $report['fields_skipped'],
-                    'operator' => get_current_user() ?: (getenv('USERNAME') ?: getenv('USER') ?: 'unknown'),
+                    'skipped' => array_slice($report['skipped'], 0, $this->maxSkippedAudited),
+                    'skipped_truncated' => count($report['skipped']) > $this->maxSkippedAudited,
+                    'operator' => OperatorIdentity::name(),
                     'host' => gethostname() ?: 'unknown',
                     'forced' => $forced,
                     'reason' => $reason,
                     'env' => app()->environment(),
                     'db_user' => DB::getDriverName() === 'pgsql' ? DB::selectOne('select current_user as u')->u : null,
-                ],
+                ]),
+                'created_at' => $now,
             ]);
 
             return $report;
@@ -199,7 +218,7 @@ class Migration015Rollback extends Command
     }
 
     /** @param  array<string, list<string>>  $restored */
-    private function auditRestored(array $restored, $now): void
+    private function auditRestored(array $restored, $now, string $runId): void
     {
         foreach (array_chunk($restored, 100, true) as $chunk) {
             $rows = [];
@@ -207,7 +226,7 @@ class Migration015Rollback extends Command
                 $rows[] = [
                     'id' => (string) Str::uuid(), 'actor_user_id' => null, 'action' => 'request.migration_reverted',
                     'entity_type' => 'distribution_request', 'entity_id' => $id,
-                    'before' => null, 'after' => json_encode(['restored_fields' => $fields]), 'created_at' => $now,
+                    'before' => null, 'after' => json_encode(['restored_fields' => $fields, 'run_id' => $runId]), 'created_at' => $now,
                 ];
             }
             DB::table('audit_logs')->insert($rows);

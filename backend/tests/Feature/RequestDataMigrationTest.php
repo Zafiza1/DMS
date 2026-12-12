@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Console\Commands\Migration015Rollback;
 use App\Domain\Requests\Models\DistributionRequest;
+use App\Support\OperatorIdentity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -104,11 +106,14 @@ class RequestDataMigrationTest extends TestCase
         $empty = $this->legacy(['is_emergency' => true, 'priority' => 'normal', 'emergency_reason' => '']);
         $blank = $this->legacy(['is_emergency' => true, 'priority' => 'normal', 'emergency_reason' => " \t "]);
         $null = $this->legacy(['is_emergency' => true, 'priority' => 'urgent', 'emergency_reason' => null]);
+        $multiShort = $this->legacy(['is_emergency' => true, 'priority' => 'normal', 'emergency_reason' => 'ééééé']); // 5 characters, 10 bytes
+        $multiTen = $this->legacy(['is_emergency' => true, 'priority' => 'normal', 'emergency_reason' => 'éééééééééé']);
+        $spaced = $this->legacy(['is_emergency' => true, 'priority' => 'normal', 'emergency_reason' => 'a'.str_repeat(' ', 600).'z']);
         $plain = $this->legacy(['is_emergency' => false, 'priority' => 'normal', 'emergency_reason' => null]);
 
         $counts = $this->migration()->migrate();
 
-        $this->assertSame(7, $counts['emergency']);
+        $this->assertSame(10, $counts['emergency']);
         $expected = [
             $long => 'Pelanggan menunggu kiriman tabung',
             $edge10 => '0123456789',
@@ -117,6 +122,9 @@ class RequestDataMigrationTest extends TestCase
             $empty => '[migrasi] emergency tanpa alasan',
             $blank => '[migrasi] emergency tanpa alasan',
             $null => '[migrasi] emergency tanpa alasan',
+            $multiShort => '[migrasi] ééééé',
+            $multiTen => 'éééééééééé',
+            $spaced => '[migrasi] a', // the 500 cut leaves "a" plus blanks: re-trimmed, then prefixed
         ];
         foreach ($expected as $id => $reason) {
             $row = $this->row($id);
@@ -132,7 +140,7 @@ class RequestDataMigrationTest extends TestCase
 
         $oldPriority = $this->logRows('priority')->keyBy('entity_id')->map(fn ($l) => json_decode($l->old_value, true)['priority']);
         $this->assertSame(['normal', 'high', 'normal', 'low', 'normal', 'normal', 'urgent'], array_values([$oldPriority[$long], $oldPriority[$edge10], $oldPriority[$short9], $oldPriority[$short], $oldPriority[$empty], $oldPriority[$blank], $oldPriority[$null]]));
-        $this->assertCount(7, $this->logRows('urgent_reason'));
+        $this->assertCount(10, $this->logRows('urgent_reason'));
     }
 
     public function test_long_reason_cut_to_500_original_logged(): void
@@ -466,6 +474,169 @@ class RequestDataMigrationTest extends TestCase
 
         $this->assertSame('in_review', $this->row($id)->status);
         $this->assertSame(0, $this->logRows()->whereNotNull('rolled_back_at')->count());
+    }
+
+    public function test_short_update_fails_the_whole_run_and_applies_nothing(): void
+    {
+        $first = $this->legacy(['status' => 'validated', 'is_emergency' => true, 'priority' => 'normal', 'emergency_reason' => 'Alasan darurat yang cukup panjang']);
+        $second = $this->legacy(['status' => 'submitted']);
+        // The status UPDATE silently changes 0 rows, as a concurrent edit would make it.
+        if (DB::getDriverName() === 'pgsql') {
+            DB::unprepared("CREATE FUNCTION t042_skip() RETURNS trigger LANGUAGE plpgsql AS \$\$ BEGIN IF OLD.status = 'submitted' THEN RETURN NULL; END IF; RETURN NEW; END \$\$");
+            DB::unprepared('CREATE TRIGGER t042_ignore BEFORE UPDATE ON distribution_requests FOR EACH ROW EXECUTE FUNCTION t042_skip()');
+        } else {
+            DB::unprepared("CREATE TRIGGER t042_ignore BEFORE UPDATE ON distribution_requests WHEN OLD.status = 'submitted' BEGIN SELECT RAISE(IGNORE); END");
+        }
+        $before = $this->snapshot();
+
+        try {
+            $this->migration()->migrate();
+            $this->fail('a short update must abort the run');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString("rule 'status' changed 0 of 1 rows", $e->getMessage());
+        }
+
+        $this->assertEquals($before, $this->snapshot(), 'request, log and audit rows are exactly as before');
+        $this->assertSame('submitted', $this->row($second)->status);
+        $this->assertNull($this->row($first)->urgent_reason);
+        $this->assertCount(0, $this->logRows());
+    }
+
+    public function test_guard_applies_to_every_environment_except_local_and_testing(): void
+    {
+        $this->legacy(['status' => 'submitted']);
+        $this->app['env'] = 'staging';
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('maintenance mode');
+        $this->migration()->migrate();
+    }
+
+    public function test_forward_run_writes_one_run_audit_row(): void
+    {
+        $this->legacy(['status' => 'submitted']);
+        $this->legacy(['priority' => 'urgent']);
+
+        $this->migration()->migrate();
+        $this->migration()->migrate(); // no-op: no second run row
+
+        $runs = $this->auditRows('migration.015.run');
+        $this->assertCount(1, $runs);
+        $after = json_decode($runs[0]->after, true);
+        $this->assertSame(2, $after['requests']);
+        $this->assertSame(1, $after['status']);
+        $this->assertSame(1, $after['legacy_urgent']);
+        foreach (['operator', 'host', 'env', 'maintenance', 'db_user'] as $key) {
+            $this->assertArrayHasKey($key, $after);
+        }
+        $this->assertNotSame('', $after['operator']);
+    }
+
+    public function test_submitted_and_legacy_urgent_in_one_row(): void
+    {
+        $id = $this->legacy(['status' => 'submitted', 'priority' => 'urgent', 'urgent_reason' => null]);
+
+        $counts = $this->migration()->migrate();
+
+        $this->assertSame(['requests' => 1, 'status' => 1, 'emergency' => 0, 'legacy_urgent' => 1], $counts);
+        $this->assertSame('in_review', $this->row($id)->status);
+        $this->assertSame('[migrasi] urgent tanpa alasan', $this->row($id)->urgent_reason);
+        $this->assertCount(1, $this->auditRows());
+        $this->runRollback();
+        $this->assertSame('submitted', $this->row($id)->status);
+        $this->assertNull($this->row($id)->urgent_reason);
+    }
+
+    public function test_a_live_log_row_keeps_its_original_old_value(): void
+    {
+        $id = $this->legacy(['is_emergency' => true, 'priority' => 'normal', 'emergency_reason' => 'Alasan asli yang cukup panjang']);
+        $this->migration()->migrate();
+        // Someone clears the reason by hand without the rollback procedure: the log row is still live.
+        DB::table('distribution_requests')->where('id', $id)->update(['urgent_reason' => null, 'priority' => 'high']);
+
+        $this->migration()->migrate();
+
+        $priority = $this->logRows('priority')->firstWhere('entity_id', $id);
+        $this->assertSame(['priority' => 'normal'], json_decode($priority->old_value, true), 'the original priority stays');
+        $this->assertSame(2, $this->logRows()->where('entity_id', $id)->count(), 'no duplicate log rows');
+        $this->assertNull($priority->rolled_back_at);
+        $this->runRollback();
+        $this->assertSame('normal', $this->row($id)->priority);
+    }
+
+    public function test_rollback_skips_a_deleted_request_and_an_unknown_log_field(): void
+    {
+        $gone = $this->legacy(['status' => 'submitted']);
+        $kept = $this->legacy(['status' => 'submitted']);
+        $this->migration()->migrate();
+        DB::table('distribution_requests')->where('id', $gone)->delete();
+        DB::table('data_migration_log')->insert([
+            'id' => (string) Str::uuid(), 'migration' => $this->migration()::NAME, 'entity_type' => 'distribution_request',
+            'entity_id' => $kept, 'field' => 'bogus', 'old_value' => null, 'new_value' => null, 'migrated_at' => now(), 'rolled_back_at' => null,
+        ]);
+
+        $result = $this->runRollback();
+
+        $this->assertStringContainsString("Request {$gone} field status left alone: the request no longer exists", $result['output']);
+        $this->assertStringContainsString("Request {$kept} field bogus left alone: unknown log field bogus", $result['output']);
+        $this->assertSame('submitted', $this->row($kept)->status);
+        $this->assertSame(0, $this->logRows()->whereNull('rolled_back_at')->count());
+    }
+
+    public function test_rollback_audit_names_the_operator_the_skipped_list_and_links_the_requests(): void
+    {
+        $moved = $this->legacy(['status' => 'submitted', 'is_emergency' => true, 'priority' => 'normal', 'emergency_reason' => 'Alasan asli yang cukup panjang']);
+        $this->migration()->migrate();
+        DB::table('distribution_requests')->where('id', $moved)->update(['status' => 'validated']);
+
+        $this->runRollback(['--force' => true, '--reason' => 'rehearsal']);
+
+        $run = DB::table('audit_logs')->where('action', 'migration.015.rollback')->first();
+        $after = json_decode($run->after, true);
+        $this->assertNotSame('', $after['operator']);
+        $this->assertSame([['request_id' => $moved, 'field' => 'status', 'reason' => 'status is validated now, not in_review']], $after['skipped']);
+        $this->assertFalse($after['skipped_truncated']);
+        $reverted = $this->auditRows('request.migration_reverted');
+        $this->assertCount(1, $reverted);
+        $this->assertSame($run->id, json_decode($reverted[0]->after, true)['run_id']);
+    }
+
+    public function test_rollback_audit_caps_the_skipped_list(): void
+    {
+        for ($i = 0; $i < 3; $i++) {
+            $this->legacy(['status' => 'submitted']);
+        }
+        $this->migration()->migrate();
+        DB::table('distribution_requests')->update(['status' => 'validated']);
+
+        $command = new Migration015Rollback;
+        $command->maxSkippedAudited = 2;
+        $report = $command->rollback('cap');
+
+        $this->assertCount(3, $report['skipped']);
+        $after = json_decode(DB::table('audit_logs')->where('action', 'migration.015.rollback')->value('after'), true);
+        $this->assertCount(2, $after['skipped']);
+        $this->assertTrue($after['skipped_truncated']);
+    }
+
+    public function test_reason_is_capped_and_control_characters_are_refused(): void
+    {
+        $id = $this->legacy(['status' => 'submitted']);
+        $this->migration()->migrate();
+
+        foreach ([str_repeat('x', 501), "line\nbreak", "tab\there", "nul\0byte"] as $reason) {
+            $result = $this->runRollback(['--force' => true, '--reason' => $reason]);
+            $this->assertSame(1, $result['exit']);
+            $this->assertStringContainsString('--reason must be at most 500 characters', $result['output']);
+        }
+        $this->assertSame('in_review', $this->row($id)->status);
+
+        $this->assertSame(0, $this->runRollback(['--force' => true, '--reason' => str_repeat('x', 500)])['exit']);
+    }
+
+    public function test_the_operator_is_never_empty(): void
+    {
+        $this->assertNotSame('', OperatorIdentity::name());
     }
 
     public function test_command_and_migration_use_the_same_log_name(): void

@@ -21,7 +21,7 @@ class RequestIntakePgTest extends PgTestCase
 {
     use DatabaseTransactions;
 
-    private const CHECKS = ['source_check', 'channel_check', 'entered_by_check', 'erp_key_check', 'erp_revision_check', 'urgent_reason_length'];
+    private const CHECKS = ['source_check', 'channel_check', 'entered_by_check', 'erp_key_check', 'erp_no_author_check', 'manual_no_erp_check', 'erp_revision_check', 'urgent_reason_length'];
 
     private function schema014(): object
     {
@@ -125,8 +125,18 @@ class RequestIntakePgTest extends PgTestCase
         }
         $this->assertRejected(fn () => DB::table('distribution_requests')->insert($this->row(['erp_revision' => -1])), '23514');
         DB::table('distribution_requests')->insert($this->row(['erp_revision' => 0]));
-        DB::table('distribution_requests')->insert($this->manual(['erp_revision' => 0]));
         $this->assertRejected(fn () => DB::table('distribution_requests')->insert($this->manual(['erp_revision' => -5])), '23514');
+        $this->assertSame(1, DB::table('distribution_requests')->count());
+    }
+
+    public function test_source_discriminator_holds_in_both_directions(): void
+    {
+        $this->assertRejected(fn () => DB::table('distribution_requests')->insert($this->row(['entered_by' => User::factory()->create()->id])), '23514');
+        foreach (['erp_system' => 'SAP', 'erp_doc_type' => 'SO', 'erp_doc_no' => 'SO-1', 'erp_revision' => 0, 'erp_payload_hash' => str_repeat('a', 64)] as $column => $value) {
+            $this->assertRejected(fn () => DB::table('distribution_requests')->insert($this->manual([$column => $value])), '23514');
+        }
+        DB::table('distribution_requests')->insert($this->row(['completed_by' => User::factory()->create()->id])); // completion uses completed_by
+        DB::table('distribution_requests')->insert($this->manual(['erp_doc_no_display' => null]));
         $this->assertSame(2, DB::table('distribution_requests')->count());
     }
 
@@ -176,9 +186,9 @@ class RequestIntakePgTest extends PgTestCase
         DB::table('distribution_requests')->insert($this->row(['erp_doc_no' => 'SO-2']));
         DB::table('distribution_requests')->insert($this->row(['erp_doc_no' => 'SO-1', 'erp_doc_type' => 'PO']));
         DB::table('distribution_requests')->insert($this->row(['erp_doc_no' => 'SO-1', 'erp_system' => 'ORACLE']));
-        // Manual rows never take part.
-        DB::table('distribution_requests')->insert($this->manual(['erp_system' => 'SAP', 'erp_doc_type' => 'SO', 'erp_doc_no' => 'SO-1', 'erp_revision' => 1]));
-        DB::table('distribution_requests')->insert($this->manual(['erp_system' => 'SAP', 'erp_doc_type' => 'SO', 'erp_doc_no' => 'SO-1', 'erp_revision' => 1]));
+        // Manual rows never take part (and may not carry an ERP key at all, see the discriminator test).
+        DB::table('distribution_requests')->insert($this->manual());
+        DB::table('distribution_requests')->insert($this->manual());
         $this->assertSame(6, DB::table('distribution_requests')->count());
 
         // The same key as an upsert target is what the ERP pull will use (T-057): it must be a usable conflict arbiter.
@@ -275,15 +285,21 @@ class RequestIntakePgTest extends PgTestCase
             $this->legacy(['is_emergency' => true, 'priority' => 'normal', 'emergency_reason' => null]),
             $this->legacy(['priority' => 'urgent']),
             $this->legacy(['status' => 'submitted']),
+            $this->legacy(['is_emergency' => true, 'priority' => 'normal', 'emergency_reason' => 'ééééé']),
+            $this->legacy(['is_emergency' => true, 'priority' => 'normal', 'emergency_reason' => 'éééééééééé']),
+            $this->legacy(['is_emergency' => true, 'priority' => 'normal', 'emergency_reason' => 'a'.str_repeat(' ', 600).'z']),
         ];
         $other = $this->legacy(['status' => 'closed', 'priority' => 'urgent']);
         $original = DB::table('distribution_requests')->orderBy('id')->get()->map(fn ($r) => (array) $r)->all();
 
         $counts = $this->data015()->migrate(); // every UPDATE runs under the PostgreSQL CHECKs (10..500 characters)
 
-        $this->assertSame(['requests' => 7, 'status' => 2, 'emergency' => 5, 'legacy_urgent' => 1], $counts);
+        $this->assertSame(['requests' => 10, 'status' => 2, 'emergency' => 8, 'legacy_urgent' => 1], $counts);
         $this->assertSame(500, mb_strlen(DB::table('distribution_requests')->where('id', $ids[3])->value('urgent_reason')));
         $this->assertSame('[migrasi] ab', DB::table('distribution_requests')->where('id', $ids[1])->value('urgent_reason'));
+        $this->assertSame('[migrasi] ééééé', DB::table('distribution_requests')->where('id', $ids[7])->value('urgent_reason'));
+        $this->assertSame('éééééééééé', DB::table('distribution_requests')->where('id', $ids[8])->value('urgent_reason'));
+        $this->assertSame('[migrasi] a', DB::table('distribution_requests')->where('id', $ids[9])->value('urgent_reason'), 'the cut leaves one non-blank character');
         $this->assertNull(DB::table('distribution_requests')->where('id', $other)->value('urgent_reason'));
         $this->assertSame(['requests' => 0, 'status' => 0, 'emergency' => 0, 'legacy_urgent' => 0], $this->data015()->migrate());
 
@@ -292,13 +308,17 @@ class RequestIntakePgTest extends PgTestCase
         $report = $command->rollback('pg round trip');
 
         $this->assertSame(0, $report['fields_skipped']);
-        $this->assertSame(7, $report['requests_restored']);
+        $this->assertSame(10, $report['requests_restored']);
         $this->assertSame(0, DB::table('data_migration_log')->whereNull('rolled_back_at')->count());
         $this->assertEquals($original, DB::table('distribution_requests')->orderBy('id')->get()->map(fn ($r) => (array) $r)->all());
         $audit = json_decode(DB::table('audit_logs')->where('action', 'migration.015.rollback')->value('after'), true);
         $this->assertSame(config('database.connections.pgsql.username'), $audit['db_user']);
 
-        $this->assertSame(7, $this->data015()->migrate()['requests'], 'migrate again after the rollback');
+        $this->assertSame(10, $this->data015()->migrate()['requests'], 'migrate again after the rollback');
+
+        // A second rollback run (advisory lock released at commit) finds nothing live.
+        $this->assertSame(10, $command->rollback('again')['requests_restored']);
+        $this->assertSame(0, $command->rollback('and again')['log_rows']);
     }
 
     public function test_rollback_command_and_migration_down_guard_on_postgres(): void

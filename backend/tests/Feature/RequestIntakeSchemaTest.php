@@ -47,6 +47,15 @@ class RequestIntakeSchemaTest extends TestCase
         ], $override);
     }
 
+    /** A manual row: a human author and no ERP identity (both are PostgreSQL CHECKs). */
+    private function manual(array $override = []): array
+    {
+        return $this->erp(array_merge(
+            ['source' => 'manual', 'entered_by' => User::factory()->create()->id, 'erp_system' => null, 'erp_doc_type' => null, 'erp_doc_no' => null, 'erp_revision' => null],
+            $override
+        ));
+    }
+
     private function typeId(): string
     {
         return RequestType::firstOrCreate(['code' => 'DLV'], ['name' => 'Sales Delivery', 'requires_business_ref' => true])->id;
@@ -81,7 +90,7 @@ class RequestIntakeSchemaTest extends TestCase
         $this->assertNull($row->urgent_reason);
 
         // Raw insert without status uses the new default.
-        $raw = $this->erp(['source' => 'manual', 'entered_by' => $row->requester_user_id]);
+        $raw = $this->manual(['entered_by' => $row->requester_user_id]);
         unset($raw['status']);
         DB::table('distribution_requests')->insert($raw);
         $this->assertSame('draft', DB::table('distribution_requests')->where('id', $raw['id'])->value('status'));
@@ -116,23 +125,20 @@ class RequestIntakeSchemaTest extends TestCase
         DB::table('distribution_requests')->insert($this->erp(['erp_doc_type' => 'PO']));
         DB::table('distribution_requests')->insert($this->erp(['erp_system' => 'ORACLE']));
 
-        // The index is partial (WHERE source = 'erp'): manual rows sharing the triple, or carrying none, never collide.
-        $user = User::factory()->create();
-        DB::table('distribution_requests')->insert($this->erp(['source' => 'manual', 'entered_by' => $user->id]));
-        DB::table('distribution_requests')->insert($this->erp(['source' => 'manual', 'entered_by' => $user->id]));
-        DB::table('distribution_requests')->insert($this->erp(['source' => 'manual', 'entered_by' => $user->id, 'erp_system' => null, 'erp_doc_type' => null, 'erp_doc_no' => null, 'erp_revision' => null]));
-        DB::table('distribution_requests')->insert($this->erp(['source' => 'manual', 'entered_by' => $user->id, 'erp_system' => null, 'erp_doc_type' => null, 'erp_doc_no' => null, 'erp_revision' => null]));
-        $this->assertSame(8, DB::table('distribution_requests')->count());
+        // The index is partial (WHERE source = 'erp'): manual rows (no ERP identity) never collide with it.
+        DB::table('distribution_requests')->insert($this->manual());
+        DB::table('distribution_requests')->insert($this->manual());
+        $this->assertSame(6, DB::table('distribution_requests')->count());
     }
 
     public function test_attribution_foreign_keys_restrict_deletion(): void
     {
         $author = User::factory()->create();
-        DB::table('distribution_requests')->insert($this->erp(['source' => 'manual', 'entered_by' => $author->id, 'completed_by' => $author->id, 'submitted_by' => $author->id]));
+        DB::table('distribution_requests')->insert($this->manual(['entered_by' => $author->id, 'completed_by' => $author->id, 'submitted_by' => $author->id]));
 
         $this->assertRejected(fn () => DB::table('users')->where('id', $author->id)->delete());
         $this->assertTrue(DB::table('users')->where('id', $author->id)->exists());
-        $this->assertRejected(fn () => DB::table('distribution_requests')->insert($this->erp(['source' => 'manual', 'entered_by' => (string) Str::uuid()])));
+        $this->assertRejected(fn () => DB::table('distribution_requests')->insert($this->manual(['entered_by' => (string) Str::uuid()])));
     }
 
     public function test_attachment_purpose_defaults_to_other_and_is_checked(): void
@@ -189,13 +195,18 @@ class RequestIntakeSchemaTest extends TestCase
         $user = User::factory()->create();
         $request = DistributionRequest::factory()->create([
             'entered_by' => $user->id, 'submitted_by' => $user->id, 'requester_name' => 'Bu Sari', 'channel' => 'memo', 'channel_ref' => 'MEMO/12',
-            'urgent_reason' => 'Pelanggan menunggu', 'erp_revision' => 2, 'erp_snapshot' => ['lines' => 3], 'last_human_edit_at' => '2026-12-01 10:00:00',
+            'urgent_reason' => 'Pelanggan menunggu', 'last_human_edit_at' => '2026-12-01 10:00:00',
+        ]);
+        $erp = DistributionRequest::factory()->create([
+            'source' => 'erp', 'entered_by' => null, 'completed_by' => $user->id, 'erp_system' => 'SAP', 'erp_doc_type' => 'SO', 'erp_doc_no' => 'SO-9',
+            'erp_revision' => 2, 'erp_snapshot' => ['lines' => 3],
         ]);
 
         $fresh = $request->fresh();
         $this->assertSame('manual', DB::table('distribution_requests')->where('id', $request->id)->value('source'));
-        $this->assertSame(2, $fresh->erp_revision);
-        $this->assertSame(['lines' => 3], $fresh->erp_snapshot);
+        $this->assertSame(2, $erp->fresh()->erp_revision);
+        $this->assertSame(['lines' => 3], $erp->fresh()->erp_snapshot);
+        $this->assertSame($user->id, $erp->fresh()->completedBy->id);
         $this->assertSame('Bu Sari', $fresh->requester_name);
         $this->assertSame($user->id, $fresh->enteredBy->id);
         $this->assertSame('2026-12-01', $fresh->last_human_edit_at->toDateString());
@@ -265,7 +276,7 @@ class RequestIntakeSchemaTest extends TestCase
         $this->assertTrue(Schema::hasColumn('distribution_requests', 'erp_snapshot'));
         $this->assertSame($request->requester_user_id, DB::table('distribution_requests')->where('id', $request->id)->value('entered_by'));
         $this->assertContains('uq_dr_erp_key', array_column(Schema::getIndexes('distribution_requests'), 'name'));
-        $raw = $this->erp(['source' => 'manual', 'entered_by' => $request->requester_user_id]);
+        $raw = $this->manual(['entered_by' => $request->requester_user_id]);
         unset($raw['status']);
         DB::table('distribution_requests')->insert($raw);
         $this->assertSame('draft', DB::table('distribution_requests')->where('id', $raw['id'])->value('status'));
@@ -292,7 +303,7 @@ class RequestIntakeSchemaTest extends TestCase
         $guarded('ERP requests exist');
 
         // 2. No ERP rows but a NULL requester.
-        DB::table('distribution_requests')->where('id', $erp['id'])->update(['source' => 'manual', 'entered_by' => User::factory()->create()->id]);
+        DB::table('distribution_requests')->where('id', $erp['id'])->update(['source' => 'manual', 'entered_by' => User::factory()->create()->id, 'erp_system' => null, 'erp_doc_type' => null, 'erp_doc_no' => null, 'erp_revision' => null]);
         $guarded('NULL requester_user_id or department_id');
         DB::table('distribution_requests')->where('id', $erp['id'])->delete();
 

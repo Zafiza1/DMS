@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\OperatorIdentity;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +28,7 @@ use Illuminate\Support\Str;
  *
  * Idempotent: the rules are state based (only rows still matching are touched), so a second run changes nothing
  * and a run after a rollback migrates the restored rows again (their rolled-back log rows are revived; a live log
- * row keeps its original old_value). In production the data step refuses unless the app is in maintenance mode.
+ * row keeps its original old_value). Outside the local and testing environments the data step refuses unless the app is in maintenance mode.
  *
  * ROLLBACK: the data undo is the procedure `php artisan dms:migration-015-rollback --reason="..."` (maintenance
  * mode, audited): it restores only what is still unchanged, lists the rest and stamps `rolled_back_at` on every
@@ -70,8 +71,13 @@ return new class extends Migration
             return self::REASON_EMERGENCY_BLANK;
         }
         $reason = mb_strlen($text) >= self::MIN_REASON ? $text : self::REASON_PREFIX.$text;
+        // The cut can leave mostly blanks (the PostgreSQL CHECK counts the trimmed text): re-trim, and fall back to the prefix.
+        $cut = trim(mb_substr($reason, 0, self::MAX_REASON));
+        if (mb_strlen($cut) < self::MIN_REASON) {
+            $cut = trim(mb_substr(self::REASON_PREFIX.$cut, 0, self::MAX_REASON));
+        }
 
-        return mb_substr($reason, 0, self::MAX_REASON);
+        return $cut;
     }
 
     private function candidates()
@@ -99,7 +105,7 @@ return new class extends Migration
             if (! $this->candidates()->exists()) {
                 return $counts;
             }
-            if (app()->environment('production') && ! app()->isDownForMaintenance()) {
+            if (! app()->environment(['local', 'testing']) && ! app()->isDownForMaintenance()) {
                 throw new RuntimeException('Migration 015 refused: requests need migrating but the application is not in maintenance mode (php artisan down first).');
             }
 
@@ -119,6 +125,17 @@ return new class extends Migration
                 $last = $rows->last()->id;
                 $this->applyChunk($rows, $counts);
             }
+
+            // One run-level row: who ran it, where, as which database user, how much (no request data).
+            DB::table('audit_logs')->insert([
+                'id' => (string) Str::uuid(), 'actor_user_id' => null, 'action' => 'migration.015.run',
+                'entity_type' => 'data_migration_log', 'entity_id' => null, 'before' => null,
+                'after' => json_encode($counts + [
+                    'operator' => OperatorIdentity::name(), 'host' => gethostname() ?: 'unknown', 'env' => app()->environment(),
+                    'maintenance' => app()->isDownForMaintenance(), 'db_user' => $pg ? DB::selectOne('select current_user as u')->u : null,
+                ]),
+                'created_at' => now(),
+            ]);
 
             return $counts;
         });
