@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Domain\Identity\Admin\Policies;
+
+use App\Models\User;
+
+/**
+ * Users and roles (SECURITY-PLAN 5.1): `admin:users-view` reads (Super Admin, Manager; APR-0011 closes the T-049
+ * `v ‡` question), `admin:users` writes users, `admin:roles` requests role changes. Both write codes are Super Admin
+ * only. The per-record rules (own user, SOD_OWN_ROLE; four-eyes) live in the services, which re-check them under lock.
+ */
+class UserAdminPolicy
+{
+    public function viewAny(User $user): bool
+    {
+        return $this->holds($user, 'admin:users-view');
+    }
+
+    public function view(User $user, User $target): bool
+    {
+        return $this->viewAny($user);
+    }
+
+    public function create(User $user): bool
+    {
+        return $this->holds($user, 'admin:users');
+    }
+
+    public function update(User $user, User $target): bool
+    {
+        return $this->create($user);
+    }
+
+    public function changeRoles(User $user, User $target): bool
+    {
+        return $this->holds($user, 'admin:roles');
+    }
+
+    private function holds(User $user, string $permission): bool
+    {
+        return $user->is_active && $user->hasPermission($permission);
+    }
+}

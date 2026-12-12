@@ -64,8 +64,6 @@ class RbacCatalogueTest extends TestCase
      *  - "own draft only" / "add via request form only" (DA): the permission named in the cell is `request:enter`,
      *    so the row's own code is not granted;
      *  - "template only" (DR, HP): SP §5.2 says driver and helper hold field permissions only, so `readiness:view` is not granted;
-     *  - "v ‡" on `admin:users` / `admin:roles` (MG): the permission code also writes, and §5.2 says Manager lacks
-     *    `admin:*` write, so it is not granted until T-053 splits read from write.
      */
     private function grants(string $code, string $role, string $cell): bool
     {
@@ -73,9 +71,6 @@ class RbacCatalogueTest extends TestCase
             return false;
         }
         if (str_starts_with($cell, 'own draft only') || str_starts_with($cell, 'add via request form only') || str_starts_with($cell, 'template only')) {
-            return false;
-        }
-        if (in_array($code, ['admin:users', 'admin:roles'], true) && $role === Role::MANAGER) {
             return false;
         }
 
@@ -121,15 +116,14 @@ class RbacCatalogueTest extends TestCase
     public function test_seeder_equals_matrix(): void
     {
         $expected = $this->matrixFromPlan();
-        $this->assertCount(53, $expected, 'the plan table has 53 permission rows');
+        $this->assertCount(54, $expected, 'the plan table has 54 permission rows');
 
         // The deviation cells: if the plan text changes, this fails and someone must decide again (T-049 deviations).
         $this->assertSame('own draft only (`request:enter`)', $this->cells['request:cancel'][Role::DIST_ADMIN]);
         $this->assertSame('add via request form only (`request:enter`)', $this->cells['location:manage'][Role::DIST_ADMIN]);
         $this->assertSame('template only', $this->cells['readiness:view'][Role::DRIVER]);
         $this->assertSame('template only', $this->cells['readiness:view'][Role::HELPER]);
-        $this->assertSame('v ‡', $this->cells['admin:users'][Role::MANAGER]);
-        $this->assertSame('v ‡', $this->cells['admin:roles'][Role::MANAGER]);
+        $this->assertSame('Y (other than requester and target)', $this->cells['admin:role-confirm'][Role::MANAGER]); // APR-0011
 
         $this->assertEqualsCanonicalizing(array_keys($expected), Permission::pluck('code')->all(), 'permission codes');
         $this->assertEqualsCanonicalizing(array_keys($expected), PermissionCatalogue::codes(), 'catalogue class codes');
@@ -313,7 +307,7 @@ class RbacCatalogueTest extends TestCase
 
         $this->assertSame(0, User::count(), 'no demo account in production');
         $this->assertSame(13, Role::count());
-        $this->assertSame(53, Permission::count());
+        $this->assertSame(54, Permission::count());
         $this->assertNotEmpty(Role::where('code', Role::SUPER_ADMIN)->firstOrFail()->permissions()->pluck('code')->all());
     }
 

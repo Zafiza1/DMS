@@ -39,7 +39,7 @@ class User extends Authenticatable
 
     public function roles(): BelongsToMany
     {
-        return $this->belongsToMany(Role::class, 'user_role');
+        return $this->belongsToMany(Role::class, 'user_role')->withPivot(['granted_at', 'granted_by', 'role_change_request_id']);
     }
 
     /**

@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Identity\Auth\RequireTokenAbility;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,7 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // `abilities:web` on office routes: exact ability, wildcard tokens refused (T-053, T-051 review).
+        $middleware->alias(['abilities' => RequireTokenAbility::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

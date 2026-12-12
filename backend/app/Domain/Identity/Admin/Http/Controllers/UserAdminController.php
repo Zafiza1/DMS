@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Domain\Identity\Admin\Http\Controllers;
+
+use App\Domain\Identity\Admin\Http\Resources\RoleChangeResource;
+use App\Domain\Identity\Admin\Http\Resources\UserAdminResource;
+use App\Domain\Identity\Admin\Services\UserAdminService;
+use App\Domain\Identity\Models\Role;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
+
+/** `/admin/users` (API-SPEC 5.9). Reads: `admin:users-view`; writes: `admin:users` (Super Admin). */
+class UserAdminController extends Controller
+{
+    public function __construct(private readonly UserAdminService $users) {}
+
+    public function index(Request $request)
+    {
+        Gate::authorize('viewAny', User::class);
+
+        $query = $request->validate([
+            'role' => ['sometimes', 'string', 'max:200'],
+            'active' => ['sometimes', Rule::in(['true', 'false', '1', '0', true, false, 1, 0])],
+            'q' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $filters = [];
+        if (isset($query['role'])) {
+            $roles = array_values(array_filter(array_map('trim', explode(',', $query['role']))));
+            $unknown = array_diff($roles, Role::ACTIVE);
+            if ($unknown !== []) {
+                throw ValidationException::withMessages(['role' => 'Filter role tidak dikenal: '.implode(', ', $unknown)]);
+            }
+            $filters['role'] = $roles;
+        }
+        if (array_key_exists('active', $query)) {
+            $filters['active'] = filter_var($query['active'], FILTER_VALIDATE_BOOLEAN);
+        }
+        if (($query['q'] ?? '') !== '') {
+            $filters['q'] = $query['q'];
+        }
+
+        return UserAdminResource::collection($this->users->list($filters, (int) ($query['limit'] ?? 25)));
+    }
+
+    public function show(User $user)
+    {
+        Gate::authorize('view', $user);
+
+        return new UserAdminResource($this->users->find($user->id));
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        Gate::authorize('create', User::class);
+        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email:rfc', 'max:190', 'unique:users,email'],
+            'password' => ['required', 'string', Password::min(12), $this->notContainingEmail($request)],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'department_id' => ['sometimes', 'nullable', 'bail', 'uuid', 'exists:departments,id'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        $user = $this->users->create($request->user(), $data);
+
+        return (new UserAdminResource($this->users->find($user->id)))->response()->setStatusCode(201);
+    }
+
+    public function update(Request $request, User $user): JsonResponse
+    {
+        Gate::authorize('update', $user);
+        if ($request->has('email')) {
+            $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
+        }
+
+        $data = $request->validate([
+            'name' => ['sometimes', 'string', 'max:120'],
+            'email' => ['sometimes', 'email:rfc', 'max:190', Rule::unique('users', 'email')->ignore($user->id)],
+            'password' => ['sometimes', 'string', Password::min(12), $this->notContainingEmail($request, $user)],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'department_id' => ['sometimes', 'nullable', 'bail', 'uuid', 'exists:departments,id'],
+            'is_active' => ['sometimes', 'boolean'],
+            'reason' => ['sometimes', 'nullable', 'string', 'max:255'],
+        ]);
+        if (($data['reason'] ?? null) === null) {
+            unset($data['reason']);
+        }
+
+        $result = $this->users->update($request->user(), $user, $data);
+
+        if ($result['change'] !== null) {
+            return response()->json([
+                'changeId' => $result['change']->id,
+                'status' => 'pending_confirmation',
+                'expiresAt' => $result['change']->expires_at->toIso8601String(),
+                'change' => (new RoleChangeResource($result['change']->loadMissing(['target', 'requester'])))->resolve($request),
+                'warnings' => $result['warnings'],
+            ], 202);
+        }
+
+        return (new UserAdminResource($this->users->find($user->id)))->response();
+    }
+
+    /** SECURITY-PLAN 4.1: a password may not contain the account e-mail or its local part. */
+    private function notContainingEmail(Request $request, ?User $user = null): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($request, $user) {
+            $email = mb_strtolower((string) ($request->input('email') ?? $user?->email));
+            $local = explode('@', $email)[0] ?? '';
+            if ($email !== '' && is_string($value) && (str_contains(mb_strtolower($value), $email) || (mb_strlen($local) >= 4 && str_contains(mb_strtolower($value), $local)))) {
+                $fail('Kata sandi tidak boleh memuat alamat e-mail.');
+            }
+        };
+    }
+}
