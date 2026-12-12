@@ -440,7 +440,7 @@ Sprint 2 leftovers (T-010 notifications, T-015 OpenAPI, T-016 / T-036 E2E) stay 
 |---|---|---|---|
 | OQ-1 | Do ERP-pulled requests go straight to `in_review` (authorised already in ERP)? | Yes — applied in FR-006e | Product owner |
 | OQ-2 | Do departments still log in (read-only) to follow their requests? | **No** (changed in v0.3 to fit the four roles of D-5; their accounts are deactivated at cutover, §3b): departments get status from Admin Distribusi. A read-only department role can be added later by a change entry | Product owner |
-| OQ-3 | Items of the pre-trip vehicle checklist and which are critical | Draft list from the fleet team + HSE: tyres, brakes, lights, oil/coolant, fire extinguisher, cylinder rack and straps, APAR, P3K, documents on board | Fleet / HSE |
+| OQ-3 | Items of the pre-trip vehicle checklist and which are critical | Draft list from the fleet team + HSE: tyres, brakes, lights, oil/coolant, APAR (fire extinguisher), cylinder rack and straps, P3K, documents on board (PO decision 2026-12-12: fire extinguisher and APAR are one critical item) | Fleet / HSE |
 | OQ-4 | Warning window for expiring documents | 30 days | Fleet team |
 | OQ-5 | Which items count as cylinders | UoM "tabung" or gas cargo classes | Warehouse |
 | OQ-6 | Which screens management found confusing | UX review finds them; product owner adds specifics | Product owner |

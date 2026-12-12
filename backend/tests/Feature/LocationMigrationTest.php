@@ -167,6 +167,62 @@ class LocationMigrationTest extends TestCase
         $this->assertSame($this->migration()::NAME, Migration013Rollback::MIGRATION);
     }
 
+    /** PO decision 2026-12-12: stops with blank name AND blank address are skipped. */
+    public function test_blank_stops_are_skipped_and_stay_unlinked(): void
+    {
+        $blank = [
+            $this->stop('', ''),
+            $this->stop('  ', ''),
+            $this->stop('', null),
+            $this->stop(" \t ", "  \n "),
+            $this->stop("\u{00A0}", null),
+        ];
+        $nameOnly = $this->stop('Pelabuhan', null);
+        $addressOnly = $this->stop('', 'Jl. Tanpa Nama 5');
+        $migration = $this->migration();
+
+        $this->assertSame(['locations' => 2, 'stops' => 2], $migration->linkStops());
+        $this->assertSame(2, Location::count());
+        $this->assertSame(0, DB::table('locations')->where('name', '')->where('address', '')->count());
+        foreach ($blank as $id) {
+            $this->assertNull(DB::table('request_locations')->where('id', $id)->value('location_id'), 'blank stop stays NULL');
+            $this->assertSame(0, DB::table('data_migration_log')->where('entity_id', $id)->count(), 'no log row for a blank stop');
+        }
+        $this->assertNotNull(DB::table('request_locations')->where('id', $nameOnly)->value('location_id'));
+        $this->assertNotNull(DB::table('request_locations')->where('id', $addressOnly)->value('location_id'));
+        $this->assertSame(2, $this->logRows()->count());
+
+        // Re-run: still a no-op, blank stops still NULL.
+        $this->assertSame(['locations' => 0, 'stops' => 0], $migration->linkStops());
+        $this->assertSame(5, DB::table('request_locations')->whereNull('location_id')->count());
+    }
+
+    public function test_only_blank_stops_create_nothing(): void
+    {
+        $this->stop('', '');
+        $this->stop('   ', null);
+
+        $this->assertSame(['locations' => 0, 'stops' => 0], $this->migration()->linkStops());
+        $this->assertSame(0, Location::count());
+        $this->assertSame(0, DB::table('data_migration_log')->count());
+        $this->assertNull(DB::table('code_sequences')->where('prefix', 'LOC-M')->value('last_value'), 'no code burned');
+    }
+
+    public function test_rollback_still_works_with_blank_stops_present(): void
+    {
+        $blank = $this->stop('', '');
+        $real = $this->stop('Gudang A', 'Jl. A');
+        $this->migration()->linkStops();
+
+        $this->assertSame(0, $this->runRollback()['exit']);
+
+        $this->assertSame(0, DB::table('request_locations')->whereNotNull('location_id')->count());
+        $this->assertNull(DB::table('request_locations')->where('id', $blank)->value('location_id'));
+        $this->assertNull(DB::table('request_locations')->where('id', $real)->value('location_id'));
+        $this->assertSame(0, Location::count());
+        $this->assertSame(1, $this->logRows()->count());
+    }
+
     public function test_rollback_clears_unreferenced(): void
     {
         $a = $this->stop('Gudang A', 'Jl. A');
