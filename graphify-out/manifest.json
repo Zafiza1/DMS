@@ -830,9 +830,9 @@
     "semantic_hash": ""
   },
   "docs/database/DATABASE-SCHEMA.md": {
-    "mtime": 1797046396.8506095,
-    "seen": 1797047305.9177666,
-    "ast_hash": "02a58c8c92a1d81244d817464b0ba7bc",
+    "mtime": 1797049004.0420752,
+    "seen": 1797049533.350348,
+    "ast_hash": "a04a22626af214217a4ce6c9db097661",
     "semantic_hash": ""
   },
   "docs/design/UI-UX.md": {
@@ -2348,21 +2348,21 @@
     "semantic_hash": ""
   },
   "backend/database/migrations/2026_12_05_160000_016_create_erp_tables.php": {
-    "mtime": 1797045795.7135477,
-    "seen": 1797047305.9171395,
-    "ast_hash": "7a8058fb9167a7741ca453d54f8d0ae7",
+    "mtime": 1797048982.3990955,
+    "seen": 1797049533.3499408,
+    "ast_hash": "898cdbb1fe9b6c1046e38993f9dc7577",
     "semantic_hash": ""
   },
   "backend/database/migrations/2026_12_05_170000_017_create_readiness_tables.php": {
-    "mtime": 1797045834.8695877,
-    "seen": 1797047305.9171429,
-    "ast_hash": "d2cf278ee56901a1de1f1256aad68707",
+    "mtime": 1797048982.5498009,
+    "seen": 1797049533.349943,
+    "ast_hash": "8969a8c9c9ed6f83525d35900f0991f2",
     "semantic_hash": ""
   },
   "backend/tests/Feature/ErpSchemaTest.php": {
-    "mtime": 1797046172.488167,
-    "seen": 1797047305.9172523,
-    "ast_hash": "3acc7a76bf1959f38f8f2ab868be66f4",
+    "mtime": 1797048962.5611866,
+    "seen": 1797049533.3499975,
+    "ast_hash": "37bfe766a66e18073fe48a995cb3de65",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/ErpSchemaPgTest.php": {
@@ -2372,15 +2372,15 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/ReadinessSchemaPgTest.php": {
-    "mtime": 1797046250.4295533,
-    "seen": 1797047305.9172928,
-    "ast_hash": "0c5a3b6921204289c2e669c8cc8ab079",
+    "mtime": 1797048998.771967,
+    "seen": 1797049533.350026,
+    "ast_hash": "d00e4f0c1d659232391f0493a75738bc",
     "semantic_hash": ""
   },
   "backend/tests/Feature/ReadinessSchemaTest.php": {
-    "mtime": 1797046047.3352118,
-    "seen": 1797047305.9173598,
-    "ast_hash": "6427e5d2cbe97feb37a07fa1d2c2646e",
+    "mtime": 1797048998.7709723,
+    "seen": 1797049533.3500671,
+    "ast_hash": "422fcea682e8103c1bdf762c0bb4bb2b",
     "semantic_hash": ""
   },
   "backend/tests/Support/ErpFixtures.php": {
@@ -2393,6 +2393,24 @@
     "mtime": 1797045974.084406,
     "seen": 1797047305.9174483,
     "ast_hash": "f729e07a22469df884e233ac56a975d9",
+    "semantic_hash": ""
+  },
+  "backend/app/Support/Database/SqliteTableRebuilder.php": {
+    "mtime": 1797048933.7022617,
+    "seen": 1797049533.3498023,
+    "ast_hash": "eecd8f6eb9d0968baa8b0db807bc66dc",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-043-BACKEND-REVIEW.md": {
+    "mtime": 1797047991.3541236,
+    "seen": 1797049533.3503292,
+    "ast_hash": "e271cede64497b2ec437a962e02a9b2b",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-043-QA-REVIEW.md": {
+    "mtime": 1797048884.2365007,
+    "seen": 1797049533.350331,
+    "ast_hash": "08019419504f3a26d4b66f09e2aab47c",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
