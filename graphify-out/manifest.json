@@ -788,9 +788,9 @@
     "semantic_hash": ""
   },
   "docs/api/API-SPEC.md": {
-    "mtime": 1797050556.8060298,
-    "seen": 1797050977.4001048,
-    "ast_hash": "4557ad54c9788ebd9ad3e6ae391b3a11",
+    "mtime": 1797051718.0052261,
+    "seen": 1797053207.0043588,
+    "ast_hash": "4f838b21294cbb2097ff4ca1bf018782",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0001.md": {
@@ -830,15 +830,15 @@
     "semantic_hash": ""
   },
   "docs/database/DATABASE-SCHEMA.md": {
-    "mtime": 1797050398.4208143,
-    "seen": 1797050977.4001644,
-    "ast_hash": "fc71d8403d7f05611cac700cd03e21aa",
+    "mtime": 1797053187.107479,
+    "seen": 1797053207.0044546,
+    "ast_hash": "610e3754bfcab36addb86bc1a3ed980d",
     "semantic_hash": ""
   },
   "docs/design/UI-UX.md": {
-    "mtime": 1797045172.8072393,
-    "seen": 1797050977.4001665,
-    "ast_hash": "dde68b944c5f784ed86c2236c7cee50c",
+    "mtime": 1797051718.0067935,
+    "seen": 1797053207.0044577,
+    "ast_hash": "38da5283b560df27533c9ce368a1eb91",
     "semantic_hash": ""
   },
   "docs/flows/SYSTEM-FLOW.md": {
@@ -1598,9 +1598,9 @@
     "semantic_hash": ""
   },
   "docs/requirements/CR-0001-management-review-2026-12.md": {
-    "mtime": 1797045172.8228812,
-    "seen": 1797050977.4001782,
-    "ast_hash": "0c8a9c2b939a8662a16f7f0d92be4640",
+    "mtime": 1797051718.0067935,
+    "seen": 1797053207.004594,
+    "ast_hash": "de343055c97bf6d279b0d5165f2dab25",
     "semantic_hash": ""
   },
   "docs/security/T-035-SECURITY-REVIEW.md": {
@@ -2024,15 +2024,15 @@
     "semantic_hash": ""
   },
   "backend/database/migrations/2026_12_05_130000_013_locations_from_request_stops.php": {
-    "mtime": 1797045172.6911585,
-    "seen": 1797050977.3997648,
-    "ast_hash": "3b431b436b5e989e409be7893a9214da",
+    "mtime": 1797053187.0977724,
+    "seen": 1797053207.0036182,
+    "ast_hash": "fabf075a30a9f3057d8aba646720c65c",
     "semantic_hash": ""
   },
   "backend/tests/Feature/LocationMigrationTest.php": {
-    "mtime": 1797045172.7405179,
-    "seen": 1797050977.3998358,
-    "ast_hash": "5f0d4c263fc5dc67777d0587abde345a",
+    "mtime": 1797053187.1046178,
+    "seen": 1797053207.003749,
+    "ast_hash": "0e3095ab124afb1f276171642df230d1",
     "semantic_hash": ""
   },
   "docs/audits/T-041-QA-REVIEW.md": {
@@ -2468,9 +2468,9 @@
     "semantic_hash": ""
   },
   "backend/database/migrations/2026_12_05_170000_017_create_readiness_tables.php": {
-    "mtime": 1797050384.9683406,
-    "seen": 1797050977.399773,
-    "ast_hash": "8969a8c9c9ed6f83525d35900f0991f2",
+    "mtime": 1797051717.9362304,
+    "seen": 1797053207.0036368,
+    "ast_hash": "f8ee27c4ec714d37240d87240d6a8926",
     "semantic_hash": ""
   },
   "backend/tests/Feature/ErpSchemaTest.php": {
@@ -2486,15 +2486,15 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/ReadinessSchemaPgTest.php": {
-    "mtime": 1797050384.9839652,
-    "seen": 1797050977.399852,
-    "ast_hash": "d00e4f0c1d659232391f0493a75738bc",
+    "mtime": 1797051717.9362304,
+    "seen": 1797053207.0037751,
+    "ast_hash": "5888d6adefa124aec8cbdbb6eb08dab5",
     "semantic_hash": ""
   },
   "backend/tests/Feature/ReadinessSchemaTest.php": {
-    "mtime": 1797050384.986473,
-    "seen": 1797050977.3998897,
-    "ast_hash": "422fcea682e8103c1bdf762c0bb4bb2b",
+    "mtime": 1797051717.9362304,
+    "seen": 1797053207.0038474,
+    "ast_hash": "7ab3de887c627af5e123fad316284560",
     "semantic_hash": ""
   },
   "backend/tests/Support/ErpFixtures.php": {
