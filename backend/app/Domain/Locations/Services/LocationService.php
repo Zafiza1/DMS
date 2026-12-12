@@ -28,7 +28,7 @@ class LocationService
     private const DUPLICATE_LIMIT = 10;
 
     /** Columns audited as before/after: contact PII is only flagged, never copied into the log. */
-    private const AUDITED = ['code', 'name', 'type', 'address', 'city', 'region', 'latitude', 'longitude', 'time_window_start', 'time_window_end', 'access_notes', 'erp_partner_code'];
+    private const AUDITED = ['code', 'name', 'type', 'address', 'city', 'region', 'latitude', 'longitude', 'time_window_start', 'time_window_end', 'erp_partner_code'];
 
     public function __construct(private readonly CodeSequence $codes) {}
 
@@ -120,6 +120,7 @@ class LocationService
                 $wasActive = $location->is_active;
                 $before = $this->snapshot($location);
                 $contactBefore = [$location->contact_name, $location->contact_phone];
+                $notesBefore = $location->access_notes;
 
                 $location->fill(array_diff_key($data, ['is_active' => 1]));
                 if (array_key_exists('is_active', $data)) {
@@ -127,13 +128,14 @@ class LocationService
                 }
                 $location->forceFill(['updated_by' => $actor->id]);
 
-                $fieldsChanged = $location->isDirty(array_keys($before + ['contact_name' => 1, 'contact_phone' => 1]));
+                $fieldsChanged = $location->isDirty(array_keys($before + ['contact_name' => 1, 'contact_phone' => 1, 'access_notes' => 1]));
                 $after = $this->snapshot($location);
                 $contactChanged = $contactBefore !== [$location->contact_name, $location->contact_phone];
+                $notesChanged = $notesBefore !== $location->access_notes;
                 $location->save();
 
                 if ($fieldsChanged) {
-                    AuditLogger::record('location.updated', $location, $before, $after + ($contactChanged ? ['contact_changed' => true] : []));
+                    AuditLogger::record('location.updated', $location, $before, $after + ($contactChanged ? ['contact_changed' => true] : []) + ($notesChanged ? ['access_notes_changed' => true] : []));
                 }
                 if ($wasActive !== $location->is_active) {
                     AuditLogger::record($location->is_active ? 'location.reactivated' : 'location.deactivated', $location, ['is_active' => $wasActive], ['is_active' => $location->is_active]);

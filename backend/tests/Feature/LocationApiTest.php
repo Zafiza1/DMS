@@ -413,4 +413,64 @@ class LocationApiTest extends TestCase
         }
         $this->assertSame(2, Location::count());
     }
+
+    public function test_erp_draft_is_completable_by_any_admin_but_manual_stays_requester_only(): void
+    {
+        $erp = DistributionRequest::factory()->create(['requester_user_id' => null, 'source' => 'erp', 'entered_by' => null,
+            'erp_system' => 'sap', 'erp_doc_type' => 'DO', 'erp_doc_no' => '1', 'erp_revision' => 1, 'status' => 'revision']);
+        $this->as('dist_admin')->postJson("/api/v1/requests/{$erp->id}/locations", $this->payload(['name' => 'ERP stop']))->assertCreated();
+        $this->as('supervisor')->postJson("/api/v1/requests/{$erp->id}/locations", $this->payload(['name' => 'ERP stop 2']))->assertForbidden();
+        $this->as('manager')->postJson("/api/v1/requests/{$erp->id}/locations", $this->payload(['name' => 'ERP stop 3']))->assertForbidden();
+
+        // A manual request without a requester is not an ERP draft: still refused.
+        $manual = $this->editableRequest('revision', 'manager');
+        $this->as('dist_admin')->postJson("/api/v1/requests/{$manual->id}/locations", $this->payload(['name' => 'M']))->assertForbidden();
+        // A submitted ERP request is not editable.
+        DB::table('distribution_requests')->where('id', $erp->id)->update(['status' => 'submitted']);
+        $this->as('dist_admin')->postJson("/api/v1/requests/{$erp->id}/locations", $this->payload(['name' => 'ERP late']))->assertForbidden();
+    }
+
+    public function test_admin_route_refuses_erp_partner_code(): void
+    {
+        $request = $this->editableRequest();
+        Location::factory()->erpMapped('ERP-TAKEN')->create();
+        foreach (['ERP-TAKEN', 'ERP-FREE'] as $code) {
+            $this->as('dist_admin')->postJson("/api/v1/requests/{$request->id}/locations", $this->payload(['erp_partner_code' => $code]))
+                ->assertUnprocessable()->assertJsonValidationErrors('erp_partner_code');
+        }
+    }
+
+    public function test_patch_keeps_own_erp_partner_code_and_access_notes_stay_out_of_audit(): void
+    {
+        $location = Location::factory()->erpMapped('ERP-OWN')->create();
+        $this->as('supervisor')->patchJson("/api/v1/locations/{$location->id}", ['erp_partner_code' => 'ERP-OWN', 'access_notes' => 'gerbang kode 4711', 'city' => 'Bogor'])->assertOk();
+        $other = Location::factory()->erpMapped('ERP-OTHER')->create();
+        $this->as('supervisor')->patchJson("/api/v1/locations/{$other->id}", ['erp_partner_code' => 'ERP-OWN'])->assertUnprocessable();
+        $audit = DB::table('audit_logs')->where('action', 'location.updated')->first();
+        $this->assertStringNotContainsString('4711', json_encode($audit));
+        $this->assertStringContainsString('access_notes_changed', (string) $audit->after);
+        $this->as('supervisor')->postJson('/api/v1/locations', $this->payload(['code' => 'N-1', 'access_notes' => 'rahasia 9999']))->assertCreated();
+        $this->assertStringNotContainsString('9999', json_encode(DB::table('audit_logs')->where('action', 'location.created')->get()));
+    }
+
+    public function test_boundaries_and_unauthenticated(): void
+    {
+        $this->as('supervisor')->postJson('/api/v1/locations', $this->payload(['latitude' => -90, 'longitude' => 180]))->assertCreated();
+        $this->as('manager')->getJson('/api/v1/locations?limit=100')->assertOk();
+        $this->as('manager')->getJson('/api/v1/locations?q='.str_repeat('x', 100))->assertOk();
+        $this->as('manager')->getJson('/api/v1/locations?q='.str_repeat('x', 101))->assertUnprocessable();
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/v1/locations')->assertUnauthorized();
+        $this->patchJson('/api/v1/locations/'.Str::uuid(), ['city' => 'x'])->assertUnauthorized();
+    }
+
+    public function test_migrate_audit_lists_codes_in_the_same_transaction(): void
+    {
+        $this->stop('Alpha', 'Jl. 1');
+        $this->stop('Beta', 'Jl. 2');
+        $this->as('super_admin')->postJson('/api/v1/locations/migrate-from-requests')->assertOk();
+        $after = json_decode((string) DB::table('audit_logs')->where('action', 'location.migrated_from_requests')->value('after'), true);
+        $this->assertSame(['LOC-T-000001', 'LOC-T-000002'], $after['codes']);
+        $this->assertFalse($after['codes_truncated']);
+    }
 }

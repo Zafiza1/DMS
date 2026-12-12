@@ -109,4 +109,28 @@ class LocationApiPgTest extends PgTestCase
         $this->assertSame($existingKeys + 2, DB::table('locations')->whereNotNull('migration_key')->count());
         $this->assertTrue(Location::where('migration_key', LocationKey::for('PT Maju', 'Jl. A 1'))->exists());
     }
+
+    public function test_unique_code_race_reaches_the_index_and_answers_422(): void
+    {
+        // A global scope hides the row from the service's pre-check, as a concurrent insert between check and
+        // write would; the unique index and the UniqueConstraintViolationException catch must decide.
+        Location::factory()->create(['code' => 'RACE-1']);
+        Location::addGlobalScope('hide-race', fn ($q) => $q->where('code', '<>', 'RACE-1'));
+        try {
+            $this->as('supervisor@dms.local')->postJson('/api/v1/locations', [
+                'code' => 'RACE-1', 'name' => 'Race', 'type' => 'other', 'address' => 'a', 'city' => 'c', 'region' => 'r',
+            ])->assertUnprocessable()->assertJsonPath('error.code', 'LOCATION_CODE_TAKEN');
+        } finally {
+            Location::clearBootedModels();
+        }
+        $this->assertSame(1, DB::table('locations')->where('code', 'RACE-1')->count());
+    }
+
+    public function test_non_ascii_search_folds_case(): void
+    {
+        Location::factory()->create(['code' => 'LOC-U1', 'name' => 'ÉCOLE Gudang']);
+        $found = fn (string $q) => array_column($this->as('manager@dms.local')->getJson('/api/v1/locations?q='.urlencode($q))->assertOk()->json('data'), 'code');
+        $this->assertSame(['LOC-U1'], $found('école'));
+        $this->assertSame(['LOC-U1'], $found('ÉCOLE'));
+    }
 }

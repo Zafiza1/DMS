@@ -42,7 +42,8 @@ class LocationPolicy
     {
         return $user->is_active
             && $user->hasPermission('request:enter')
-            && $request->requester_user_id === $user->id
+            && ($request->requester_user_id === $user->id
+                || ($request->requester_user_id === null && $request->source === 'erp')) // any Admin completes an ERP draft (SP 5.1 `request:enter`)
             && in_array($request->getRawOriginal('status'), ['draft', 'revision'], true);
     }
 

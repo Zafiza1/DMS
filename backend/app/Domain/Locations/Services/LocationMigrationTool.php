@@ -31,6 +31,9 @@ class LocationMigrationTool
     /** Rows per statement (SQLite allows 999 bind variables). */
     private const CHUNK = 100;
 
+    /** Created codes listed in the audit row. */
+    private const AUDIT_CODE_CAP = 500;
+
     public function __construct(private readonly CodeSequence $codes) {}
 
     /**
@@ -54,16 +57,18 @@ class LocationMigrationTool
             return $report;
         }
 
-        $report['created'] = DB::transaction(function () use ($missing, $groups) {
+        $codes = [];
+        $report['created'] = DB::transaction(function () use ($missing, $groups, &$codes) {
             $created = 0;
             $now = now();
             foreach (array_chunk($missing, self::CHUNK) as $chunk) {
                 $rows = [];
                 foreach ($chunk as $key) {
                     $stop = $groups[$key];
+                    $codes[] = $code = $this->codes->next('LOC-T');
                     $rows[] = [
                         'id' => (string) Str::uuid(),
-                        'code' => $this->codes->next('LOC-T'),
+                        'code' => $code,
                         'name' => mb_substr(LocationKey::tidy($stop->location_name), 0, 200),
                         'type' => LocationType::Other->value,
                         'address' => trim((string) $stop->address),
@@ -81,12 +86,14 @@ class LocationMigrationTool
                 $created += DB::table('locations')->insertOrIgnore($rows);
             }
 
+            // Same transaction as the rows (SECURITY-PLAN 8.2); codes capped so the row stays small.
+            AuditLogger::record('location.migrated_from_requests', new Location, null, [
+                'distinct' => count($groups), 'existing' => count($groups) - count($missing), 'created' => $created,
+                'codes' => array_slice($codes, 0, self::AUDIT_CODE_CAP), 'codes_truncated' => count($codes) > self::AUDIT_CODE_CAP,
+            ]);
+
             return $created;
         });
-
-        AuditLogger::record('location.migrated_from_requests', new Location, null, [
-            'distinct' => $report['distinct'], 'existing' => $report['existing'], 'created' => $report['created'],
-        ]);
 
         return $report;
     }

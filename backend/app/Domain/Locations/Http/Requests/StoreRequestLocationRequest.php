@@ -18,6 +18,7 @@ class StoreRequestLocationRequest extends LocationFormRequest
 
     public function rules(): array
     {
-        return $this->fieldRules(false);
+        // The ERP partner code is a Supervisor/Super Admin mapping; Admin may not set it (and cannot probe it).
+        return ['erp_partner_code' => ['prohibited']] + $this->fieldRules(false);
     }
 }
