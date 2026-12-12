@@ -344,7 +344,7 @@ class FleetDetailSchemaTest extends TestCase
         $this->assertSame(30, AppSetting::find('document_warning_days')->value);
         $this->assertSame(3, AppSetting::find('checkin_opens_hours_before')->value);
         $this->assertSame('01:00', AppSetting::find('daily_recheck_time')->value);
-        $this->assertNull(AppSetting::find('checklist_critical_default'), 'no documented default, left to the settings screen');
+        $this->assertFalse(AppSetting::find('checklist_critical_default')->value, '011 leaves it unseeded; 017 seeds false (T-043, PO decision 2026-12-12)');
         $this->assertNotNull(AppSetting::find('document_warning_days')->updated_at);
     }
 
@@ -359,7 +359,7 @@ class FleetDetailSchemaTest extends TestCase
         $this->assertSame(45, AppSetting::find('document_warning_days')->value);
         $this->assertSame('Pagi', Shift::where('code', '1')->value('label'));
         $this->assertSame(3, Shift::count());
-        $this->assertSame(3, AppSetting::count());
+        $this->assertSame(4, AppSetting::count(), '011 seeds three keys, 017 the fourth (checklist_critical_default)');
     }
 
     public function test_app_settings_key_is_unique_and_updated_by_is_restricted(): void
