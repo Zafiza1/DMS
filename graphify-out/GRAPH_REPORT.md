@@ -1,7 +1,7 @@
-# Graph Report - dms-t041  (2026-12-11)
+# Graph Report - dms-t041  (2026-12-12)
 
 ## Corpus Check
-- 254 files · ~252,890 words
+- 254 files · ~252,944 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 24 file(s) not represented in the graph (top: (none) 21, .example 1, .xml 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e70c0e9c`
+- Built from commit: `75494b8c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -169,10 +169,10 @@
   frontend/package.json → backend/package.json
 - `@tailwindcss/vite@^4.3.5` --declares--> `@tailwindcss/vite`  [EXTRACTED]
   frontend/package.json → backend/package.json
-- `{closure#2}()` --references--> `PlanVersion`  [EXTRACTED]
-  backend/app/Domain/Planning/Http/Controllers/PlanController.php → backend/app/Domain/Planning/Models/PlanVersion.php
-- `VehicleController` --references--> `VehicleAvailability`  [EXTRACTED]
-  backend/app/Domain/Fleet/Http/Controllers/VehicleController.php → backend/app/Domain/Fleet/Services/VehicleAvailability.php
+- `PlanChangeController` --references--> `PlanChangeService`  [EXTRACTED]
+  backend/app/Domain/Planning/Changes/Http/PlanChangeController.php → backend/app/Domain/Planning/Changes/PlanChangeService.php
+- `PlanChangeService` --references--> `PlanChangeApplier`  [EXTRACTED]
+  backend/app/Domain/Planning/Changes/PlanChangeService.php → backend/app/Domain/Planning/Changes/PlanChangeApplier.php
 - `PlanLifecycle` --references--> `PlanSnapshot`  [EXTRACTED]
   backend/app/Domain/Planning/Services/PlanLifecycle.php → backend/app/Domain/Planning/Services/PlanSnapshot.php
 
@@ -517,17 +517,17 @@ Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `FleetApiTest` connect `FleetApiTest` to `App\Models\User`, `Tests\TestCase`?**
+- **Why does `PlanningSchemaTest` connect `PlanningSchemaTest` to `App\Domain\Planning\Models\Shipment`, `Tests\TestCase`?**
   _High betweenness centrality (0.028) - this node is a cross-community bridge._
 - **What connects `Active`, `Cancelled`, `Draft` to the rest of the system?**
   _123 weakly-connected nodes found - possible missing edges._
 - **Should `PlanBuilder.jsx` be split into smaller, more focused modules?**
   _Cohesion score 0.11215686274509803 - nodes in this community are weakly interconnected._
-- **Why does `DistributionPlan` connect `DistributionPlan` to `App\Domain\Shared\Services\CodeSequence`, `App\Models\User`, `Shipment`, `PlanRequest`, `Illuminate\Database\Eloquent\Factories\Factory`, `Vehicle`, `Illuminate\Database\Eloquent\Factories\HasFactory`, `Illuminate\Database\Eloquent\Concerns\HasUuids`, `CrewMemberController.php`, `Tests\TestCase`?**
-  _High betweenness centrality (0.021) - this node is a cross-community bridge._
+- **Why does `RequestQueueTest` connect `RequestQueueTest` to `App\Models\User`, `Tests\TestCase`?**
+  _High betweenness centrality (0.026) - this node is a cross-community bridge._
 - **Should `Illuminate\Database\Migrations\Migration` be split into smaller, more focused modules?**
   _Cohesion score 0.10526315789473684 - nodes in this community are weakly interconnected._
-- **Why does `ShipmentStatus` connect `ShipmentStatus` to `Illuminate\Database\Eloquent\Relations\BelongsTo`?**
-  _High betweenness centrality (0.020) - this node is a cross-community bridge._
+- **Why does `FleetApiTest` connect `FleetApiTest` to `App\Models\User`, `Tests\TestCase`?**
+  _High betweenness centrality (0.023) - this node is a cross-community bridge._
 - **Should `frontend/package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.05585106382978723 - nodes in this community are weakly interconnected._

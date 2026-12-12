@@ -1928,21 +1928,21 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/FleetDetailSchemaTest.php": {
-    "mtime": 1796975450.0261314,
-    "seen": 1796978240.6850698,
-    "ast_hash": "dc23624c9c7f68fb117412af62e52606",
+    "mtime": 1797039240.1897743,
+    "seen": 1797039276.189066,
+    "ast_hash": "baefe497050009e671e1ca0708bad0b9",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/FleetDetailSchemaPgTest.php": {
-    "mtime": 1796975450.0261314,
-    "seen": 1796978240.6850798,
-    "ast_hash": "410b12dcca19911387146084778dcdd3",
+    "mtime": 1797039240.1897743,
+    "seen": 1797039276.1890757,
+    "ast_hash": "35d87ce364a1c03d34174aa22f43c4e7",
     "semantic_hash": ""
   },
   "backend/tests/Feature/VehicleBlockMigrationTest.php": {
-    "mtime": 1796975450.057091,
-    "seen": 1796978240.6851323,
-    "ast_hash": "b121d600d57e62268d2a43c30db9744f",
+    "mtime": 1797039240.1897743,
+    "seen": 1797039276.1891236,
+    "ast_hash": "48a25751f85997a4aa9e973db0c09bc8",
     "semantic_hash": ""
   },
   "docs/audits/T-040-QA-REVIEW.md": {
