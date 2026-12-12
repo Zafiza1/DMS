@@ -14,6 +14,7 @@ use App\Domain\Planning\Policies\DistributionPlanPolicy;
 use App\Domain\Planning\Policies\PlanChangeRequestPolicy;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Policies\DistributionRequestPolicy;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\Sanctum;
@@ -33,6 +34,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // T-044 review F1: a guarded or unknown attribute passed to fill()/create() must fail loudly in dev and tests.
+        Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
+
         Sanctum::authenticateAccessTokensUsing(TokenValidity::check(...));
 
         Gate::policy(DistributionRequest::class, DistributionRequestPolicy::class);
