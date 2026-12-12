@@ -6,6 +6,7 @@ use App\Domain\Integrations\Models\ErpConnection;
 use App\Domain\Integrations\Models\ErpSyncRun;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
+use App\Support\Database\SqliteTableRebuilder;
 use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -297,5 +298,95 @@ class ErpSchemaTest extends TestCase
             $this->assertTrue(Schema::hasTable($table), "$table recreated");
         }
         $this->assertRejected(fn () => $this->warning((string) Str::uuid()), 'FK is back');
+    }
+
+    public function test_every_counter_check_rejects_a_negative_value(): void
+    {
+        $this->erpConnection('ERP-A');
+        foreach (['docs_read', 'docs_created', 'docs_updated', 'docs_skipped', 'docs_failed', 'docs_warned'] as $column) {
+            $this->assertRejected(fn () => $this->erpRun('ERP-A', 'failed', [$column => -1]), $column);
+            $this->assertSame(0, $this->erpRun('ERP-A', 'failed', [$column => 0])->fresh()->{$column});
+        }
+    }
+
+    public function test_failure_unique_key_includes_doc_type(): void
+    {
+        $this->erpConnection('ERP-A');
+        $this->erpFailure('ERP-A', ['doc_type' => 'SO']);
+        $this->erpFailure('ERP-A', ['doc_type' => 'PO']);
+        $this->assertRejected(fn () => $this->erpFailure('ERP-A', ['doc_type' => 'PO']), 'same type, system and number');
+    }
+
+    public function test_failure_survives_its_last_run(): void
+    {
+        $this->erpConnection('ERP-A');
+        $run = $this->erpRun('ERP-A');
+        $failure = $this->erpFailure('ERP-A', ['last_run_id' => $run->id]);
+        DB::table('erp_sync_runs')->where('id', $run->id)->delete();
+        $this->assertSame(1, DB::table('erp_sync_failures')->where('id', $failure->id)->count());
+        $this->assertNull(DB::table('erp_sync_failures')->where('id', $failure->id)->value('last_run_id'));
+    }
+
+    public function test_item_request_link_is_set_null_when_the_request_goes(): void
+    {
+        $this->erpConnection('ERP-A');
+        $request = DistributionRequest::factory()->create();
+        $item = $this->erpItem($this->erpRun('ERP-A')->id, ['distribution_request_id' => $request->id]);
+        DB::table('distribution_requests')->where('id', $request->id)->delete();
+        $this->assertNull(DB::table('erp_sync_run_items')->where('id', $item->id)->value('distribution_request_id'));
+        $this->assertSame(1, DB::table('erp_sync_run_items')->count());
+    }
+
+    public function test_sqlite_rebuild_keeps_rows_byte_equal_both_ways(): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('SQLite rebuild only.');
+        }
+        $this->migration()->down();
+        $request = DistributionRequest::factory()->create();
+        foreach ([1, 2, 3] as $n) {
+            DB::table('request_warnings')->insert([
+                'id' => (string) Str::uuid(), 'distribution_request_id' => $request->id, 'code' => "C$n", 'severity' => 'info',
+                'data' => '{"n":'.$n.'}', 'status' => 'open', 'raised_by_run_id' => null, 'raised_at' => '2026-12-01 10:00:0'.$n,
+            ]);
+        }
+        $before = DB::table('request_warnings')->orderBy('code')->get()->map(fn ($r) => (array) $r)->all();
+
+        $this->migration()->up();
+        $this->assertSame($before, DB::table('request_warnings')->orderBy('code')->get()->map(fn ($r) => (array) $r)->all());
+        $this->assertSame([], DB::select('pragma foreign_key_check'));
+
+        $this->migration()->down();
+        $this->assertSame($before, DB::table('request_warnings')->orderBy('code')->get()->map(fn ($r) => (array) $r)->all());
+        $this->assertSame([], DB::select('pragma foreign_key_check'));
+        $this->migration()->up();
+    }
+
+    public function test_sqlite_rebuild_failure_leaves_no_partial_state_and_a_rerun_works(): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('SQLite rebuild only.');
+        }
+        $ddl = DB::selectOne("select sql from sqlite_master where name = 'request_warnings'")->sql;
+        DB::statement('create trigger t_block after delete on request_warnings begin select 1; end');
+        try {
+            SqliteTableRebuilder::setColumnReference('request_warnings', 'raised_by_run_id', null);
+            $this->fail('a table with triggers must be refused');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('triggers', $e->getMessage());
+        }
+        DB::statement('drop trigger t_block');
+
+        // Fail mid-way: a column that is not in the DDL is refused before any write; a stale rebuild table is cleaned up.
+        DB::statement('create table request_warnings__rebuild (x integer)');
+        try {
+            SqliteTableRebuilder::setColumnReference('request_warnings', 'no_such_column', null);
+            $this->fail('unknown column');
+        } catch (RuntimeException) {
+            $this->assertSame($ddl, DB::selectOne("select sql from sqlite_master where name = 'request_warnings'")->sql);
+        }
+        SqliteTableRebuilder::setColumnReference('request_warnings', 'raised_by_run_id', 'references "erp_sync_runs"("id") on delete set null');
+        $this->assertNull(DB::selectOne("select 1 x from sqlite_master where name = 'request_warnings__rebuild'"));
+        $this->assertSame($ddl, DB::selectOne("select sql from sqlite_master where name = 'request_warnings'")->sql);
     }
 }

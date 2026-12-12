@@ -311,4 +311,68 @@ class ReadinessSchemaTest extends TestCase
         $this->migration()->up();
         $this->assertRejected(fn () => VehicleBlock::factory()->create(['trip_checklist_id' => (string) Str::uuid()]), 'FK is back');
     }
+
+    public function test_four_eyes_allows_the_requester_to_cancel_but_not_to_decide(): void
+    {
+        $user = User::factory()->create();
+        $item = ChecklistItem::where('item_key', 'apar')->firstOrFail();
+
+        $cancelled = $this->checklistChange(['item_id' => $item->id, 'requested_by' => $user->id, 'status' => 'cancelled', 'decided_by' => $user->id, 'decided_at' => now()]);
+        $this->assertSame('cancelled', $cancelled->fresh()->status);
+
+        foreach (['confirmed', 'rejected'] as $status) {
+            $this->assertRejected(fn () => $this->checklistChange(['requested_by' => $user->id, 'status' => $status, 'decided_by' => $user->id, 'decided_at' => now()]), "self $status");
+        }
+        $this->assertSame('confirmed', $this->checklistChange(['requested_by' => $user->id, 'status' => 'confirmed', 'decided_by' => User::factory()->create()->id, 'decided_at' => now()])->status);
+    }
+
+    public function test_down_setting_removal_rules(): void
+    {
+        $other = User::factory()->create();
+        // false but attributed: kept
+        AppSetting::findOrFail('checklist_critical_default')->forceFill(['updated_by' => $other->id])->save();
+        $this->migration()->down();
+        $this->assertFalse(AppSetting::findOrFail('checklist_critical_default')->value);
+        $this->migration()->up();
+        // true and unattributed: kept
+        AppSetting::findOrFail('checklist_critical_default')->forceFill(['value' => true, 'updated_by' => null])->save();
+        $this->migration()->down();
+        $this->assertTrue(AppSetting::findOrFail('checklist_critical_default')->value);
+        $this->migration()->up();
+        // an unrelated false-valued unattributed key survives
+        DB::table('app_settings')->where('key', 'checklist_critical_default')->delete();
+        DB::table('app_settings')->insert(['key' => 'other_flag', 'value' => 'false']);
+        $this->migration()->down();
+        $this->assertNotNull(AppSetting::find('other_flag'));
+    }
+
+    public function test_schema_details(): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('SQLite catalogue; PostgreSQL is asserted in ReadinessSchemaPgTest.');
+        }
+        $this->assertSame(1, DB::selectOne("select count(*) c from pragma_table_info('checklist_items') where name = 'critical' and dflt_value is null")->c, 'no DB default on critical');
+        $this->assertContains('trip_checklists_vehicle_id_received_at_index', collect(DB::select("select name from sqlite_master where type = 'index' and tbl_name = 'trip_checklists'"))->pluck('name')->all());
+        DB::table('checklist_items')->insert(['id' => $id = (string) Str::uuid(), 'item_key' => 'raw', 'label' => 'r', 'critical' => 0, 'sort_order' => 1]);
+        $this->assertEquals(1, DB::table('checklist_items')->where('id', $id)->value('is_active'));
+    }
+
+    public function test_sqlite_rebuild_keeps_block_rows_byte_equal_both_ways(): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('SQLite rebuild only.');
+        }
+        $this->migration()->down();
+        VehicleBlock::factory()->count(3)->sequence(['reason' => 'a'], ['reason' => 'b'], ['reason' => 'c'])->create();
+        $before = DB::table('vehicle_blocks')->orderBy('reason')->get()->map(fn ($r) => (array) $r)->all();
+
+        $this->migration()->up();
+        $this->assertSame($before, DB::table('vehicle_blocks')->orderBy('reason')->get()->map(fn ($r) => (array) $r)->all());
+        $this->assertSame([], DB::select('pragma foreign_key_check'));
+
+        $this->migration()->down();
+        $this->assertSame($before, DB::table('vehicle_blocks')->orderBy('reason')->get()->map(fn ($r) => (array) $r)->all());
+        $this->assertSame([], DB::select('pragma foreign_key_check'));
+        $this->migration()->up();
+    }
 }

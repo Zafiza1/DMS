@@ -205,4 +205,10 @@ class ReadinessSchemaPgTest extends PgTestCase
         $this->assertSame(9, ChecklistItem::count());
         $this->assertNotNull(AppSetting::find('checklist_critical_default'));
     }
+
+    public function test_no_default_on_critical_and_vehicle_index_exist(): void
+    {
+        $this->assertNull($this->columns('checklist_items')['critical']->d, 'no DB default on critical');
+        $this->assertSame(1, DB::selectOne("select count(*) c from pg_indexes where indexname = 'trip_checklists_vehicle_id_received_at_index'")->c);
+    }
 }
