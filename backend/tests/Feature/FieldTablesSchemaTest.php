@@ -36,8 +36,9 @@ class FieldTablesSchemaTest extends TestCase
 
     private function assertRejected(callable $fn, string $message): void
     {
+        // Savepoint: after an expected SQL error PostgreSQL aborts the surrounding test transaction (the suite also runs there).
         try {
-            $fn();
+            DB::transaction($fn);
             $this->fail($message);
         } catch (QueryException) {
             $this->assertTrue(true);
