@@ -594,7 +594,7 @@ Install: a dismissible banner on first login "Pasang aplikasi DMS di layar utama
 | [Kirim checklist]              |
 +-------------------------------+
 ```
-- Items are the draft list from OQ-3 (tyres, brakes, lights, oil/coolant, fire extinguisher, cylinder rack and straps, APAR, P3K, documents on board); critical flag per item from OQ-3 shown as text "Kritis".
+- Items are the draft list from OQ-3 (tyres, brakes, lights, oil/coolant, APAR (fire extinguisher), cylinder rack and straps, P3K, documents on board; fire extinguisher and APAR are one critical item, PO decision 2026-12-12); critical flag per item from OQ-3 shown as text "Kritis".
 - Failed item requires a note. Non-critical failure: warning dialog "Item tidak kritis bermasalah dicatat. Anda tetap dapat berangkat." [Lanjut].
 - Failed **critical** item: blocking full-screen state "Kendaraan tidak layak jalan. Supervisor sudah diberi tahu. Perjalanan tidak bisa dimulai sampai rencana diubah." with [Hubungi Supervisor]; the vehicle goes to Downtime on the server. Offline: the queued checklist shows "Menunggu terkirim; status kendaraan akan diperbarui saat tersambung".
 - The Kernet does not see this screen ("Hanya supir yang mengisi checklist").
