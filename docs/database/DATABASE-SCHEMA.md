@@ -223,7 +223,7 @@ No `created_at`/`updated_at` columns: `raised_at`, `acknowledged_at` and `resolv
 | latitude / longitude | numeric(10,7) | yes | | CHECK range -90..90 / -180..180 | Same type as `request_locations.lat/lng` |
 | contact_name | varchar(120) | yes | | | **[PII]** |
 | contact_phone | varchar(30) | yes | | | **[PII]** |
-| time_window_start / time_window_end | time | yes | | | Default window (a request stop may override) |
+| time_window_start / time_window_end | time | yes | | | Default window (a request stop may override); `time_window_end` must be after `time_window_start`, no overnight windows (PO decision 2026-12-12; checked by the API, not a CHECK) |
 | access_notes | text | yes | | | max vehicle size, gate hours |
 | is_active | bool | no | true | index `(is_active, type)` | Inactive cannot be chosen (`LOCATION_INACTIVE`) |
 | erp_partner_code | varchar(60) | yes | | **UK** (plain unique: several NULLs are allowed in PostgreSQL and SQLite) | Maps ERP customer/supplier to a location (ADR-0005 D1) |
