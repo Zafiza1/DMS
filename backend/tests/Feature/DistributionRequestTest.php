@@ -9,6 +9,7 @@ use App\Domain\Requests\Models\RequestType;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -176,6 +177,7 @@ class DistributionRequestTest extends TestCase
             'code' => 'DR-000777',
             'request_type_id' => $this->typeId,
             'requester_user_id' => $this->requester->id,
+            'entered_by' => $this->requester->id, // 014 CHECK on PostgreSQL: a manual request names who keyed it in
             'department_id' => $this->requester->department_id,
             'priority' => 'urgent',
             'is_emergency' => true,
@@ -225,5 +227,41 @@ class DistributionRequestTest extends TestCase
         $response->assertCreated();
 
         return DistributionRequest::where('code', $response->json('data.code'))->firstOrFail();
+    }
+
+    public function test_trust_columns_in_the_payload_are_ignored_on_create_and_update(): void
+    {
+        $stranger = User::factory()->create();
+        $forged = [
+            'source' => 'erp', 'entered_by' => $stranger->id, 'submitted_by' => $stranger->id, 'completed_by' => $stranger->id,
+            'requester_user_id' => $stranger->id, 'erp_system' => 'SAP', 'erp_doc_type' => 'SO', 'erp_doc_no' => 'SO-FORGED',
+            'erp_doc_no_display' => 'x', 'erp_revision' => 9, 'erp_payload_hash' => str_repeat('a', 64), 'erp_snapshot' => ['x' => 1],
+            'last_human_edit_at' => '2020-01-01 00:00:00', 'urgent_reason' => 'forged reason text', 'channel' => 'memo',
+        ];
+        $assertClean = function (string $id) {
+            $row = DB::table('distribution_requests')->where('id', $id)->first();
+            $this->assertSame('manual', $row->source);
+            $this->assertSame($this->requester->id, $row->entered_by);
+            $this->assertSame($this->requester->id, $row->submitted_by);
+            $this->assertSame($this->requester->id, $row->requester_user_id);
+            $this->assertNull($row->completed_by);
+            $this->assertNull($row->erp_system);
+            $this->assertNull($row->erp_doc_no);
+            $this->assertNull($row->erp_revision);
+            $this->assertNull($row->erp_payload_hash);
+            $this->assertNull($row->erp_snapshot);
+            $this->assertNull($row->last_human_edit_at);
+            $this->assertNull($row->urgent_reason);
+            $this->assertNull($row->channel);
+        };
+
+        $created = $this->actingAs($this->requester)->postJson('/api/v1/requests', $this->payload($forged))->assertCreated();
+        $id = $created->json('data.id');
+        $assertClean($id);
+
+        DB::table('distribution_requests')->where('id', $id)->update(['status' => 'revision']); // the only editable state
+        $this->actingAs($this->requester)->putJson("/api/v1/requests/{$id}", $forged + ['description' => 'edited'])->assertSuccessful();
+        $this->assertSame('edited', DB::table('distribution_requests')->where('id', $id)->value('description'));
+        $assertClean($id);
     }
 }

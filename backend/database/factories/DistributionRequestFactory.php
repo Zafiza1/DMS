@@ -22,6 +22,8 @@ class DistributionRequestFactory extends Factory
             'request_type_id' => fn () => RequestType::firstOrCreate(['code' => 'DLV'], ['name' => 'Sales Delivery', 'requires_business_ref' => true])->id,
             'department_id' => fn () => Department::firstOrCreate(['code' => 'SALES'], ['name' => 'Sales'])->id,
             'requester_user_id' => User::factory(),
+            // 014 CHECK: a manual request names who keyed it in; an ERP state passes entered_by => null.
+            'entered_by' => fn (array $attributes) => $attributes['requester_user_id'],
             'requested_priority' => 'normal',
             'priority' => 'normal',
             'status' => 'validated',

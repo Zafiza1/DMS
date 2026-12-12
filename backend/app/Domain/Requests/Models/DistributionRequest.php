@@ -32,6 +32,10 @@ class DistributionRequest extends Model
         'needed_by', 'special_requirements', 'description', 'status',
         'submitted_at', 'decided_at', 'decided_by', 'decision_note',
         'validated_by', 'validated_at',
+        'source', 'entered_by', 'completed_by', 'submitted_by', 'requester_name', 'requester_contact',
+        'channel', 'channel_ref', 'urgent_reason',
+        'erp_system', 'erp_doc_type', 'erp_doc_no', 'erp_doc_no_display', 'erp_revision', 'erp_payload_hash',
+        'erp_snapshot', 'last_human_edit_at',
     ];
 
     protected function casts(): array
@@ -45,6 +49,9 @@ class DistributionRequest extends Model
             'submitted_at' => 'datetime',
             'decided_at' => 'datetime',
             'validated_at' => 'datetime',
+            'erp_revision' => 'integer',
+            'erp_snapshot' => 'array',
+            'last_human_edit_at' => 'datetime',
         ];
     }
 
@@ -71,6 +78,26 @@ class DistributionRequest extends Model
     public function validator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'validated_by');
+    }
+
+    public function enteredBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'entered_by');
+    }
+
+    public function completedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'completed_by');
+    }
+
+    public function submittedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'submitted_by');
+    }
+
+    public function warnings(): HasMany
+    {
+        return $this->hasMany(RequestWarning::class);
     }
 
     public function items(): HasMany
