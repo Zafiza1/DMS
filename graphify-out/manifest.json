@@ -2726,14 +2726,14 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Cutover/RoleCutover.php": {
-    "mtime": 1797233359.0856652,
-    "seen": 1797233809.862566,
+    "mtime": 1797236196.7098377,
+    "seen": 1797236238.7122912,
     "ast_hash": "02098e67efc25657922fd41e42d94d2f",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Cutover/RoleCutoverRollback.php": {
-    "mtime": 1797233345.291578,
-    "seen": 1797233809.8625693,
+    "mtime": 1797235892.0530224,
+    "seen": 1797236238.7122967,
     "ast_hash": "45ffc8b4245d24f3efbb49780187bf23",
     "semantic_hash": ""
   },
@@ -2756,9 +2756,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/RoleCutoverTest.php": {
-    "mtime": 1797233380.7743313,
-    "seen": 1797233809.955589,
-    "ast_hash": "68dc47ea858b9d007d2dadec7e63aae8",
+    "mtime": 1797236167.7401516,
+    "seen": 1797236238.800533,
+    "ast_hash": "d477dd8b3a61854e573120a141e4e520",
     "semantic_hash": ""
   },
   "backend/tests/Support/CutoverScenario.php": {
@@ -2780,8 +2780,8 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Cutover/RoleCutoverSignoff.php": {
-    "mtime": 1797233296.7391574,
-    "seen": 1797233809.8625717,
+    "mtime": 1797234904.064386,
+    "seen": 1797236238.7122998,
     "ast_hash": "9a1ee167d47943f1f22e5d01d4e33752",
     "semantic_hash": ""
   },
@@ -2798,9 +2798,9 @@
     "semantic_hash": ""
   },
   "docs/audits/T-054-SECURITY-REVIEW.md": {
-    "mtime": 1797233186.0307252,
-    "seen": 1797233810.0100048,
-    "ast_hash": "49791b68089579d96c8c9c6342914d1b",
+    "mtime": 1797236128.6769168,
+    "seen": 1797236238.851898,
+    "ast_hash": "cf66e9b3649a9bb8195c6335fa1533e6",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
