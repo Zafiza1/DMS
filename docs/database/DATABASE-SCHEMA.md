@@ -102,10 +102,11 @@ erDiagram
 | id | uuid | no | app | PK | |
 | department_id | uuid | **yes** (v0.3 doc said no; the migration already allows null) | | FK→departments | Home dept; departments no longer log in (OQ-2) |
 | name | varchar(120) | no | | | **[PII]** |
-| email | varchar(190) | no | | UK | Login **[PII]** |
+| email | varchar(190) | no | | UK, plus `UNIQUE (lower(email))` (migration 024, T-053) | Login **[PII]**; unique case-insensitively |
 | phone | varchar(30) | yes | | | **[PII]** |
 | password | varchar(255) | no | | | Laravel hash (v0.3 text said `password_hash`; the column is `password`) |
 | is_active | bool | no | true | | Cutover deactivates users left with no role |
+| must_change_password | bool | no | false | | (migration 025, T-053, APR-0012) Set when someone else chose the password; cleared by the user's own password change; while set every API route except change-password, logout and me is 403 `PASSWORD_CHANGE_REQUIRED` |
 - Classification: Confidential · Retention: employment + 1y
 - **Users are never deleted, only deactivated** (`is_active = false`). Therefore every attribution FK to `users` (who did, decided, created, uploaded, assisted) is `RESTRICT`, never `SET NULL` or `CASCADE` (S7-02, S7-07). Applied to existing and new tables by migration 021 (§13). The only user FKs that may cascade are ownership rows with no evidential value (`field_devices.user_id`).
 
@@ -500,9 +501,9 @@ Laravel's table: `id bigint PK · tokenable_type/tokenable_id · name · token(6
 | requested_by | uuid | no | FK→users RESTRICT | |
 | add_roles / remove_roles | json | no | | role codes; both `[]` when `change_type <> 'roles'` |
 | change_type | varchar(12) | no | CHECK in (`roles`,`credentials`,`deactivate`) | What is being changed (S7-03). `roles` uses `add_roles`/`remove_roles`; `credentials` is a request that a credential reset be issued, **it never carries a password or token**; `deactivate` sets `is_active = false` |
-| payload | json | yes | | Minimal, change-type specific: `roles` none (the two role columns suffice); `credentials`: `{"action":"reset_requested"}` only; `deactivate`: `{"reason_code":"..."}`. **Never store a password, hash, token or secret here**; the application rejects extra keys and a test asserts it |
+| payload | json | yes | | Minimal, change-type specific: `roles` none (the two role columns suffice); `credentials`: `{"action":"credential_change"}` only (APR-0012: the requester-typed password is applied on confirm; the new e-mail and hash wait in `pending_credentials`, §10.2a); `deactivate`: `{"reason_code":"..."}` or `{"action":"reactivate"}` (a reactivation is stored as `deactivate`, APR-0012). Written once, never updated. **Never store a password, hash, token or secret here**; the application rejects extra keys and a test asserts it |
 | reason | varchar(255) | no | | |
-| requires_confirmation | bool | no | | true when the change touches `super_admin` or `manager` |
+| requires_confirmation | bool | no | | true when the target holds, or would receive, `super_admin` or `manager` (APR-0012) |
 | status | varchar(10) | no | CHECK in (`pending`,`applied`,`rejected`,`cancelled`,`expired`) | Immediate changes are stored as `applied` straight away (the Manager and Super Admins read `GET /admin/role-changes` as one history) |
 | decided_by | uuid | yes | FK→users | confirmer or rejecter |
 | decided_at | timestamp | yes | | |
@@ -513,6 +514,29 @@ Laravel's table: `id bigint PK · tokenable_type/tokenable_id · name · token(6
 - Partial unique `(target_user_id) WHERE status = 'pending'`: one pending change per user. Index `(status, expires_at)`, `(target_user_id, created_at)`.
 - The "fewer than two active Super Admins or Managers" rule (`LAST_PRIVILEGED_ROLE`) is a count in the service under a lock; not a constraint.
 - Classification Internal (security-relevant) · Retention: with `audit_logs` (not pruned).
+
+### 10.2a `pending_credentials` (T-053, APR-0012, migration 026)
+The requester-chosen new e-mail and password hash of a pending credential change, kept out of `role_change_requests.payload`.
+| Column | Type | Null | Constraint | Description |
+|---|---|---|---|---|
+| role_change_request_id | uuid | no | PK, FK→role_change_requests RESTRICT | one row per credential change |
+| new_email | varchar(190) | yes | | lower-case; compared case-insensitively on confirm |
+| password_hash | varchar(255) | yes | | bcrypt/argon2 hash, never plaintext; hidden from serialisation |
+| sets_password | bool | no | default false | non-secret flag the API lists as the field `password` |
+| created_at | timestamp | no | | |
+- CHECKs: `new_email IS NOT NULL OR password_hash IS NOT NULL`; `(password_hash IS NOT NULL) = sets_password`.
+- The row is **deleted** when the request is applied, rejected, cancelled or expired, so no hash outlives the request.
+- Classification **Confidential**. `dms_readonly`: no access, not in report views. T-046: `dms_app` SELECT, INSERT, DELETE only (no UPDATE). Retention: none beyond the request (max 24 h).
+
+### 10.4 `setup_mode_closures` (T-053, SEC-T053-02, migration 023)
+Setup-mode flag (SECURITY-PLAN §4.5, SOD-08): a row means setup mode is closed for good.
+| Column | Type | Null | Constraint | Description |
+|---|---|---|---|---|
+| id | smallint | no | PK, CHECK `id = 1` | single row |
+| closed_at | timestamp | no | | |
+| manager_signoff_id / super_admin_signoff_id | uuid | no | FK→users RESTRICT | named sign-offs |
+| super_admin_count / manager_count | smallint | no | | active holders at closing |
+- Inserted only by `dms:close-setup-mode`, in the same transaction as the `system.setup_closed` audit row. **Insert-only**: T-046 adds a BEFORE UPDATE OR DELETE refusing trigger plus TRUNCATE guard and grants `dms_app` SELECT, INSERT only. Reopening is an owner-role migration, itself audited. Migration 023 `down()` refuses while the row exists. The application treats an unreadable flag as closed (fail closed). Classification Internal. Retention: permanent.
 
 ### 10.3 Cutover rollback tables
 - `role_migration_batches`: `id uuid PK · label varchar(60) UK (e.g. cr-0001-cutover) · taken_at · taken_by FK→users NULL · signed_off_by_manager FK→users NULL · signed_off_by_super_admin FK→users NULL · signed_off_at NULL · status varchar(12) CHECK in (taken, applied, rolled_back, closed) · notes text`. Cutover refuses to start unless both sign-offs are set (UF-20 step 2); a CHECK `applied_at IS NULL OR (signed_off_by_manager IS NOT NULL AND signed_off_by_super_admin IS NOT NULL)` could also enforce it (add `applied_at`).
@@ -584,6 +608,10 @@ Rules: expand, migrate, contract. Every step is additive or reversible; nothing 
 | 019 | `create_role_tables` : `roles.channel/retired_at`, `user_role.granted_*`, `role_change_requests`, `role_migration_batches`, `user_role_snapshots`, `user_status_snapshots`, `role_permission_snapshots` | schema | drop new tables/columns | row CHECKs via `DB::statement` on PostgreSQL; SQLite gets the same CHECK inside `create table` |
 | 021 | `harden_attribution_and_append_only` : also adds the two FKs deferred by 017 (`trip_checklists.field_event_id`, `trip_check_ins.field_event_id` → `field_events` RESTRICT; T-043 review); all user attribution FKs to `RESTRICT` (`audit_logs.actor_user_id`, `locations`/`vehicles`/`vehicle_blocks`/`crew_leaves`/`erp_*` created/updated/triggered_by, `crew_members.user_id`, `user_role.granted_by`); `erp_sync_cursors.owner_run_id` FK `SET NULL` (S7-09); append-only triggers + TRUNCATE guards on `audit_logs`, `plan_versions`, `field_events`, `field_event_discards`, `erp_sync_run_items`, snapshot tables; immutability triggers on `role_change_requests`, `field_event_reviews`, `field_assist_sessions`, `field_uploads`, `role_migration_batches`; `role_change_requests.change_type/payload` and the new CHECK are in 019; DB roles and grants (S7-01) | schema + security | drop triggers and restore the old FK actions; grants are in the deploy script, not a migration | PostgreSQL: `plpgsql` trigger functions; SQLite: equivalent `CREATE TRIGGER ... RAISE(ABORT)` for UPDATE/DELETE (no TRUNCATE or role concept in SQLite); the FK action change rebuilds tables on SQLite |
 | 022 | `encrypt_crew_pii` : **data**: `crew_members.license_no` and `id_number` to `text`, encrypt existing rows with the `encrypted` cast key (S7-06), log row ids (not values) to `data_migration_log` | data | decrypt back to plaintext **only** by an approved rollback command (`dms:crew-pii --decrypt`), limited to the pairs 022 itself encrypted (live 022 `data_migration_log` rows; T-047 review), see the runbook in §13.4a, then column type stays `text`; the rollback exists for rehearsal, and plaintext never goes to the log | portable; chunked by id; idempotent: a value that already decrypts is skipped |
+| 023 | `create_setup_mode_closures` (T-053, §10.4): insert-only setup-mode flag; T-046 must add its append-only trigger |
+| 024 | `users_email_lower_unique` (T-053): `UNIQUE (lower(email))`, refuses to run on case-variant duplicates |
+| 025 | `users_must_change_password` (T-053, APR-0012): `users.must_change_password` |
+| 026 | `create_pending_credentials` (T-053, APR-0012, §10.2a) |
 | 020 | `role_cutover` : **data and the only step run by a command, not by `migrate`**: `php artisan dms:role-cutover --batch=cr-0001-cutover`, refuses to run without both sign-offs; see below | data + security | `php artisan dms:role-cutover --rollback`, see below | Run in one transaction; PostgreSQL only for the row locks, portable otherwise |
 
 Execution order: 010 to 019, then 021 and 022 (both `migrate` steps), then the 020 **command** in the window (020 is a command, so file-name order does not matter). For 018 specifically: the token purge (020 step 2 logic, run as `php artisan dms:revoke-all-tokens` before the migrate) must precede it on any database that has tokens. Why step order: 010 (locations) before 013 (data uses it, and adds `request_locations.location_id`) before 014/015 (requests); rollback order is the reverse: 015, 014, 013 (procedure, then `migrate:rollback`), 010; 019 before 020; 018 can run any time after 011. Steps 010 to 019 are safe to run **before** the cutover window (additive; the old code ignores new columns, with one exception: the old code writes `submitted` and `is_emergency`, which keep working until the new code is deployed). Steps 015 and 020 run in the window, in that order, with the new code deployed at the same time.
@@ -632,6 +660,10 @@ Run by a Super Admin through a command in the maintenance window, with precondit
 | 020 | via `--rollback` | the three snapshot tables |
 | 021 | yes (drop triggers; restore FK actions) | no |
 | 022 | via `dms:crew-pii --decrypt` (approved only) | ids in `data_migration_log` |
+| 023 | refuses while the flag row exists (reopening is a deliberate owner step) | no |
+| 024 | yes (drop index) | no |
+| 025 | yes (drop column) | no |
+| 026 | refuses while undecided credential changes exist | no |
 Dropping any deprecated column is **not** part of this plan.
 
 **Rule for the 013, 015 and 022 rollbacks (T-039):** every rollback procedure must stamp `data_migration_log.rolled_back_at` on **every** log row of its migration, including rows it lists and skips (for example a migrated location that is still referenced and is kept, or a request that moved on and cannot go back). Otherwise `down()` of migration 010 refuses (it treats a row with `rolled_back_at IS NULL` as a live data migration) and 010 cannot be rolled back. A kept or skipped row is reported in the rollback report, not left open in the log.
