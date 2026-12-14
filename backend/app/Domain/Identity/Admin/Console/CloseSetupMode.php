@@ -38,7 +38,7 @@ class CloseSetupMode extends Command
         }
 
         $closed = DB::transaction(function () use ($manager, $superAdmin) {
-            // Lock the two role rows so the head-count cannot move between the check and the audit row.
+            // Lock the two role rows so the head-count cannot move between the check and the flag insert; flag and audit row commit together.
             Role::whereIn('code', [Role::SUPER_ADMIN, Role::MANAGER])->orderBy('code')->lockForUpdate()->get();
             if (SetupMode::isClosed()) {
                 return false;
@@ -50,6 +50,14 @@ class CloseSetupMode extends Command
                 return null;
             }
 
+            DB::table('setup_mode_closures')->insert([
+                'id' => 1,
+                'closed_at' => now(),
+                'manager_signoff_id' => $manager->id,
+                'super_admin_signoff_id' => $superAdmin->id,
+                'super_admin_count' => $counts[Role::SUPER_ADMIN],
+                'manager_count' => $counts[Role::MANAGER],
+            ]);
             AuditLog::create([
                 'actor_user_id' => null,
                 'action' => SetupMode::AUDIT_ACTION,

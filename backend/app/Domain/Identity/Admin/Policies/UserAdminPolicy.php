@@ -8,6 +8,10 @@ use App\Models\User;
  * Users and roles (SECURITY-PLAN 5.1): `admin:users-view` reads (Super Admin, Manager; APR-0011 closes the T-049
  * `v ‡` question), `admin:users` writes users, `admin:roles` requests role changes. Both write codes are Super Admin
  * only. The per-record rules (own user, SOD_OWN_ROLE; four-eyes) live in the services, which re-check them under lock.
+ *
+ * Ownership (SEC-T053-09): this policy is registered for `User::class` for the whole application, so it OWNS every
+ * `Gate` check on a `User` model. Another feature that authorises on a `User` must use a distinct ability name
+ * (the abilities here are `viewAny`, `view`, `create`, `update`, `changeRoles`) or its own policy class, never reuse these.
  */
 class UserAdminPolicy
 {

@@ -16,8 +16,9 @@ use Illuminate\Support\Facades\DB;
  * Users (API-SPEC 5.9, SECURITY-PLAN 4.5): list, create, update. Roles are never changed here.
  *
  * SOD-06: nobody changes their own e-mail, password or active flag through this route. For a target who holds
- * `super_admin` or `manager`, an e-mail or password change or a deactivation is a pending four-eyes change
- * (RoleChangeService); every other target changes at once, tokens are revoked on a credential change or deactivation.
+ * `super_admin` or `manager`, an e-mail or password change, a deactivation or a reactivation is a pending four-eyes change
+ * (RoleChangeService, APR-0012); every other target changes at once, tokens are revoked on a credential change or deactivation. A password chosen by someone else (created user, admin
+ * password change) sets `must_change_password` (SEC-T053-04).
  */
 class UserAdminService
 {
@@ -56,6 +57,7 @@ class UserAdminService
             $user = new User;
             $user->fill(Arr::only($data, ['name', 'email', 'password', 'phone', 'department_id']));
             $user->is_active = $data['is_active'] ?? true;
+            $user->must_change_password = true; // the admin chose the password (APR-0012)
             $user->save();
 
             AuditLogger::record('user.created', $user, null, ['isActive' => $user->is_active, 'departmentId' => $user->department_id]);
@@ -83,15 +85,18 @@ class UserAdminService
         }
 
         return DB::transaction(function () use ($actor, $target, $data, $emailChanged, $passwordGiven, $activeChanged) {
+            // Lock order roles, change, target (SEC-T053-05): the same as RoleChangeService::decide.
+            $this->changes->lockPrivilegedRoles();
             $target = User::query()->whereKey($target->id)->lockForUpdate()->firstOrFail();
             $privileged = $this->changes->isPrivileged($target);
             $deactivating = $activeChanged && ! $data['is_active'];
+            $reactivating = $activeChanged && $data['is_active'];
             $credentials = array_filter([
                 'email' => $emailChanged ? mb_strtolower($data['email']) : null,
                 'password' => $passwordGiven ? $data['password'] : null,
             ]);
 
-            if ($privileged && $credentials !== [] && $deactivating) {
+            if ($privileged && (int) ($credentials !== []) + (int) $deactivating + (int) $reactivating > 1) {
                 throw AdminProblem::validation('is_active', 'ONE_SENSITIVE_CHANGE', 'Ajukan satu perubahan sensitif per permintaan untuk Super Admin atau Manager.');
             }
 
@@ -104,9 +109,17 @@ class UserAdminService
                 }
             }
 
-            if ($privileged && ($credentials !== [] || $deactivating)) {
-                $type = $deactivating ? RoleChangeRequest::TYPE_DEACTIVATE : RoleChangeRequest::TYPE_CREDENTIALS;
-                $reason = $data['reason'] ?? ($deactivating ? 'Penonaktifan pengguna' : 'Perubahan kredensial');
+            if ($privileged && ($credentials !== [] || $deactivating || $reactivating)) {
+                $type = match (true) {
+                    $deactivating => RoleChangeRequest::TYPE_DEACTIVATE,
+                    $reactivating => RoleChangeRequest::TYPE_REACTIVATE,
+                    default => RoleChangeRequest::TYPE_CREDENTIALS,
+                };
+                $reason = $data['reason'] ?? match ($type) {
+                    RoleChangeRequest::TYPE_DEACTIVATE => 'Penonaktifan pengguna',
+                    RoleChangeRequest::TYPE_REACTIVATE => 'Pengaktifan kembali pengguna',
+                    default => 'Perubahan kredensial',
+                };
                 $result = $this->changes->requestPrivilegedUserChange($actor, $target, $type, $credentials, $reason);
 
                 return ['user' => $target, 'change' => $result['change'], 'warnings' => $result['warnings']];
@@ -117,7 +130,11 @@ class UserAdminService
                 AuditLogger::record('user.reactivated', $target, ['isActive' => false], ['isActive' => true]);
             }
             if ($credentials !== []) {
-                $target->fill($credentials)->save();
+                $target->fill($credentials);
+                if ($passwordGiven) {
+                    $target->forceFill(['must_change_password' => true]);
+                }
+                $target->save();
                 AuditLogger::record('user.credentials_changed', $target, null, ['fields' => array_keys($credentials)]);
             }
             if ($deactivating) {

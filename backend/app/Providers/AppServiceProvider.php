@@ -54,6 +54,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Location::class, LocationPolicy::class);
         Gate::policy(Vehicle::class, FleetPolicy::class);
         Gate::policy(CrewMember::class, FleetPolicy::class);
+        // Global for `User`: owned by the admin feature (see the UserAdminPolicy docblock, SEC-T053-09).
         Gate::policy(User::class, UserAdminPolicy::class);
         Gate::policy(RoleChangeRequest::class, RoleChangePolicy::class);
 

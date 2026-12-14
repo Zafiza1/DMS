@@ -29,7 +29,7 @@ class RoleChangeController extends Controller
 
         return RoleChangeResource::collection(
             RoleChangeRequest::query()
-                ->with(['target:id,name', 'requester:id,name'])
+                ->with(['target:id,name', 'requester:id,name', 'pendingCredential:role_change_request_id,new_email,sets_password'])
                 ->when(isset($query['status']), fn ($q) => $q->where('status', $query['status']))
                 ->orderByDesc('created_at')
                 ->orderByDesc('id')
@@ -41,25 +41,25 @@ class RoleChangeController extends Controller
     {
         Gate::authorize('confirm', $change);
 
-        return $this->respond($request, $this->changes->confirm($request->user(), $change->id));
+        return $this->respond($this->changes->confirm($request->user(), $change->id));
     }
 
     public function reject(Request $request, RoleChangeRequest $change)
     {
         Gate::authorize('reject', $change);
 
-        return $this->respond($request, $this->changes->reject($request->user(), $change->id));
+        return $this->respond($this->changes->reject($request->user(), $change->id));
     }
 
     public function cancel(Request $request, RoleChangeRequest $change)
     {
         Gate::authorize('cancel', $change);
 
-        return $this->respond($request, $this->changes->cancel($request->user(), $change->id));
+        return $this->respond($this->changes->cancel($request->user(), $change->id));
     }
 
-    private function respond(Request $request, RoleChangeRequest $change)
+    private function respond(RoleChangeRequest $change)
     {
-        return new RoleChangeResource($change->load(['target:id,name', 'requester:id,name']));
+        return new RoleChangeResource($change->load(['target:id,name', 'requester:id,name', 'pendingCredential:role_change_request_id,new_email,sets_password']));
     }
 }

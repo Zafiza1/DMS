@@ -5,6 +5,7 @@ namespace App\Domain\Identity\Admin\Services;
 use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Identity\Admin\Exceptions\AdminProblem;
 use App\Domain\Identity\Auth\TokenRevoker;
+use App\Domain\Identity\Models\PendingCredential;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\RoleChangeRequest;
 use App\Models\User;
@@ -14,19 +15,22 @@ use Illuminate\Support\Facades\Hash;
 /**
  * Role and credential administration with four-eyes (SECURITY-PLAN 4.5, SOD-06/07/08/17; API-SPEC 5.9; APR-0011).
  *
- * - A change that touches `super_admin` or `manager` (grant or removal), and a password, e-mail or deactivation
- *   change of a target who holds one of them, is stored as a pending `role_change_requests` row and applies only
+ * - Any role change on a target who holds, or would receive, `super_admin` or `manager` (APR-0012, SEC-T053-03), and a
+ *   password, e-mail, deactivation or reactivation of a target who holds one of them, is stored as a pending
+ *   `role_change_requests` row and applies only
  *   when a different active Super Admin or an active Manager (`admin:role-confirm`) confirms it. The confirmer is
  *   never the requester (`CONFIRMATION_SAME_USER`) and never the target (`SOD_OWN_ROLE`).
- * - Every other role change applies at once, is audited and notifies Manager and Super Admins.
+ * - Every other role change (target holds neither role, grants neither) applies at once, is audited and notifies Manager and Super Admins.
  * - Confirmation runs under row locks (the change, the target, the two privileged role rows), re-reads the actor
  *   with a fresh query (roles are memoised per User instance), re-validates the stored change against the current
  *   state and applies exactly once: a second confirmation finds `applied` and gets `ROLE_CHANGE_STALE`.
  * - `LAST_PRIVILEGED_ROLE` (at least two active Super Admins and two Managers) is a warning in setup mode and a
  *   409 after `dms:close-setup-mode`; it is checked on request and again on confirmation.
  * - `requires_confirmation`, `status`, `requested_by` and the decision columns are computed here, never from input.
- * - `payload` holds only allow-listed keys (`email`, `password_hash`), is never returned by the API and is
- *   cleared when the request leaves `pending`.
+ * - `payload` holds only a non-secret action marker, is written once at insert and never updated (T-046 immutability).
+ *   The requester-chosen e-mail and password hash of a credential change live in `pending_credentials` and are deleted
+ *   when the request is decided or expires (APR-0012, SEC-T053-01). A reactivation is stored as change type
+ *   `deactivate` with payload `{"action":"reactivate"}` (the DB CHECK on `change_type` is not widened).
  */
 class RoleChangeService
 {
@@ -52,6 +56,7 @@ class RoleChangeService
             $target = $this->lockTarget($target->id);
             $this->expireDue($target->id);
             $this->assertNoPending($target);
+            $this->assertRolesAvailable($add, $remove);
 
             $held = $this->heldCodes($target);
             $add = array_values(array_diff($add, $held));
@@ -60,7 +65,8 @@ class RoleChangeService
                 throw AdminProblem::noChange();
             }
 
-            $privileged = array_intersect(array_merge($add, $remove), self::PRIVILEGED) !== [];
+            // SECURITY-PLAN 4.5: four-eyes when the target holds, or would receive, a privileged role (APR-0012).
+            $privileged = array_intersect(array_merge($add, $remove, $held), self::PRIVILEGED) !== [];
             $shortfall = $this->shortfalls($target, $remove, false);
             $warnings = $this->guardLastPrivileged($shortfall);
 
@@ -81,9 +87,11 @@ class RoleChangeService
     }
 
     /**
-     * Credential or deactivation change of a target who holds `super_admin` or `manager`: always pending.
-     * The caller has already verified that the target is privileged; the new password is stored only as a hash.
+     * Credential, deactivation or reactivation of a target who holds `super_admin` or `manager`: always pending.
+     * The caller has already verified that the target is privileged; the new password is stored only as a hash,
+     * in `pending_credentials`, never in the change request.
      *
+     * @param  string  $type  `credentials`, `deactivate` or `reactivate`
      * @param  array{email?: string, password?: string}  $fields
      * @return array{change: RoleChangeRequest, applied: bool, warnings: list<array<string, mixed>>}
      */
@@ -98,23 +106,32 @@ class RoleChangeService
             $this->assertNoPending($target);
 
             $payload = null;
+            $credentials = null;
             $warnings = [];
             if ($type === RoleChangeRequest::TYPE_CREDENTIALS) {
-                $payload = [];
-                if (isset($fields['email'])) {
-                    $payload['email'] = $fields['email'];
-                }
-                if (isset($fields['password'])) {
-                    $payload['password_hash'] = Hash::make($fields['password']);
-                }
-                if ($payload === []) {
+                if (! isset($fields['email']) && ! isset($fields['password'])) {
                     throw AdminProblem::validation('email', 'NO_CHANGE', 'Tidak ada perubahan kredensial.');
                 }
+                $payload = ['action' => 'credential_change'];
+                $credentials = [
+                    'new_email' => $fields['email'] ?? null,
+                    'password_hash' => isset($fields['password']) ? Hash::make($fields['password']) : null,
+                    'sets_password' => isset($fields['password']),
+                ];
+            } elseif ($type === RoleChangeRequest::TYPE_REACTIVATE) {
+                if ($target->is_active) {
+                    throw AdminProblem::noChange();
+                }
+                $payload = ['action' => 'reactivate'];
+                $type = RoleChangeRequest::TYPE_DEACTIVATE;
             } else {
                 $warnings = $this->guardLastPrivileged($this->shortfalls($target, [], true));
             }
 
             $change = $this->newChange($actor, $target, $type, [], [], $payload, $reason, true);
+            if ($credentials !== null) {
+                PendingCredential::query()->forceCreate(['role_change_request_id' => $change->id] + $credentials);
+            }
             AuditLogger::record('role.change_requested', $change, null, $this->auditShape($change));
             $this->auditWarnings($change, $warnings);
             $this->notifier->notifyOversight('role.change_requested', $this->notificationData($change, $target, $actor));
@@ -152,7 +169,8 @@ class RoleChangeService
                 return [$change, true];
             }
 
-            $change->forceFill(['status' => RoleChangeRequest::STATUS_CANCELLED, 'decided_by' => $actor->id, 'decided_at' => now(), 'payload' => null])->save();
+            $change->forceFill(['status' => RoleChangeRequest::STATUS_CANCELLED, 'decided_by' => $actor->id, 'decided_at' => now()])->save();
+            $this->clearCredentials($change);
             AuditLogger::record('role.cancelled', $change, null, $this->auditShape($change));
             $this->notifier->notifyOversight('role.cancelled', $this->notificationData($change, $change->target, $actor));
 
@@ -213,7 +231,8 @@ class RoleChangeService
             $target = $this->lockTarget($change->target_user_id);
 
             if (! $confirm) {
-                $change->forceFill(['status' => RoleChangeRequest::STATUS_REJECTED, 'decided_by' => $actor->id, 'decided_at' => now(), 'payload' => null])->save();
+                $change->forceFill(['status' => RoleChangeRequest::STATUS_REJECTED, 'decided_by' => $actor->id, 'decided_at' => now()])->save();
+                $this->clearCredentials($change);
                 AuditLogger::record('role.rejected', $change, null, $this->auditShape($change));
                 $this->notifier->notifyOversight('role.rejected', $this->notificationData($change, $target, $actor));
 
@@ -260,6 +279,13 @@ class RoleChangeService
                 return $this->guardLastPrivileged($this->shortfalls($target, $remove, false));
 
             case RoleChangeRequest::TYPE_DEACTIVATE:
+                if ($change->isReactivation()) {
+                    if ($target->is_active) {
+                        throw AdminProblem::stale();
+                    }
+
+                    return [];
+                }
                 if (! $target->is_active) {
                     throw AdminProblem::stale();
                 }
@@ -267,8 +293,12 @@ class RoleChangeService
                 return $this->guardLastPrivileged($this->shortfalls($target, [], true));
 
             default: // credentials
-                $email = $change->payload['email'] ?? null;
-                if ($email !== null && User::where('email', $email)->whereKeyNot($target->id)->exists()) {
+                $pending = PendingCredential::find($change->id);
+                if ($pending === null) {
+                    throw AdminProblem::stale('Kredensial yang diajukan sudah tidak tersedia.');
+                }
+                $email = $pending->new_email;
+                if ($email !== null && User::whereRaw('lower(email) = ?', [mb_strtolower($email)])->whereKeyNot($target->id)->exists()) {
                     throw AdminProblem::stale('Alamat e-mail sudah dipakai pengguna lain.');
                 }
 
@@ -278,12 +308,13 @@ class RoleChangeService
 
     private function applyChange(RoleChangeRequest $change, User $target, ?User $decider): void
     {
-        $payload = (array) $change->payload;
-
         switch ($change->change_type) {
             case RoleChangeRequest::TYPE_ROLES:
                 $codes = array_merge((array) $change->add_roles, (array) $change->remove_roles);
-                $roles = Role::whereIn('code', $codes)->get()->keyBy('code')->toBase();
+                $roles = Role::whereIn('code', $codes)->whereNull('retired_at')->get()->keyBy('code')->toBase();
+                if (array_diff($codes, $roles->keys()->all()) !== []) {
+                    throw AdminProblem::stale('Peran yang diajukan tidak tersedia.');
+                }
                 if ((array) $change->remove_roles !== []) {
                     $target->roles()->detach($roles->only((array) $change->remove_roles)->pluck('id')->all());
                 }
@@ -297,30 +328,38 @@ class RoleChangeService
                 break;
 
             case RoleChangeRequest::TYPE_DEACTIVATE:
+                if ($change->isReactivation()) {
+                    $target->forceFill(['is_active' => true])->save();
+                    AuditLogger::record('user.reactivated', $target, ['isActive' => false], ['isActive' => true]);
+                    break;
+                }
                 $target->forceFill(['is_active' => false])->save();
                 AuditLogger::record('user.deactivated', $target, ['isActive' => true], ['isActive' => false]);
                 break;
 
             default:
-                if (isset($payload['email'])) {
-                    $target->forceFill(['email' => $payload['email']]);
+                $pending = PendingCredential::query()->find($change->id) ?? throw AdminProblem::stale('Kredensial yang diajukan sudah tidak tersedia.');
+                $fields = [];
+                if ($pending->new_email !== null) {
+                    $target->forceFill(['email' => $pending->new_email]);
+                    $fields[] = 'email';
                 }
-                if (isset($payload['password_hash'])) {
-                    $target->forceFill(['password' => $payload['password_hash']]); // already a hash: the `hashed` cast keeps it
+                if ($pending->password_hash !== null) {
+                    // Already a hash: the `hashed` cast keeps it. The requester chose it, so the user must change it (APR-0012).
+                    $target->forceFill(['password' => $pending->password_hash, 'must_change_password' => true]);
+                    $fields[] = 'password';
                 }
                 $target->save();
-                // Field names only, never values (SECURITY-PLAN 8.1). `mustChangePassword` is reported to the caller;
-                // enforcing it at login needs a users column (T-052 follow-up).
-                $fields = array_map(fn ($key) => $key === 'password_hash' ? 'password' : $key, array_keys($payload));
-                AuditLogger::record('user.credentials_changed', $target, null, ['fields' => $fields]);
+                // Field names only, never values (SECURITY-PLAN 8.1).
+                AuditLogger::record('user.credentials_changed', $target, null, ['fields' => $fields, 'mustChangePassword' => in_array('password', $fields, true)]);
         }
 
         $change->forceFill([
             'status' => RoleChangeRequest::STATUS_APPLIED,
             'decided_by' => $decider?->id,
             'decided_at' => now(),
-            'payload' => null,
         ])->save();
+        $this->clearCredentials($change);
 
         $target->unsetRelation('roles');
         TokenRevoker::revokeAll($target);
@@ -332,7 +371,8 @@ class RoleChangeService
 
     private function markExpired(RoleChangeRequest $change): void
     {
-        $change->forceFill(['status' => RoleChangeRequest::STATUS_EXPIRED, 'payload' => null])->save();
+        $change->forceFill(['status' => RoleChangeRequest::STATUS_EXPIRED])->save();
+        $this->clearCredentials($change);
         AuditLogger::record('role.expired', $change, null, $this->auditShape($change));
         $this->notifier->notifyOversight('role.expired', $this->notificationData($change, $change->target, null));
     }
@@ -342,6 +382,26 @@ class RoleChangeService
      * @param  list<string>  $remove
      * @param  array<string, string>|null  $payload
      */
+    private function clearCredentials(RoleChangeRequest $change): void
+    {
+        PendingCredential::query()->where('role_change_request_id', $change->id)->delete();
+    }
+
+    /**
+     * Every requested code must be an active, non-retired role row (SEC-T053-08): 422 instead of a 500 on a missing row.
+     *
+     * @param  list<string>  $add
+     * @param  list<string>  $remove
+     */
+    private function assertRolesAvailable(array $add, array $remove): void
+    {
+        $codes = array_values(array_unique(array_merge($add, $remove)));
+        $found = Role::whereIn('code', $codes)->whereNull('retired_at')->pluck('code')->all();
+        if (array_diff($codes, $found) !== []) {
+            throw AdminProblem::validation('add', 'ROLE_UNAVAILABLE', 'Peran tidak tersedia atau sudah dipensiunkan.');
+        }
+    }
+
     private function newChange(User $actor, User $target, string $type, array $add, array $remove, ?array $payload, string $reason, bool $requiresConfirmation): RoleChangeRequest
     {
         $change = new RoleChangeRequest;
@@ -378,8 +438,11 @@ class RoleChangeService
         }
     }
 
-    /** Serialises every change that can move the Super Admin or Manager head-count (a no-op on SQLite). */
-    private function lockPrivilegedRoles(): void
+    /**
+     * Serialises every change that can move the Super Admin or Manager head-count (a no-op on SQLite). Lock order is
+     * always roles, then change, then target (SEC-T053-05): UserAdminService::update calls this before it locks the user.
+     */
+    public function lockPrivilegedRoles(): void
     {
         Role::whereIn('code', self::PRIVILEGED)->orderBy('code')->lockForUpdate()->get();
     }

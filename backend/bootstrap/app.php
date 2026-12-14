@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Identity\Auth\EnforcePasswordChange;
 use App\Domain\Identity\Auth\RequireTokenAbility;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -16,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // `abilities:web` on office routes: exact ability, wildcard tokens refused (T-053, T-051 review).
-        $middleware->alias(['abilities' => RequireTokenAbility::class]);
+        $middleware->alias(['abilities' => RequireTokenAbility::class, 'password.changed' => EnforcePasswordChange::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Identity\Models\Role;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /** Shared helpers for the T-053 role administration tests. Users come from the factory; roles from RbacSeeder. */
@@ -54,6 +54,10 @@ abstract class AdminTestCase extends TestCase
 
     protected function closeSetupMode(): void
     {
-        AuditLog::create(['actor_user_id' => null, 'action' => 'system.setup_closed', 'entity_type' => 'system', 'after' => ['test' => true]]);
+        $signer = User::factory()->create(); // role-less: closing must not change any head-count
+        DB::table('setup_mode_closures')->insert([
+            'id' => 1, 'closed_at' => now(), 'manager_signoff_id' => $signer->id, 'super_admin_signoff_id' => $signer->id,
+            'super_admin_count' => 2, 'manager_count' => 2,
+        ]);
     }
 }

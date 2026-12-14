@@ -64,7 +64,7 @@ class UserAdminController extends Controller
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email:rfc', 'max:190', 'unique:users,email'],
+            'email' => ['required', 'email:rfc', 'max:190', $this->uniqueEmail()],
             'password' => ['required', 'string', Password::min(12), $this->notContainingEmail($request)],
             'phone' => ['sometimes', 'nullable', 'string', 'max:30'],
             'department_id' => ['sometimes', 'nullable', 'bail', 'uuid', 'exists:departments,id'],
@@ -85,7 +85,7 @@ class UserAdminController extends Controller
 
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:120'],
-            'email' => ['sometimes', 'email:rfc', 'max:190', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['sometimes', 'email:rfc', 'max:190', $this->uniqueEmail($user)],
             'password' => ['sometimes', 'string', Password::min(12), $this->notContainingEmail($request, $user)],
             'phone' => ['sometimes', 'nullable', 'string', 'max:30'],
             'department_id' => ['sometimes', 'nullable', 'bail', 'uuid', 'exists:departments,id'],
@@ -103,12 +103,24 @@ class UserAdminController extends Controller
                 'changeId' => $result['change']->id,
                 'status' => 'pending_confirmation',
                 'expiresAt' => $result['change']->expires_at->toIso8601String(),
-                'change' => (new RoleChangeResource($result['change']->loadMissing(['target', 'requester'])))->resolve($request),
+                'change' => (new RoleChangeResource($result['change']->loadMissing(['target', 'requester', 'pendingCredential:role_change_request_id,new_email,sets_password'])))->resolve($request),
                 'warnings' => $result['warnings'],
             ], 202);
         }
 
         return (new UserAdminResource($this->users->find($user->id)))->response();
+    }
+
+    /** E-mail is unique case-insensitively (SEC-T053-07); the `lower(email)` unique index backs it. */
+    private function uniqueEmail(?User $ignore = null): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($ignore) {
+            $taken = User::query()->whereRaw('lower(email) = ?', [mb_strtolower((string) $value)])
+                ->when($ignore, fn ($q) => $q->whereKeyNot($ignore->id))->exists();
+            if ($taken) {
+                $fail(__('validation.unique', ['attribute' => $attribute]));
+            }
+        };
     }
 
     /** SECURITY-PLAN 4.1: a password may not contain the account e-mail or its local part. */
