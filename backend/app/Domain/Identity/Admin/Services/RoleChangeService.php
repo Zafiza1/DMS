@@ -9,6 +9,7 @@ use App\Domain\Identity\Models\PendingCredential;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\RoleChangeRequest;
 use App\Models\User;
+use App\Support\Errors\ErrorCatalogue;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -110,7 +111,7 @@ class RoleChangeService
             $warnings = [];
             if ($type === RoleChangeRequest::TYPE_CREDENTIALS) {
                 if (! isset($fields['email']) && ! isset($fields['password'])) {
-                    throw AdminProblem::validation('email', 'NO_CHANGE', 'Tidak ada perubahan kredensial.');
+                    throw AdminProblem::noChange('email');
                 }
                 $payload = ['action' => 'credential_change'];
                 $credentials = [
@@ -263,7 +264,7 @@ class RoleChangeService
     {
         $requester = User::find($change->requested_by);
         if ($requester === null || ! $requester->is_active || ! $requester->hasPermission('admin:roles')) {
-            throw AdminProblem::stale('Pemohon perubahan ini sudah tidak berhak mengajukannya.');
+            throw AdminProblem::stale();
         }
 
         $held = $this->heldCodes($target);
@@ -295,11 +296,11 @@ class RoleChangeService
             default: // credentials
                 $pending = PendingCredential::find($change->id);
                 if ($pending === null) {
-                    throw AdminProblem::stale('Kredensial yang diajukan sudah tidak tersedia.');
+                    throw AdminProblem::stale();
                 }
                 $email = $pending->new_email;
                 if ($email !== null && User::whereRaw('lower(email) = ?', [mb_strtolower($email)])->whereKeyNot($target->id)->exists()) {
-                    throw AdminProblem::stale('Alamat e-mail sudah dipakai pengguna lain.');
+                    throw AdminProblem::stale();
                 }
 
                 return [];
@@ -313,7 +314,7 @@ class RoleChangeService
                 $codes = array_merge((array) $change->add_roles, (array) $change->remove_roles);
                 $roles = Role::whereIn('code', $codes)->whereNull('retired_at')->get()->keyBy('code')->toBase();
                 if (array_diff($codes, $roles->keys()->all()) !== []) {
-                    throw AdminProblem::stale('Peran yang diajukan tidak tersedia.');
+                    throw AdminProblem::stale();
                 }
                 if ((array) $change->remove_roles !== []) {
                     $target->roles()->detach($roles->only((array) $change->remove_roles)->pluck('id')->all());
@@ -338,7 +339,7 @@ class RoleChangeService
                 break;
 
             default:
-                $pending = PendingCredential::query()->find($change->id) ?? throw AdminProblem::stale('Kredensial yang diajukan sudah tidak tersedia.');
+                $pending = PendingCredential::query()->find($change->id) ?? throw AdminProblem::stale();
                 $fields = [];
                 if ($pending->new_email !== null) {
                     $target->forceFill(['email' => $pending->new_email]);
@@ -394,7 +395,7 @@ class RoleChangeService
         $codes = array_values(array_unique(array_merge($add, $remove)));
         $found = Role::whereIn('code', $codes)->whereNull('retired_at')->pluck('code')->all();
         if (array_diff($codes, $found) !== []) {
-            throw AdminProblem::validation('add', 'ROLE_UNAVAILABLE', 'Peran tidak tersedia atau sudah dipensiunkan.');
+            throw AdminProblem::roleUnavailable();
         }
     }
 
@@ -512,7 +513,7 @@ class RoleChangeService
         return [[
             'code' => 'LAST_PRIVILEGED_ROLE',
             'severity' => 'warning',
-            'message' => 'Minimal dua Super Admin dan dua Manager aktif harus tersisa (mode penyiapan: hanya peringatan).',
+            'message' => ErrorCatalogue::message('LAST_PRIVILEGED_ROLE', ['role' => implode(', ', $short)]),
             'roles' => $short,
         ]];
     }

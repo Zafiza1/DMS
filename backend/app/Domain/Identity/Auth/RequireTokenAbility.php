@@ -2,6 +2,7 @@
 
 namespace App\Domain\Identity\Auth;
 
+use App\Support\Errors\ApiProblem;
 use Closure;
 use Illuminate\Http\Request;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -24,10 +25,7 @@ class RequireTokenAbility
         if ($token instanceof PersonalAccessToken) {
             $granted = (array) $token->abilities;
             if (in_array('*', $granted, true) || array_diff($abilities, $granted) !== []) {
-                return response()->json([
-                    'message' => 'Token ini tidak boleh dipakai untuk fungsi ini.',
-                    'error' => ['code' => 'FORBIDDEN', 'message' => 'Token ini tidak boleh dipakai untuk fungsi ini.', 'details' => []],
-                ], 403);
+                throw ApiProblem::of('FORBIDDEN');
             }
         }
 

@@ -26,7 +26,8 @@ class RoleAdminTest extends AdminTestCase
     public function test_own_role_refused(): void
     {
         $sa = $this->userWith(Role::SUPER_ADMIN);
-        $this->request($sa, $sa, ['add' => ['supervisor']])->assertForbidden()->assertJsonPath('error.code', 'SOD_OWN_ROLE');
+        $this->request($sa, $sa, ['add' => ['supervisor']])->assertForbidden()->assertJsonPath('error.code', 'SOD_OWN_ROLE')
+            ->assertJsonStructure(['error' => ['code', 'message', 'details', 'correlationId']])->assertHeader('X-Correlation-Id');
         $this->assertSame(['super_admin'], $this->codes($sa));
     }
 
@@ -213,7 +214,8 @@ class RoleAdminTest extends AdminTestCase
         $sa = $this->userWith(Role::SUPER_ADMIN);
         $target = $this->userWith(Role::SUPERVISOR);
         $this->request($sa, $target, ['add' => ['manager']])->assertStatus(202);
-        $this->request($sa, $target, ['add' => ['super_admin']])->assertStatus(409)->assertJsonPath('error.code', 'CONFLICT');
+        $this->request($sa, $target, ['add' => ['super_admin']])->assertStatus(409)->assertJsonPath('error.code', 'CONFLICT')
+            ->assertJsonPath('error.details.0.issue', 'ROLE_CHANGE_PENDING');
     }
 
     public function test_credential_change_of_manager_needs_confirmation(): void

@@ -51,14 +51,12 @@ class RoleAdminController extends Controller
         ]);
         $reason = trim((string) ($data['reason'] ?? ''));
         if (mb_strlen($reason) < 5) {
-            throw new AdminProblem(422, 'NOTE_REQUIRED', 'Catatan wajib diisi', [
-                ['field' => 'reason', 'issue' => 'NOTE_REQUIRED', 'message' => 'Alasan perubahan peran wajib diisi (minimal 5 karakter).'],
-            ]);
+            throw AdminProblem::noteRequired();
         }
         $add = array_values(array_unique($data['add'] ?? []));
         $remove = array_values(array_unique($data['remove'] ?? []));
         if (array_intersect($add, $remove) !== []) {
-            throw AdminProblem::validation('remove', 'ROLE_IN_ADD_AND_REMOVE', 'Satu peran tidak boleh ditambah dan dihapus sekaligus.');
+            throw AdminProblem::roleInAddAndRemove();
         }
 
         $result = $this->changes->requestRoles($request->user(), $user, $add, $remove, $reason);

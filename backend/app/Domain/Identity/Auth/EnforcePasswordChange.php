@@ -2,6 +2,7 @@
 
 namespace App\Domain\Identity\Auth;
 
+use App\Support\Errors\ApiProblem;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -16,12 +17,7 @@ class EnforcePasswordChange
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->user()?->must_change_password) {
-            $message = 'Anda harus mengganti kata sandi sebelum melanjutkan.';
-
-            return response()->json([
-                'message' => $message,
-                'error' => ['code' => 'PASSWORD_CHANGE_REQUIRED', 'message' => $message, 'details' => []],
-            ], 403);
+            throw ApiProblem::of('PASSWORD_CHANGE_REQUIRED');
         }
 
         return $next($request);

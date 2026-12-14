@@ -97,7 +97,7 @@ class UserAdminService
             ]);
 
             if ($privileged && (int) ($credentials !== []) + (int) $deactivating + (int) $reactivating > 1) {
-                throw AdminProblem::validation('is_active', 'ONE_SENSITIVE_CHANGE', 'Ajukan satu perubahan sensitif per permintaan untuk Super Admin atau Manager.');
+                throw AdminProblem::oneSensitiveChange();
             }
 
             $plain = Arr::only($data, ['name', 'phone', 'department_id']);
