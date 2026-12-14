@@ -229,3 +229,93 @@ The self-target check (`ownRole`) and the requested-by check are untouched by th
 | INT-04 | Info | `AdminProblem::pendingExists` | Still `new self(409, 'CONFLICT', ...)` with the real issue in `details[0].issue = ROLE_CHANGE_PENDING`; consistent with the 409 CONFLICT envelope and test-asserted. | None. |
 
 Counts: Critical 0, High 0, Medium 0, Low 2, Info 2. Indonesian texts checked against each situation: accurate except the two wording losses above.
+
+## Integration review after T-046 merge (migration 027)
+
+Reviewer: qa-engineer (independent; did not build the integration). Scope: merge commit 71f2e23 (origin/main b0e0e1c incl. T-046) and 1cf3e6b (migration 027). Pre-merge T-053 code is not re-reviewed. 527539f (graphify) ignored.
+
+**Verdict: APPROVE WITH CHANGES.** The integration is correct and every item of the "Merge checklist for T-053" in `deploy/db/README.md` is done. One change is required before merge: the CI timeout of the `backend-pgsql` job (F1). The rest are Low/Info.
+
+### Evidence
+
+| Check | Command | Result |
+|---|---|---|
+| Style | `cd backend && vendor/bin/pint --test` | passed |
+| SQLite suite | `php -d memory_limit=2G vendor/bin/phpunit` | 1135 tests, 930 passed, 205 skipped (PG-only), 2 incomplete, 10228 assertions, 3m00s |
+| PostgreSQL | `PG_TEST_DATABASE=dms_t053_pgtest bash ci/pg.sh` | rc 0, **611 s (10m11s) in all**. migrate:fresh + grants.sql ok, negative control ok. `pgsql` group 205/205 (1995 assertions, 59 s). Full suite on PG 1135 tests, 1127 passed, 8 skipped, 2 incomplete, 0 failed (12175 assertions, 527 s). PG-only report: 205 run, 0 failed, 0 skipped. |
+| Migration order, SQLite | `migrate:fresh`, `migrate:rollback --step=1`, `migrate`, then `migrate:reset` + `migrate` | rollback drops only 027 (46 -> 43 `dms_%` triggers), re-migrate gives 46; full reset and re-migrate clean |
+| Migration order, PG (dms_t053_pgtest) | same | 68 -> 64 after rollback of 027, 68 after re-migrate, `migrate:reset` + `migrate` clean, 68 |
+| Mutants (all reverted with `git checkout`, tree clean) | see below | 5/5 killed |
+
+Mutants:
+
+| Mutant | Killed by |
+|---|---|
+| 027: `NO_UPDATE = []` (no pending_credentials UPDATE trigger) | `AppendOnlyTriggerTest::test_no_update_table_refuses_update...` ("the statement succeeded") and `AttributionFkTest` (count and list) |
+| 027: SQLite `setup_mode_closures` DELETE trigger removed | `AppendOnlyTriggerTest::test_delete_denied[setup_mode_closures]` |
+| `grants.sql` `pending_credentials=SID` -> `SIU` | `Pg\DbGrantsTest::test_least_privilege_decisions` ("consumed by DELETE") |
+| `grants.sql` `setup_mode_closures=SI` -> `SID` | `Pg\DbGrantsTest` ("matrix applied" and "insert-only") |
+| `RoleChangeService::clearCredentials` delete removed | `Apr0012Test` (credentials not deleted on apply, reject, cancel, expire) |
+
+Not mutated: the PostgreSQL TRUNCATE trigger of `setup_mode_closures` and the PG `dms_pending_credentials_update`. They are covered by `Pg\AppendOnlyTriggerPgTest` (provider plus exact TRUNCATE count 22) and `Pg\PendingCredentialsPgTest` (exact trigger names), which passed; I did not prove them with a PG mutant.
+
+### Checklist walk-through
+
+1. `grants.sql`: `pending_credentials=SID`, `setup_mode_closures=SI` present, only `S?I?U?D?` letters; `DbGrantsTest` asserts the privileges, no UPDATE on pending_credentials, insert-only on closures, and that `dms_readonly` has no SELECT on either (12/12 pass). `dms_readonly` is column-allowlist based, so it stays closed. OK.
+2. Triggers: 027 reuses `dms_deny_update`, `dms_deny_truncate`, `dms_guard_delete('!')` on PG and carries its own SQLite triggers. `users` has no 021 trigger and 024/025 are index/ADD COLUMN only. No 023-026 migration rebuilds a protected table. OK.
+3. Counts and lists: 46 SQLite / 68 PG, 22 TRUNCATE tables, `ProtectedRows`, `RetentionPathPgTest::RULES` (`'!'`), provider and `AttributionFkTest` updated; a new `noUpdateTables()` list keeps `pending_credentials` out of the append-only provider. OK.
+4. FK order: `clearCredentials` runs inside the deciding transaction (apply, reject, cancel, expire all call it after the status write). `PendingCredentialsPgTest` proves UPDATE refused, consumption DELETE works as `dms_app`, and a retention delete of the request fails with 23503 while the credential exists. OK.
+
+### Judgement: pending_credentials has no DELETE and no TRUNCATE trigger
+
+Acceptable, and "SID" is satisfied.
+- DELETE: `dms_guard_delete` is owner-only past a retention horizon. Attaching it would stop `dms_app` from consuming the row, which is the only legitimate delete, so the grant is the right control. Residual risk is a compromised app role deleting pending credentials (a denial of service for in-flight credential changes; the request then fails as stale). It can already INSERT arbitrary credentials, so DELETE adds no new capability.
+- TRUNCATE: `dms_app` has no TRUNCATE privilege (`DbGrantsTest`: only `dms_owner` has it). Only the owner or a superuser can truncate, and either can `DISABLE TRIGGER`, so a guard would not stop them. Truncating this table destroys secrets rather than history, which is the safe direction, and the table is transient (at most 24 h). The "no trigger, the grant is the control" rule is the same one 021 applied to `user_role` and `trips` (DATABASE-SCHEMA 18.1a). Not a finding; a one-line "TRUNCATE not granted" note is already in the schema doc.
+
+### Production code vs the 021/027 triggers (PG runtime)
+
+Grepped `app/` for UPDATE, `->save()`, `forceFill`, `delete`, `truncate` on guarded or append-only tables. No write would be refused:
+- `role_change_requests` (guard: `decided_by`/`decided_at` once, `status` only from `pending`, `updated_at` free): all updates are `pending` -> applied/rejected/cancelled/expired with `decided_by`/`decided_at` set from NULL (`markExpired` writes status only). `expires_at` is written only on INSERT (`newChange`); the payload is never updated.
+- `setup_mode_closures`: only `CloseSetupMode` INSERT (with the audit row); `SetupMode` only reads.
+- `pending_credentials`: `forceCreate` and `delete` only, no update.
+- `audit_logs`, `roles`: no UPDATE or DELETE anywhere in `app/` (AuditLogger, CrewPii and the rollback commands only insert). `RoleChangeService` reads `roles`; `retired_at` is only filtered on.
+- `users` updates are not guarded by 021.
+
+So `travel()`, `suspendHardening()` and the owner teardown hide no product defect; they simulate things the application never does (a retention purge of audit rows, a deleted role row, an overdue request).
+
+### Test changes to T-053 tests
+
+- `AdminListsTest` and `Apr0012Test` (expiry): `travel(-(TTL_HOURS + 1))->hours()` creates the request in the past and `travelBack()` follows, replacing an UPDATE of the now-immutable `expires_at`. Still tests the same thing (an overdue pending request is listed as expired and `dms:expire-role-changes` expires it), and is closer to production (expiry by time). Narrow. In `Apr0012Test` the credential is created while travelling, so `created_at` is also in the past; irrelevant to the assertion.
+- `Apr0012Test` `test_deleting_audit_rows_cannot_reopen_setup_mode` and `test_missing_or_retired_role_row_is_422_not_500` call `suspendHardening()`: justified (they simulate a purge or a missing row, which 021 forbids by design) and the assertions are unchanged. See F3 for the width of the suspension.
+- `RoleAdminPgTest::tearDown`: runs as owner in one transaction. It disables only `dms_setup_mode_closures_delete` and `dms_roles_delete` (the two rules with retention `!`), re-enables them in the same transaction, and sets the retention horizon to the transaction start for the other tables. Deletes credentials before their requests (FK). On SQLite it only calls `parent::tearDown()`. Narrow, and it passed 205/205 plus full-suite on PG. It is cleanup only; no product path depends on it.
+
+### `down()` of 027
+
+Drops only its own triggers with `DROP TRIGGER IF EXISTS` (PG: `ON table`, which skips quietly if 023/026 are already gone), changes no rows. Verified on both engines: rollback of 027 leaves exactly the 021 set (43 / 64), re-migrate restores 46 / 68, `migrate:reset` works. `AttributionFkTest::test_down_restores` also covers it. Rolling back 027 is the documented way to reopen setup mode (then delete the row as owner); `down()` of 023 still refuses while the row exists.
+
+### Docs
+
+`deploy/db/README.md` resolution and `DATABASE-SCHEMA.md` (migration table row 027, protection matrix rows, "13 append-only", "22 tables carry a TRUNCATE trigger", grants paragraph) are accurate against the code and counts above. No stale 12 / 21 left in `docs/` or `deploy/`. Two cosmetic leftovers: F4.
+
+### Findings
+
+| ID | Sev | Where | Finding / failure scenario | Fix |
+|---|---|---|---|---|
+| F1 | **Medium (required)** | `.github/workflows/ci.yml` job `backend-pgsql`, `timeout-minutes: 15` | The job is checkout, setup-php, `composer install`, `migrate`/`migrate:reset`/`migrate`/`db:seed`, then `ci/pg.sh`. `pg.sh` alone took 611 s here (builder: 12m05) on a fast local PC with a local PG. On a 2-vCPU GitHub runner, PG as a service container, plus about 2 min of setup, 15 min is exceeded or nearly so. A timeout cancels the job, so the PG gate (CI_REQUIRE_PG) would report red or worse be misread as a flake. Each new protected table adds PG tests (this branch: 205 group tests, 1135 full). | See CI recommendation. |
+| F2 | Info | `deploy/db/README.md` | Judged: `pending_credentials` without DELETE/TRUNCATE trigger is acceptable (see above). | None. |
+| F3 | Low | `Apr0012Test` (two tests), `SuspendsHardening` | `suspendHardening()` runs 021 `down()`: all 021 triggers are off for the rest of the test, not just the one being simulated. The requests made afterwards (a role-change POST that INSERTs, a 422 path) run unhardened, so a trigger-incompatible write in that tail would not be seen. Today none exists (grep above) and the same endpoints run hardened in other tests. | Optional: drop only `dms_audit_logs_delete` / `dms_roles_delete` in these two tests, or call `suspendHardening()` last. |
+| F4 | Info | `026_create_pending_credentials.php` and `023_create_setup_mode_closures.php` header comments ("T-046 must add ...", "immutable after insert under T-046's trigger"); `deploy/db/README.md` line 33 still quotes 43/64 | Stale wording; the README line is the original checklist text and the resolution below it has the new counts. 027 is the implementation. | Optional comment touch-up pointing at 027; do not edit applied migrations in a release branch if checksums matter, so a doc-only note is enough. |
+| F5 | Info | `RoleAdminPgTest::tearDown` | If a run is killed hard, committed rows (users, closures, roles) stay, and the next run's owner cleanup only deletes this run's ids. Pre-existing property of the class; `ci/pg.sh` uses a throwaway DB. | None. |
+
+No Critical or High findings. No finding in the security properties: no path lets `dms_app` update a credential hash, reopen setup mode, or delete append-only history, and the retention rule `'!'` means not even the owner path can delete a closure row.
+
+### CI timing recommendation
+
+Measured: group 59 s, full suite 527 s, whole `pg.sh` 611 s locally (builder 725 s). Observations:
+1. `pg.sh` runs the 205 `pgsql` tests twice (group, then again inside the full suite) -> about 60 s wasted.
+2. The workflow also does an extra `migrate`/`reset`/`migrate`/`seed` (small) and `composer install`.
+3. The SQLite `backend` job takes about 3 min and is not affected.
+
+Concrete fix (do both, in this order):
+- **Now (required for this branch):** set `timeout-minutes: 30` on `backend-pgsql`. This removes the red-by-timeout risk and costs nothing when the job is fast.
+- **Follow-up:** split the job so the long part runs in parallel, e.g. matrix `suite: [group, full]` with `PG_FULL_SUITE=0` for the group job (about 3 min) and, for the full job, `--exclude-group pgsql` on the full run in `ci/pg.sh` (the group result is already in `pg.xml`; `pg-report.php` can add the two counts), or run PHPUnit through ParaTest with one scratch DB per worker. Target: under 8 min.
