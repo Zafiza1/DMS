@@ -56,6 +56,13 @@ export function Layout() {
         { to: '/fleet/crew', label: 'Drivers & crew', icon: 'users', show: hasRole('fleet_coordinator', 'admin', 'planner', 'manager', 'auditor') },
       ],
     },
+    {
+      title: 'Administrasi',
+      links: [
+        { to: '/admin/users', label: 'Pengguna & peran', icon: 'users', show: hasRole('super_admin', 'manager') },
+        { to: '/admin/role-requests', label: 'Permintaan peran', icon: 'checkCircle', show: hasRole('super_admin', 'manager') },
+      ],
+    },
   ].map((g) => ({ ...g, links: g.links.filter((l) => l.show !== false) })).filter((g) => g.links.length)
 
   const handleLogout = async () => {
