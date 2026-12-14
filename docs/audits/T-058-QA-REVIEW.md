@@ -69,3 +69,72 @@ Texts the spec does not give, written by the builder: `BAD_REQUEST` "Permintaan 
 ## Determinism
 
 Both new test classes use `RefreshDatabase` and seed fixed data; routes are registered inside each test or `setUp`, the rate limiter uses the per-test cache, the correlation id is compared with the response header (not a fixed value), and file scans are sorted by nothing the assertions depend on. Repeated runs gave identical results. The only time dependence is `Retry-After` (asserted `> 0` and equal to the header). No SQLite-only or PG-only construct in the new tests.
+
+## Re-verification 2026-12-14
+
+Reviewer: qa-engineer, independent of the builder. Fix commits e7e3385, 7e66fbc, 83e6345 on `feat/T-058-error-catalogue`. Review only; all mutants were reverted (`git status` clean before this edit).
+
+### Verdict: APPROVE WITH CHANGES (one new finding, N1)
+
+F1 to F9 are closed. One regression the fixes introduced remains open (N1, the "old shape" of `BUSINESS_RULE_VIOLATION` is not what the UI sees); it is a one-line frontend fix or a recorded decision. The builder marked the backlog row "done" before this check; it is corrected to "in review" until N1 is decided.
+
+### Evidence
+
+- Backend, `php -d memory_limit=2G vendor/bin/phpunit` (SQLite): 908 tests, 805 passed, 103 skipped (PG-only), 2 incomplete (pre-existing), 0 failed, 9123 assertions.
+- `PG_TEST_DATABASE=dms_t058_pgtest bash ci/pg.sh`: full suite 898 run, 0 failed, 10 skipped by design; PG-only tests 0 failed, 0 skipped.
+- Debug leftovers: grep of `app`, `tests`, `routes`, `bootstrap` for `codes.log`, `file_put_contents`, `dd(`, `var_dump`, `error_log` finds nothing; `ErrorRenderer` is clean; `git ls-files` shows no log, tmp, orig, probe file; the commits touch only the files listed in the fix summary plus graphify output. Probe routes (`/_t/*`, `/_c/*`) exist only inside tests (grep of `routes`, `app`, `bootstrap`, `config` is empty).
+
+### Mutants re-run against the new tests (all with `--filter ErrorCatalogueTest` unless noted)
+
+| # | Mutant | Now |
+|---|---|---|
+| M2 | `ApiProblem::of(self::NEWC)` | killed (offender: not a literal) |
+| M3 | variable code | killed |
+| M4 | double-quoted literal | killed (not in catalogue) |
+| M5 | `new static(422, 'ZZ_' . 'NEW', ...)` in an ApiProblem subclass | killed (offender) |
+| M6 | `static::of('ZZ_NEW_CODE')` | killed |
+| M7 | `static::of(code: 'ZZ_NEW_CODE')` and `ApiProblem::of(details: [], code: ...)` | killed |
+| M8 | line break between class and `::of(` | killed |
+| M9 | `ErrorCatalogue::message("ZZ_NEW_CODE")` | killed |
+| M10 | emitted code marked pending | killed |
+| M11 | typo in a catalogue key | killed |
+| M12 | pending code un-pended without a test | killed |
+| M13 | status of an emitted code 422 to 409 | survives in `ErrorCatalogueTest` alone (not pinned there, F3 asked for it only as optional); killed by `ErrorFormatTest` and `LocationApiTest` |
+| M14 | emitted code with kind `removed` | killed (`every_raised_code_is_in_catalogue`) |
+| M15 | un-pended code with only a comment, a commented `assertJsonPath` and an array fixture naming it in another test | killed |
+
+Note on M5 to M7: `self::` / `static::` calls are scanned only inside a subclass of `ApiProblem` (documented in the test). A `static::of` in a class that is not an `ApiProblem` is a different method and is rightly not scanned.
+
+### Per finding
+
+| ID | Status | Evidence |
+|---|---|---|
+| F1 | Closed | `tests/Support/ErrorCodeScanner.php` tokenizer, offenders on any non-literal code argument; 16 scanner cases in `emitterMutants` (quotes, named argument, line break, constant, variable, concatenation, interpolation, comments); M2 to M9 killed above. `ApiProblem.php` is the only exempt file and a test proves it is exempt only because it passes a variable. |
+| F2 | Closed | `ErrorCodeScanner::assertedCodes` counts a code only when asserted on a response (`error.code`, `details.*.issue`, `assertJsonPath`, `assertJsonFragment`); comments, fixtures, `assertJsonMissing`, `assertNotSame` are ignored (`test_scanner_counts_only_response_assertions`); M15 killed; `SelectableLocation::` shortcut removed. |
+| F3 | Closed | An emitted code with kind `removed`/`client` fails (M14). Status pinning left optional, M13 caught by feature tests. |
+| F4 | Closed for the backend, with N1 open for the UI | See next section. |
+| F5 | Closed | `AccessTokenIdleTest` has idle (61 min) and revoked-token tests asserting `error.code UNAUTHENTICATED`, no top-level `message`, correlation header. |
+| F6 | Closed | `test_unmapped_http_statuses_keep_their_status_with_a_generic_code` pins 400/410/413/415/418 -> BAD_REQUEST, 500/503 -> INTERNAL_ERROR with the status kept, 422 -> VALIDATION_FAILED; mapping documented in the `ErrorRenderer` docblock and API-SPEC 4a. Code and status still differ for 410/413/415/418 by design; documented. |
+| F7 | Closed as scoped | `SelectableLocation` text comes from `ErrorCatalogue::message`; test asserts the catalogue text (no trailing period). English Laravel rule messages and "Invalid credentials." recorded for T-052/T-056/T-078 (API-SPEC "UI text effects" item 6, backlog follow-up). |
+| F8 | Closed | `test_no_internal_leak` now covers ModelNotFound, TypeError, `HttpException(503, secret)`, `abort(403, secret)` with needles for class names, framework names, file paths and `debug`, and asserts the `debug` block is absent when `app.debug=false`. |
+| F9 | Closed | `lang/id/errors.php` header corrected. |
+
+### F4 in detail
+
+- Nine new codes in API-SPEC 4a block B2, `ErrorCatalogue` (kind HTTP, owner null) and `lang/id/errors.php`, marked for product confirmation. Each is asserted on a response: `PLAN_STATE_INVALID` (`PlanLifecycleTest:205`), `PLAN_CHANGE_STALE` (`PlanChangeTest:220`), `PLAN_CHANGE_LIMIT_REACHED` (`:381`), `PLAN_CHANGE_ALREADY_DECIDED`, `PLAN_CHANGE_ONLY_REQUESTER`, `SOD_OWN_CHANGE_REQUEST` (`:418-422`, via test-only probe routes that call the service as a racing request would, asserting code and exact text), `PLAN_TRIPS_UNDER_WAY` (`PlanLifecycleTest:326`), `REQUESTS_CHANGED` (`:191`), `SOD_OWN_PLAN` (`:358`).
+- Text accuracy: each text matches the condition that raises it. Checked against the throw sites: `PLAN_STATE_INVALID` (edit of a non-draft plan, action in a status that no longer applies, change request on a non-active plan), `PLAN_CHANGE_STALE` (base version moved, or `ChangeNotApplicable`), `PLAN_CHANGE_LIMIT_REACHED` (cap reached), `PLAN_CHANGE_ALREADY_DECIDED` (lock finds a non-pending change), `PLAN_TRIPS_UNDER_WAY` (cancel with started trips), `REQUESTS_CHANGED` (request recheck), the three 403s. `FORBIDDEN` is kept for "not an active manager".
+- `CONFLICT` ("Data sudah diubah orang lain, muat ulang") is thrown in exactly four places, all stale-data checks: `PlanChangeService:66` (`base_version` mismatch), `PlanBuilder:72` and `PlanLifecycle:62,92` (`updated_at` mismatch). No non-stale use anywhere in `app/`. Asserted in `PlanChangeTest:226`, `PlanBuilderApiTest:337`, `PlanLifecycleTest:124,335`.
+- `BUSINESS_RULE_VIOLATION`: the renderer skips the legacy `errors` map for it, so the response body is the former shape (`message` = engine text, `validation`) plus `error{...}`; `ErrorFormatTest` asserts no `errors` key. But see N1.
+- Frontend untouched (`git diff` of `frontend/` is empty); UI effects 1 to 6 recorded in API-SPEC 4a and the backlog follow-up (T-078, T-080, T-052, T-056).
+
+### New findings
+
+| ID | Severity | Where | Evidence | Required fix |
+|---|---|---|---|---|
+| N1 | Medium (frontend regression, conditional) | `frontend/src/api/client.js:38`, `PlanChangeForm.jsx:79`, `PlanBuilder.jsx:268` | The client sets `err.errors = data?.errors \|\| data?.error?.details`. Before T-058 a constraint 422 had no `error` key, so `err.errors` was undefined and the screens used `validation`/`ViolationList`. Now `error.details` is a non-empty array of `{issue, severity, message, entity}`, so `err.errors` is that array, and `readableErrors(err.errors)` (which expects a path-to-messages map) returns `["[object Object]"]` per violation (reproduced with node against `planModel.js`). `PlanChangeForm` (`send.error.errors` truthy on 422) prints these bullets in addition to `ViolationList`; the same applies to any `PlanBuilder` save that answers a constraint 422. The builder's "old shape" note (item 3) is true of the body but not of what the UI derives from it, and the follow-up list does not mention it. Visible only when a plan-change request or a save is refused by the constraint engine. | One line in `client.js`: take `error.details` only when it is not an array, or `err.errors = data?.errors` and read `details` explicitly where wanted; or guard `readableErrors` against arrays. If frontend is out of scope for T-058, add this as an explicit item to the API-SPEC "UI text effects" list with owner T-080 and accept the cosmetic regression consciously. |
+| N2 | Low | `PlanLifecycle::lockAndRecheckRequests` -> `REQUESTS_CHANGED` | The former message named which requests changed (`$problems`); the catalogue text is generic and the detail is dropped (no `details[]`). Safe, less useful for the planner. | Optional: pass the list as `details[]` entries when T-078/T-080 need it. |
+| N3 | Info | `PLAN_STATE_INVALID`, `PLAN_CHANGE_ALREADY_DECIDED` | `{status}` is filled with the English enum value ("cancelled", "active") inside an Indonesian sentence. Matches the spec placeholder; product may want a localized label. | Add to the product-confirmation list. |
+
+### Acceptance criteria (update)
+
+All rows of the first table stay as reviewed; the 401 expired/idle/revoked row is now met by a test (F5). The catalogue-versus-spec text check is unchanged for the 79 spec rows; the nine B2 rows are builder-written and flagged for product confirmation.
