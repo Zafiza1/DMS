@@ -2084,9 +2084,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Rbac/RbacCatalogueTest.php": {
-    "mtime": 1797231161.0110383,
-    "seen": 1797231505.6603603,
-    "ast_hash": "d5cb5befaac65e156bd145e178511bdf",
+    "mtime": 1797233614.3565466,
+    "seen": 1797233809.953941,
+    "ast_hash": "1518b0a28886ff455a1a6ccf686f5482",
     "semantic_hash": ""
   },
   "backend/tests/Support/RbacLists.php": {
@@ -2714,9 +2714,9 @@
     "semantic_hash": ""
   },
   "backend/app/Console/Commands/RoleCutoverCommand.php": {
-    "mtime": 1797230000.3111036,
-    "seen": 1797231505.6595986,
-    "ast_hash": "7724827b1ef34de257124d3b03f94487",
+    "mtime": 1797233332.799029,
+    "seen": 1797233809.8533444,
+    "ast_hash": "d930c018f50311503e3d561629b618de",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Cutover/CutoverRefused.php": {
@@ -2726,45 +2726,81 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Cutover/RoleCutover.php": {
-    "mtime": 1797229964.4361312,
-    "seen": 1797231505.6597342,
-    "ast_hash": "f179514e42d2b22717906d147ddee4be",
+    "mtime": 1797233359.0856652,
+    "seen": 1797233809.862566,
+    "ast_hash": "02098e67efc25657922fd41e42d94d2f",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Cutover/RoleCutoverRollback.php": {
-    "mtime": 1797230143.1364236,
-    "seen": 1797231505.6597364,
-    "ast_hash": "28c8d6fa657162a4505c9802452d5780",
+    "mtime": 1797233345.291578,
+    "seen": 1797233809.8625693,
+    "ast_hash": "45ffc8b4245d24f3efbb49780187bf23",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Cutover/RoleMapping.php": {
-    "mtime": 1797229902.1740603,
-    "seen": 1797231505.6597388,
+    "mtime": 1797232770.2850206,
+    "seen": 1797233809.8625753,
     "ast_hash": "7441b02fb3ad8028667025ae6fda6375",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/RoleCutoverPgTest.php": {
-    "mtime": 1797230393.6193159,
-    "seen": 1797231505.6602998,
-    "ast_hash": "f05d3921826d42e5622e2f29cfb921fb",
+    "mtime": 1797233430.025738,
+    "seen": 1797233809.926933,
+    "ast_hash": "2b44028e31e3d0fa4b044511a20e4a09",
     "semantic_hash": ""
   },
   "backend/tests/Feature/RoleCutoverRollbackTest.php": {
-    "mtime": 1797230133.2887802,
-    "seen": 1797231505.6603851,
-    "ast_hash": "57d76f172b8c207efc3d32ebf236abdb",
+    "mtime": 1797233429.9210615,
+    "seen": 1797233809.9555812,
+    "ast_hash": "2272f6ee2c0dc426d3e3083ad03c63a3",
     "semantic_hash": ""
   },
   "backend/tests/Feature/RoleCutoverTest.php": {
-    "mtime": 1797230073.9521925,
-    "seen": 1797231505.6603873,
-    "ast_hash": "e15586f45c3353f061ffe5ef37fad3c0",
+    "mtime": 1797233380.7743313,
+    "seen": 1797233809.955589,
+    "ast_hash": "68dc47ea858b9d007d2dadec7e63aae8",
     "semantic_hash": ""
   },
   "backend/tests/Support/CutoverScenario.php": {
-    "mtime": 1797230073.9247353,
-    "seen": 1797231505.660396,
-    "ast_hash": "42686e8266c1d17acb8df3ada03cef51",
+    "mtime": 1797233345.2925756,
+    "seen": 1797233809.9562597,
+    "ast_hash": "5b1554c6211ba1fe61c6be8925ba9ac2",
+    "semantic_hash": ""
+  },
+  "backend/app/Console/Commands/RoleCutoverSignoffCommand.php": {
+    "mtime": 1797233332.8106036,
+    "seen": 1797233809.85335,
+    "ast_hash": "ae7889a5f51e1d4d3c774327c2f7047f",
+    "semantic_hash": ""
+  },
+  "backend/app/Domain/Identity/Cutover/OwnerCheck.php": {
+    "mtime": 1797233296.6902673,
+    "seen": 1797233809.8625603,
+    "ast_hash": "99e78302dc4c244d9f1becf1125206ad",
+    "semantic_hash": ""
+  },
+  "backend/app/Domain/Identity/Cutover/RoleCutoverSignoff.php": {
+    "mtime": 1797233296.7391574,
+    "seen": 1797233809.8625717,
+    "ast_hash": "9a1ee167d47943f1f22e5d01d4e33752",
+    "semantic_hash": ""
+  },
+  "backend/app/Domain/Identity/Cutover/SignedList.php": {
+    "mtime": 1797233296.6469548,
+    "seen": 1797233809.8625782,
+    "ast_hash": "b3e04c7830d43252e00dcaeb16bcf0d0",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/RoleCutoverSignoffTest.php": {
+    "mtime": 1797233410.305168,
+    "seen": 1797233809.9555862,
+    "ast_hash": "8239deb6df70af9fd37676c9ce1bbd6c",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-054-SECURITY-REVIEW.md": {
+    "mtime": 1797233186.0307252,
+    "seen": 1797233810.0100048,
+    "ast_hash": "49791b68089579d96c8c9c6342914d1b",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
