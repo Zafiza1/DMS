@@ -191,4 +191,87 @@ class RoleCutoverRollbackTest extends TestCase
         $this->artisan('dms:role-cutover', ['--rollback' => true, '--batch' => self::LABEL, '--reason' => 'rehearsal', '--force' => true])
             ->expectsOutputToContain('rolled back')->assertExitCode(0);
     }
+
+    public function test_rollback_deletes_tokens_of_snapshot_users_and_counts_grants(): void
+    {
+        $this->buildScenario();
+        $this->cutover();
+        $this->u['mgr2']->createToken('after', ['web']);
+        $late = $this->postCutoverUser();
+        $this->assertSame(2, DB::table('personal_access_tokens')->count());
+
+        $report = $this->rollback();
+
+        $this->assertSame(0, DB::table('personal_access_tokens')->count());
+        $this->assertSame(2, $report['tokens_deleted']);
+        // step (a) alone: every super_admin/supervisor/dist_admin row made since (adminA, adminB, multi, late)
+        $this->assertSame(4, $report['grants_removed']);
+        $this->assertSame(0, $late->tokens()->count());
+    }
+
+    public function test_post_cutover_manager_grant_is_removed_by_the_post_cutover_step(): void
+    {
+        $this->buildScenario();
+        $this->cutover();
+        $late = User::factory()->create(['email' => 'latemgr@dms.test', 'is_active' => true]);
+        DB::table('user_role')->insert(['user_id' => $late->id, 'role_id' => $this->roleIds['manager'], 'granted_at' => now(), 'granted_by' => $this->u['adminA']->id]);
+
+        $this->rollback();
+
+        $this->assertSame(0, DB::table('user_role')->where('user_id', $late->id)->count());
+        $this->assertFalse((bool) DB::table('users')->where('id', $late->id)->value('is_active'));
+        $this->assertFalse($late->fresh()->hasRole('manager'));
+    }
+
+    public function test_pre_existing_new_role_holders_keep_and_regain_exactly_their_rows(): void
+    {
+        $this->buildScenario();
+        $roles = [];
+        foreach (['dist_admin', 'supervisor', 'helper'] as $code) {
+            $roles[$code] = DB::table('roles')->where('code', $code)->value('id') ?? tap((string) Str::uuid(), fn ($id) => DB::table('roles')->insert(['id' => $id, 'code' => $code, 'name' => $code, 'created_at' => now(), 'updated_at' => now()]));
+            $user = User::factory()->create(['email' => "pre-{$code}@dms.test", 'is_active' => true]);
+            DB::table('user_role')->insert(['user_id' => $user->id, 'role_id' => $roles[$code]]);
+            $this->u["pre-{$code}"] = $user;
+        }
+        $before = DB::table('user_role')->whereIn('user_id', array_map(fn ($c) => $this->u["pre-{$c}"]->id, array_keys($roles)))->get(['user_id', 'role_id'])->map(fn ($r) => "$r->user_id|$r->role_id")->sort()->values()->all();
+        $this->cutover();
+        foreach ($roles as $code => $_) {
+            $this->assertSame([$code], $this->codes("pre-{$code}"), 'the cutover keeps an existing grant of a new role');
+        }
+
+        $this->rollback();
+
+        $after = DB::table('user_role')->whereIn('user_id', array_map(fn ($c) => $this->u["pre-{$c}"]->id, array_keys($roles)))->get(['user_id', 'role_id'])->map(fn ($r) => "$r->user_id|$r->role_id")->sort()->values()->all();
+        $this->assertSame($before, $after);
+    }
+
+    public function test_leavers_stay_inactive_and_the_report_lists_who_was_reactivated(): void
+    {
+        $this->buildScenario();
+        $this->cutover();
+        // a leaver: active at the snapshot, active after the cutover, deactivated since by the organisation
+        DB::table('users')->where('id', $this->u['mgr2']->id)->update(['is_active' => false]);
+
+        $report = $this->rollback();
+
+        $this->assertFalse((bool) DB::table('users')->where('id', $this->u['mgr2']->id)->value('is_active'), 'a leaver is not silently reactivated');
+        $this->assertSame([$this->u['mgr2']->id], $report['leavers_kept_inactive']);
+        $this->assertEqualsCanonicalizing([$this->u['adminC']->id, $this->u['requester1']->id, $this->u['none']->id], $report['reactivated']);
+        $this->assertSame(['manager'], $this->codes('mgr2'), 'roles are restored even for a leaver');
+        $audit = json_decode(DB::table('audit_logs')->where('action', 'migration.rollback.snapshot_restored')->value('after'), true);
+        $this->assertSame([$this->u['mgr2']->id], $audit['leavers_kept_inactive_user_ids']);
+    }
+
+    public function test_restored_rows_that_lose_grant_metadata_are_counted(): void
+    {
+        $this->buildScenario();
+        // a snapshot user holding a role with grant metadata at rollback time: manager mgr2 re-granted after the cutover
+        $this->cutover();
+        DB::table('user_role')->where('user_id', $this->u['mgr2']->id)->update(['granted_at' => now(), 'granted_by' => $this->u['adminA']->id]);
+
+        $report = $this->rollback();
+
+        $this->assertSame(1, $report['restored_rows_losing_grant_metadata']);
+        $this->assertNull(DB::table('user_role')->where('user_id', $this->u['mgr2']->id)->value('granted_at'));
+    }
 }

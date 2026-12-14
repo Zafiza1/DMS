@@ -5,6 +5,7 @@ namespace Tests\Feature\Pg;
 use App\Domain\Identity\Cutover\CutoverRefused;
 use App\Domain\Identity\Cutover\RoleCutover;
 use App\Domain\Identity\Cutover\RoleCutoverRollback;
+use App\Domain\Identity\Cutover\RoleCutoverSignoff;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -147,5 +148,42 @@ class RoleCutoverPgTest extends PgTestCase
         } catch (QueryException $e) {
             $this->assertSame('DM001', $e->errorInfo[0] ?? null);
         }
+    }
+
+    public function test_signoff_binds_the_list_and_cutover_refuses_a_different_one(): void
+    {
+        $this->buildScenario();
+        app(RoleCutoverSignoff::class)->run('cr-0001-pgsign', 'mgr1@dms.test', 'adminA@dms.test', $this->signedList());
+
+        try {
+            app(RoleCutover::class)->run('cr-0001-pgsign', ['adminA@dms.test', 'adminB@dms.test', 'adminC@dms.test']);
+            $this->fail('a different list must be refused');
+        } catch (CutoverRefused $e) {
+            $this->assertStringContainsString('SHA-256 mismatch', $e->getMessage());
+        }
+        app(RoleCutover::class)->run('cr-0001-pgsign', $this->signedList());
+        $this->assertSame('applied', DB::table('role_migration_batches')->where('label', 'cr-0001-pgsign')->value('status'));
+    }
+
+    public function test_refuses_up_front_when_not_run_as_the_table_owner(): void
+    {
+        $this->buildScenario();
+        $default = DB::getDefaultConnection();
+        DB::setDefaultConnection('pgsql_app'); // dms_app: DML on some tables, SELECT only on roles and role_permission
+        try {
+            $this->assertSame('dms_app', DB::selectOne('select current_user as u')->u);
+            foreach ([fn () => app(RoleCutover::class)->run(self::LABEL, $this->signedList()), fn () => app(RoleCutoverRollback::class)->run(self::LABEL, 'x'),
+                fn () => app(RoleCutoverSignoff::class)->run('x', 'a', 'b', ['b'])] as $run) {
+                try {
+                    $run();
+                    $this->fail('must refuse');
+                } catch (CutoverRefused $e) {
+                    $this->assertStringContainsString('table owner', $e->getMessage());
+                }
+            }
+        } finally {
+            DB::setDefaultConnection($default);
+        }
+        $this->assertSame('taken', DB::table('role_migration_batches')->where('id', $this->batchId)->value('status'));
     }
 }

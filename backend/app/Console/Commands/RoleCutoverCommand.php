@@ -6,6 +6,7 @@ use App\Domain\Identity\Cutover\CutoverRefused;
 use App\Domain\Identity\Cutover\RoleCutover;
 use App\Domain\Identity\Cutover\RoleCutoverRollback;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -60,8 +61,9 @@ class RoleCutoverCommand extends Command
 
             return self::FAILURE;
         } catch (Throwable $e) {
-            report($e);
-            $this->error('Failed and rolled back, nothing changed: '.get_class($e).': '.$e->getMessage());
+            // No SQL and no bound values on the console or in the log: class and a fixed text only (F7).
+            Log::error('role cutover failed and was rolled back', ['exception' => $e::class, 'batch' => $label]);
+            $this->error('Failed and rolled back, nothing changed: '.$e::class.'. Details are not printed (they may hold SQL and ids); see the application log for the class.');
 
             return self::FAILURE;
         }
@@ -89,5 +91,8 @@ class RoleCutoverCommand extends Command
             ."{$r['permissions_restored']} permission row(s) restored, {$r['tokens_deleted']} token(s) and {$r['sessions_deleted']} session(s) deleted, {$r['requests_cancelled']} pending change(s) cancelled.");
         $this->line('Users created after the cutover (no role, no token, deactivated):');
         $this->table(['User', 'Email'], array_map(fn ($u) => [$u['name'], $u['email']], $r['post_cutover_users']));
+        $this->line('Users REACTIVATED (deactivated by the cutover, active again): '.($r['reactivated'] === [] ? 'none' : implode(', ', $r['reactivated'])));
+        $this->warn('Users deactivated since the cutover (leavers) are KEPT inactive, review before php artisan up: '.($r['leavers_kept_inactive'] === [] ? 'none' : implode(', ', $r['leavers_kept_inactive'])));
+        $this->warn("Restored role rows that lose granted_by/granted_at (the snapshot does not hold them): {$r['restored_rows_losing_grant_metadata']}.");
     }
 }

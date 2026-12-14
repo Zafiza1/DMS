@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use App\Domain\Identity\Cutover\SignedList;
 use App\Domain\Identity\Models\Role;
 use App\Models\User;
 use Illuminate\Contracts\Foundation\MaintenanceMode as MaintenanceModeContract;
@@ -86,13 +87,22 @@ trait CutoverScenario
         $this->u['driver1']->createToken('field', ['field']);
         DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $this->u['mgr1']->id, 'payload' => 'x', 'last_activity' => time()]);
 
+        DB::table('password_reset_tokens')->insert(['email' => 'mgr1@dms.test', 'token' => 'x', 'created_at' => now()]);
+
         $this->batchId = (string) Str::uuid();
         DB::table('role_migration_batches')->insert([
             'id' => $this->batchId, 'label' => self::LABEL, 'taken_at' => now(), 'status' => 'taken',
             'signed_off_by_manager' => $signedOff ? $this->u[$managerSignoff]->id : null,
             'signed_off_by_super_admin' => $signedOff ? $this->u['adminA']->id : null,
             'signed_off_at' => $signedOff ? now() : null,
+            'notes' => $signedOff ? json_encode(['signed_list_sha256' => SignedList::hash($this->signedList())]) : null,
         ]);
+        if ($signedOff) {
+            DB::table('audit_logs')->insert([
+                'id' => (string) Str::uuid(), 'action' => 'migration.role_signoff', 'entity_type' => 'role_migration_batch', 'entity_id' => $this->batchId,
+                'after' => json_encode(['signed_list_sha256' => SignedList::hash($this->signedList())]), 'created_at' => now(),
+            ]);
+        }
         $this->setMaintenance(true);
     }
 

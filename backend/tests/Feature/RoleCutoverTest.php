@@ -5,6 +5,9 @@ namespace Tests\Feature;
 use App\Domain\Identity\Cutover\CutoverRefused;
 use App\Domain\Identity\Cutover\RoleCutover;
 use App\Domain\Identity\Cutover\RoleMapping;
+use App\Domain\Identity\Cutover\SignedList;
+use App\Domain\Identity\Rbac\PermissionCatalogue;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -210,5 +213,116 @@ class RoleCutoverTest extends TestCase
         } finally {
             $this->assertSame($before, $this->state());
         }
+    }
+
+    public function test_new_roles_hold_their_catalogue_permissions(): void
+    {
+        $this->buildScenario();
+        $this->run020();
+
+        foreach (PermissionCatalogue::matrix() as $code => $permissions) {
+            $held = DB::table('role_permission')->join('roles', 'roles.id', '=', 'role_permission.role_id')->join('permissions', 'permissions.id', '=', 'role_permission.permission_id')
+                ->where('roles.code', $code)->pluck('permissions.code')->all();
+            $this->assertEqualsCanonicalizing($permissions, $held, "{$code} holds exactly its catalogue permissions");
+            $this->assertNotEmpty($held, $code);
+        }
+        $this->assertSame([], DB::table('role_permission')->join('roles', 'roles.id', '=', 'role_permission.role_id')->join('permissions', 'permissions.id', '=', 'role_permission.permission_id')
+            ->where('roles.code', 'dist_admin')->where('permissions.code', 'like', 'admin:%')->pluck('permissions.code')->all());
+    }
+
+    public function test_audit_actor_is_null_and_the_operator_is_in_the_json(): void
+    {
+        $this->buildScenario();
+        $this->run020();
+
+        $this->assertSame(0, DB::table('audit_logs')->where('action', 'like', 'migration.%')->whereNotNull('actor_user_id')->count());
+        $after = json_decode(DB::table('audit_logs')->where('action', 'migration.role_cutover')->value('after'), true);
+        $this->assertNotEmpty($after['operator']);
+        $this->assertNotEmpty($after['host']);
+        $this->assertArrayHasKey('batch_owner_user_id', $after);
+        $this->assertSame(SignedList::hash($this->signedList()), $after['signed_list_sha256']);
+    }
+
+    public function test_refuses_demo_accounts_in_production(): void
+    {
+        $this->buildScenario();
+        User::factory()->create(['email' => 'superadmin@dms.local', 'is_active' => true]);
+        $this->app['env'] = 'production';
+        $this->refused(fn () => $this->run020(), '@dms.local');
+
+        $this->app['env'] = 'testing'; // outside production it is allowed (local demo data)
+        $this->run020();
+        $this->assertSame('applied', DB::table('role_migration_batches')->where('id', $this->batchId)->value('status'));
+    }
+
+    public function test_refuses_when_the_list_differs_from_the_signed_list_or_was_never_signed(): void
+    {
+        $this->buildScenario();
+        // adminC is a valid admin, but was not on the signed list
+        $this->refused(fn () => $this->run020(['adminA@dms.test', 'adminB@dms.test', 'adminC@dms.test']), 'SHA-256 mismatch');
+        $this->run020(['ADMINB@dms.test ', 'adminA@dms.test']); // order, case and blanks do not matter
+        $this->assertSame('applied', DB::table('role_migration_batches')->where('id', $this->batchId)->value('status'));
+    }
+
+    public function test_refuses_without_a_stored_hash(): void
+    {
+        $this->buildScenario();
+        DB::table('role_migration_batches')->where('id', $this->batchId)->update(['notes' => null]);
+        $this->refused(fn () => $this->run020(), 'no signed list hash');
+    }
+
+    public function test_password_reset_tokens_and_sessions_do_not_survive(): void
+    {
+        $this->buildScenario();
+        $this->assertSame(1, DB::table('password_reset_tokens')->count());
+        $report = $this->run020();
+
+        $this->assertSame(0, DB::table('password_reset_tokens')->count());
+        $this->assertSame(1, $report['reset_tokens_deleted']);
+    }
+
+    public function test_a_session_created_during_the_run_fails_the_postcheck(): void
+    {
+        $this->buildScenario();
+        $before = $this->state();
+        $cutover = app(RoleCutover::class);
+        $cutover->stepHook = fn (int $step) => $step === 6 ? DB::table('sessions')->insert(['id' => 'late', 'payload' => 'x', 'last_activity' => time()]) : null;
+
+        $this->expectException(CutoverRefused::class);
+        try {
+            $cutover->run(self::LABEL, $this->signedList());
+        } finally {
+            $this->assertSame($before, $this->state());
+        }
+    }
+
+    public function test_maintenance_lifted_during_the_run_refuses_the_commit(): void
+    {
+        $this->buildScenario();
+        $before = $this->state();
+        $cutover = app(RoleCutover::class);
+        $cutover->stepHook = function (int $step) {
+            if ($step === 6) {
+                $this->setMaintenance(false);
+            }
+        };
+
+        try {
+            $cutover->run(self::LABEL, $this->signedList());
+            $this->fail('must refuse');
+        } catch (CutoverRefused $e) {
+            $this->assertStringContainsString('maintenance mode was lifted', $e->getMessage());
+        }
+        $this->setMaintenance(true);
+        $this->assertSame($before, $this->state());
+    }
+
+    public function test_command_never_prints_the_raw_exception_message(): void
+    {
+        $this->buildScenario();
+        $this->app->resolving(RoleCutover::class, fn (RoleCutover $c) => $c->stepHook = fn (int $step) => throw new RuntimeException('SELECT secret_column FROM users WHERE id = 01234567-aaaa'));
+
+        $this->artisan('dms:role-cutover', ['--batch' => self::LABEL, '--super-admins' => implode(',', $this->signedList()), '--force' => true])
+            ->expectsOutputToContain('RuntimeException')->doesntExpectOutputToContain('secret_column')->doesntExpectOutputToContain('01234567')->assertExitCode(1);
     }
 }

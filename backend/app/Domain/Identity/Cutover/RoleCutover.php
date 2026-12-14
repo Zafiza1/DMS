@@ -54,6 +54,8 @@ class RoleCutover
             throw new CutoverRefused('Refused: the application is not in maintenance mode, so users could log in or edit roles while the cutover runs. Runbook: php artisan down, dms:role-cutover, php artisan up.');
         }
 
+        OwnerCheck::assert();
+
         return DB::transaction(function () use ($batchLabel, $signedSuperAdminEmails, $forced) {
             $pg = DB::getDriverName() === 'pgsql';
             if ($pg) {
@@ -74,6 +76,7 @@ class RoleCutover
             // 2 revoke every token and session
             $report['tokens_deleted'] = DB::table('personal_access_tokens')->delete();
             $report['sessions_deleted'] = Schema::hasTable('sessions') ? DB::table('sessions')->delete() : 0;
+            $report['reset_tokens_deleted'] = Schema::hasTable('password_reset_tokens') ? DB::table('password_reset_tokens')->delete() : 0; // a reset link issued before the cutover must not survive it
             $this->step(2);
 
             // 3 role rows
@@ -101,7 +104,10 @@ class RoleCutover
             $report['deactivated'] = $deactivate;
             $this->step(6);
 
-            $this->postChecks();
+            $this->postChecks($roleIds);
+            if (! app()->isDownForMaintenance()) { // `php artisan up` (or a bypass) during the run: do not commit into a live system
+                throw new CutoverRefused('Refused: maintenance mode was lifted while the cutover ran; nothing was applied.');
+            }
 
             // 7 batch applied; applied_at and the two sign-offs (already set) are in the same UPDATE, so the CHECK holds
             $applied = DB::table('role_migration_batches')->where('id', $batch->id)->where('status', 'taken')
@@ -126,7 +132,7 @@ class RoleCutover
     }
 
     /**
-     * @return array{users: array<string, object>, oldCodes: array<string, list<string>>, signedIds: list<string>, granters: list<string>, executor: ?string}
+     * @return array{users: array<string, object>, oldCodes: array<string, list<string>>, signedIds: list<string>, signedEmails: list<string>, granters: list<string>, executor: ?string}
      */
     private function preconditions(?object $batch, string $label, array $signedEmails): array
     {
@@ -174,6 +180,13 @@ class RoleCutover
             $signedIds[] = $id;
         }
 
+        if (app()->environment('production')) {
+            $demo = array_filter($users, fn ($u) => (bool) $u->is_active && str_ends_with(mb_strtolower($u->email), '@dms.local'));
+            if ($demo !== []) {
+                throw new CutoverRefused('Refused: '.count($demo).' active demo account(s) (@dms.local) exist in production. Deactivate or delete them first (SECURITY-PLAN T-71).');
+            }
+        }
+
         $signoffManager = $batch->signed_off_by_manager;
         $signoffSuper = $batch->signed_off_by_super_admin;
         if (! $active($signoffManager) || ! $holds($signoffManager, [Role::MANAGER])) {
@@ -189,11 +202,28 @@ class RoleCutover
             throw new CutoverRefused("Refused: go-live needs at least two active Managers and two active Super Admins (found {$managers} and {$superAdmins}).");
         }
 
+        $this->assertSignedListHash($batch, $emails); // last: the other refusals name their own cause first
+
         return [
-            'users' => $users, 'oldCodes' => $oldCodes, 'signedIds' => $signedIds,
+            'users' => $users, 'oldCodes' => $oldCodes, 'signedIds' => $signedIds, 'signedEmails' => $emails,
             'granters' => array_values(array_filter([$batch->taken_by, $signoffSuper, $signoffManager])),
             'executor' => $batch->taken_by ?? $signoffSuper,
         ];
+    }
+
+    /** F2: the list given now must be the list that was signed (hash in `notes` and in the append-only sign-off audit row). */
+    private function assertSignedListHash(object $batch, array $emails): void
+    {
+        $hash = SignedList::hash($emails);
+        $notes = json_decode((string) $batch->notes, true);
+        $audit = DB::table('audit_logs')->where('action', 'migration.role_signoff')->where('entity_id', $batch->id)->orderByDesc('created_at')->value('after');
+        $audited = is_string($audit) ? (json_decode($audit, true)['signed_list_sha256'] ?? null) : null;
+        if (! is_array($notes) || ($notes['signed_list_sha256'] ?? null) === null || $audited === null) {
+            throw new CutoverRefused('Refused: the batch has no signed list hash. Run dms:role-cutover-signoff first.');
+        }
+        if (! hash_equals($notes['signed_list_sha256'], $hash) || ! hash_equals($audited, $hash)) {
+            throw new CutoverRefused('Refused: the --super-admins list differs from the list that was signed (SHA-256 mismatch).');
+        }
     }
 
     /** @param  array<string, object>  $users  @param  array<string, list<string>>  $oldCodes */
@@ -265,7 +295,7 @@ class RoleCutover
             }
             $changes[] = ['id' => $id, 'name' => $user->name, 'email' => $user->email, 'old' => $old, 'new' => $new, 'deactivated' => $deactivate];
             $auditRows[] = [
-                'id' => (string) Str::uuid(), 'actor_user_id' => $plan['executor'], 'action' => 'migration.role_mapped',
+                'id' => (string) Str::uuid(), 'actor_user_id' => null, 'action' => 'migration.role_mapped',
                 'entity_type' => 'user', 'entity_id' => $id,
                 'before' => json_encode(['roles' => $old]), 'after' => json_encode(['roles' => $new, 'deactivated' => $deactivate, 'batch' => $batch->label]),
                 'created_at' => $now,
@@ -288,12 +318,20 @@ class RoleCutover
     }
 
     /** ST-71: nobody keeps an old token, `admin` holds nothing, the go-live counts hold after the mapping. */
-    private function postChecks(): void
+    private function postChecks(array $roleIds): void
     {
         $adminId = DB::table('roles')->where('code', RetiredRoles::ADMIN)->value('id');
         $problems = [];
         if (DB::table('personal_access_tokens')->exists()) {
             $problems[] = 'a token exists';
+        }
+        if (Schema::hasTable('sessions') && DB::table('sessions')->exists()) {
+            $problems[] = 'a session exists';
+        }
+        foreach (Role::ACTIVE as $code) { // the seeder step ran: every new role holds permissions (F1)
+            if (! DB::table('role_permission')->where('role_id', $roleIds[$code] ?? null)->exists()) {
+                $problems[] = "role {$code} holds no permission (the seeder step did not run)";
+            }
         }
         if ($adminId !== null && DB::table('role_permission')->where('role_id', $adminId)->exists()) {
             $problems[] = 'the admin role still holds permissions';
@@ -312,13 +350,14 @@ class RoleCutover
 
     private function audit(array $plan, object $batch, array $report, bool $forced, $now): void
     {
-        $base = ['actor_user_id' => $plan['executor'], 'entity_type' => 'role_migration_batch', 'entity_id' => $batch->id, 'before' => null, 'created_at' => $now];
+        $base = ['actor_user_id' => null, 'entity_type' => 'role_migration_batch', 'entity_id' => $batch->id, 'before' => null, 'created_at' => $now];
         $rows = [
             ['action' => 'migration.tokens_revoked', 'after' => ['tokens' => $report['tokens_deleted'], 'sessions' => $report['sessions_deleted']]],
             ['action' => 'migration.users_deactivated', 'after' => ['count' => count($report['deactivated']), 'user_ids' => $report['deactivated']]],
             ['action' => 'migration.role_cutover', 'after' => [
                 'batch' => $batch->label, 'users_changed' => count($report['users']), 'grants' => $report['grants'],
                 'permissions_stripped' => $report['permissions_stripped'], 'super_admin_user_ids' => $plan['signedIds'],
+                'batch_owner_user_id' => $batch->taken_by, 'signed_list_sha256' => SignedList::hash($plan['signedEmails']),
                 'operator' => OperatorIdentity::name(), 'host' => gethostname() ?: 'unknown', 'forced' => $forced, 'env' => app()->environment(),
                 'db_user' => DB::getDriverName() === 'pgsql' ? DB::selectOne('select current_user as u')->u : null,
             ]],

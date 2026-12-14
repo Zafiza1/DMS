@@ -41,6 +41,8 @@ class RoleCutoverRollback
             throw new CutoverRefused('Refused: --reason is required (at most 500 characters, no control characters); it is recorded in the audit log.');
         }
 
+        OwnerCheck::assert();
+
         return DB::transaction(function () use ($batchLabel, $reason, $forced) {
             $pg = DB::getDriverName() === 'pgsql';
             if ($pg) {
@@ -67,9 +69,15 @@ class RoleCutoverRollback
             // (b) the snapshot users get their old rows and status back
             $snapshotUsers = DB::table('user_role_snapshots')->where('batch_id', $batch->id)->pluck('user_id')
                 ->merge(DB::table('user_status_snapshots')->where('batch_id', $batch->id)->pluck('user_id'))->unique()->values()->all();
+            $snapshotPairs = DB::table('user_role_snapshots')->where('batch_id', $batch->id)->get(['user_id', 'role_id'])->map(fn ($r) => $r->user_id.'|'.$r->role_id)->flip()->all();
+            $losing = 0; // restored rows that carried grant metadata, which the snapshot does not hold (F6)
             foreach (array_chunk($snapshotUsers, $this->chunkSize) as $ids) {
+                foreach (DB::table('user_role')->whereIn('user_id', $ids)->where(fn ($q) => $q->whereNotNull('granted_at')->orWhereNotNull('granted_by')->orWhereNotNull('role_change_request_id'))->get(['user_id', 'role_id']) as $r) {
+                    $losing += isset($snapshotPairs[$r->user_id.'|'.$r->role_id]) ? 1 : 0;
+                }
                 DB::table('user_role')->whereIn('user_id', $ids)->delete();
             }
+            $report['restored_rows_losing_grant_metadata'] = $losing;
             $rows = DB::table('user_role_snapshots')->where('batch_id', $batch->id)->get(['user_id', 'role_id'])
                 ->map(fn ($r) => ['user_id' => $r->user_id, 'role_id' => $r->role_id])->all();
             foreach (array_chunk($rows, $this->chunkSize) as $chunk) {
@@ -77,11 +85,29 @@ class RoleCutoverRollback
             }
             $report['roles_restored'] = count($rows);
             $report['users_restored'] = count($snapshotUsers);
-            foreach ([true, false] as $was) {
-                $ids = DB::table('user_status_snapshots')->where('batch_id', $batch->id)->where('was_active', $was)->pluck('user_id')->all();
-                foreach (array_chunk($ids, $this->chunkSize) as $chunk) {
-                    DB::table('users')->whereIn('id', $chunk)->update(['is_active' => $was]);
+            // Reactivate only users the CUTOVER deactivated. A user active at the snapshot who is inactive now and was not
+            // deactivated by the cutover is a leaver (deactivated since): kept inactive and listed, never silently reactivated (F6).
+            $byCutover = json_decode((string) DB::table('audit_logs')->where('action', 'migration.users_deactivated')->where('entity_id', $batch->id)->orderByDesc('created_at')->value('after'), true)['user_ids'] ?? [];
+            $report['reactivated'] = [];
+            $report['leavers_kept_inactive'] = [];
+            foreach (DB::table('user_status_snapshots')->where('batch_id', $batch->id)->join('users', 'users.id', '=', 'user_status_snapshots.user_id')->get(['users.id', 'user_status_snapshots.was_active', 'users.is_active']) as $u) {
+                $wasActive = (bool) $u->was_active;
+                $active = (bool) $u->is_active;
+                if ($wasActive && ! $active) {
+                    if (in_array($u->id, $byCutover, true)) {
+                        $report['reactivated'][] = $u->id;
+                    } else {
+                        $report['leavers_kept_inactive'][] = $u->id;
+                    }
                 }
+            }
+            $inactiveIds = array_merge($report['leavers_kept_inactive'], DB::table('user_status_snapshots')->where('batch_id', $batch->id)->where('was_active', false)->pluck('user_id')->all());
+            $activateIds = array_values(array_diff(DB::table('user_status_snapshots')->where('batch_id', $batch->id)->where('was_active', true)->pluck('user_id')->all(), $inactiveIds));
+            foreach (array_chunk($activateIds, $this->chunkSize) as $chunk) {
+                DB::table('users')->whereIn('id', $chunk)->update(['is_active' => true]);
+            }
+            foreach (array_chunk(array_values(array_unique($inactiveIds)), $this->chunkSize) as $chunk) {
+                DB::table('users')->whereIn('id', $chunk)->update(['is_active' => false]);
             }
             $this->step(2);
 
@@ -137,7 +163,10 @@ class RoleCutoverRollback
         $post = array_map(fn ($u) => $u['id'], $report['post_cutover_users']);
         $rows = [
             ['migration.rollback.grants_removed', ['count' => $report['grants_removed']]],
-            ['migration.rollback.snapshot_restored', ['users' => $report['users_restored'], 'user_roles' => $report['roles_restored']]],
+            ['migration.rollback.snapshot_restored', [
+                'users' => $report['users_restored'], 'user_roles' => $report['roles_restored'], 'reactivated_user_ids' => $report['reactivated'],
+                'leavers_kept_inactive_user_ids' => $report['leavers_kept_inactive'], 'rows_losing_grant_metadata' => $report['restored_rows_losing_grant_metadata'],
+            ]],
             ['migration.rollback.permissions_restored', ['count' => $report['permissions_restored']]],
             ['migration.rollback.tokens_revoked', ['tokens' => $report['tokens_deleted'], 'sessions' => $report['sessions_deleted']]],
             ['migration.rollback.requests_cancelled', ['count' => $report['requests_cancelled']]],
