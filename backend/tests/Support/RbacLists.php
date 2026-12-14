@@ -27,7 +27,7 @@ final class RbacLists
         'location:view', 'readiness:view', 'trip:view',
         // named in the §5.2a non-operational bullet
         'fleet:manage', 'fleet:pii-view', 'location:manage', 'erp:log-view', 'erp:quarantine-retry', 'erp:connection',
-        'admin:users', 'admin:roles', 'admin:role-confirm', 'admin:field-devices', 'admin:settings',
+        'admin:users-view', 'admin:users', 'admin:roles', 'admin:role-confirm', 'admin:field-devices', 'admin:settings',
         'settings:request-types-read', 'integration:outbox', 'audit:view', 'kpi:view', 'kpi:definitions',
         'trip:events', 'trip:evidence-view',
     ];

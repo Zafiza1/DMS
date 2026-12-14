@@ -3,7 +3,6 @@
   "10": "require-dev",
   "11": "scripts",
   "15": "config",
-  "16": "RequestPriority",
   "17": ".oxlintrc.json",
   "18": "psr-4",
   "19": "require",
