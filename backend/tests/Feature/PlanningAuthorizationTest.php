@@ -14,6 +14,7 @@ use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\LegacyGrants;
 use Tests\TestCase;
 
 /** T-023: RBAC for plans, plan changes, fleet master data and cargo rules (SECURITY-PLAN §5, APR-0005 D-04/D-05). */
@@ -37,7 +38,7 @@ class PlanningAuthorizationTest extends TestCase
     private function userWithRole(string $role): User
     {
         $user = User::factory()->create(['is_active' => true]);
-        $user->roles()->attach(Role::where('code', $role)->firstOrFail());
+        LegacyGrants::attach($user, Role::where('code', $role)->firstOrFail());
 
         return $user;
     }

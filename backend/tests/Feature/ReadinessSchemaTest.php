@@ -17,12 +17,13 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\ReadinessFixtures;
+use Tests\Support\SuspendsHardening;
 use Tests\TestCase;
 
 /** T-043: migration 017, readiness tables, checklist seed and the vehicle_blocks FK (DATABASE-SCHEMA section 9), both engines. */
 class ReadinessSchemaTest extends TestCase
 {
-    use ReadinessFixtures, RefreshDatabase;
+    use ReadinessFixtures, RefreshDatabase, SuspendsHardening;
 
     private const TABLES = ['checklist_items', 'checklist_item_changes', 'trip_checklists', 'trip_checklist_results', 'trip_check_ins', 'trip_loading_checks'];
 
@@ -139,6 +140,7 @@ class ReadinessSchemaTest extends TestCase
 
     public function test_vehicle_block_checklist_fk_is_set_null(): void
     {
+        $this->suspendHardening(); // T-046: this test exercises the migration as it was written
         $checklist = $this->tripChecklist();
         $block = VehicleBlock::factory()->create(['origin' => 'checklist', 'trip_checklist_id' => $checklist->id, 'vehicle_id' => $checklist->vehicle_id]);
         $this->assertTrue($block->fresh()->trip_checklist_id === $checklist->id);
@@ -186,6 +188,7 @@ class ReadinessSchemaTest extends TestCase
 
     public function test_checklist_foreign_keys_are_restrict_and_results_cascade(): void
     {
+        $this->suspendHardening(); // T-046: this test exercises the migration as it was written
         $checklist = $this->tripChecklist();
         $this->checklistResult($checklist->id, ['item_key' => 'tyres']);
         $this->checklistResult($checklist->id, ['item_key' => 'brakes', 'ok' => false, 'note' => 'worn']);
@@ -269,6 +272,7 @@ class ReadinessSchemaTest extends TestCase
 
     public function test_down_refuses_while_operational_rows_exist(): void
     {
+        $this->suspendHardening(); // T-046: this test exercises the migration as it was written
         foreach ([
             'trip_checklists' => fn () => $this->tripChecklist(),
             'trip_checklist_results' => fn () => $this->checklistResult($this->tripChecklist()->id),

@@ -15,12 +15,13 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\ErpFixtures;
+use Tests\Support\SuspendsHardening;
 use Tests\TestCase;
 
 /** T-043: migration 016, ERP adapter tables (DATABASE-SCHEMA section 7, ADR-0005), both engines. */
 class ErpSchemaTest extends TestCase
 {
-    use ErpFixtures, RefreshDatabase;
+    use ErpFixtures, RefreshDatabase, SuspendsHardening;
 
     private const TABLES = ['erp_connections', 'erp_sync_runs', 'erp_sync_cursors', 'erp_sync_run_items', 'erp_sync_failures'];
 
@@ -188,6 +189,7 @@ class ErpSchemaTest extends TestCase
 
     public function test_items_cascade_with_the_run_and_keep_the_request_link_optional(): void
     {
+        $this->suspendHardening(); // T-046: this test exercises the migration as it was written
         $this->erpConnection('ERP-A');
         $run = $this->erpRun('ERP-A');
         $request = DistributionRequest::factory()->create();
@@ -248,6 +250,7 @@ class ErpSchemaTest extends TestCase
 
     public function test_down_refuses_while_any_table_has_rows(): void
     {
+        $this->suspendHardening(); // T-046: this test exercises the migration as it was written
         foreach ([
             'erp_connections' => fn () => $this->erpConnection('ERP-A'),
             'erp_sync_runs' => function () {
@@ -329,6 +332,7 @@ class ErpSchemaTest extends TestCase
 
     public function test_item_request_link_is_set_null_when_the_request_goes(): void
     {
+        $this->suspendHardening(); // T-046: this test exercises the migration as it was written
         $this->erpConnection('ERP-A');
         $request = DistributionRequest::factory()->create();
         $item = $this->erpItem($this->erpRun('ERP-A')->id, ['distribution_request_id' => $request->id]);

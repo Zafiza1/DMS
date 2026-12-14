@@ -73,14 +73,18 @@ class FleetMasterDataTest extends TestCase
         $this->assertSame(['tailgate', 'strap'], $vehicle->equipment);
     }
 
-    public function test_deleting_a_user_keeps_crew_as_external(): void
+    public function test_a_user_linked_to_crew_cannot_be_deleted(): void
     {
+        // T-046 (021): attribution FKs are RESTRICT, users are deactivated and never deleted (was: crew kept as external).
         $user = User::factory()->create();
         $crew = CrewMember::factory()->create(['user_id' => $user->id]);
 
-        $user->delete();
-
-        $this->assertNull($crew->fresh()->user_id);
+        try {
+            DB::transaction(fn () => $user->delete());
+            $this->fail('deleting a user that a crew member links to must be refused');
+        } catch (QueryException) {
+            $this->assertSame($user->id, $crew->fresh()->user_id);
+        }
         $this->assertFalse(CrewMember::factory()->create(['is_active' => false])->fresh()->is_active);
     }
 
