@@ -19,3 +19,16 @@ Operations
 - `REVOKE CONNECT ... FROM PUBLIC` (021 hardening, `roles.sql`): any other login role (backup, monitoring, a DBA's personal role) needs an explicit `GRANT CONNECT ON DATABASE <db> TO <role>`, otherwise it can no longer connect. Superusers are unaffected.
 - Migration 021 was edited in place before any shared database ran it. A development or test database that ran an earlier version of 021 must be rebuilt with `php artisan migrate:fresh` (then `grants.sql`); `migrate` alone will not re-run it.
 - `ci/pg.sh` accepts only `PG_TEST_DATABASE` names ending in `_test` or `_pgtest` (default `dms_pgtest`). Known limitation: the second guard (roles already owning a database) still treats any name ending in `test` as a test database, so a DB such as `dmstest` owned by these roles is not flagged as real.
+
+## Merge checklist for T-053 (migration 026 and later; T-046 QA F7)
+
+T-046 (021) and T-053 are developed on separate branches. The conflict between them is semantic, not textual: `git merge` reports conflicts only in `graphify-out/*` (regenerate those after the merge), because `deploy/db/grants.sql` does not exist on the T-053 branch. Nothing flags the real problems at merge time; walk this list, then run the SQLite suite and `ci/pg.sh`.
+
+1. `grants.sql` matrix: `grants.sql` aborts on a table that has no entry and `DbGrantsTest::test_every_table_has_a_grant_entry_and_the_matrix_is_applied` fails. Add one line per new table, using only the letters `S?I?U?D?`:
+   - `pending_credentials=SID` (SELECT, INSERT, DELETE and **no UPDATE**: it holds password hashes and is consumed by DELETE; the parser accepts `SID`).
+   - `setup_mode_closures=SI` (insert-only).
+   - `dms_readonly` needs nothing: it is closed by default (column allowlist; a new table or column is unreadable until it is added on purpose).
+2. Triggers: the helpers of 021 (`APPEND_ONLY`, `GUARDED`, `sqliteTrigger()`) are private to that migration. The post-026 migration (it sorts after 023 to 026, so 027) must carry its own SQLite triggers and reuse the PostgreSQL functions `dms_deny_update`, `dms_deny_truncate`, `dms_guard_delete`, `dms_guard_columns`. `setup_mode_closures` is append-only (UPDATE and DELETE refused, TRUNCATE guarded on PostgreSQL, retention column named explicitly). Whichever of its tables is rebuilt on SQLite must drop and recreate its `dms_<table>_*` triggers.
+3. Tests and counts: extend `ProtectedRows::appendOnlyTables()` / `guardedTables()`, `Pg\AppendOnlyTriggerPgTest` (provider), `Pg\RetentionPathPgTest::RULES` and the `AttributionFkTest` expectations (the exact trigger counts 43 SQLite / 64 PostgreSQL and the update-guard table list). A new protected table changes those numbers on purpose; the catalog tests fail until the lists match.
+4. Foreign keys: `pending_credentials.role_change_request_id` is RESTRICT to `role_change_requests`, which has a DELETE trigger. The consumption DELETE of the credential must run before any retention delete of the request. `setup_mode_closures` has two FKs to `users` (RESTRICT): users are deactivated, never deleted.
+5. After the merge: `migrate:fresh` on both engines, `grants.sql` as `dms_owner`, `vendor/bin/pint --test`, full PHPUnit on SQLite, `ci/pg.sh` on its own scratch database.
