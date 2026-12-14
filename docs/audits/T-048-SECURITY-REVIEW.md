@@ -107,3 +107,52 @@ F1, F2, F3. F4 to F6 may follow in the same PR or as a ticket; do not mark T-048
 re-review (a second pass of the mutants M10 and M13 plus the PG suite is enough).
 
 Backlog row T-048 stays `todo`: the verdict is not APPROVE.
+
+## Re-verification (2026-12-14, head 81e2871)
+
+Commits reviewed: eb510b2 (F1, F2, F4, F5, F6), 75adcb0 (PG read-only and held-lock tests), 765cfe0 (plan rename,
+README runbook), 81e2871 (graphify, ignored). Every row of the findings table above was re-checked against the code.
+
+### Verdict: APPROVE
+
+F1 to F6 are closed. Residual points below are low, accepted, and do not block merge.
+
+### Evidence
+
+| Check | Result |
+|---|---|
+| `PG_TEST_DATABASE=dms_t048_pgtest bash ci/pg.sh` | pgsql group 196/196 passed, 0 skipped; full suite on PostgreSQL 1049 run, 0 failed, 10 skipped by design; 9 min 36 s |
+| `php -d memory_limit=2G vendor/bin/phpunit` (SQLite, run after PG, not concurrently) | 1059 tests, 863 passed, 196 skipped (PG-only), 2 incomplete (same 2 as before, not in Reencrypt files), 9436 assertions, 152 s |
+| `vendor/bin/pint --test` | passed |
+| `phpunit --filter ReencryptPgTest` clean / with M14 | 5/5 passed / 1 failed (`test_a_held_lock_makes_the_command_refuse_and_it_shares_the_crew_pii_key`) |
+
+### Mutants re-run by me (each reverted with `git checkout`; tree clean)
+
+| Mutant | Result |
+|---|---|
+| M9 chunk cursor never advances | killed, fast (22 tests, 10 pass); the new cursor guard stops it, no hang |
+| M10 `--check` writes | killed (22 tests, 16 pass) |
+| M13 `\encrypt($x)` in `app/Support` | killed |
+| M14 lock removed (on PostgreSQL) | killed by the new held-lock PG test |
+| rewrite `catch (Throwable)` narrowed | killed |
+| cursor guard removed alone | survives, as expected: with a correct cursor the guard never fires; M9 proves the guard is what stops the loop |
+
+### Finding by finding
+
+| Id | Status | Check |
+|---|---|---|
+| F1 | Closed (residual accepted) | `encryptCalls()` now handles `T_NAME_*` tokens by last segment, `\encrypt`, `namespace\encrypt`, `Crypt::$m()` / `Crypt::{...}()` (also fully qualified), any string `'encrypt'`/`'encryptString'` (call_user_func, array_map), `openssl_encrypt`, `sodium_crypto_*`. I probed 20 forms: all realistic ones detected. Still missed, all deliberate obfuscation: `use function encrypt as enc; enc()`, `$f = 'en'.'crypt'; $f()`, `strrev`, a facade alias with a dynamic method (`C::$m()`), `$e->$m()` on an encrypter instance, reflection. A static scan cannot be complete (the plan allows "grep or phpstan"); it guards against accidents. Optional hardening: flag any name token whose last segment is `encrypt` even when not followed by `(` (closes the `use function` alias) |
+| F2 | Closed | M10 killed on SQLite; `test_check_is_read_only_on_postgres` added and passes |
+| F3 | Closed | SECURITY-PLAN 6.3, SR-72, ST-31 name `dms:reencrypt` with a changelog row (0.5.1); README lists it among owner-run commands and gives the down / `--check` / run / `--check` / up sequence and the 35-day old-key window |
+| F4 | Closed (one residual) | `Reencrypt::LOCK = CrewPii::LOCK` (same string as migration 022 and `dms:crew-pii`, so all three serialize). Using `pg_try_advisory_xact_lock` and refusing is right for this command: a rotation that waits for hours behind a PII decrypt, or the reverse, is worse than a clear refusal, and the refusal is a `ReencryptRefused` raised inside the transaction, before any read or write, with nothing held. The other two commands still take the blocking form, so they wait for a rotation; acceptable. `--check` takes no lock (read-only). Held-lock PG test added and kills M14. Residual: no PG test that a failing last statement rolls back (SQLite has it; the code path is the same `DB::transaction`) |
+| F5 | Closed | `handle()` catches `ReencryptRefused` (own safe messages) and then `Throwable`, printing only the class name; `rewrite()` wraps decrypt, encrypt and UPDATE and prints the class only. A test asserts the message is hidden. Note on the catch: Laravel's `DB::transaction` rolls back before rethrowing; if the rollback itself throws, that exception reaches this catch too, is reported by class with exit 1 (not swallowed), but the fixed text then says "everything was rolled back" without having verified it. On PostgreSQL a failed rollback means the connection is gone and the server aborts the transaction, so the statement is true in practice. Low wording point, optional |
+| F6 | Closed | (a) `isEncryptedCast` uses `is_a` on the two Laravel classes (subclass test added); a custom `CastsAttributes` class is still found only through the scan. (b) a model with its own `$connection` and an encrypted cast makes `discover()` throw `ReencryptRefused` (test added). (c) PG logging notice added, reusing `CrewPii::pgLoggingProblems`. (d) cursor-advance guard added; M9 proves it |
+
+### Residual, non-blocking
+
+1. F1 obfuscation forms above (optional: flag bare `encrypt` name tokens).
+2. A PG test that a failing last statement rolls back.
+3. The "everything was rolled back" wording when the rollback itself fails.
+4. The scan covers `app/`, `database/` and `routes/` only (not `config/`, `bootstrap/`); no encryption code lives there today.
+
+Backlog row T-048 set to done in a separate commit.
