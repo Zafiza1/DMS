@@ -138,3 +138,23 @@ Note on M5 to M7: `self::` / `static::` calls are scanned only inside a subclass
 ### Acceptance criteria (update)
 
 All rows of the first table stay as reviewed; the 401 expired/idle/revoked row is now met by a test (F5). The catalogue-versus-spec text check is unchanged for the 79 spec rows; the nine B2 rows are builder-written and flagged for product confirmation.
+
+## N1 verification 2026-12-14
+
+Verifier: qa-engineer (did not build the fix). Commits reviewed on `feat/T-058-error-catalogue`: bfb8e6f (client.js `fieldErrors`, `client.test.js`, vitest devDependency, API-SPEC N2/N3), a805498 (graphify), 4b6b73b (CI `npm test` step, APR-0013).
+
+| Check | Result |
+|---|---|
+| N1 closed for both pages | Pass. `readableErrors` is the shared helper of `PlanChangeForm.jsx:79` and `PlanBuilder.jsx:269`; both read `err.errors`. For the constraint 422 body (`BUSINESS_RULE_VIOLATION`, array `details`) `err.errors` is now `undefined`, no bullets, and `err.body.validation.violations` is kept for ViolationList. |
+| VALIDATION_FAILED 422 | Pass. Legacy `errors` map wins and still lists the field messages. |
+| Other statuses | Pass. Only the `err.errors` derivation changed; status, message and body are untouched. A plain `details` map is still accepted. |
+| Mutants | Dropping the array check: 2 of 5 tests fail. Disabling the `errors` map branch: 2 of 5 fail. Both reverted (`git status` clean). |
+| Scope | `git diff --stat 6ebdaa0..HEAD -- frontend/src backend`: only `client.js` (+12/-1) and `client.test.js` (new). No backend change, no backend rerun needed. |
+| package-lock | Adds only vitest and its tree (@types/chai, deep-eql, estree, @vitest/mocker, spy, assertion-error, chai, es-module-lexer, estree-walker, expect-type, obug, std-env, tinybench, tinyexec, why-is-node-running); no removals except the package.json devDependency line. `npm audit --audit-level=high`: 0 vulnerabilities. |
+| Frontend gates | `npm ci` ok; `npm test` 5 of 5 pass; `npm run lint` exit 0 (2 existing warnings in unchanged `AuthContext.jsx`); `npm run build` ok. |
+| CI | `npm test` step sits after `npm ci` and lint, before build and audit in the frontend job. APR-0013 present. |
+| N2 / N3 | Recorded in API-SPEC 4a (UI text effects item 6 and the product-confirmation note). |
+
+Minor observation (not blocking): the test title "still lists field errors" asserts the text `The this field field is required.`, which pins the current `readableErrors` humanizing of the field name; a future wording change in planModel will need that test updated.
+
+Verdict: N1 closed, no new blocking finding. T-058 approved; backlog row set to done.
