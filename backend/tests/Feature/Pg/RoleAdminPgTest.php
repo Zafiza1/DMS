@@ -66,7 +66,7 @@ class RoleAdminPgTest extends PgTestCase
             $owner->statement('ALTER TABLE setup_mode_closures ENABLE TRIGGER dms_setup_mode_closures_delete');
 
             if ($this->userIds !== []) {
-                $owner->selectOne("select set_config('dms.retention_horizon', to_char(now() at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS'), true)");
+                $owner->selectOne("select set_config('dms.retention_horizon', to_char(now() at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS.US'), true)"); // full precision: at whole seconds a fast runner creates rows in the horizon's own second and the guard refuses them
                 $owner->table('personal_access_tokens')->whereIn('tokenable_id', $this->userIds)->delete();
                 $owner->table('notifications')->whereIn('notifiable_id', $this->userIds)->delete();
                 $owner->table('user_role')->whereIn('user_id', $this->userIds)->delete();
