@@ -830,9 +830,9 @@
     "semantic_hash": ""
   },
   "docs/database/DATABASE-SCHEMA.md": {
-    "mtime": 1797216417.5764344,
-    "seen": 1797216939.573768,
-    "ast_hash": "a38023c6858df8acea0256c73c50279a",
+    "mtime": 1797220885.0786824,
+    "seen": 1797221570.8980515,
+    "ast_hash": "8f8026392c7a53fa0d510ed41372d8ca",
     "semantic_hash": ""
   },
   "docs/design/UI-UX.md": {
@@ -1652,9 +1652,9 @@
     "semantic_hash": ""
   },
   "docs/plans/SPRINT-BACKLOG-S3.md": {
-    "mtime": 1797211564.861556,
-    "seen": 1797212461.971704,
-    "ast_hash": "ef6c4919003e609473418498883a23e6",
+    "mtime": 1797220885.0806959,
+    "seen": 1797221570.8991404,
+    "ast_hash": "2e6f3ec6653b6094900294060f7d58ec",
     "semantic_hash": ""
   },
   "backend/app/Console/Commands/RevokeAllTokens.php": {
@@ -1928,9 +1928,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/FleetDetailSchemaTest.php": {
-    "mtime": 1797058996.4957871,
-    "seen": 1797212461.9712782,
-    "ast_hash": "7b96b0410c7cbd9e2ba7ab76cb0cf57f",
+    "mtime": 1797220916.9085696,
+    "seen": 1797221570.8585372,
+    "ast_hash": "2470f1fdb1564200e55e1dfe1cac8de1",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/FleetDetailSchemaPgTest.php": {
@@ -2198,15 +2198,15 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/FieldTablesSchemaTest.php": {
-    "mtime": 1797211941.686552,
-    "seen": 1797212461.971274,
-    "ast_hash": "e2a55916fcceecd4fe31b29b27efa68b",
+    "mtime": 1797220917.0129995,
+    "seen": 1797221570.8583133,
+    "ast_hash": "1a04b2091ac21b242685fca71dff390c",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/FieldTablesPgTest.php": {
-    "mtime": 1797211314.825245,
-    "seen": 1797212461.9713025,
-    "ast_hash": "7a9b2a5282fcd563bdf3244b8bf9297f",
+    "mtime": 1797220917.2363732,
+    "seen": 1797221570.8600502,
+    "ast_hash": "089cdbfcb3e81ea26ae82d26d0c86ebb",
     "semantic_hash": ""
   },
   "docs/audits/T-044-BACKEND-REVIEW.md": {
@@ -2474,27 +2474,27 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/ErpSchemaTest.php": {
-    "mtime": 1797058994.7933688,
-    "seen": 1797212461.971269,
-    "ast_hash": "28b5175924b27a54a3ba333b379f40e9",
+    "mtime": 1797220916.832621,
+    "seen": 1797221570.8580854,
+    "ast_hash": "d33b51cb4403a411633ff724e2da7d6b",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/ErpSchemaPgTest.php": {
-    "mtime": 1797211313.8704722,
-    "seen": 1797212461.9713006,
-    "ast_hash": "0010c64e55d849bd3569a52d3e9b3398",
+    "mtime": 1797220917.1740024,
+    "seen": 1797221570.860047,
+    "ast_hash": "be304e636df754ee7a45fcf6dbb168ea",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/ReadinessSchemaPgTest.php": {
-    "mtime": 1797211315.359486,
-    "seen": 1797212461.9713147,
-    "ast_hash": "edbd7f3bc882dc60ab35632fc148925d",
+    "mtime": 1797220917.3276646,
+    "seen": 1797221570.8609216,
+    "ast_hash": "18c42bc59b46a07d92928a4d66227dcf",
     "semantic_hash": ""
   },
   "backend/tests/Feature/ReadinessSchemaTest.php": {
-    "mtime": 1797059008.142535,
-    "seen": 1797212461.9713576,
-    "ast_hash": "b6de2bd6dbe9057523feee8d79d02da8",
+    "mtime": 1797220917.0888157,
+    "seen": 1797221570.8654902,
+    "ast_hash": "cb5432d5da261da2621062562f563076",
     "semantic_hash": ""
   },
   "backend/tests/Support/ErpFixtures.php": {
@@ -2558,8 +2558,8 @@
     "semantic_hash": ""
   },
   "backend/database/migrations/2026_12_05_210000_021_harden_attribution_and_append_only.php": {
-    "mtime": 1797216399.2972603,
-    "seen": 1797216939.5276282,
+    "mtime": 1797219447.0487094,
+    "seen": 1797221570.8529222,
     "ast_hash": "7bf8d6cd98334656b6474c916a02a897",
     "semantic_hash": ""
   },
@@ -2570,9 +2570,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/AttributionFkTest.php": {
-    "mtime": 1797058991.600189,
-    "seen": 1797212461.9712408,
-    "ast_hash": "7b66cd36124c13a3609dc88aa30e399e",
+    "mtime": 1797220674.7312326,
+    "seen": 1797221570.8559275,
+    "ast_hash": "81bf848679402bdceb657618433067d6",
     "semantic_hash": ""
   },
   "backend/tests/Feature/ImmutableColumnsTest.php": {
@@ -2582,9 +2582,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/AppendOnlyTriggerPgTest.php": {
-    "mtime": 1797058821.0593224,
-    "seen": 1797212461.9712932,
-    "ast_hash": "ef28f5d68d92ac7f561dc1047f60bd08",
+    "mtime": 1797220665.6860702,
+    "seen": 1797221570.8596122,
+    "ast_hash": "8d8c17912a2f8bea38ce9995aca706a6",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/DbGrantsTest.php": {
@@ -2600,9 +2600,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Support/ProtectedRows.php": {
-    "mtime": 1797058520.0109096,
-    "seen": 1797212461.9713902,
-    "ast_hash": "ff2f2b71a65b1c6149b8e1dd6d3a4e34",
+    "mtime": 1797220663.5055382,
+    "seen": 1797221570.869183,
+    "ast_hash": "c750af85596278cc1dc6a6a62503a9af",
     "semantic_hash": ""
   },
   "backend/tests/Support/SuspendsHardening.php": {
@@ -2612,9 +2612,9 @@
     "semantic_hash": ""
   },
   "deploy/db/README.md": {
-    "mtime": 1797216422.5871649,
-    "seen": 1797216939.5646718,
-    "ast_hash": "e74dd54cbb6c1042663649e9bdba35d2",
+    "mtime": 1797220896.5969353,
+    "seen": 1797221570.889687,
+    "ast_hash": "64a79c119f9da161dcfe2296a7e0c53e",
     "semantic_hash": ""
   },
   "backend/tests/Fixtures/dms_readonly_columns.txt": {
@@ -2624,9 +2624,21 @@
     "semantic_hash": ""
   },
   "docs/audits/T-046-SECURITY-REVIEW.md": {
-    "mtime": 1797216184.7282295,
-    "seen": 1797216939.572047,
-    "ast_hash": "25bd9b336494d84074d7c23dc846dd72",
+    "mtime": 1797217571.6861858,
+    "seen": 1797221570.896357,
+    "ast_hash": "97c0d6d5e517c4e0bf82e51107ad7f2c",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/Pg/RetentionPathPgTest.php": {
+    "mtime": 1797220704.218108,
+    "seen": 1797221570.861161,
+    "ast_hash": "7be551b61ab49ccd64e3d311759c9485",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-046-QA-REVIEW.md": {
+    "mtime": 1797220487.6918852,
+    "seen": 1797221570.8963525,
+    "ast_hash": "1c43cca3c0ec5252a7b1577f875fb6cd",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
