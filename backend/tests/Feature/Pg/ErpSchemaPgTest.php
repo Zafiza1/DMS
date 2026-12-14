@@ -12,12 +12,13 @@ use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\Support\ErpFixtures;
 use Tests\Support\PgTestCase;
+use Tests\Support\SuspendsHardening;
 
 /** T-043: PostgreSQL-only parts of migration 016 (types, named CHECKs, partial unique duplicate refusal, FK actions, down guard). */
 #[Group('pgsql')]
 class ErpSchemaPgTest extends PgTestCase
 {
-    use DatabaseTransactions, ErpFixtures;
+    use DatabaseTransactions, ErpFixtures, SuspendsHardening;
 
     private const TABLES = ['erp_connections', 'erp_sync_runs', 'erp_sync_cursors', 'erp_sync_run_items', 'erp_sync_failures'];
 
@@ -159,8 +160,8 @@ class ErpSchemaPgTest extends PgTestCase
             'erp_sync_runs.triggered_by' => 'r',
             'erp_sync_cursors.system' => 'r',
             'erp_sync_cursors.owner_run_id' => 'n',
-            'erp_sync_run_items.run_id' => 'c',
-            'erp_sync_run_items.distribution_request_id' => 'n',
+            'erp_sync_run_items.run_id' => 'r', // T-046 (021): RESTRICT, the append-only trigger must not fire from a cascade
+            'erp_sync_run_items.distribution_request_id' => 'r', // T-046 (021)
             'erp_sync_failures.system' => 'r',
             'erp_sync_failures.last_run_id' => 'n',
             'erp_sync_failures.retried_by' => 'r',
@@ -190,6 +191,8 @@ class ErpSchemaPgTest extends PgTestCase
 
     public function test_foreign_keys_behave(): void
     {
+        $this->suspendHardening(); // T-046: this test exercises the migration as it was written
+        // The FK actions asserted below are those of the migration in isolation (021 suspended); the deployed contract is in AttributionFkTest.
         $this->erpConnection('ERP-A');
         $run = $this->erpRun('ERP-A', 'running');
         $this->assertSqlState('23503', fn () => $this->erpRun('ERP-NONE'), 'unknown system');

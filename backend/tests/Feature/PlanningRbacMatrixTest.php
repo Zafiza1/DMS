@@ -15,6 +15,7 @@ use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\LegacyGrants;
 use Tests\TestCase;
 
 /**
@@ -65,7 +66,7 @@ class PlanningRbacMatrixTest extends TestCase
     private function userWithRole(string $role, bool $active = true): User
     {
         $user = User::factory()->create(['is_active' => $active]);
-        $user->roles()->attach(Role::where('code', $role)->firstOrFail());
+        LegacyGrants::attach($user, Role::where('code', $role)->firstOrFail());
 
         return $user;
     }
