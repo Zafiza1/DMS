@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Support\Encryption\EncryptedColumns;
+use App\Support\Encryption\ReencryptRefused;
 use App\Support\OperatorIdentity;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -10,7 +11,6 @@ use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -36,7 +36,8 @@ use Throwable;
  */
 class Reencrypt extends Command
 {
-    public const LOCK = 'dms:reencrypt';
+    /** Same key as dms:crew-pii and migration 022: a rotation and a PII decrypt must never overlap (T-048 F4). */
+    public const LOCK = CrewPii::LOCK;
 
     public const ACTION = 'key.reencrypted';
 
@@ -66,10 +67,21 @@ class Reencrypt extends Command
             }
         }
 
+        if (! $check && DB::getDriverName() === 'pgsql') {
+            foreach (CrewPii::pgLoggingProblems($this->pgLogSettings()) as $problem) {
+                $this->warn('PostgreSQL logging notice (only ciphertext is bound, never plaintext): '.$problem);
+            }
+        }
+
         try {
             $report = $this->rotate($check);
-        } catch (RuntimeException $e) {
+        } catch (ReencryptRefused $e) {
             $this->error($e->getMessage());
+
+            return self::FAILURE;
+        } catch (Throwable $e) {
+            // The raw message can hold SQL, bound values or ciphertext: print the class only (T-048 F5).
+            $this->error('dms:reencrypt failed ('.$e::class.'); everything was rolled back. The message is not shown because it may contain statements or values.');
 
             return self::FAILURE;
         }
@@ -116,8 +128,8 @@ class Reencrypt extends Command
 
         return DB::transaction(function () use ($check, $columns, $current) {
             $pg = DB::getDriverName() === 'pgsql';
-            if ($pg && ! $check) {
-                DB::select('select pg_advisory_xact_lock(hashtext(?))', [self::LOCK]);
+            if ($pg && ! $check && ! DB::selectOne('select pg_try_advisory_xact_lock(hashtext(?)) as ok', [self::LOCK])->ok) {
+                throw new ReencryptRefused('Refused: another dms:reencrypt or dms:crew-pii run (or migration 022) holds the lock. Nothing was changed.');
             }
 
             // Pass 1 (read only): classify every value; stop before the first write when any is undecryptable.
@@ -156,7 +168,7 @@ class Reencrypt extends Command
                 foreach (array_chunk($ids, max(1, $this->chunkSize)) as $chunk) {
                     $rows = DB::table($c['table'])->whereIn($c['key'], $chunk)->select([$c['key'], $c['column']])->when($pg, fn ($q) => $q->lockForUpdate())->get();
                     if ($rows->count() !== count($chunk)) {
-                        throw new RuntimeException("{$c['table']}.{$c['column']}: a row disappeared during the run (concurrent delete); nothing was changed.");
+                        throw new ReencryptRefused("{$c['table']}.{$c['column']}: a row disappeared during the run (concurrent delete); nothing was changed.");
                     }
                     foreach ($rows as $row) {
                         $this->rewrite($c, $row->{$c['key']}, (string) $row->{$c['column']});
@@ -194,7 +206,11 @@ class Reencrypt extends Command
                 return;
             }
             $each($rows);
-            $last = $rows->last()->{$c['key']};
+            $next = $rows->last()->{$c['key']};
+            if ($next === $last) {
+                throw new ReencryptRefused("{$c['table']}.{$c['column']}: the key cursor did not advance (the same page was read twice); stopped. Nothing was changed.");
+            }
+            $last = $next;
         }
     }
 
@@ -210,17 +226,25 @@ class Reencrypt extends Command
         }
     }
 
-    /** One conditional UPDATE; the bindings (ciphertext) are never shown in a message. */
+    /** One conditional UPDATE; the bindings (ciphertext) and the driver message are never shown. */
     private function rewrite(array $c, mixed $id, #[\SensitiveParameter] string $old): void
     {
-        $new = Crypt::encryptString(Crypt::decryptString($old));
         try {
+            $new = Crypt::encryptString(Crypt::decryptString($old));
             $done = DB::table($c['table'])->where($c['key'], $id)->where($c['column'], $old)->update([$c['column'] => $new]);
-        } catch (Throwable) {
-            throw new RuntimeException("The update of {$c['table']}.{$c['column']} row {$id} failed (database error, statement not shown); nothing was changed.");
+        } catch (Throwable $e) {
+            throw new ReencryptRefused("The rewrite of {$c['table']}.{$c['column']} row {$id} failed (".$e::class.'; message not shown because it may hold values); nothing was changed.');
         }
         if ($done !== 1) {
-            throw new RuntimeException("{$c['table']}.{$c['column']} row {$id} changed {$done} rows, expected 1 (concurrent edit); nothing was changed.");
+            throw new ReencryptRefused("{$c['table']}.{$c['column']} row {$id} changed {$done} rows, expected 1 (concurrent edit); nothing was changed.");
         }
+    }
+
+    /** @return array<string, string|null> */
+    private function pgLogSettings(): array
+    {
+        $rows = DB::select('select name, setting from pg_settings where name in ('.implode(',', array_fill(0, count(CrewPii::PG_LOG_SETTINGS), '?')).')', CrewPii::PG_LOG_SETTINGS);
+
+        return array_replace(array_fill_keys(CrewPii::PG_LOG_SETTINGS, null), array_column(array_map(fn ($r) => (array) $r, $rows), 'setting', 'name'));
     }
 }

@@ -90,6 +90,22 @@ class ReencryptCoverageTest extends TestCase
         $this->assertSame(1, DB::table('audit_logs')->where('action', Reencrypt::ACTION)->count(), 'a run with nothing to do writes no audit row');
     }
 
+    public function test_check_is_read_only(): void
+    {
+        $this->seedUnderOldKey();
+        $this->rotateKeys();
+        $snapshot = fn () => [
+            DB::table('crew_members')->orderBy('id')->get()->map(fn ($r) => (array) $r)->all(),
+            DB::table('erp_connections')->orderBy('id')->get()->map(fn ($r) => (array) $r)->all(),
+            DB::table('audit_logs')->count(),
+        ];
+        $before = $snapshot();
+
+        $this->assertSame(1, Artisan::call('dms:reencrypt', ['--check' => true]));
+
+        $this->assertSame($before, $snapshot(), '--check must not write: columns byte-identical, no audit row');
+    }
+
     public function test_no_crypt_encrypt_outside_casts(): void
     {
         $offenders = [];
@@ -103,10 +119,20 @@ class ReencryptCoverageTest extends TestCase
 
     public function test_the_source_scan_detects_the_calls_it_forbids(): void
     {
-        foreach (['Crypt::encryptString($x)', 'Crypt::encrypt($x)', 'encrypt($x)', '$this->encrypter->encryptString($x)', '\\Illuminate\\Support\\Facades\\Crypt::encrypt($x)', '  Crypt :: encrypt ($x)'] as $line) {
+        $forbidden = [
+            'Crypt::encryptString($x)', 'Crypt::encrypt($x)', 'encrypt($x)', '$this->encrypter->encryptString($x)',
+            '\\Illuminate\\Support\\Facades\\Crypt::encrypt($x)', '  Crypt :: encrypt ($x)',
+            // T-048 security review F1 bypass probes
+            '\\encrypt($x)', 'namespace\\encrypt($x)', 'App\\Support\\encrypt($x)', '\\ENCRYPT($x)', '\\Crypt::EncryptString($x)',
+            'Crypt::{"encrypt"}($x)', 'Crypt::$m($x)', '\\Illuminate\\Encryption\\Encrypter::$m($x)', '$m = "encrypt"',
+            "\$m = 'encryptString'", 'call_user_func([Crypt::class, "encrypt"], $x)', 'call_user_func_array(\'encrypt\', [$x])',
+            'openssl_encrypt($x, "aes-256-cbc", $k)', '\\openssl_encrypt($x, "aes-256-cbc", $k)', 'sodium_crypto_secretbox($x, $n, $k)',
+            '\\sodium_crypto_aead_aes256gcm_encrypt($x, "", $n, $k)',
+        ];
+        foreach ($forbidden as $line) {
             $this->assertNotSame([], self::encryptCalls("<?php\n\$a = $line;\n"), $line);
         }
-        foreach (['Crypt::decryptString($x)', '$user->encrypted_at', 'Str::encryptedName($x)', '// encrypt later'] as $line) {
+        foreach (['Crypt::decryptString($x)', '$user->encrypted_at', 'Str::encryptedName($x)', '// encrypt later', '\\Crypt::decrypt($x)', 'openssl_decrypt($x, "aes-256-cbc", $k)', 'Crypt::getKey()', '"encrypted"'] as $line) {
             $this->assertSame([], self::encryptCalls("<?php\n\$a = $line;\n"), $line);
         }
     }
@@ -115,10 +141,30 @@ class ReencryptCoverageTest extends TestCase
     public static function encryptCalls(string $code): array
     {
         $calls = [];
+        $names = [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE];
         $tokens = array_values(array_filter(token_get_all($code), fn ($t) => ! (is_array($t) && in_array($t[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true))));
         foreach ($tokens as $i => $t) {
-            if (is_array($t) && $t[0] === T_STRING && in_array(strtolower($t[1]), ['encrypt', 'encryptstring'], true) && ($tokens[$i + 1] ?? null) === '(') {
-                $calls[] = $t[1].'() on line '.$t[2];
+            if (! is_array($t)) {
+                continue;
+            }
+            $next = $tokens[$i + 1] ?? null;
+            if (in_array($t[0], $names, true)) {
+                // the last segment of any (qualified, fully qualified, relative) name
+                $last = strtolower(substr(strrchr('\\'.$t[1], '\\'), 1));
+                if ($next === '(' && (in_array($last, ['encrypt', 'encryptstring', 'openssl_encrypt'], true) || str_starts_with($last, 'sodium_crypto_'))) {
+                    $calls[] = $t[1].'() on line '.$t[2];
+                }
+                // dynamic call on the facade or the encrypter: Crypt::$m(), Crypt::{'encrypt'}()
+                if (in_array($last, ['crypt', 'encrypter'], true) && is_array($next) && $next[0] === T_DOUBLE_COLON) {
+                    $after = $tokens[$i + 2] ?? null;
+                    if ($after === '{' || (is_array($after) && $after[0] === T_VARIABLE)) {
+                        $calls[] = $t[1].'::<dynamic>() on line '.$t[2];
+                    }
+                }
+            }
+            // a string that names the method (call_user_func([Crypt::class, 'encrypt']), $m = 'encrypt')
+            if ($t[0] === T_CONSTANT_ENCAPSED_STRING && in_array(strtolower(trim($t[1], '"\'')), ['encrypt', 'encryptstring'], true)) {
+                $calls[] = 'string '.$t[1].' on line '.$t[2];
             }
         }
 
