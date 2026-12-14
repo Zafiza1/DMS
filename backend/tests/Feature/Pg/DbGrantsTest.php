@@ -190,7 +190,9 @@ class DbGrantsTest extends PgTestCase
         $this->withWidenedGrants(['GRANT DELETE ON audit_logs TO dms_app', 'GRANT TEMPORARY ON DATABASE {db} TO dms_app'], function (Connection $owner) {
             $id = (string) Str::uuid();
             $owner->insert("insert into audit_logs (id, action, entity_type, created_at) values (?, 'a.old', 't', now() - interval '200 days')", [$id]);
-            $past = "set local dms.retention_horizon = '2000-01-01 00:00:00'";
+            // 100 days ago: the 200-day-old row PASSES the age check, so only the owner/session_user check can refuse (review N1)
+            $past = "select set_config('dms.retention_horizon', to_char(now() - interval '100 days', 'YYYY-MM-DD HH24:MI:SS'), true)";
+            $this->assertSame(1, (int) $owner->selectOne("select count(*) c from audit_logs where id = ? and created_at < now() - interval '100 days'", [$id])->c, 'precondition: the row is older than the horizon');
 
             $this->appTriggerRefuses("{$past}; delete from audit_logs where id = '{$id}'", 'widened grant, retention GUC set, no shadow');
             // a pg_temp.pg_class claiming dms_app owns audit_logs must not fool the trigger (pinned search_path, qualified names)
@@ -211,13 +213,13 @@ class DbGrantsTest extends PgTestCase
             $owner->table('request_approvals')->insert(['id' => $approval, 'distribution_request_id' => $request->id,
                 'approver_user_id' => $approver, 'action' => 'approved', 'decided_at' => now()->subDays(200)]);
 
+            // 100 days ago: the 200-day-old approval PASSES the age check, so only the session_user check can refuse (review N1)
+            $this->assertSame(1, (int) $owner->selectOne("select count(*) c from request_approvals where id = ? and decided_at < now() - interval '100 days'", [$approval])->c, 'precondition: the approval is older than the horizon');
             // inside the RI cascade current_user is the child's owner (dms_owner); session_user is still dms_app
-            foreach (['2100-01-01', '2000-01-01'] as $horizon) {
-                $this->appTriggerRefuses(
-                    "set local dms.retention_horizon = '{$horizon} 00:00:00'; delete from distribution_requests where id = '{$request->id}'",
-                    "cascade into request_approvals (horizon {$horizon})"
-                );
-            }
+            $this->appTriggerRefuses(
+                "select set_config('dms.retention_horizon', to_char(now() - interval '100 days', 'YYYY-MM-DD HH24:MI:SS'), true); delete from distribution_requests where id = '{$request->id}'",
+                'cascade into request_approvals'
+            );
             $this->assertSame(1, (int) $owner->selectOne('select count(*) c from request_approvals where id = ?', [$approval])->c);
 
             // leave no rows behind (other PG tests count requests): owner retention path, child first
