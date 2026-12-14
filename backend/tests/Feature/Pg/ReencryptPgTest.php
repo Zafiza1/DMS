@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Pg;
 
+use App\Console\Commands\CrewPii;
 use App\Console\Commands\Reencrypt;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Integrations\Models\ErpConnection;
@@ -66,6 +67,54 @@ class ReencryptPgTest extends PgTestCase
     public function test_reencrypt_works_as_the_app_role_with_its_grants(): void
     {
         $this->runUnder('pgsql_app');
+    }
+
+    public function test_check_is_read_only_on_postgres(): void
+    {
+        foreach ([config('database.default'), 'pgsql_app'] as $connection) {
+            DB::setDefaultConnection($connection);
+            DB::beginTransaction();
+            try {
+                $this->seedUnderOldKey();
+                $this->rotateKeys();
+                $snapshot = fn () => [
+                    DB::table('crew_members')->orderBy('id')->get()->map(fn ($r) => (array) $r)->all(),
+                    DB::table('erp_connections')->orderBy('id')->get()->map(fn ($r) => (array) $r)->all(),
+                    DB::table('audit_logs')->count(),
+                ];
+                $before = $snapshot();
+
+                $this->assertSame(1, Artisan::call('dms:reencrypt', ['--check' => true]));
+
+                $this->assertSame($before, $snapshot());
+            } finally {
+                DB::rollBack();
+                DB::setDefaultConnection(config('database.default'));
+            }
+        }
+    }
+
+    public function test_a_held_lock_makes_the_command_refuse_and_it_shares_the_crew_pii_key(): void
+    {
+        $this->assertSame(CrewPii::LOCK, Reencrypt::LOCK, 'rotation and PII decrypt must not overlap');
+        $other = DB::connection('pgsql_owner');
+        DB::beginTransaction();
+        try {
+            $ids = $this->seedUnderOldKey();
+            $this->rotateKeys();
+            $before = DB::table('crew_members')->where('id', $ids['crew'])->value('license_no');
+            $other->selectOne('select pg_advisory_lock(hashtext(?))', [CrewPii::LOCK]);
+            try {
+                $this->assertSame(1, Artisan::call('dms:reencrypt', ['--force' => true]));
+                $this->assertStringContainsString('holds the lock', Artisan::output());
+                $this->assertSame($before, DB::table('crew_members')->where('id', $ids['crew'])->value('license_no'));
+            } finally {
+                $other->selectOne('select pg_advisory_unlock(hashtext(?))', [CrewPii::LOCK]);
+            }
+            $this->assertSame(0, Artisan::call('dms:reencrypt', ['--force' => true]), 'free again');
+        } finally {
+            DB::rollBack();
+        }
     }
 
     public function test_the_columns_are_not_trigger_guarded(): void
