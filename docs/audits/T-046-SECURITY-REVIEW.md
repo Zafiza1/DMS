@@ -76,3 +76,60 @@ will fail, so whichever of T-046 and T-053 merges second must, in the merge comm
 3. Any new FK to `users` (creator, `created_by`, `user_id` on pending credentials) must be RESTRICT or `AttributionFkTest` fails.
 4. Both branches will edit the matrix array in `grants.sql`; expect a textual conflict, and re-run `ci/pg.sh` after the merge.
 5. New tables must be owned by dms_owner (migrate as dms_owner) and must not need dms_app TRUNCATE, TRIGGER or REFERENCES.
+
+## Re-verification 2026-12-14
+
+- Reviewer: security-engineer (independent; did not build the fixes)
+- Fix commits: c21198e (F1, F2, F4-F8, F3 allowlist), 3892221 (graphify only)
+- Runs: backend `php -d memory_limit=2G vendor/bin/phpunit` 960 tests, 812 passed, 148 skipped (the pgsql group skips on SQLite), 2 incomplete, 0 failed; `pint --test` passed; `PG_TEST_DATABASE=dms_t046_pgtest bash ci/pg.sh` exit 0: negative control ok, pgsql group 148/148, full suite on PostgreSQL 960 tests, 952 passed, 8 skipped by design, 0 failed.
+
+### Verdict: PASS WITH CONDITIONS (merge only after N1 and N2)
+
+The production fixes are correct and I reproduced every closure with a real probe. The condition is that the two tests the
+builder added for F1 and F2 are vacuous: they pass against the old vulnerable code (see N1). The mutations the builder
+skipped are exactly where this shows.
+
+### Per finding
+
+| Finding | Status | Evidence |
+|---|---|---|
+| F1 pg_temp shadow | CLOSED in code, test vacuous (N1) | All seven trigger functions now `SET search_path = pg_catalog, pg_temp`; `dms_guard_delete` also qualifies `pg_class`, `pg_get_userbyid`, `now`, `to_jsonb`. roles.sql revokes ALL on the database from PUBLIC and TEMP from dms_app and dms_readonly (test confirms). Probe as dms_app (DELETE and TEMP widened, `pg_temp.pg_class` claiming dms_app owns audit_logs, horizon = now - 100 days, row 200 days old): mutant (old `search_path = pg_catalog`, unqualified `pg_class`) -> `DELETE SUCCEEDED`; shipped code -> `DM001` refusal. |
+| F2 RI cascade | CLOSED in code, test vacuous (N1) | `session_user = owner_name` added. Mutant (`current_user` only): the builder's cascade test still PASSES 12/12; with the horizon changed to now - 100 days the same test FAILS on the mutant and PASSES on the shipped code. So the defect is real and the fix works, but the committed test does not prove it. |
+| F3 allowlist | CLOSED (judgement calls below) | Exact readable set = 530 columns = the pinned fixture, compared by `test_readonly_readable_columns_are_exactly_the_pinned_allowlist`. A new column (`users.zz_probe`) is closed after re-running grants.sql. A new table is closed (no table-level grant exists: 0 rows in `table_privileges` for dms_readonly). grants.sql aborts and rolls back on an unknown column (`users.zz_nocol`), an unknown allowlist table (`nosuchtable.id`) and an unknown dms_app matrix table (`rolesX`); two consecutive runs are idempotent (same 530). |
+| F4 widened-grant tests | CLOSED as a mechanism, vacuous as written (N1) | The widen-and-revert harness is real (commits the widened grant so the dms_app connection sees it, reverts in `finally` via grants.sql plus REVOKE TEMP). The retention horizons it uses make the row ineligible, so the refusal comes from the age check, not the defence under test. |
+| F5 pg.sh guard | CLOSED | Refuses when dms_owner, dms_app or dms_readonly own a database not ending in `test`, unless `PG_RESET_ROLES=1`. The check runs before any ALTER ROLE. Fresh CI cluster (ci.yml: postgres:17, superuser `dms`, `PG_SUPER_USER=dms`): the roles do not exist, `string_agg` over zero rows is NULL, `$foreign` is empty, the guard passes; the script then creates dms_pgtest, roles.sql creates the roles, as in my local run (same code path, roles present). I did not drop shared cluster roles to simulate roles-absent. roles.sql `REVOKE ALL ... FROM PUBLIC` does not affect pg.sh (superuser) or migrate and the suite as dms_owner (owner has CONNECT and TEMP); confirmed by the green full run. |
+| F6 config comment | CLOSED | `pgsql_owner` comment in config/database.php. |
+| F7 DATABASE-SCHEMA 18.1 | CLOSED | Wording now describes the allowlist and the fixture. |
+| F8 orphan pre-check | CLOSED | Runbook (deploy/db/README.md) has the orphan `field_event_id` query for both tables, to run before 021. |
+
+### Mutation results
+
+| Mutation | Builder's committed tests | Same test with a valid horizon (now - 100 days) |
+|---|---|---|
+| F1: `dms_guard_delete` back to `search_path = pg_catalog` and unqualified `pg_class` | 12/12 PASS (should fail) | FAIL (correct) |
+| F2: owner check `current_user` only (no `session_user`) | 12/12 PASS (should fail) | FAIL on mutant, PASS on shipped code |
+
+All mutations reverted; the worktree was clean (`git status`) and the test database re-migrated to the shipped code before the final run.
+
+### Judgement calls on the allowlist
+
+- Excluding `vehicles.insurance_policy_no`, `vehicles.contract_no`, `app_settings.value`, `erp_connections.base_url`: agreed. Policy and contract numbers are commercial identifiers, `app_settings.value` is untyped and can hold anything, `base_url` can embed hosts or tokens. Fail-closed is the right default.
+- Keeping `locations.name` (master data, curated): accepted.
+- Keeping `request_locations.location_name` and, derived from it, `trip_stops.label` and `trip_checklist_results.label`: ACCEPTED WITH RESIDUAL RISK (N3). `location_name` is a user-typed string (max 200), so it can contain a person or an address even though the separate `address` column is excluded.
+- Fixture skim (530 lines): no name, email, phone, contact, address, file path or free-text note column. Other items read and accepted as operational: `vehicles.plate_no/stnk_no/kir_no/chassis_no/engine_no/vendor_name` (vehicle and vendor identifiers, no person column), `field_devices.device_id`, `departments.name`, `roles.name`, `erp_sync_failures.doc_no`, `distribution_requests.business_ref_no` and `erp_doc_no`.
+
+### New findings
+
+- N1 (Medium, test quality, must fix before merge): `test_trigger_refuses_dms_app_with_a_widened_grant_and_a_pg_temp_pg_class_shadow` and `test_trigger_refuses_an_fk_cascade_started_by_dms_app_with_a_widened_grant` use horizons `2000-01-01`, `2100-01-01` and a 200-day-old row. A horizon of 2000 makes the row not old enough and 2100 is in the future, so the trigger refuses on the age or horizon predicate and never reaches the owner check. Fix: set the horizon to `now() - 100 days` (row 200 days old) in both tests; I verified this fails on both mutants and passes on the shipped code. Keep one case with a bad horizon if wanted, but the shadow and cascade cases need the valid horizon.
+- N2 (Low, docs, must fix in the merge commit): the "Note for feat/T-053-role-admin" above is stale after the F3 change. Item 2 tells the merger to add tables to `excluded_tables`, which no longer exists. See the corrected merge checklist below. The builder did not update it and nothing in deploy/db/README.md or DATABASE-SCHEMA.md replaces it.
+- N3 (Info/Low, accepted): free text in `request_locations.location_name` (and `trip_stops.label`) may carry personal data. Mitigation if needed later: drop both from the allowlist and the fixture, or add a form-level rule that this field is a site name only.
+- N4 (Info): 021 was edited in place. Any database that already ran the old 021 keeps the old functions (CREATE OR REPLACE runs only on a fresh migrate). Dev databases need `migrate:fresh`; if any shared database ran 021, ship the function DDL as a new migration instead. Also, `REVOKE ALL ON DATABASE ... FROM PUBLIC` removes CONNECT from any other login role (backup, monitoring) on that database: grant it explicitly. And the pg.sh guard matches names ending in `test`, so a real database named like `xxx_latest` would bypass it.
+
+### Merge checklist for T-053 (corrected; replaces items 1, 2 and 4 of the earlier note)
+
+T-053 adds `setup_mode_closures`, `pending_credentials`, `users.must_change_password`, migrations 023-026.
+1. grants.sql dms_app matrix: add every new table (fails closed otherwise): `setup_mode_closures=SI` (insert-only), `pending_credentials=SIUD` if rows are deleted on consumption, else `SIU` with a column guard.
+2. Triggers in a NEW migration that sorts after 021 (not an edit of 021): add `setup_mode_closures` to the append-only set and a rule for `pending_credentials`.
+3. dms_readonly: nothing to add. New tables and columns are closed by default. Do NOT add `pending_credentials` or `must_change_password` to the allowlist. `DbGrantsTest` and the fixture must still pass unchanged; any allowlist or fixture edit is a deliberate review item.
+4. New FKs to `users` must be RESTRICT (`AttributionFkTest`).
+5. Both branches edit the matrix array and the migration list: expect a textual conflict in grants.sql, then re-run `ci/pg.sh` and the full suite after the merge. New tables must be owned by dms_owner (migrate as dms_owner).
