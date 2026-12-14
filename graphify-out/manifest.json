@@ -866,9 +866,9 @@
     "semantic_hash": ""
   },
   "docs/security/SECURITY-PLAN.md": {
-    "mtime": 1797229456.3157356,
-    "seen": 1797231375.827929,
-    "ast_hash": "f972943bfb157f69adc10e43d5ec2484",
+    "mtime": 1797233645.4634306,
+    "seen": 1797234834.5174017,
+    "ast_hash": "af2b66f566e134a020457116a39d82ca",
     "semantic_hash": ""
   },
   "frontend/README.md": {
@@ -938,8 +938,8 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Models/CrewMember.php": {
-    "mtime": 1797229455.70276,
-    "seen": 1797231375.8268166,
+    "mtime": 1797232219.1522236,
+    "seen": 1797234834.3934672,
     "ast_hash": "f0d4b883a3418b49dcea0c3c2982d19a",
     "semantic_hash": ""
   },
@@ -2690,9 +2690,9 @@
     "semantic_hash": ""
   },
   "deploy/db/README.md": {
-    "mtime": 1797229456.2534113,
-    "seen": 1797231375.8277981,
-    "ast_hash": "64a79c119f9da161dcfe2296a7e0c53e",
+    "mtime": 1797233645.9841685,
+    "seen": 1797234834.500279,
+    "ast_hash": "07feae7488d8a90922eb966065d9806c",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0013.md": {
@@ -2714,39 +2714,57 @@
     "semantic_hash": ""
   },
   "backend/app/Console/Commands/Reencrypt.php": {
-    "mtime": 1797229883.681952,
-    "seen": 1797231375.826745,
-    "ast_hash": "aec998dbcf0d04201974954b27c18b3f",
+    "mtime": 1797234814.5793455,
+    "seen": 1797234834.382756,
+    "ast_hash": "fd0a39227850512d456881229e4568ec",
     "semantic_hash": ""
   },
   "backend/app/Support/Encryption/EncryptedColumns.php": {
-    "mtime": 1797230048.0179536,
-    "seen": 1797231375.8271728,
-    "ast_hash": "144c9f930b1a484c1d52cd5bc9779559",
+    "mtime": 1797233451.5090241,
+    "seen": 1797234834.422049,
+    "ast_hash": "b336903d2db775ac62b5c587d72e8951",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/ReencryptPgTest.php": {
-    "mtime": 1797230098.2742233,
-    "seen": 1797231375.8274615,
-    "ast_hash": "4dfe13d27abb74e4b3e62fa6510e0857",
+    "mtime": 1797233622.4205797,
+    "seen": 1797234834.4633317,
+    "ast_hash": "6bd5854e92bff47b3f20c0859d31acd9",
     "semantic_hash": ""
   },
   "backend/tests/Feature/ReencryptCommandTest.php": {
-    "mtime": 1797231344.8645399,
-    "seen": 1797231375.827516,
-    "ast_hash": "c977a9b6b478e3bfd0e773e57b68740b",
+    "mtime": 1797233599.877625,
+    "seen": 1797234834.4680588,
+    "ast_hash": "5f8c83910df5e39da603996dc43ae858",
     "semantic_hash": ""
   },
   "backend/tests/Feature/ReencryptCoverageTest.php": {
-    "mtime": 1797230071.6684418,
-    "seen": 1797231375.8275187,
-    "ast_hash": "86f6268012c1a24d4ed5e988c1b4851a",
+    "mtime": 1797233545.1570506,
+    "seen": 1797234834.4680622,
+    "ast_hash": "192aa14b4f00efac7933f38bdb0a0060",
     "semantic_hash": ""
   },
   "backend/tests/Feature/ReencryptRotatesKeys.php": {
     "mtime": 1797230119.7868006,
     "seen": 1797231375.827521,
     "ast_hash": "703ea4b7f413ded948948c545d0670ed",
+    "semantic_hash": ""
+  },
+  "backend/app/Support/Encryption/ReencryptRefused.php": {
+    "mtime": 1797233440.6373854,
+    "seen": 1797234834.422053,
+    "ast_hash": "1d60b417ddd4cb64809e038c6105c8c7",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/ReencryptFixtureCast.php": {
+    "mtime": 1797233591.1446898,
+    "seen": 1797234834.4680655,
+    "ast_hash": "39da48c85eeef394838737535bb7ac43",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-048-SECURITY-REVIEW.md": {
+    "mtime": 1797233354.6513698,
+    "seen": 1797234834.5127387,
+    "ast_hash": "0238a6497d9d9805cd51e5fa267d12bc",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
