@@ -17,12 +17,21 @@ class DistributionRequestResource extends JsonResource
                 'code' => $this->requestType->code,
                 'name' => $this->requestType->name,
             ]),
-            'requester' => $this->whenLoaded('requester', fn () => [
+            'requester' => $this->whenLoaded('requester', fn () => $this->requester ? [
                 'id' => $this->requester->id,
                 'name' => $this->requester->name,
                 'department' => $this->requester->department?->name,
-            ]),
-            'department' => $this->whenLoaded('department', fn () => $this->department->name),
+            ] : null),
+            // Provenance and intake data (CR-0001): who keyed the request in, and for whom.
+            'source' => $this->source,
+            'enteredBy' => $this->whenLoaded('enteredBy', fn () => $this->enteredBy ? ['id' => $this->enteredBy->id, 'name' => $this->enteredBy->name] : null),
+            'requesterName' => $this->requester_name,
+            'requesterContact' => $this->requester_contact,
+            'channel' => $this->channel,
+            'channelRef' => $this->channel_ref,
+            'urgentReason' => $this->urgent_reason,
+            'departmentId' => $this->department_id,
+            'department' => $this->whenLoaded('department', fn () => $this->department?->name),
             'businessRef' => [
                 'type' => $this->business_ref_type,
                 'no' => $this->business_ref_no,
@@ -44,11 +53,14 @@ class DistributionRequestResource extends JsonResource
             'linkedPlan' => $this->whenLoaded('linkedPlan', fn () => $this->linkedPlan
                 ? ['id' => $this->linkedPlan->id, 'code' => $this->linkedPlan->code, 'status' => $this->linkedPlan->status->value]
                 : null),
+            'warnings' => RequestWarningResource::collection($this->whenLoaded('openWarnings')),
             'items' => RequestItemResource::collection($this->whenLoaded('items')),
             'locations' => RequestLocationResource::collection($this->whenLoaded('locations')),
             'attachments' => RequestAttachmentResource::collection($this->whenLoaded('attachments')),
             'approvals' => RequestApprovalResource::collection($this->whenLoaded('approvals')),
             'createdAt' => $this->created_at?->toIso8601String(),
+            // Echo this value as `expected_updated_at` on the next PATCH (stale answer 409 CONFLICT).
+            'updatedAt' => $this->updated_at?->toIso8601String(),
         ];
     }
 }

@@ -2,32 +2,43 @@
 
 namespace App\Domain\Requests\Http\Controllers;
 
-use App\Domain\Audit\Services\AuditLogger;
-use App\Domain\Requests\Enums\ApprovalAction;
-use App\Domain\Requests\Enums\CargoClass;
-use App\Domain\Requests\Enums\RequestPriority;
-use App\Domain\Requests\Enums\RequestStatus;
+use App\Domain\Requests\Exceptions\RequestProblem;
 use App\Domain\Requests\Http\Queries\RequestListQuery;
+use App\Domain\Requests\Http\Requests\CancelDistributionRequest;
 use App\Domain\Requests\Http\Requests\StoreDistributionRequest;
+use App\Domain\Requests\Http\Requests\UpdateDistributionRequest;
+use App\Domain\Requests\Http\Requests\UploadRequestAttachment;
+use App\Domain\Requests\Http\Requests\ValidateDistributionRequest;
 use App\Domain\Requests\Http\Resources\DistributionRequestResource;
+use App\Domain\Requests\Http\Resources\RequestAttachmentResource;
+use App\Domain\Requests\Http\Resources\RequestWarningResource;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestAttachment;
+use App\Domain\Requests\Services\AttachmentService;
+use App\Domain\Requests\Services\IntakeService;
 use App\Domain\Requests\Services\RequestService;
+use App\Domain\Requests\Services\RequestWarnings;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/** Requests API (API-SPEC 5.1). Business rules live in `IntakeService` and `RequestService`; this class maps HTTP. */
 class DistributionRequestController extends Controller
 {
     use AuthorizesRequests;
 
-    public function __construct(private readonly RequestService $requests) {}
+    private const DETAIL = ['requestType', 'requester.department', 'department', 'items', 'locations', 'attachments', 'approvals.approver', 'validator', 'enteredBy', 'openWarnings'];
+
+    public function __construct(
+        private readonly RequestService $requests,
+        private readonly IntakeService $intake,
+        private readonly AttachmentService $attachments,
+        private readonly RequestWarnings $warnings,
+    ) {}
 
     /** List and Distribution queue (FR-010, T-029): filters, queue sorts and linked plan live in RequestListQuery. */
     public function index(Request $request, RequestListQuery $list): AnonymousResourceCollection
@@ -37,227 +48,78 @@ class DistributionRequestController extends Controller
         return DistributionRequestResource::collection($list->paginate($request, $request->user()));
     }
 
+    /** Manual request as `draft`, entered by Admin Distribusi (FR-001, FR-003, FR-004). */
     public function store(StoreDistributionRequest $request): JsonResponse
     {
-        $data = $request->validated();
-        $user = $request->user();
+        $model = $this->intake->create($request->validated(), $request->user());
 
-        $model = DB::transaction(function () use ($data, $user, $request) {
-            $dr = DistributionRequest::create([
-                'code' => $this->requests->nextCode(),
-                'request_type_id' => $data['request_type_id'],
-                'requester_user_id' => $user->id,
-                // 014 CHECK: a manual request names who keyed it in. T-056 replaces this whole intake.
-                'entered_by' => $user->id,
-                'submitted_by' => $user->id,
-                'department_id' => $user->department_id,
-                'business_ref_type' => $data['business_ref_type'] ?? null,
-                'business_ref_no' => $data['business_ref_no'] ?? null,
-                // Requester's priority; Distribution sets the operational one at validation.
-                'requested_priority' => $data['priority'],
-                'priority' => $data['priority'],
-                'is_emergency' => $data['is_emergency'] ?? false,
-                'emergency_reason' => ($data['is_emergency'] ?? false) ? $data['emergency_reason'] : null,
-                'needed_by' => $data['needed_by'] ?? null,
-                'special_requirements' => $data['special_requirements'] ?? null,
-                'description' => $data['description'] ?? null,
-                'status' => RequestStatus::Submitted,
-                'submitted_at' => now(),
-            ]);
-
-            foreach ($data['items'] as $i => $item) {
-                $dr->items()->create($item + ['line_no' => $i + 1]);
-            }
-
-            foreach ($data['locations'] as $loc) {
-                $dr->locations()->create($loc);
-            }
-
-            foreach ($request->file('attachments', []) as $file) {
-                $path = $file->store("requests/{$dr->id}", 'local');
-                $dr->attachments()->create([
-                    'file_path' => $path,
-                    'mime' => $file->getMimeType(),
-                    'size_bytes' => $file->getSize(),
-                    'original_name' => $file->getClientOriginalName(),
-                    'uploaded_by' => $user->id,
-                ]);
-            }
-
-            AuditLogger::record('request.created', $dr, null, [
-                'code' => $dr->code,
-                'requested_priority' => $dr->requested_priority->value,
-                'is_emergency' => $dr->is_emergency,
-                'emergency_reason' => $dr->emergency_reason,
-            ]);
-
-            return $dr;
-        });
-
-        return (new DistributionRequestResource($model->load(['requestType', 'requester.department', 'department', 'items', 'locations', 'attachments', 'approvals.approver', 'validator'])))
-            ->response()->setStatusCode(201);
+        return (new DistributionRequestResource($model))->response()->setStatusCode(201);
     }
 
     public function show(DistributionRequest $distributionRequest): DistributionRequestResource
     {
         $this->authorize('view', $distributionRequest);
 
-        return new DistributionRequestResource(
-            $distributionRequest->load(['requestType', 'requester.department', 'department', 'items', 'locations', 'attachments', 'approvals.approver', 'validator'])
-        );
+        return new DistributionRequestResource($distributionRequest->load(self::DETAIL));
     }
 
-    public function update(Request $request, DistributionRequest $distributionRequest): DistributionRequestResource
+    public function update(UpdateDistributionRequest $request, DistributionRequest $distributionRequest): DistributionRequestResource
     {
         $this->authorize('update', $distributionRequest);
 
-        $data = $request->validate([
-            'business_ref_type' => ['nullable', 'string', 'max:20'],
-            'business_ref_no' => ['nullable', 'string', 'max:60'],
-            'priority' => ['sometimes', Rule::in(['low', 'normal', 'high', 'urgent'])],
-            'needed_by' => ['nullable', 'date'],
-            'special_requirements' => ['nullable', 'string', 'max:2000'],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'items' => ['sometimes', 'array', 'min:1'],
-            'items.*.direction' => ['required_with:items', Rule::in(['outbound', 'inbound', 'transfer', 'service'])],
-            'items.*.description' => ['required_with:items', 'string', 'max:500'],
-            'items.*.qty' => ['nullable', 'numeric', 'min:0'],
-            'items.*.uom' => ['nullable', 'string', 'max:20'],
-            'items.*.weight_kg' => ['nullable', 'numeric', 'min:0'],
-            'items.*.volume_m3' => ['nullable', 'numeric', 'min:0'],
-            'items.*.asset_tracking_mode' => ['nullable', Rule::in(['none', 'qty', 'serial'])],
-            'items.*.cargo_class' => ['nullable', Rule::in(CargoClass::values())],
-            'locations' => ['sometimes', 'array', 'min:2'],
-            'locations.*.seq' => ['required_with:locations', 'integer', 'min:1'],
-            'locations.*.role' => ['required_with:locations', Rule::in(['pickup', 'delivery', 'service_point', 'return'])],
-            'locations.*.location_name' => ['required_with:locations', 'string', 'max:200'],
-            'locations.*.address' => ['nullable', 'string', 'max:1000'],
-            'locations.*.contact_name' => ['nullable', 'string', 'max:120'],
-            'locations.*.contact_phone' => ['nullable', 'string', 'max:30'],
-            'locations.*.time_window_start' => ['nullable', 'date_format:H:i'],
-            'locations.*.time_window_end' => ['nullable', 'date_format:H:i', 'after:locations.*.time_window_start'],
-        ]);
-
-        if (isset($data['priority'])) {
-            // During revision the requester changes their requested priority; Distribution re-sets the operational one.
-            $data['requested_priority'] = $data['priority'];
-        }
-
-        DB::transaction(function () use ($distributionRequest, $data) {
-            $before = $distributionRequest->only(['business_ref_type', 'business_ref_no', 'requested_priority', 'priority', 'needed_by', 'description', 'special_requirements']);
-
-            $distributionRequest->update(collect($data)->only([
-                'business_ref_type', 'business_ref_no', 'requested_priority', 'priority', 'needed_by',
-                'special_requirements', 'description',
-            ])->all());
-
-            if (isset($data['items'])) {
-                $distributionRequest->items()->delete();
-                foreach ($data['items'] as $i => $item) {
-                    $distributionRequest->items()->create($item + ['line_no' => $i + 1]);
-                }
-            }
-
-            if (isset($data['locations'])) {
-                $distributionRequest->locations()->delete();
-                foreach ($data['locations'] as $loc) {
-                    $distributionRequest->locations()->create($loc);
-                }
-            }
-
-            AuditLogger::record('request.updated', $distributionRequest, $before, $data);
-        });
-
-        return new DistributionRequestResource(
-            $distributionRequest->fresh(['requestType', 'requester.department', 'department', 'items', 'locations', 'attachments', 'approvals.approver', 'validator'])
-        );
+        return new DistributionRequestResource($this->intake->update($distributionRequest, $request->validated(), $request->user()));
     }
 
     public function submit(Request $request, DistributionRequest $distributionRequest): DistributionRequestResource
     {
         $this->authorize('submit', $distributionRequest);
 
-        $model = $this->requests->transition($distributionRequest, RequestStatus::Submitted, $request->user());
-
-        return new DistributionRequestResource($model);
+        return new DistributionRequestResource($this->intake->submit($distributionRequest, $request->user())->load(self::DETAIL));
     }
 
-    public function decide(Request $request, DistributionRequest $distributionRequest): DistributionRequestResource
+    /** Distribution validation, return for revision and reject (FR-007, SOD-01/02). */
+    public function validateRequest(ValidateDistributionRequest $request, DistributionRequest $distributionRequest): DistributionRequestResource
     {
         $this->authorize('decide', $distributionRequest);
 
-        $data = $request->validate([
-            'action' => ['required', Rule::in(['approve', 'reject', 'revision'])],
-            'note' => ['nullable', 'string', 'max:1000'],
-        ]);
-
-        $target = match ($data['action']) {
-            // Dept approval hands the request to Distribution's queue (FR-007).
-            'approve' => RequestStatus::InReview,
-            'reject' => RequestStatus::Rejected,
-            'revision' => RequestStatus::Revision,
-        };
-
-        $action = ApprovalAction::from($data['action']);
-        $model = $this->requests->transition($distributionRequest, $target, $request->user(), $data['note'] ?? null, $action);
-
-        return new DistributionRequestResource($model);
+        return new DistributionRequestResource($this->requests->decide($distributionRequest, $request->user(), $request->validated())->load(self::DETAIL));
     }
 
-    /** Distribution validation & operational priority (FR-007). */
-    public function validateRequest(Request $request, DistributionRequest $distributionRequest): DistributionRequestResource
-    {
-        $this->authorize('validate', $distributionRequest);
-
-        $data = $request->validate([
-            'decision' => ['required', Rule::in(['validate', 'reject', 'revision'])],
-            'priority' => ['required_if:decision,validate', 'nullable', Rule::enum(RequestPriority::class)],
-            'note' => ['required_unless:decision,validate', 'nullable', 'string', 'max:1000'],
-        ]);
-
-        [$target, $action, $attributes] = match ($data['decision']) {
-            'validate' => [RequestStatus::Validated, ApprovalAction::Validate, ['priority' => $data['priority']]],
-            'reject' => [RequestStatus::Rejected, ApprovalAction::Reject, []],
-            'revision' => [RequestStatus::Revision, ApprovalAction::Revision, []],
-        };
-
-        $model = $this->requests->transition(
-            $distributionRequest, $target, $request->user(), $data['note'] ?? null, $action, $attributes
-        );
-
-        return new DistributionRequestResource($model);
-    }
-
-    public function emergencyApprove(Request $request, DistributionRequest $distributionRequest): DistributionRequestResource
-    {
-        $this->authorize('emergencyApprove', $distributionRequest);
-
-        $data = $request->validate(['note' => ['nullable', 'string', 'max:1000']]);
-
-        $model = $this->requests->transition(
-            $distributionRequest, RequestStatus::Validated, $request->user(),
-            $data['note'] ?? 'Emergency approval', ApprovalAction::EmergencyApprove
-        );
-
-        return new DistributionRequestResource($model);
-    }
-
-    public function cancel(Request $request, DistributionRequest $distributionRequest): DistributionRequestResource
+    public function cancel(CancelDistributionRequest $request, DistributionRequest $distributionRequest): DistributionRequestResource
     {
         $this->authorize('cancel', $distributionRequest);
 
-        $data = $request->validate(['note' => ['nullable', 'string', 'max:1000']]);
-
-        $model = $this->requests->transition($distributionRequest, RequestStatus::Cancelled, $request->user(), $data['note'] ?? null);
-
-        return new DistributionRequestResource($model);
+        return new DistributionRequestResource($this->requests->cancel($distributionRequest, $request->user(), $request->validated()['note'])->load(self::DETAIL));
     }
 
-    public function downloadAttachment(Request $request, RequestAttachment $attachment): Response
+    /** `/decide` and `/emergency-approve`: department approval and the emergency path are gone (CR-0001, APR-0008). */
+    public function retired(): never
+    {
+        throw RequestProblem::endpointRetired();
+    }
+
+    /** Open and acknowledged soft warnings of one request. */
+    public function warnings(DistributionRequest $distributionRequest): AnonymousResourceCollection
+    {
+        $this->authorize('viewWarnings', $distributionRequest);
+
+        return RequestWarningResource::collection($this->warnings->active($distributionRequest));
+    }
+
+    public function storeAttachment(UploadRequestAttachment $request, DistributionRequest $distributionRequest): JsonResponse
+    {
+        $this->authorize('update', $distributionRequest);
+        $attachment = $this->attachments->store(
+            $distributionRequest, $request->file('file'), $request->validated()['purpose'] ?? 'evidence', $request->user(),
+        );
+
+        return (new RequestAttachmentResource($attachment))->response()->setStatusCode(201);
+    }
+
+    public function downloadAttachment(Request $request, RequestAttachment $attachment): StreamedResponse
     {
         $dr = $attachment->request;
         abort_unless($dr && $request->user()->can('view', $dr), 403);
-
         abort_unless(Storage::disk('local')->exists($attachment->file_path), 404);
 
         return Storage::disk('local')->download($attachment->file_path, $attachment->original_name);

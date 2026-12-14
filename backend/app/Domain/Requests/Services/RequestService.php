@@ -5,18 +5,18 @@ namespace App\Domain\Requests\Services;
 use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Requests\Enums\ApprovalAction;
 use App\Domain\Requests\Enums\RequestStatus;
+use App\Domain\Requests\Exceptions\RequestProblem;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestApproval;
 use App\Domain\Shared\Services\CodeSequence;
 use App\Models\User;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class RequestService
 {
     /** Columns a transition may set besides status/decision fields; never user-controlled otherwise. */
-    private const TRANSITION_ATTRIBUTES = ['priority'];
+    private const TRANSITION_ATTRIBUTES = ['priority', 'urgent_reason', 'submitted_by', 'submitted_at'];
 
     public function __construct(private readonly CodeSequence $codes) {}
 
@@ -27,21 +27,20 @@ class RequestService
     }
 
     /**
-     * Allowed status transitions. Anything not listed is rejected.
+     * Allowed status transitions. Anything not listed is rejected with 409 `REQUEST_STATE_INVALID`.
+     * No department approval step exists any more (CR-0001): Admin Distribusi submits straight to `in_review`.
      *
      * @return array<string, string[]>
      */
     public static function transitions(): array
     {
         return [
-            // Submitted → Validated is only reachable through the emergency path (policy-guarded).
-            RequestStatus::Submitted->value => [RequestStatus::InReview->value, RequestStatus::Validated->value, RequestStatus::Revision->value, RequestStatus::Rejected->value, RequestStatus::Cancelled->value],
+            RequestStatus::Draft->value => [RequestStatus::InReview->value, RequestStatus::Cancelled->value],
             RequestStatus::InReview->value => [RequestStatus::Validated->value, RequestStatus::Revision->value, RequestStatus::Rejected->value, RequestStatus::Cancelled->value],
+            RequestStatus::Revision->value => [RequestStatus::InReview->value, RequestStatus::Cancelled->value],
             RequestStatus::Validated->value => [RequestStatus::Planned->value, RequestStatus::Cancelled->value],
-            RequestStatus::Revision->value => [RequestStatus::Submitted->value, RequestStatus::Cancelled->value],
-            RequestStatus::Rejected->value => [RequestStatus::Submitted->value],
             // Planned → Validated when its plan is cancelled, so the request can be planned again (T-027).
-            RequestStatus::Planned->value => [RequestStatus::InProgress->value, RequestStatus::Validated->value, RequestStatus::Cancelled->value],
+            RequestStatus::Planned->value => [RequestStatus::InProgress->value, RequestStatus::Validated->value],
             RequestStatus::InProgress->value => [RequestStatus::Reconciliation->value, RequestStatus::Cancelled->value],
             RequestStatus::Reconciliation->value => [RequestStatus::Closed->value],
         ];
@@ -51,16 +50,14 @@ class RequestService
      * Callers changing a request that other actors may touch concurrently (e.g. PlanLifecycle) must hold
      * a lockForUpdate on it inside their transaction; this method does not lock.
      *
-     * @param  array<string, mixed>  $attributes  extra columns set in the same transaction (e.g. operational priority)
+     * @param  array<string, mixed>  $attributes  extra columns set in the same transaction (see TRANSITION_ATTRIBUTES)
      */
     public function transition(DistributionRequest $request, RequestStatus $to, User $actor, ?string $note = null, ?ApprovalAction $action = null, array $attributes = []): DistributionRequest
     {
         $from = $request->status;
 
         if (! in_array($to->value, self::transitions()[$from->value] ?? [], true)) {
-            throw ValidationException::withMessages([
-                'status' => "Illegal transition {$from->value} → {$to->value}.",
-            ]);
+            throw RequestProblem::stateInvalid($from);
         }
 
         return DB::transaction(function () use ($request, $to, $actor, $note, $action, $from, $attributes) {
@@ -68,10 +65,17 @@ class RequestService
             $request->fill($attributes);
             $request->status = $to;
 
-            if (in_array($to, [RequestStatus::InReview, RequestStatus::Rejected, RequestStatus::Revision], true)) {
+            if (in_array($to, [RequestStatus::Rejected, RequestStatus::Revision, RequestStatus::Cancelled], true)) {
                 $request->decided_at = now();
                 $request->decided_by = $actor->id;
                 $request->decision_note = $note;
+            }
+
+            if ($to === RequestStatus::InReview) {
+                // A (re)submission starts a fresh review: the previous return or reject note stays in `request_approvals`.
+                $request->decided_at = null;
+                $request->decided_by = null;
+                $request->decision_note = null;
             }
 
             if (in_array($to, [RequestStatus::Rejected, RequestStatus::Revision], true)) {
@@ -98,11 +102,75 @@ class RequestService
                 ]);
             }
 
-            $auditAction = $action === ApprovalAction::EmergencyApprove ? 'request.emergency_approved' : 'request.'.$to->value;
+            $auditAction = $to === RequestStatus::InReview ? 'request.submitted' : 'request.'.$to->value;
 
             AuditLogger::record($auditAction, $request, ['status' => $from->value], ['status' => $to->value] + $attributes);
 
-            return $request->fresh(['items', 'locations', 'approvals.approver', 'requestType', 'requester', 'department', 'validator']);
+            return $request->fresh(['items', 'locations', 'approvals.approver', 'requestType', 'requester', 'department', 'validator', 'enteredBy', 'openWarnings']);
+        });
+    }
+
+    /**
+     * Distribution validation, return or reject (API-SPEC 5.1, FR-007). Only `in_review`; the caller must not have
+     * entered, completed or submitted the request (SOD-01, SOD-02).
+     *
+     * @param  array{decision: string, priority?: ?string, urgent_reason?: ?string, note?: ?string}  $data
+     */
+    public function decide(DistributionRequest $request, User $actor, array $data): DistributionRequest
+    {
+        return DB::transaction(function () use ($request, $actor, $data) {
+            $locked = DistributionRequest::query()->lockForUpdate()->findOrFail($request->id);
+            if ($locked->status !== RequestStatus::InReview) {
+                throw RequestProblem::stateInvalid($locked->status);
+            }
+            $this->assertSeparationOfDuties($locked, $actor);
+
+            [$target, $action, $attributes] = match ($data['decision']) {
+                'validate' => $this->validationOutcome($locked, $data),
+                'reject' => [RequestStatus::Rejected, ApprovalAction::Reject, []],
+                'revision' => [RequestStatus::Revision, ApprovalAction::Revision, []],
+            };
+
+            return $this->transition($locked, $target, $actor, $data['note'] ?? null, $action, $attributes);
+        });
+    }
+
+    /** @return array{0: RequestStatus, 1: ApprovalAction, 2: array<string, mixed>} */
+    private function validationOutcome(DistributionRequest $request, array $data): array
+    {
+        $priority = (string) $data['priority'];
+        $attributes = ['priority' => $priority];
+        if ($priority === 'urgent') {
+            // The operational priority `urgent` needs a reason here too (API-SPEC 5.1); the Admin's own reason may stand.
+            $attributes['urgent_reason'] = UrgentReason::resolve($priority, $data['urgent_reason'] ?? $request->urgent_reason);
+        }
+
+        return [RequestStatus::Validated, ApprovalAction::Validate, $attributes];
+    }
+
+    /** SOD-01 / SOD-02, NULL-safe: an ERP row has no `entered_by`, a manual one may have no `completed_by`. */
+    public function assertSeparationOfDuties(DistributionRequest $request, User $actor): void
+    {
+        if ($request->entered_by !== null && $request->entered_by === $actor->id) {
+            throw RequestProblem::ownEntry();
+        }
+        foreach ([$request->completed_by, $request->submitted_by] as $participant) {
+            if ($participant !== null && $participant === $actor->id) {
+                throw RequestProblem::ownCompletion();
+            }
+        }
+    }
+
+    /** Cancel with a reason (API-SPEC 5.1): not for `planned` and later, cancel the plan first. */
+    public function cancel(DistributionRequest $request, User $actor, string $note): DistributionRequest
+    {
+        return DB::transaction(function () use ($request, $actor, $note) {
+            $locked = DistributionRequest::query()->lockForUpdate()->findOrFail($request->id);
+            if (! $locked->status->isCancellable()) {
+                throw RequestProblem::stateInvalid($locked->status);
+            }
+
+            return $this->transition($locked, RequestStatus::Cancelled, $actor, $note);
         });
     }
 }
