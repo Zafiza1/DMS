@@ -1,0 +1,144 @@
+# T-053 QA review: role administration API
+
+| | |
+|---|---|
+| Task | T-053 (API-SPEC 5.9), plus APR-0011 and APR-0012 |
+| Branch | `feat/T-053-role-admin` at `7c68f09` (`git diff origin/main...HEAD`) |
+| Reviewer | qa-engineer (independent; did not build it) |
+| Date | 2026-12-14 |
+| Scope | Acceptance criteria (SPRINT-BACKLOG-S3, T-053 row and trace notes), API-SPEC 5.9 versus behaviour, test quality (mutation), determinism of the PostgreSQL race tests, migrations 023 to 026 rollback, docs consistency, commits, line endings, Pint. Security work is not repeated (see `T-053-SECURITY-REVIEW.md`). |
+
+## Verdict: APPROVE WITH CHANGES
+
+Every acceptance criterion in the backlog trace notes is implemented and covered by a named, passing test, and every test the backlog names exists. All suites are green, twice on PostgreSQL. No blocking defect was found in the implementation.
+
+The changes requested are test and documentation gaps. They matter because mutation testing found 19 behaviours that can be broken without any test failing, among them the `logout` exemption of `EnforcePasswordChange`, the list filters and the `change-password` rules. None needs production code to change. QA-01 to QA-05 should be closed before T-059 (the frontend) builds on this API; QA-06 to QA-13 can be follow-ups.
+
+## Evidence
+
+| Check | Result |
+|---|---|
+| `php -d memory_limit=2G vendor/bin/phpunit` (SQLite) | 928 tests: 820 passed, 108 skipped (PG-only), 2 incomplete (known T-049 placeholders), 0 failed; 8380 assertions; 115 s |
+| `PG_TEST_DATABASE=dms_t053_pgtest bash ci/pg.sh`, run 1 | `pgsql` group 108/108 (796 assertions, 35.8 s); full suite on PG 928 tests, 920 passed, 8 skipped by design, 2 incomplete, 0 failed; negative control failed as required |
+| `bash ci/pg.sh`, run 2 | Identical: `pgsql` 108/108 (33.6 s); full suite 920 passed, 0 failed. No flake in 2 of 2 runs |
+| `vendor/bin/pint --test` (whole backend) | passed |
+| LF endings | no CR in any non-graphify file changed by the branch |
+| Commits (10 on top of `origin/main`) | all conventional (`feat`, `fix`, `docs`, `test`, `style`, `chore`, merge); all carry a `Co-Authored-By` trailer |
+| Migrations 023 to 026 on PG 17 | see "Migration rollback" below; all pass |
+| Mutation testing | 65 valid mutants (62 on SQLite, 3 more on PG): 42 killed, 19 survived (real gaps), 3 survived as equivalent, 1 survived on SQLite but is killed on PG (QA-05). One more SQLite mutant was a no-op and is not counted. Working tree verified clean after each run |
+
+New-code test inventory (54 tests): `RoleAdminTest` 26, `Apr0012Test` 14, `RoleRemovedTokenTest` 3, `SetupModeTest` 6, `RoleAdminPgTest` 5 (concurrent confirm, concurrent removals, lock order, non-UUID params, search/filters on PG).
+
+## Acceptance criteria versus tests
+
+| Criterion (backlog T-053) | Verdict | Test |
+|---|---|---|
+| Own role, own password via admin, own active flag refused (`SOD_OWN_ROLE`); confirmer never the target | met | `test_own_role_refused`, `test_own_password_via_admin_refused`, `test_target_cannot_confirm`, `test_manager_cannot_confirm_own_change` |
+| Privileged grant or removal returns 202 and applies only after a second person; `CONFIRMATION_SAME_USER`; stale and 24 h `ROLE_CHANGE_STALE`; concurrent confirm applies once (PG) | met | `test_privileged_grant_pending_until_second_confirms`, `test_same_user_cannot_confirm`, `test_stale_change_rejected`, `test_confirm_twice_applies_once`, PG `test_concurrent_confirm_applies_once` |
+| Credential change or deactivation of a privileged target is pending | met | `test_credential_change_of_manager_needs_confirmation`, `test_deactivating_a_manager_is_pending_and_ordinary_user_is_immediate` |
+| `LAST_PRIVILEGED_ROLE` warning before close and 409 after; close command refuses below two each, is audited, no API route reopens | met | `test_cannot_remove_second_to_last_manager`, `test_cannot_deactivate_second_to_last_super_admin`, `SetupModeTest` (6 tests), `test_deleting_audit_rows_cannot_reopen_setup_mode`, `test_unreadable_flag_fails_closed` |
+| Confirm revokes tokens, audits, notifies Manager and all Super Admins | met for confirm and request; reject, cancel not asserted (QA-07) | `test_notifications_sent`, `test_audit_events_for_request_confirm_reject_cancel`, `RoleRemovedTokenTest` |
+| `abilities:web` on every office route, `field` and `*` tokens get 403; route sweep | met | `RoleRemovedTokenTest::test_field_and_wildcard_tokens_get_403_on_office_routes`, `test_every_authenticated_office_route_carries_abilities_web` |
+| `requires_confirmation` computed server-side; confirmer active; 24 h with row lock; expiry job; payload never holds secrets; pivot columns filled | met | `test_client_supplied_requires_confirmation_is_ignored`, `test_requester_who_lost_authority_makes_confirmation_stale`, `test_expiry_command_expires_old_pending_changes`, `test_credential_secrets_live_in_pending_credentials_and_payload_is_never_updated`, `test_non_privileged_change_applies_at_once_and_revokes_tokens` |
+| APR-0011 Manager confirms and rejects, cannot request or create | met | `test_manager_can_confirm`, `test_manager_can_reject_and_cannot_request_or_create`, `test_other_roles_cannot_confirm_or_read` |
+| APR-0012: scope, `pending_credentials` lifecycle, forced password change, privileged reactivation, case-insensitive e-mail, role availability | met, with the gaps listed as QA-02, QA-03, QA-06 | `Apr0012Test` |
+
+## API-SPEC 5.9 versus behaviour
+
+Verified against the code: route set and permissions; 200 for immediate role changes, 202 `{changeId, status: "pending_confirmation", expiresAt, change, warnings}` for pending; 403 `SOD_OWN_ROLE`, `CONFIRMATION_SAME_USER`; 409 `ROLE_CHANGE_STALE`, `LAST_PRIVILEGED_ROLE`, `CONFLICT` (one pending change per target); 422 `NOTE_REQUIRED`; non-UUID ids are 404; error envelope `{message, error{code, message, details}}` is the same as in the other admin problems; cursor pagination `{data, links, meta}` with `limit` 1..100 matches API-SPEC section 1; `GET /admin/roles` returns 13 roles with `retired` flags and permission codes. Deviations are in QA-04, QA-08, QA-09 and QA-12.
+
+## Findings
+
+| ID | Sev | File:line | Issue | Fix |
+|---|---|---|---|---|
+| QA-01 | Medium | `backend/tests/Feature/Admin/RoleAdminTest.php:354-355`, `backend/tests/Feature/Pg/RoleAdminPgTest.php:195-201` | List and detail endpoints have no assertion on content. Mutants that switch off the `active`, `role` and `q` filters (`UserAdminService.php:33-38`) and the `status` filter of `GET /admin/role-changes` (`RoleChangeController.php:33`) all survive; `linkedCrewMemberId`, `limit` and cursor paging and the `GET /admin/users/{id}` field names are never asserted. The PG test only asserts HTTP 200. | Add a list test: seed 3 users with different roles, active flags and names; assert the result set and order for each filter, `q` with `%` and `_` escaping, `limit=1` with `meta.next_cursor`, a linked crew member, and `GET /admin/role-changes?status=`. |
+| QA-02 | Medium | `AuthController.php` `changePassword` (route `routes/api.php:27`), `backend/tests/Feature/Admin/Apr0012Test.php:173-175` | `POST /auth/change-password` is tested only for wrong-current (422) and success. Removing the `different:current_password` rule and removing the revoke-other-tokens line both survive. No test for the 12-character minimum, the e-mail-in-password rule, an inactive user, or that the current token stays valid. | Add tests for each rule and for token behaviour (other tokens deleted, current token still works). |
+| QA-03 | Medium | `backend/routes/api.php:25-27`, `backend/tests/Feature/Admin/Apr0012Test.php:133-155` | `EnforcePasswordChange` exemptions are tested for `me` and `change-password` but not for `logout`: a mutant that removes the exemption (a flagged user could not log out) survives. Only `/requests` is shown to be blocked; a mutant that exempts `/admin/users` also survives. The abilities-web route sweep has no counterpart for this middleware. | Add a flagged-user test for `POST /auth/logout` (200) and a route sweep that asserts every authenticated route except the three carries the middleware (copy `test_every_authenticated_office_route_carries_abilities_web`). |
+| QA-04 | Medium | `docs/api/API-SPEC.md:150-170` (catalogue 4a D), `:350`, `:352`; `backend/app/Domain/Identity/Admin/Exceptions/AdminProblem.php:69-72`, `RoleAdminController.php:61` | Error codes versus the catalogue (T-058 sense). (a) `PASSWORD_CHANGE_REQUIRED` is not in 4a. (b) 5.9 says "422 `ROLE_UNAVAILABLE`", but the wire code is `VALIDATION_FAILED` with `details[0].issue = ROLE_UNAVAILABLE`; the test asserts only status 422. The same applies to the undocumented `NO_CHANGE`, `ONE_SENSITIVE_CHANGE` and `ROLE_IN_ADD_AND_REMOVE`. (c) 4a still lists `CONFIRMATION_REQUIRED` and `ACCOUNT_CHANGE_CONFIRMATION_REQUIRED` as 409, while the API returns 202 `pending_confirmation`. | Add `PASSWORD_CHANGE_REQUIRED` to 4a; reword 5.9 to "422 `VALIDATION_FAILED`, issue `ROLE_UNAVAILABLE`" (or promote the code); document the three issue codes; mark the two 409 rows as superseded by 202. Assert `error.details.0.issue` in the 422 test. |
+| QA-05 | Medium | `RoleChangeService.php:281-305` (`revalidate`) | The re-validation of a stored change at confirm time is unproven for four of its branches on SQLite: deactivation stale, reactivation stale, `LAST_PRIVILEGED_ROLE` for a deactivation at confirm, and e-mail taken by another user at confirm. All four mutants survive. Backlog and API-SPEC say the guard is "checked on request and again on confirmation". The PG race test kills only the role-removal variant (mutant Q1 below), and does not touch deactivation. | One test per branch: request, move the state (deactivate or reactivate the target, create a user with the pending e-mail, drop a second Manager), then confirm and assert 409 and unchanged state. |
+| QA-06 | Low | `RoleChangeService.php:57` and `:166-170` | On-demand expiry is unproven. Removing `expireDue()` from `requestRoles` (a request after expiry would then be blocked by `CONFLICT` until the hourly job) survives; so does skipping `markExpired` in `cancel()` for an expired change. Related: `pending_credentials` deletion is proven for confirm, reject, cancel and the expiry job, but not for the confirm-after-expiry and cancel-after-expiry paths (they share `markExpired`, which is covered through the job). | Test: after `travel(25)->hours()`, a new request for the same target succeeds; cancel by the requester returns 409 and the row is `expired` with its credentials gone. |
+| QA-07 | Low | `RoleChangeService.php:175, 237` | Notifications on reject and cancel are untested (both mutants survive). `test_notifications_sent` covers request, confirm and user creation only. | Assert the notification events after reject and cancel. |
+| QA-08 | Low | `docs/api/API-SPEC.md:350` versus `AdminNotifier.php:16-20` | API-SPEC says "on confirmation the target is notified". The code notifies only active Super Admins and Managers (as SECURITY-PLAN 4.5 and the backlog say); the target gets nothing. | Decide: delete "the target is notified" from API-SPEC (SECURITY-PLAN is authoritative), or add a target notification and a test. |
+| QA-09 | Low | `backend/tests/Feature/Pg/RoleAdminPgTest.php:82-181` | Race tests. Outcomes were deterministic in 2 of 2 runs (and the sort of the outputs removes ordering noise), but: (a) removing `lockForUpdate` on the change row in `decide()` survives (P2): the concurrent-confirm test passes because the role-row lock already serialises, so it proves the role lock, not the row lock its docblock claims; (b) there is no cancel-versus-confirm or reject-versus-confirm race, and `cancel()` does not take the role lock; (c) the child boot wait is a fixed `usleep(2_500_000)`; on a slower host the lock-order test (`:160-181`) can pass vacuously because the `NOWAIT` probe succeeds before the child has taken any lock. | Poll `pg_stat_activity` / `pg_locks` for the waiting children instead of a fixed sleep; add a cancel-versus-confirm race; fix the docblock. |
+| QA-10 | Low | `UserAdminController.php:50`, `RoleAdminController.php:47-49`, `RoleChangeService.php:396-403` | A user who holds a retired role cannot have it removed through the API (`remove.*` must be an active code, `heldCodes` ignores retired roles). Probably intended; not documented. | State in API-SPEC 5.9 that retired roles are removed only by migration, or allow removal of retired codes. |
+| QA-11 | Low | `backend/app/Domain/Identity/Admin/Console/CloseSetupMode.php:32-33` | The two sign-offs may be the same person if that user holds both `manager` and `super_admin`; no test. The command's purpose is two-person sign-off. | Require `manager.id != superAdmin.id` (and test it), or record the owner decision that one dual-role person may sign both. |
+| QA-12 | Low | `UserAdminService.php:144-149` | Reactivating an ordinary user is audited but does not notify Manager and Super Admins, while deactivation and credential changes do. SECURITY-PLAN T-63 asks for notification on user creation and role grants only, so this is a gap in symmetry, not a defect. | Notify, or state in 5.9 that reactivation is audit-only. |
+| QA-13 | Low | `RoleChangeService.php:380-384`; `docs/api/API-SPEC.md` | (a) The docblock above `clearCredentials()` carries `@param` lines for `$add`, `$remove` and `$payload` that do not belong to it (left over from `newChange`). (b) `POST /auth/change-password` (body `{current_password, password}`, 422 on wrong current password, rate limit 10/min, `abilities:web`, revokes other tokens) is described only inside the 5.9 `PATCH /admin/users` row; there is no endpoint row. `GET /admin/role-changes` filters `status`, `limit`, `cursor` and `GET /admin/users` `limit`, `cursor`, comma-list `role` are not documented. | Move the docblock; add an auth row and the filter documentation. |
+| QA-14 | Info | `docs/plans/SPRINT-BACKLOG-S3.md:68`; `backend/routes/api.php` | The T-053 row is still `todo` and there is no change-log entry (expected at merge). Follow-up for T-073: field routes do not exist yet, so `EnforcePasswordChange` and the `field-login` response for a user with `must_change_password` set are untested; T-073 must carry the middleware to `/field/*`. The branch also carries a 12-file graphify refresh (`267f296`, about 5 000 changed lines), unrelated to review. | Record both in the T-053 done entry and the T-073 notes. |
+
+## Mutation testing
+
+Method: one source change at a time, `phpunit tests/Feature/Admin --stop-on-failure` (SQLite) for the application mutants, `PG_FULL_SUITE=0 bash ci/pg.sh` for the lock mutants; the file was restored after each run and `git status` was clean afterwards. "Killed" means at least one test failed.
+
+### Killed (42): the key guards are properly tested
+
+| Mutant | Result |
+|---|---|
+| Self-confirm allowed (`CONFIRMATION_SAME_USER` guard removed) | killed |
+| Target may confirm (`SOD_OWN_ROLE` guard in `decide`) | killed |
+| Requester may be the target of own role request (`assertNotSelf`) | killed |
+| `LAST_PRIVILEGED_ROLE` never a hard 409 after close | killed |
+| `LAST_PRIVILEGED_ROLE` shortfall off by one (`< 2` to `< 1`) | killed |
+| `setup_mode_closures` read error fails open | killed |
+| Close command: sign-offs unchecked; below-two-each check removed | killed, killed |
+| `EnforcePasswordChange` disabled; `me` not exempt; `change-password` not exempt | killed, killed, killed |
+| `pending_credentials` deletion: all four paths (no-op, reject, cancel, expiry, apply) | killed (5 of 5) |
+| Four-eyes scope narrowed to "add only" and to "not held" (APR-0012) | killed, killed |
+| Tokens not revoked on apply; deactivation without revoke | killed, killed |
+| Expiry check in `decide` removed; expired confirm not marked | killed, killed |
+| Requester re-check at confirm removed; stale roles check removed | killed, killed |
+| Privileged reactivation applied at once | killed |
+| `must_change_password`: not set on create, on confirmed credential change, on admin password change of an ordinary user; not cleared by `change-password` | killed (4 of 4) |
+| One pending change per target removed | killed |
+| Reason (`NOTE_REQUIRED`) check removed; retired-role check removed | killed, killed |
+| Audit rows skipped: `role.confirmed`, `role.rejected`, `role.expired`, `role.setup_warning`; `granted_by` not filled | killed (5 of 5) |
+| Notification skipped on confirm; recipients include inactive users; recipients exclude Managers | killed, killed, killed |
+| PG: `lockPrivilegedRoles()` made a no-op | killed by `test_concurrent_removals_cannot_breach_last_privileged_role` |
+| PG: `lock order` in `UserAdminService::update` reversed (target before roles) | killed by `test_update_locks_privileged_roles_before_the_target` |
+| PG: `revalidate` last-privileged check for role removal removed (Q1) | killed by the same race test (and only by it) |
+
+### Survived (19): gaps, mapped to findings
+
+| Mutant | Finding |
+|---|---|
+| `logout` loses its `EnforcePasswordChange` exemption | QA-03 |
+| `/admin/users` exempted from `EnforcePasswordChange` | QA-03 |
+| `different:current_password` rule removed | QA-02 |
+| `change-password` keeps other tokens | QA-02 |
+| Active, role and `q` filters of `GET /admin/users` switched off (3 mutants) | QA-01 |
+| `status` filter of `GET /admin/role-changes` switched off | QA-01 |
+| Confirm-time re-validation: deactivation stale, reactivation stale, e-mail taken, last-privileged on deactivation (4 mutants). The role-removal variant also survives on SQLite and is killed only on PG | QA-05 |
+| `expireDue()` not called on a new request | QA-06 |
+| `cancel()` of an expired change does not mark it expired | QA-06 |
+| Cancel and reject notifications skipped (2 mutants) | QA-07 |
+| `ONE_SENSITIVE_CHANGE` rule (several sensitive changes to a privileged target in one PATCH) removed | QA-04 (undocumented) and QA-05 (add one test) |
+| `isExpired` always false in the resource | QA-01 |
+| PG: `lockForUpdate` on the change row in `decide()` removed (P2) | QA-09 |
+
+The table groups mutants by finding. Count: logout, admin exemption, `different`, tokens (4), filters (4), isExpired (1), re-validation (4), expireDue and cancel (2), notifications (2), `ONE_SENSITIVE_CHANGE` (1), P2 (1) = 19.
+
+### Equivalent (3): redundant guards, no test needed
+
+Removing the service-level requester check in `cancel()`, the inactive-confirmer check in `decide()`, or the own-user check in `UserAdminService::update()` changes nothing observable, because `RoleChangePolicy` and `UserAdminPolicy` or the second `assertNotSelf` already refuse the same requests. They are defence in depth. Note: every actor in the tests is a Super Admin or Manager; if `admin:users` were ever granted to a non-privileged role, the own-user check in the service would be the only guard and has no test of its own.
+
+## Migration rollback (PG 17, `dms_t053_pgtest`)
+
+| Step | Result |
+|---|---|
+| `migrate:rollback --step=4` on empty tables (026, 025, 024, 023), then `migrate` | exit 0 both ways; all four re-apply |
+| 023 down with a row in `setup_mode_closures` | refused: "Migration 023 down refused: setup mode is closed..."; exit 1; the row is still there |
+| 026 down with a row in `pending_credentials` | refused: "Migration 026 down refused: undecided credential changes exist..."; exit 1; the row is still there |
+| After clearing the data: rollback and re-apply | exit 0 |
+
+Note for operators: because Laravel does not wrap a rollback batch in one transaction, `rollback --step=3` that reaches a refusing 023 leaves the later migrations (025, 024) already rolled back. This is acceptable (each is independent) but belongs in the runbook. Migration 024 down (`DROP INDEX IF EXISTS`) and 025 down were not run against data other than the empty case.
+
+## Determinism and flakiness
+
+- The two PG runs were identical in counts and both green; the `pgsql` group takes about 34 to 37 s.
+- Race outcomes cannot flip: the assertions compare sorted outputs and either serial order yields the same pair of results. The only fragile spot is the fixed 2.5 s boot wait (QA-09 (c)): a slow machine weakens what the lock-order test proves, but cannot make it fail.
+- Tests that call `travel()` and `dms:expire-role-changes` are time-independent (they move the clock forward by 25 h and update `expires_at`).
+- `RoleAdminPgTest` commits data and cleans it in `tearDown`; no leftover rows were seen between run 1 and run 2.
+
+## Out of scope and not tested
+
+Throttling of the admin write routes (30 per minute) is not asserted; the hardening bundle T-086 owns it. dms_app grants for `setup_mode_closures` and `pending_credentials` belong to T-046 (recorded in APR-0012).
