@@ -183,3 +183,49 @@ All 19 survivors and P2 are now killed, each by running the Admin suite (or the 
 | QA-14 | closed | backlog note added (T-073 must carry `EnforcePasswordChange` to `/field/*`, sweep test named) |
 
 New findings: none.
+
+## Integration check (T-058 merge) 2026-12-14
+
+Scope: `095bb6e..HEAD` (faffc63) minus what came from origin/main; independent re-check of merge e3b7cd9 and 854cca3 / bcadd68 / faffc63. QA did not build the integration. Review only, no source changed.
+
+**Verdict: APPROVE.** No Critical/High/Medium findings. Two Low and two Info notes, all recorded behaviour differences or wording, none blocking.
+
+### Evidence
+
+| Check | Result |
+|---|---|
+| `vendor/bin/pint --test` (whole backend) | passed |
+| `php -d memory_limit=2G vendor/bin/phpunit` (SQLite) | 995 tests, 885 passed, 110 skipped (PG group), 2 incomplete (pre-existing), 0 failed, 10057 assertions |
+| `PG_TEST_DATABASE=dms_t053_pgtest bash ci/pg.sh` | exit 0; pgsql group 110 run / 0 failed / 0 skipped; full suite on PG 985 run / 0 failed / 10 skipped by design |
+| frontend `npm test` | 1 file, 5 tests passed |
+
+Suites were run one at a time, never together.
+
+### Merge of `bootstrap/app.php`
+Both sides kept: aliases `abilities` (RequireTokenAbility) and `password.changed` (EnforcePasswordChange); `append(CorrelationId)` global; `api(append: RejectMalformedJson)`; `shouldRenderJsonWhen` plus the single `ErrorRenderer::render`. No leftover T-053 per-class `render()`. `routes/api.php` is unchanged: `EnforcePasswordChange` on the whole `auth:sanctum` group with `withoutMiddleware` only on logout, me, change-password; `ChangePasswordTest::test_every_authenticated_route_carries_enforce_password_change_except_the_three_exemptions` is green.
+
+### Envelope, status and code per registered T-053 code
+All thrown through `ApiProblem::of` / `AdminProblem` (status from the catalogue, unknown code fails where thrown), rendered by the shared renderer as `{error:{code,message,details,correlationId}}` plus `X-Correlation-Id`. Asserted on responses (not fixtures) in: SOD_OWN_ROLE 403 and CONFIRMATION_SAME_USER 403 (RoleAdminTest), ROLE_CHANGE_STALE 409 (RoleAdminTest, ConfirmRevalidationTest, RoleAdminPgTest), LAST_PRIVILEGED_ROLE 409 (Apr0012Test, ConfirmRevalidationTest, RoleAdminTest, SetupModeTest, RoleAdminPgTest), CONFLICT with `details[0].issue = ROLE_CHANGE_PENDING` 409, NOTE_REQUIRED 422 (RoleAdminTest), VALIDATION_FAILED 422 with issues NO_CHANGE, ROLE_IN_ADD_AND_REMOVE, ROLE_UNAVAILABLE, ONE_SENSITIVE_CHANGE (ConfirmRevalidationTest, Apr0012Test), PASSWORD_CHANGE_REQUIRED 403 (ChangePasswordTest, Apr0012Test), wrong-token FORBIDDEN 403 (RoleRemovedTokenTest:39). `ErrorCatalogueTest` (scanner counts only response assertions, one string literal per code, retired codes CONFIRMATION_REQUIRED / ACCOUNT_CHANGE_CONFIRMATION_REQUIRED not emitted, T-053 owners cleared) passes genuinely.
+
+### Authorisation unchanged: mutants (all reverted, `git status` clean)
+| Mutant | Result |
+|---|---|
+| M1 self-confirm guard `requested_by` check disabled | killed (RoleAdminTest:95, 202/403 mismatch) |
+| M2 last-privileged guard after setup mode closed disabled | killed (SetupModeTest:77, expected 409 got 202) |
+| M3 EnforcePasswordChange exemption dropped on logout and me | killed (sweep test: "the three exemptions must not carry it") |
+| M4 `EnforcePasswordChange` gate disabled | killed (ChangePasswordTest:167, expected 403 got 200) |
+
+The self-target check (`ownRole`) and the requested-by check are untouched by the diff; only the exception constructors changed.
+
+### Frontend dependence on the listed behaviour differences
+`grep frontend/src` for ROLE_CHANGE_STALE, PASSWORD_CHANGE_REQUIRED, LAST_PRIVILEGED, mode penyiapan, Token ini tidak, CONFIRMATION_REQUIRED, NO_CHANGE: no hit. There is no role-admin UI yet. `api/client.js:47` reads `data?.error?.message || data?.message`, so loss of top-level `message` on non-422 bodies is harmless; the one other consumer (`PlanChangeForm.jsx:188`) uses `err.message`. No frontend code relies on the five wordings, the wrong-token text or the setup-mode suffix.
+
+### Findings
+| ID | Sev | Where | Finding | Fix |
+|---|---|---|---|---|
+| INT-01 | Low | `backend/lang/id/errors.php:125`, used at `RoleChangeService.php` (revalidate/applyChange, `AdminProblem::stale()`) | The single ROLE_CHANGE_STALE text ("kedaluwarsa atau diubah orang lain") is imprecise for the cases that used to have their own wording: requester lost `admin:roles`, pending credentials gone, e-mail now taken, role retired. Status and code are right; the user is told "expired or changed by someone else" when e.g. the requester was deactivated. | Accepted as recorded for product confirmation; optionally add a `details[0].issue` per cause (cheap, no catalogue change) when the UI is built. |
+| INT-02 | Low | `RoleChangeService.php:516` (`guardLastPrivileged` warning) + `errors.php:124` | The setup-mode warning now reuses the refusal text ("... harus tersisa (peran: x)") with raw role codes, and no longer says it is only a warning. `severity: warning` and HTTP 202 still carry that meaning; a UI that shows only `message` could read it as a block. Several short roles are joined by comma as raw codes. | Accepted as recorded; when the role-admin UI lands, render by `severity` and map role codes to labels (T-073/T-074 UI). |
+| INT-03 | Info | `RequireTokenAbility.php:28`, `errors.php:15` | Wrong-token 403 now says "Anda tidak punya akses" (generic FORBIDDEN) instead of the token hint. Code and status unchanged (RoleRemovedTokenTest). | None. |
+| INT-04 | Info | `AdminProblem::pendingExists` | Still `new self(409, 'CONFLICT', ...)` with the real issue in `details[0].issue = ROLE_CHANGE_PENDING`; consistent with the 409 CONFLICT envelope and test-asserted. | None. |
+
+Counts: Critical 0, High 0, Medium 0, Low 2, Info 2. Indonesian texts checked against each situation: accurate except the two wording losses above.
