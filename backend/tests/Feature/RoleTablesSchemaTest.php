@@ -18,12 +18,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Tests\Support\SuspendsHardening;
 use Tests\TestCase;
 
 /** T-045: migration 019, role model tables (DATABASE-SCHEMA section 10), both engines. */
 class RoleTablesSchemaTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SuspendsHardening;
 
     private function migration(): object
     {
@@ -79,6 +80,7 @@ class RoleTablesSchemaTest extends TestCase
 
     public function test_roles_get_channel_and_retired_at_with_safe_defaults_and_existing_rows_survive(): void
     {
+        $this->suspendHardening(); // T-046: this test exercises the migration as it was written
         $migration = $this->migration();
         $user = User::factory()->create();
         $migration->down();
@@ -246,16 +248,16 @@ class RoleTablesSchemaTest extends TestCase
         $this->assertSame($change->id, $pivot->role_change_request_id);
 
         $this->assertRejected(fn () => DB::table('users')->where('id', $granter->id)->delete(), 'granter deletion must be refused', 'foreign key');
-        $this->assertRejected(fn () => DB::table('role_change_requests')->where('id', $change->id)->delete(), 'change request deletion must be refused', 'foreign key');
+        $this->assertRejected(fn () => DB::table('role_change_requests')->where('id', $change->id)->delete(), 'change request deletion must be refused', 'not allowed');
         $this->assertSame(1, DB::table('user_role')->count());
 
-        // CASCADE on user is unchanged: removing a user with a plain (old-style) grant removes the grant row.
+        // T-046 (021): the old CASCADE on the user is RESTRICT now: a user with a plain grant cannot be deleted either.
         DB::table('user_role')->where('user_id', $user->id)->delete();
         $plain = User::factory()->create();
         $plain->roles()->attach($role->id);
         $this->assertSame(1, DB::table('user_role')->count());
-        DB::table('users')->where('id', $plain->id)->delete();
-        $this->assertSame(0, DB::table('user_role')->count());
+        $this->assertRejected(fn () => DB::table('users')->where('id', $plain->id)->delete(), 'a user with a grant must not be deletable', 'foreign key');
+        $this->assertSame(1, DB::table('user_role')->count());
     }
 
     public function test_batch_status_check(): void
@@ -362,7 +364,7 @@ class RoleTablesSchemaTest extends TestCase
         RolePermissionSnapshot::create(['batch_id' => $batch->id, 'role_id' => $role->id, 'permission_id' => $permission->id]);
 
         foreach (['role_migration_batches' => $batch->id, 'users' => $user->id, 'roles' => $role->id, 'permissions' => $permission->id] as $table => $id) {
-            $this->assertRejected(fn () => DB::table($table)->where('id', $id)->delete(), "deleting from $table must be refused while a snapshot row references it", 'foreign key');
+            $this->assertRejected(fn () => DB::table($table)->where('id', $id)->delete(), "deleting from $table must be refused while a snapshot row references it", in_array($table, ['role_migration_batches', 'roles'], true) ? 'not allowed' : 'foreign key');
             $this->assertSame(1, DB::table($table)->where('id', $id)->count());
         }
         $this->assertSame(1, DB::table('user_role_snapshots')->count());
@@ -382,6 +384,7 @@ class RoleTablesSchemaTest extends TestCase
 
     public function test_up_down_up_round_trip(): void
     {
+        $this->suspendHardening(); // T-046: this test exercises the migration as it was written
         $migration = $this->migration();
 
         $migration->down();
@@ -409,6 +412,7 @@ class RoleTablesSchemaTest extends TestCase
 
     public function test_down_refuses_while_history_or_snapshots_exist(): void
     {
+        $this->suspendHardening(); // T-046: this test exercises the migration as it was written
         $batch = RoleMigrationBatch::factory()->create();
         $this->assertDownRefused('role_migration_batches');
 
@@ -427,6 +431,7 @@ class RoleTablesSchemaTest extends TestCase
 
     public function test_down_refuses_when_grant_metadata_or_retirement_would_be_lost(): void
     {
+        $this->suspendHardening(); // T-046: this test exercises the migration as it was written
         $user = User::factory()->create();
         $role = $this->role();
         $user->roles()->attach($role->id, ['granted_at' => now()]);

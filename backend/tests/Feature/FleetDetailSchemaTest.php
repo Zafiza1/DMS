@@ -20,12 +20,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Tests\Support\SuspendsHardening;
 use Tests\TestCase;
 
 /** T-040: migration 011 tables and columns (DATABASE-SCHEMA sections 5 and 6), both engines. */
 class FleetDetailSchemaTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SuspendsHardening;
 
     /** Unique per test: random plates collided (vehicles_plate_no_unique) now and then. */
     private int $plateSeq = 0;
@@ -189,6 +190,8 @@ class FleetDetailSchemaTest extends TestCase
 
     public function test_attachments_cascade_with_the_vehicle_and_null_the_uploader(): void
     {
+        $this->suspendHardening(); // T-046: this test exercises the migration as it was written
+        // The FK actions asserted below are those of the migration in isolation (021 suspended); the deployed contract is in AttributionFkTest.
         $this->sqliteForeignKeysAreOn();
         $user = User::factory()->create();
         $attachment = VehicleAttachment::factory()->create(['uploaded_by' => $user->id, 'kind' => 'stnk']);

@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Tests\Support\LegacyGrants;
 use Tests\TestCase;
 
 /** Shared helpers: real Bearer tokens through the real Sanctum guard, never actingAs. */
@@ -19,7 +20,7 @@ abstract class AuthTokenTestCase extends TestCase
     {
         $user = User::factory()->create();
         if ($role !== null) {
-            $user->roles()->attach(Role::firstOrCreate(['code' => $role], ['name' => $role]));
+            LegacyGrants::attach($user, Role::firstOrCreate(['code' => $role], ['name' => $role]));
         }
 
         return $user;

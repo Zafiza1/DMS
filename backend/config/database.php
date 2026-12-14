@@ -101,6 +101,8 @@ return [
 
         // PostgreSQL-only test harness (T-037, DATABASE-SCHEMA 18.1). Used by tests in group `pgsql`
         // (see ci/pg.sh): `pgsql_owner` = dms_owner (owns the tables, DDL), `pgsql_app` = dms_app (DML only).
+        // pgsql_owner is for tests, migrations and retention jobs only. Application code must NEVER use it:
+        // the running app connects as dms_app (T-046 review F6).
         'pgsql_owner' => [
             'driver' => 'pgsql',
             'host' => env('DB_HOST', '127.0.0.1'),

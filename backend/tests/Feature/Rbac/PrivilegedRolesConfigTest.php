@@ -5,8 +5,8 @@ namespace Tests\Feature\Rbac;
 use App\Domain\Identity\Models\RetiredRoles;
 use App\Domain\Identity\Models\Role;
 use Database\Seeders\RbacSeeder;
-use Illuminate\Support\Facades\DB;
 use Tests\Feature\Auth\AuthTokenTestCase;
+use Tests\Support\LegacyGrants;
 
 /** T-049 (T-051 review F5, T-045 review F11): privileged_roles names only existing, active roles. */
 class PrivilegedRolesConfigTest extends AuthTokenTestCase
@@ -45,7 +45,7 @@ class PrivilegedRolesConfigTest extends AuthTokenTestCase
     public function test_retired_code_with_null_retired_at_and_unknown_code_are_not_privileged(): void
     {
         // An unseeded old database: the retired code exists without retired_at; and an unknown code.
-        DB::table('roles')->where('code', RetiredRoles::ADMIN)->update(['retired_at' => null]);
+        LegacyGrants::unretire(RetiredRoles::ADMIN);
         config(['sanctum.privileged_roles' => [RetiredRoles::ADMIN, 'ghost']]);
 
         foreach ([RetiredRoles::ADMIN, 'ghost'] as $code) {

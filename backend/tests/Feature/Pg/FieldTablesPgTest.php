@@ -18,12 +18,13 @@ use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\Support\PgTestCase;
+use Tests\Support\SuspendsHardening;
 
 /** T-044: PostgreSQL-only parts of migration 018b (column types, named CHECKs, partial indexes, FK actions, down guard). */
 #[Group('pgsql')]
 class FieldTablesPgTest extends PgTestCase
 {
-    use DatabaseTransactions;
+    use DatabaseTransactions, SuspendsHardening;
 
     private const TABLES = ['field_events', 'field_uploads', 'field_event_discards', 'field_devices', 'trip_assignment_history', 'field_event_reviews', 'field_assist_sessions'];
 
@@ -233,7 +234,7 @@ class FieldTablesPgTest extends PgTestCase
         ))->mapWithKeys(fn ($r) => [$r->t.'.'.$r->col => $r->d]);
 
         // 'a' = no action, 'r' = restrict, 'c' = cascade. Every FK must be RESTRICT except the two documented cascades.
-        $cascades = ['field_devices.user_id', 'trip_assignment_history.trip_id'];
+        $cascades = ['field_devices.user_id']; // T-046 (021): trip_assignment_history.trip_id is RESTRICT now
         foreach ($actions as $key => $action) {
             $this->assertSame(in_array($key, $cascades, true) ? 'c' : 'r', $action, $key);
         }
@@ -246,6 +247,8 @@ class FieldTablesPgTest extends PgTestCase
 
     public function test_restrict_and_cascade_behave_on_the_database(): void
     {
+        $this->suspendHardening(); // T-046: this test exercises the migration as it was written
+        // The FK actions asserted below are those of the migration in isolation (021 suspended); the deployed contract is in AttributionFkTest.
         $event = FieldEvent::factory()->create();
         $this->assertSqlState('23503', fn () => DB::table('trips')->where('id', $event->trip_id)->delete(), 'trip with events');
         $this->assertSqlState('23503', fn () => DB::table('users')->where('id', $event->user_id)->delete(), 'user with events');
@@ -286,6 +289,7 @@ class FieldTablesPgTest extends PgTestCase
 
     public function test_down_refuses_with_rows_then_round_trips_when_empty(): void
     {
+        $this->suspendHardening(); // T-046: this test exercises the migration as it was written
         $migration = require database_path('migrations/2026_12_05_180000_018b_create_field_tables.php');
 
         $event = FieldEvent::factory()->create();

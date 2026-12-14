@@ -5,16 +5,17 @@
 #   PG_FULL_SUITE=0 bash ci/pg.sh       # only the `pgsql` group (plus negative control)
 #
 # What it does:
-#   1. creates roles dms_owner (owns the DB and schema, DDL) and dms_app (DML only) and the throwaway
-#      test database (idempotent; DATABASE-SCHEMA 18.1). The DB name MUST end in "test": it is wiped
-#      with migrate:fresh.
-#   2. migrate:fresh, then grants dms_app DML on every table (default privileges cover tables created later)
+#   1. creates roles dms_owner, dms_app, dms_readonly from deploy/db/roles.sql and the throwaway test database
+#      (idempotent; DATABASE-SCHEMA 18.1). The DB name MUST end in "_test" or "_pgtest": it is wiped with migrate:fresh.
+#   2. migrate:fresh as dms_owner (the tables are owned by it), then deploy/db/grants.sql (T-046: per-table
+#      least privilege for dms_app, column grants for dms_readonly)
 #   3. negative control: CI_REQUIRE_PG=1 against SQLite must FAIL the `pgsql` group
 #   4. runs group `pgsql` with CI_REQUIRE_PG=1, then (PG_FULL_SUITE=1) the full suite on PostgreSQL
 #   5. writes the PG-only report to stdout and $GITHUB_STEP_SUMMARY
 # WARNING: local runs execute ALTER ROLE ... PASSWORD on dms_owner and dms_app, resetting them to the known
 #   throwaway test passwords below. Only run against a development PostgreSQL, never a shared or real one.
-# Settings (env): DB_HOST DB_PORT PG_TEST_DATABASE (default dms_pgtest; DB_DATABASE is ignored) DB_USERNAME (default dms_owner)
+# Settings (env): DB_HOST DB_PORT PG_TEST_DATABASE (default dms_pgtest; DB_DATABASE is ignored)
+#   PG_RESET_ROLES (0; set 1 to allow resetting roles that own non-test databases)
 #   PG_SUPER_USER (postgres) PG_SUPER_PASSWORD PG_OWNER_PASSWORD PG_APP_PASSWORD (throwaway test values) PSQL
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -30,12 +31,13 @@ export PG_APP_USERNAME=${PG_APP_USERNAME:-dms_app}
 export PG_APP_PASSWORD=${PG_APP_PASSWORD:-dms_app_test}
 PG_SUPER_USER=${PG_SUPER_USER:-postgres}
 PG_FULL_SUITE=${PG_FULL_SUITE:-1}
-export DB_USERNAME=${DB_USERNAME:-$PG_OWNER_USERNAME}
-export DB_PASSWORD=${DB_PASSWORD:-$PG_OWNER_PASSWORD}
+# the tables must be OWNED by dms_owner (trigger retention path, grants): the suite and migrate:fresh always run as it
+export DB_USERNAME=$PG_OWNER_USERNAME
+export DB_PASSWORD=$PG_OWNER_PASSWORD
 
 case "$PG_TEST_DATABASE" in
-  *test) ;;
-  *) echo "Refusing: PG_TEST_DATABASE='$PG_TEST_DATABASE' must end in 'test' (it is wiped with migrate:fresh)." >&2; exit 1 ;;
+  *_test|*_pgtest) ;;
+  *) echo "Refusing: PG_TEST_DATABASE='$PG_TEST_DATABASE' must end in '_test' or '_pgtest' (it is wiped with migrate:fresh)." >&2; exit 1 ;;
 esac
 
 PSQL=${PSQL:-$(command -v psql || true)}
@@ -49,38 +51,34 @@ REPORTS=$(mktemp -d)
 PHPUNIT=(php -d memory_limit=2G vendor/bin/phpunit)
 
 step "roles and database ($PG_OWNER_USERNAME, $PG_APP_USERNAME, $DB_DATABASE)"
-sql -d postgres <<SQL
-DO \$\$ BEGIN
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$PG_OWNER_USERNAME') THEN
-    CREATE ROLE $PG_OWNER_USERNAME LOGIN;
-  END IF;
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$PG_APP_USERNAME') THEN
-    CREATE ROLE $PG_APP_USERNAME LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
-  END IF;
-END \$\$;
-ALTER ROLE $PG_OWNER_USERNAME PASSWORD '$PG_OWNER_PASSWORD';
-ALTER ROLE $PG_APP_USERNAME PASSWORD '$PG_APP_PASSWORD';
-SQL
+# roles.sql (T-046) creates dms_owner, dms_app and dms_readonly (idempotent) and fixes the schema ownership; the
+# throwaway passwords are set here, never in the file.
+# Guard (T-046 review F1/F5): the roles are cluster-wide and the passwords below are reset to known throwaway values.
+# Refuse when dms_owner or dms_app already own a database whose name does not end in "test" (a real DMS cluster),
+# unless PG_RESET_ROLES=1 is set explicitly.
+if [ "${PG_RESET_ROLES:-0}" != "1" ]; then
+  foreign=$(sql -d postgres -tA -c "SELECT string_agg(d.datname, ', ') FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba WHERE r.rolname IN ('$PG_OWNER_USERNAME', '$PG_APP_USERNAME', 'dms_readonly') AND d.datname NOT LIKE '%test'")
+  if [ -n "$foreign" ]; then
+    echo "Refusing: roles $PG_OWNER_USERNAME/$PG_APP_USERNAME already own non-test database(s): $foreign. This script resets their passwords to known test values. Set PG_RESET_ROLES=1 only if this cluster is a disposable development one." >&2
+    exit 1
+  fi
+fi
 if [ -z "$(sql -d postgres -tA -c "SELECT 1 FROM pg_database WHERE datname = '$DB_DATABASE'")" ]; then
+  sql -d postgres -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$PG_OWNER_USERNAME') THEN CREATE ROLE $PG_OWNER_USERNAME LOGIN; END IF; END \$\$"
   sql -d postgres -c "CREATE DATABASE $DB_DATABASE OWNER $PG_OWNER_USERNAME"
 fi
+sql -d "$DB_DATABASE" -f deploy/db/roles.sql
 sql -d "$DB_DATABASE" <<SQL
-ALTER DATABASE $DB_DATABASE OWNER TO $PG_OWNER_USERNAME;
-ALTER SCHEMA public OWNER TO $PG_OWNER_USERNAME;
-REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT CONNECT ON DATABASE $DB_DATABASE TO $PG_APP_USERNAME;
-GRANT USAGE ON SCHEMA public TO $PG_APP_USERNAME;
-ALTER DEFAULT PRIVILEGES FOR ROLE $PG_OWNER_USERNAME IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO $PG_APP_USERNAME;
-ALTER DEFAULT PRIVILEGES FOR ROLE $PG_OWNER_USERNAME IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO $PG_APP_USERNAME;
-ALTER DEFAULT PRIVILEGES FOR ROLE $PG_SUPER_USER IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO $PG_APP_USERNAME;
-ALTER DEFAULT PRIVILEGES FOR ROLE $PG_SUPER_USER IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO $PG_APP_USERNAME;
+ALTER ROLE $PG_OWNER_USERNAME PASSWORD '$PG_OWNER_PASSWORD';
+ALTER ROLE $PG_APP_USERNAME PASSWORD '$PG_APP_PASSWORD';
 SQL
 
 cd backend
 if [ ! -f .env ]; then cp .env.example .env && php artisan key:generate --quiet; fi
 step "migrate:fresh on PostgreSQL"
 DB_CONNECTION=pgsql php artisan migrate:fresh --force
-sql -d "$DB_DATABASE" -c "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO $PG_APP_USERNAME; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO $PG_APP_USERNAME"
+step "grants.sql as $PG_OWNER_USERNAME (dms_app: least privilege; fails closed on a table without an entry)"
+PGPASSWORD=$PG_OWNER_PASSWORD "$PSQL" -v ON_ERROR_STOP=1 -X -q -h "$DB_HOST" -p "$DB_PORT" -U "$PG_OWNER_USERNAME" -d "$DB_DATABASE" -f "$ROOT/deploy/db/grants.sql"
 
 step "negative control: CI_REQUIRE_PG=1 on SQLite must fail the pgsql group"
 set +e

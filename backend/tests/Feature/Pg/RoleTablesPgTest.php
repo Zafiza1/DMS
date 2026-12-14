@@ -151,13 +151,13 @@ class RoleTablesPgTest extends PgTestCase
         $this->assertSqlState('23503', fn () => DB::table('users')->where('id', $row['target_user_id'])->delete(), 'target deleted');
     }
 
-    public function test_existing_user_role_cascade_is_unchanged(): void
+    public function test_user_role_cascade_became_restrict_in_021(): void
     {
         $user = User::factory()->create();
-        $role = Role::create(['code' => 'cascade-role', 'name' => 'x']);
+        $role = Role::create(['code' => 'restrict-role', 'name' => 'x']);
         $user->roles()->attach($role->id);
-        DB::table('users')->where('id', $user->id)->delete();
-        $this->assertSame(0, DB::table('user_role')->where('role_id', $role->id)->count());
+        $this->assertSqlState('23503', fn () => DB::table('users')->where('id', $user->id)->delete(), 'a user with a grant must not be deletable');
+        $this->assertSame(1, DB::table('user_role')->where('role_id', $role->id)->count());
     }
 
     public function test_down_refuses_with_data_and_changes_nothing(): void

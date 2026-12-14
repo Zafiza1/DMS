@@ -13,6 +13,7 @@ use Database\Seeders\DmsSeeder;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\LegacyGrants;
 use Tests\Support\RbacLists;
 use Tests\TestCase;
 
@@ -253,7 +254,7 @@ class RbacCatalogueTest extends TestCase
     public function test_a_user_holding_a_retired_role_has_no_role_and_no_permission(): void
     {
         $user = User::factory()->create(['is_active' => true]);
-        $user->roles()->attach(Role::where('code', RetiredRoles::ADMIN)->firstOrFail());
+        LegacyGrants::attach($user, Role::where('code', RetiredRoles::ADMIN)->firstOrFail());
         // A retired role that still carried a grant (a stale database) must still contribute nothing.
         Role::where('code', RetiredRoles::ADMIN)->firstOrFail()->permissions()->attach(Permission::where('code', 'plan:build')->value('id'));
         $user = $user->fresh();
@@ -269,7 +270,7 @@ class RbacCatalogueTest extends TestCase
         $grant = Permission::where('code', 'plan:build')->firstOrFail();
         $old = Role::create(['code' => 'planner_copy_check', 'name' => 'x']); // unknown code with a catalogue permission
         $old->permissions()->attach($grant->id);
-        DB::table('roles')->where('code', RetiredRoles::PLANNER)->update(['retired_at' => null]);
+        LegacyGrants::unretire(RetiredRoles::PLANNER);
         Role::where('code', RetiredRoles::PLANNER)->firstOrFail()->permissions()->attach($grant->id);
 
         $user = User::factory()->create(['is_active' => true]);

@@ -21,12 +21,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Tests\Support\SuspendsHardening;
 use Tests\TestCase;
 
 /** T-044: migration 018b, field app tables (DATABASE-SCHEMA section 8), constraints and relations. */
 class FieldTablesSchemaTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SuspendsHardening;
 
     private const TABLES = ['field_events', 'field_uploads', 'field_event_discards', 'field_devices', 'trip_assignment_history', 'field_event_reviews', 'field_assist_sessions'];
 
@@ -298,6 +299,8 @@ class FieldTablesSchemaTest extends TestCase
 
     public function test_assignment_history_relations_and_cascade_from_trip(): void
     {
+        $this->suspendHardening(); // T-046: this test exercises the migration as it was written
+        // The FK actions asserted below are those of the migration in isolation (021 suspended); the deployed contract is in AttributionFkTest.
         $row = TripAssignmentHistory::factory()->removed(3)->create();
 
         $this->assertSame(3, $row->fresh()->removed_in_plan_version);
@@ -436,6 +439,7 @@ class FieldTablesSchemaTest extends TestCase
 
     public function test_up_down_up_round_trip(): void
     {
+        $this->suspendHardening(); // T-046: a real rollback runs 021 down() first (its FKs to field_events block the drop on PostgreSQL)
         $this->migration()->down();
         foreach (self::TABLES as $table) {
             $this->assertFalse(Schema::hasTable($table), "$table dropped");
@@ -450,6 +454,7 @@ class FieldTablesSchemaTest extends TestCase
 
     public function test_down_refuses_while_any_table_has_rows(): void
     {
+        $this->suspendHardening(); // T-046: this test exercises the migration as it was written
         foreach ([
             'field_events' => fn () => FieldEvent::factory()->create(),
             'field_uploads' => fn () => FieldUpload::factory()->create(),
