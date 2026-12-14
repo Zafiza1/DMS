@@ -37,7 +37,7 @@ class ReencryptCommandTest extends TestCase
         }
         $after = json_decode($audit, true);
         $this->assertSame(3, $after['values_rewritten']);
-        $this->assertNull($after['db_user']);
+        $this->assertSame(DB::getDriverName() === 'pgsql' ? DB::selectOne('select current_user as u')->u : null, $after['db_user']);
     }
 
     public function test_an_undecryptable_value_stops_the_run_before_any_write_and_lists_the_id_only(): void
