@@ -5,7 +5,12 @@ namespace App\Providers;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Policies\FleetPolicy;
+use App\Domain\Identity\Admin\Console\CloseSetupMode;
+use App\Domain\Identity\Admin\Console\ExpireRoleChanges;
+use App\Domain\Identity\Admin\Policies\RoleChangePolicy;
+use App\Domain\Identity\Admin\Policies\UserAdminPolicy;
 use App\Domain\Identity\Auth\TokenValidity;
+use App\Domain\Identity\Models\RoleChangeRequest;
 use App\Domain\Locations\Models\Location;
 use App\Domain\Locations\Policies\LocationPolicy;
 use App\Domain\Planning\Models\CargoCompatibilityRule;
@@ -16,6 +21,7 @@ use App\Domain\Planning\Policies\DistributionPlanPolicy;
 use App\Domain\Planning\Policies\PlanChangeRequestPolicy;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Policies\DistributionRequestPolicy;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -48,5 +54,12 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Location::class, LocationPolicy::class);
         Gate::policy(Vehicle::class, FleetPolicy::class);
         Gate::policy(CrewMember::class, FleetPolicy::class);
+        // Global for `User`: owned by the admin feature (see the UserAdminPolicy docblock, SEC-T053-09).
+        Gate::policy(User::class, UserAdminPolicy::class);
+        Gate::policy(RoleChangeRequest::class, RoleChangePolicy::class);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([CloseSetupMode::class, ExpireRoleChanges::class]);
+        }
     }
 }
