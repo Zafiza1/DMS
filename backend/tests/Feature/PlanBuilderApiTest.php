@@ -334,7 +334,7 @@ class PlanBuilderApiTest extends TestCase
         ];
 
         $this->actingAs($this->planner)->patchJson("/api/v1/plans/{$plan['id']}", $document)->assertOk();
-        $this->actingAs($this->planner)->patchJson("/api/v1/plans/{$plan['id']}", $document)->assertConflict();
+        $this->actingAs($this->planner)->patchJson("/api/v1/plans/{$plan['id']}", $document)->assertConflict()->assertJsonPath('error.code', 'CONFLICT');
         $this->actingAs($this->planner)->patchJson("/api/v1/plans/{$plan['id']}", array_diff_key($document, ['expected_updated_at' => 1]))
             ->assertUnprocessable()->assertJsonValidationErrors(['expected_updated_at']);
     }

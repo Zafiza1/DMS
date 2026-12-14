@@ -1,0 +1,222 @@
+<?php
+
+namespace App\Support\Errors;
+
+use LogicException;
+
+/**
+ * The error and warning catalogue of API-SPEC section 4a (CR-09, NFR-009, NFR-011): every stable code the API
+ * can emit, with its kind, HTTP status and the task that owns it while it is not raised yet.
+ *
+ * Texts live in `lang/id/errors.php` (Indonesian, `:name` placeholders); the spec is the source of truth for both.
+ * `owner` is set while no code path emits the code (`pending`); the task that starts emitting it sets it to null,
+ * and `ErrorCatalogueTest` then demands a test that raises it. `retiredBy` marks codes the code base still emits
+ * under an old name (API-SPEC 4a B, F4 renames): they stay valid until that task removes them.
+ */
+final class ErrorCatalogue
+{
+    /** Answered with this HTTP status and the standard envelope. */
+    public const HTTP = 'http';
+
+    /** Never an HTTP error: `warnings[]`, notifications, banners. */
+    public const WARNING = 'warning';
+
+    /** Constraint engine finding in `violations[]` (severity error or warning). */
+    public const VIOLATION = 'violation';
+
+    /** Field app event rejected or blocked (the batch answers 200 with a per-event result). */
+    public const EVENT = 'event';
+
+    /** Reason on an ERP sync run or run item. */
+    public const RUN_ITEM = 'run_item';
+
+    /** Value of `details[].issue` under a generic top-level code. */
+    public const ISSUE = 'issue';
+
+    /** Only produced by the client (no server emission). */
+    public const CLIENT = 'client';
+
+    /** Documented as no longer emitted. */
+    public const REMOVED = 'removed';
+
+    /** Old name still emitted by the code base until `retiredBy` renames it (F4). */
+    public const LEGACY = 'legacy';
+
+    /** @var array<string, array{kind: string, status: ?int, owner: ?string, retiredBy?: string}>|null */
+    private static ?array $entries = null;
+
+    /** @return array<string, array{kind: string, status: ?int, owner: ?string, retiredBy?: string}> */
+    public static function entries(): array
+    {
+        return self::$entries ??= self::build();
+    }
+
+    public static function has(string $code): bool
+    {
+        return array_key_exists($code, self::entries());
+    }
+
+    public static function status(string $code): int
+    {
+        return self::entry($code)['status'] ?? 500;
+    }
+
+    /** @param  array<string, scalar|null>  $params */
+    public static function message(string $code, array $params = []): string
+    {
+        self::entry($code);
+        $key = 'errors.'.$code;
+        $text = trans($key, $params, 'id');
+
+        return $text === $key ? $code : $text;
+    }
+
+    /** @return array{kind: string, status: ?int, owner: ?string, retiredBy?: string} */
+    public static function entry(string $code): array
+    {
+        return self::entries()[$code] ?? throw new LogicException("Error code {$code} is not in the catalogue (API-SPEC 4a); add it to ErrorCatalogue and lang/id/errors.php.");
+    }
+
+    /** @return list<string> codes that can be emitted today (not pending, not removed, not client-only) */
+    public static function emittable(): array
+    {
+        return array_keys(array_filter(
+            self::entries(),
+            fn (array $e) => $e['owner'] === null && ! in_array($e['kind'], [self::REMOVED, self::CLIENT], true),
+        ));
+    }
+
+    /** @return array<string, array{kind: string, status: ?int, owner: ?string, retiredBy?: string}> */
+    private static function build(): array
+    {
+        $e = [];
+        $add = function (string $code, string $kind, ?int $status, ?string $owner = null, ?string $retiredBy = null) use (&$e): void {
+            $e[$code] = ['kind' => $kind, 'status' => $status, 'owner' => $owner];
+            if ($retiredBy !== null) {
+                $e[$code]['retiredBy'] = $retiredBy;
+            }
+        };
+
+        // E. Generic (API-SPEC 4). METHOD_NOT_ALLOWED is an addition: the API answers 405 for routes without a verb.
+        foreach ([
+            'BAD_REQUEST' => 400, 'UNAUTHENTICATED' => 401, 'FORBIDDEN' => 403, 'NOT_FOUND' => 404,
+            'METHOD_NOT_ALLOWED' => 405, 'CONFLICT' => 409, 'VALIDATION_FAILED' => 422,
+            'BUSINESS_RULE_VIOLATION' => 422, 'RATE_LIMITED' => 429, 'INTERNAL_ERROR' => 500,
+        ] as $code => $status) {
+            $add($code, self::HTTP, $status);
+        }
+        $add('NETWORK_ERROR', self::CLIENT, null);
+
+        // A. Request, intake and ERP
+        $add('URGENT_REASON_REQUIRED', self::HTTP, 422, 'T-056');
+        $add('URGENT_REASON_TOO_LONG', self::HTTP, 422, 'T-056');
+        $add('EVIDENCE_REQUIRED', self::HTTP, 422, 'T-056');
+        $add('REQUEST_INCOMPLETE', self::HTTP, 422, 'T-056');
+        $add('SOD_OWN_ENTRY', self::HTTP, 403, 'T-056');
+        $add('SOD_OWN_COMPLETION', self::HTTP, 403, 'T-056');
+        $add('REQUEST_STATE_INVALID', self::HTTP, 409, 'T-056');
+        $add('LOCATION_INACTIVE', self::ISSUE, 422);
+        $add('LOCATION_NOT_FOUND', self::ISSUE, 422); // addition: SelectableLocation (T-055)
+        $add('LOCATION_IN_USE', self::REMOVED, null);
+        $add('LOCATION_CODE_TAKEN', self::HTTP, 422);
+        $add('ERP_PARTNER_CODE_TAKEN', self::ISSUE, 422); // addition (T-055)
+        $add('POSSIBLE_DUPLICATE', self::ISSUE, 422); // addition (T-055)
+        $add('SYNC_IN_PROGRESS', self::HTTP, 409, 'T-072');
+        $add('ERP_NOT_CONFIGURED', self::HTTP, 422, 'T-072');
+        $add('ERP_UNREACHABLE', self::HTTP, 502, 'T-070');
+        $add('ERP_TIMEOUT', self::HTTP, 504, 'T-070');
+        $add('ERP_AUTH_FAILED', self::HTTP, 502, 'T-070');
+        $add('ENDPOINT_RETIRED', self::HTTP, 410, 'T-056');
+        foreach (['ERP_NEEDS_COMPLETION', 'ERP_REVISION_AVAILABLE', 'ERP_REVISION_AFTER_VALIDATION', 'ERP_DOCUMENT_CANCELLED'] as $code) {
+            $add($code, self::WARNING, null, 'T-070');
+        }
+        $add('ERP_SYNC_FAILED', self::WARNING, null, 'T-072');
+        $add('WEIGHT_MISSING_ENTRY', self::WARNING, null, 'T-056');
+        foreach (['UNMAPPED_DOC_TYPE', 'STALE_REVISION', 'CANCELLED_BEFORE_IMPORT', 'REQUEST_TERMINAL', 'PAYLOAD_INVALID', 'RUN_ABANDONED', 'CHANGED_AT_IN_FUTURE', 'ERP_ORDER_VIOLATION', 'RUN_CAP_REACHED', 'QUARANTINED'] as $code) {
+            $add($code, self::RUN_ITEM, null, 'T-070');
+        }
+        $add('QUARANTINE_NOT_FOUND', self::HTTP, 404, 'T-072');
+        $add('ERP_MOCK_IN_PRODUCTION', self::HTTP, 403, 'T-071');
+
+        // B. Plan, capacity, readiness (constraint engine)
+        $add('CAPACITY_EXCEEDED', self::VIOLATION, 422, 'T-068');
+        $add('WEIGHT_MISSING', self::VIOLATION, 422, 'T-068');
+        $add('QTY_MISMATCH', self::VIOLATION, 422);
+        $add('CARGO_NOT_ELIGIBLE', self::VIOLATION, 422);
+        $add('CARGO_INCOMPATIBLE', self::VIOLATION, 422);
+        $add('VEHICLE_DOCUMENT_EXPIRED', self::VIOLATION, 422, 'T-066');
+        $add('CREW_DOCUMENT_EXPIRED', self::VIOLATION, 422, 'T-066');
+        $add('SIM_CLASS_MISMATCH', self::ISSUE, 422, 'T-066');
+        $add('VEHICLE_BLOCKED', self::VIOLATION, 422, 'T-066');
+        $add('CREW_ON_LEAVE', self::VIOLATION, 422, 'T-066');
+        $add('CREW_INACTIVE', self::VIOLATION, 422);
+        $add('VEHICLE_DOUBLE_BOOKED', self::VIOLATION, 422);
+        $add('CREW_DOUBLE_BOOKED', self::VIOLATION, 422);
+        $add('VEHICLE_TENTATIVELY_BOOKED', self::VIOLATION, null);
+        $add('CREW_TENTATIVELY_BOOKED', self::VIOLATION, null);
+        $add('DOCUMENT_EXPIRING', self::WARNING, null, 'T-066');
+        $add('TIME_WINDOW_MISSED', self::VIOLATION, null);
+        $add('DEADLINE_MISSED', self::VIOLATION, null);
+        $add('DEADLINE_AT_RISK', self::WARNING, null, 'T-068');
+        foreach (['TRIP_NO_VEHICLE', 'TRIP_NO_DRIVER', 'TRIP_MULTIPLE_DRIVERS', 'TRIP_NO_SCHEDULE', 'TRIP_NO_JOBS', 'SHIPMENT_NOT_ON_TRIP', 'SHIPMENT_ON_MULTIPLE_TRIPS', 'INVALID_SHIPMENT_LINE'] as $code) {
+            $add($code, self::VIOLATION, 422);
+        }
+        $add('CYLINDER_MOVE_TOO_MANY', self::HTTP, 422, 'T-068');
+        $add('CYLINDER_MOVE_INVALID', self::HTTP, 422, 'T-068');
+        $add('CAPACITY_VOLUME', self::LEGACY, null, null, 'T-068'); // spec: removed (FR-014); still emitted
+        $add('VOLUME_UNKNOWN', self::LEGACY, null, null, 'T-068'); // spec: removed (FR-014); still emitted
+        $add('CAPACITY_WEIGHT', self::LEGACY, 422, null, 'T-068'); // renamed to CAPACITY_EXCEEDED
+        $add('WEIGHT_UNKNOWN', self::LEGACY, 422, null, 'T-068'); // renamed to WEIGHT_MISSING
+        $add('VEHICLE_UNAVAILABLE', self::LEGACY, 422, null, 'T-066'); // renamed to VEHICLE_BLOCKED
+
+        // B2. Plan lifecycle conflicts and separation of duties (T-058, for product confirmation): the plan services
+        // used generic 409/403 HTTP exceptions whose English text said what happened; the codes keep that meaning.
+        $add('PLAN_STATE_INVALID', self::HTTP, 409);
+        $add('PLAN_CHANGE_STALE', self::HTTP, 409);
+        $add('PLAN_CHANGE_LIMIT_REACHED', self::HTTP, 409);
+        $add('PLAN_CHANGE_ALREADY_DECIDED', self::HTTP, 409);
+        $add('PLAN_TRIPS_UNDER_WAY', self::HTTP, 409);
+        $add('REQUESTS_CHANGED', self::HTTP, 409);
+        $add('PLAN_CHANGE_ONLY_REQUESTER', self::HTTP, 403);
+        $add('SOD_OWN_CHANGE_REQUEST', self::HTTP, 403);
+        $add('SOD_OWN_PLAN', self::HTTP, 403);
+
+        // C. Field app and day of trip (AD-03)
+        foreach (['PLAN_CHANGED', 'VEHICLE_DOWNTIME', 'CHECKLIST_INCOMPLETE', 'CREW_NOT_CHECKED_IN', 'LOADING_CHECK_MISSING', 'ONLY_DRIVER_CAN_START', 'CHECKIN_TOO_EARLY', 'TRIP_ALREADY_STARTED', 'STOP_ALREADY_COMPLETED', 'TRIP_NOT_STARTED', 'TRIP_CANCELLED', 'TRIP_NOT_ASSIGNED', 'DEPENDS_ON_REJECTED_EVENT'] as $code) {
+            $add($code, self::EVENT, null, 'T-074');
+        }
+        $add('TRIP_NOT_FOUND', self::HTTP, 404, 'T-074');
+        $add('EVENT_ID_REUSED', self::HTTP, 409, 'T-074');
+        $add('UPLOAD_TOO_LARGE', self::HTTP, 413, 'T-075');
+        $add('UPLOAD_TYPE_NOT_ALLOWED', self::HTTP, 415, 'T-075');
+        $add('UPLOAD_LIMIT_REACHED', self::HTTP, 422, 'T-075');
+        $add('FIELD_ONLY_ACCOUNT', self::HTTP, 403, 'T-073');
+        $add('ROLE_NOT_ALLOWED_ON_FIELD', self::HTTP, 403, 'T-073');
+        $add('SESSION_EXPIRED', self::HTTP, 401, 'T-073');
+        $add('ACCOUNT_INACTIVE', self::HTTP, 403, 'T-073');
+        $add('EVENTS_UNSYNCED', self::CLIENT, null, 'T-083');
+        $add('CLOCK_SKEW', self::WARNING, null, 'T-074');
+
+        // D. Readiness, master data, roles
+        $add('SOD_LOADING_CHECK', self::HTTP, 403, 'T-067');
+        $add('NOTE_REQUIRED', self::HTTP, 422, 'T-064');
+        $add('NOT_IN_DOWNTIME', self::HTTP, 409, 'T-064');
+        $add('DOWNTIME_ACTIVE', self::HTTP, 409, 'T-064');
+        $add('CRITICAL_CHANGE_NEEDS_MANAGER', self::HTTP, 409, 'T-067');
+        $add('ACCOUNT_CHANGE_CONFIRMATION_REQUIRED', self::HTTP, 409, 'T-053');
+        $add('ON_BEHALF_NOT_ALLOWED', self::HTTP, 403, 'T-074');
+        $add('LOCATION_CREATE_RESTRICTED', self::HTTP, 403);
+        $add('CHECKLIST_ALREADY_SUBMITTED', self::HTTP, 409, 'T-067');
+        $add('SOD_OWN_ROLE', self::HTTP, 403, 'T-053');
+        $add('SOD_ASSIST_OWN_PLAN', self::HTTP, 403, 'T-076');
+        $add('ASSIST_LIMIT_REACHED', self::HTTP, 409, 'T-076');
+        $add('CLIENT_AT_AFTER_ASSIST', self::EVENT, null, 'T-076');
+        $add('CONFIRMATION_REQUIRED', self::HTTP, 409, 'T-053');
+        $add('CONFIRMATION_SAME_USER', self::HTTP, 403, 'T-053');
+        $add('LAST_PRIVILEGED_ROLE', self::HTTP, 409, 'T-053');
+        $add('ROLE_CHANGE_STALE', self::HTTP, 409, 'T-053');
+        $add('EXPIRY_EDIT_NEAR_TRIP', self::WARNING, null, 'T-064');
+
+        return $e;
+    }
+}
