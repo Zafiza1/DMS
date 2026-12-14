@@ -104,3 +104,40 @@ Adapted existing tests (15 files: the schema tests of 016 to 019, their `Pg` cou
 - Open questions: none for the product owner.
 - Next step expected: database-engineer closes F1 and F2 (tests only) and fixes the doc wording (F4-F7); then the PM marks T-046 done and logs it. T-053 merge follows the amended checklist (F7).
 - Constraints / deadlines: F1/F2 before merge because T-085 builds on the retention path.
+
+## Re-verification 2026-12-14
+
+Commits checked: cdbfb83 (tests F1, F2, F3, F8), 278aa5a (docs F4-F7), 9a7d4a8 (graphify). Review only; mutants reverted (worktree clean).
+
+### Verdict: APPROVE
+
+F1, F2, F3, F4, F5, F6, F7 and F8 are closed. No new finding.
+
+### Evidence
+| Check | Result |
+|---|---|
+| `vendor/bin/pint --test` (whole backend) | passed |
+| SQLite full suite | 1004 tests, 813 passed, 191 skipped (PG-only), 2 incomplete, 0 failed, 7904 assertions |
+| `PG_TEST_DATABASE=dms_t046_pgtest bash ci/pg.sh` | negative control failed as required; `pgsql` group 191/191 (1901 assertions), 0 skipped; full suite on PostgreSQL 17: 1004 tests, 996 passed, 8 skipped (SQLite-only), 2 incomplete, 0 failed, 9757 assertions |
+
+### Mutants re-run
+| Mutant | Killed by |
+|---|---|
+| P1 `roles` TRUNCATE trigger removed | `AppendOnlyTriggerPgTest::test_every_protected_table_has_its_own_truncate_trigger` (roles) and `test_the_truncate_trigger_tables_are_exactly_the_protected_lists`. Catalog-based by design: a behavioural `TRUNCATE ... CASCADE` cannot isolate the table's own trigger because the cascade hits another protected table (F1 probe), so the catalog check is the right proof. The refusal behaviour of the shared function stays covered by the behavioural test for the unreferenced tables. |
+| P8 `roles` retention `!` changed to `created_at` | behavioural: `RetentionPathPgTest::test_owner_retention_delete_follows_the_rule_of_the_table` (roles: the owner deleted a row that must be undeletable), plus the catalog test |
+| P9 `trip_checklist_results` `''` changed to `!` | behavioural: `RetentionPathPgTest::test_a_child_row_goes_with_its_parent`, plus the catalog test |
+| P10 `field_uploads` retention column replaced by a non-existent one | behavioural: `test_owner_retention_delete_follows_the_rule_of_the_table` (field_uploads), plus the catalog test |
+
+### Review of the new tests
+- `RetentionPathPgTest::RULES` is hand-written and matches the migration exactly: the 12 `APPEND_ONLY` entries and the 7 retention-bearing `GUARDED` tables with their columns, `checklist_item_changes` `!`, and `roles` `!` (20 tables; `field_devices` has no DELETE trigger and is correctly absent). A catalog test compares it with the live trigger arguments, so a drift in either direction fails.
+- Preconditions: the fixture row's retention column is asserted older than 150 days before the horizon cases, so a fixture accident cannot produce a false pass; each rule is exercised with no horizon, a too-old horizon (row newer: refused), and a valid horizon (row goes); `!` tables are also tried with a 3650-day horizon.
+- Cleanup: `DatabaseTransactions`; `set_config(..., true)` is transaction-local, so nothing leaks to other tests and no horizon survives the rollback. The suite ran green twice in a row in the full PostgreSQL run.
+- F3: trigger counts are now exact (43 / 64) and the TRUNCATE table set is compared with the lists.
+
+### Docs
+- README "Merge checklist for T-053" matches my F7 points: (a) `pending_credentials=SID`, no UPDATE, consistent with T-053 migration 026 (SELECT, INSERT, DELETE; password hashes); `setup_mode_closures=SI` consistent with 023 (single-row, insert-only, two RESTRICT FKs to `users`); (b) the conflict is stated as semantic, with only `graphify-out/*` conflicting textually (confirmed earlier with `git merge-tree`); (c) migration 027 must carry its own SQLite triggers, test lists and exact counts to extend; (d) consumption DELETE before any retention delete of the request. It also covers `users.must_change_password` correctly by saying nothing is needed (closed by default for `dms_readonly`, covered by `users=SIU`).
+- F4, F5, F6 wording fixed as requested.
+
+### Remaining notes (not blocking)
+- GitHub Actions still not run (F10); watch the first run for the 15-minute job timeout (the full PostgreSQL suite now takes about 6.2 minutes locally).
+- After the merge with T-053, regenerate `graphify-out/*`.
