@@ -142,3 +142,44 @@ Note for operators: because Laravel does not wrap a rollback batch in one transa
 ## Out of scope and not tested
 
 Throttling of the admin write routes (30 per minute) is not asserted; the hardening bundle T-086 owns it. dms_app grants for `setup_mode_closures` and `pending_credentials` belong to T-046 (recorded in APR-0012).
+
+## Re-verification 2026-12-14
+
+Scope: builder fixes in `7fbbed3` (code and tests), `7c2ed43` (docs, `T-053-REVIEW-FIX-NOTES.md`), `648b017` (graphify). Owner decisions applied: QA-11 distinct sign-offs, QA-08 API-SPEC follows SECURITY-PLAN, QA-10 documented as intended, QA-12 notify on ordinary reactivation.
+
+### Verdict: APPROVE (all findings closed, no new findings)
+
+### Evidence
+
+| Check | Result |
+|---|---|
+| `vendor/bin/pint --test` (whole backend) | passed |
+| SQLite phpunit | 961 tests: 851 passed, 110 skipped (PG-only), 2 incomplete (T-049 placeholders), 0 failed; 8655 assertions |
+| `PG_TEST_DATABASE=dms_t053_pgtest bash ci/pg.sh`, run 1 | `pgsql` group 110/110 (811 assertions, 30 s); full suite 953 passed, 8 skipped, 2 incomplete, 0 failed |
+| `bash ci/pg.sh`, run 2 | `pgsql` 110/110 (34 s); full suite 953 passed, 0 failed. Deterministic in 2 of 2 runs (the race tests now poll `pg_locks` instead of a fixed sleep) |
+| Working tree after mutation runs | clean |
+
+### Mutants re-run
+
+All 19 survivors and P2 are now killed, each by running the Admin suite (or the PG group for P2) with the mutation applied: logout and `/admin/users` exemptions, `different` rule, other-token revoke, the four list filters, `isExpired`, the four confirm-time re-validation branches (including role removal), `expireDue` on request, cancel of an expired change, reject and cancel notifications, `ONE_SENSITIVE_CHANGE`, and P2 (change-row `lockForUpdate` in `decide()`, killed by the new `test_a_cancel_cannot_slip_in_after_a_confirm_has_read_the_change` and the confirm/cancel race). The three equivalent mutants were not re-run.
+
+### Per finding
+
+| ID | Status | Evidence |
+|---|---|---|
+| QA-01 | closed | `AdminListsTest`; filter, `isExpired` mutants killed |
+| QA-02 | closed | `ChangePasswordTest`; `different` and token-revoke mutants killed |
+| QA-03 | closed | `ChangePasswordTest` route sweep and logout test; N01, N04 killed |
+| QA-04 | closed | API-SPEC 4a has `PASSWORD_CHANGE_REQUIRED`, the VALIDATION_FAILED issue codes (`ROLE_UNAVAILABLE`, `ONE_SENSITIVE_CHANGE`, `ROLE_IN_ADD_AND_REMOVE`), and the superseded 409 rows are explained |
+| QA-05 | closed | `ConfirmRevalidationTest`; four branches killed |
+| QA-06 | closed | `expireDue` and expired-cancel mutants killed |
+| QA-07 | closed | reject and cancel notification mutants killed |
+| QA-08 | closed | no "target is notified" text remains in API-SPEC |
+| QA-09 | closed | `pg_locks` polling, two new races (cancel after confirm read; confirm and cancel one winner); P2 killed; two green runs |
+| QA-10 | closed | documented as intended in API-SPEC 5.9 |
+| QA-11 | closed | distinct sign-offs required; `SetupModeTest` covers the dual-role person |
+| QA-12 | closed | ordinary reactivation notifies (`user.reactivated`, Apr0012Test:222) |
+| QA-13 | closed | endpoint row for `POST /auth/change-password` and filter docs present in API-SPEC |
+| QA-14 | closed | backlog note added (T-073 must carry `EnforcePasswordChange` to `/field/*`, sweep test named) |
+
+New findings: none.
