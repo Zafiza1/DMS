@@ -30,6 +30,15 @@ trait ProtectedRows
         ];
     }
 
+    /** @return string[] column-guarded tables of migration 021 (UPDATE guard; `roles` has its own function) */
+    public static function guardedTables(): array
+    {
+        return [
+            'field_uploads', 'field_event_reviews', 'field_assist_sessions', 'field_devices', 'trip_assignment_history',
+            'role_change_requests', 'role_migration_batches', 'checklist_item_changes', 'roles',
+        ];
+    }
+
     /** @return array<string, array{0:string}> */
     public static function appendOnlyProvider(): array
     {

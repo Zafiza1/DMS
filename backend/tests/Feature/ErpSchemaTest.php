@@ -190,6 +190,7 @@ class ErpSchemaTest extends TestCase
     public function test_items_cascade_with_the_run_and_keep_the_request_link_optional(): void
     {
         $this->suspendHardening(); // T-046: this test exercises the migration as it was written
+        // The FK actions asserted below are those of the migration in isolation (021 suspended); the deployed contract is in AttributionFkTest.
         $this->erpConnection('ERP-A');
         $run = $this->erpRun('ERP-A');
         $request = DistributionRequest::factory()->create();
@@ -333,6 +334,7 @@ class ErpSchemaTest extends TestCase
     public function test_item_request_link_is_set_null_when_the_request_goes(): void
     {
         $this->suspendHardening(); // T-046: this test exercises the migration as it was written
+        // The FK actions asserted below are those of the migration in isolation (021 suspended); the deployed contract is in AttributionFkTest.
         $this->erpConnection('ERP-A');
         $request = DistributionRequest::factory()->create();
         $item = $this->erpItem($this->erpRun('ERP-A')->id, ['distribution_request_id' => $request->id]);

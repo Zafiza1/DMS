@@ -300,6 +300,7 @@ class FieldTablesSchemaTest extends TestCase
     public function test_assignment_history_relations_and_cascade_from_trip(): void
     {
         $this->suspendHardening(); // T-046: this test exercises the migration as it was written
+        // The FK actions asserted below are those of the migration in isolation (021 suspended); the deployed contract is in AttributionFkTest.
         $row = TripAssignmentHistory::factory()->removed(3)->create();
 
         $this->assertSame(3, $row->fresh()->removed_in_plan_version);

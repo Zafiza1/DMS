@@ -192,6 +192,7 @@ class ErpSchemaPgTest extends PgTestCase
     public function test_foreign_keys_behave(): void
     {
         $this->suspendHardening(); // T-046: this test exercises the migration as it was written
+        // The FK actions asserted below are those of the migration in isolation (021 suspended); the deployed contract is in AttributionFkTest.
         $this->erpConnection('ERP-A');
         $run = $this->erpRun('ERP-A', 'running');
         $this->assertSqlState('23503', fn () => $this->erpRun('ERP-NONE'), 'unknown system');

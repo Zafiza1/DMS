@@ -156,6 +156,7 @@ class ReadinessSchemaPgTest extends PgTestCase
     public function test_block_foreign_key_behaves(): void
     {
         $this->suspendHardening(); // T-046: this test exercises the migration as it was written
+        // The FK actions asserted below are those of the migration in isolation (021 suspended); the deployed contract is in AttributionFkTest.
         $checklist = $this->tripChecklist();
         $block = VehicleBlock::factory()->create(['origin' => 'checklist', 'trip_checklist_id' => $checklist->id, 'vehicle_id' => $checklist->vehicle_id]);
         $this->assertSqlState('23503', fn () => VehicleBlock::factory()->create(['trip_checklist_id' => (string) Str::uuid()]), 'missing checklist');

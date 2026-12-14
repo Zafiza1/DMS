@@ -191,6 +191,7 @@ class FleetDetailSchemaTest extends TestCase
     public function test_attachments_cascade_with_the_vehicle_and_null_the_uploader(): void
     {
         $this->suspendHardening(); // T-046: this test exercises the migration as it was written
+        // The FK actions asserted below are those of the migration in isolation (021 suspended); the deployed contract is in AttributionFkTest.
         $this->sqliteForeignKeysAreOn();
         $user = User::factory()->create();
         $attachment = VehicleAttachment::factory()->create(['uploaded_by' => $user->id, 'kind' => 'stnk']);

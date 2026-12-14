@@ -94,6 +94,30 @@ class AttributionFkTest extends TestCase
         DB::transaction(fn () => $this->tripChecklist(['field_event_id' => (string) Str::uuid()]));
     }
 
+    /**
+     * T-046 QA F3: exact number of `dms_%` triggers. SQLite 43 = 12 append-only x (update, delete) + 8 guarded update
+     * + 7 guarded delete (field_devices has none) + roles update/delete + user_role insert + trips delete.
+     * PostgreSQL 64 = the same 43 + 21 TRUNCATE triggers (12 append-only, 8 guarded, roles). A new protected table
+     * (T-053 adds two) must change this number, the lists in ProtectedRows and the matrix in DATABASE-SCHEMA 18.1.
+     */
+    private function expectedTriggerCount(): int
+    {
+        return DB::getDriverName() === 'pgsql' ? 64 : 43;
+    }
+
+    public function test_the_tables_with_an_update_guard_are_exactly_the_protected_lists(): void
+    {
+        $names = DB::getDriverName() === 'pgsql'
+            ? array_column(DB::select("select tgname n from pg_trigger where not tgisinternal and tgname like 'dms\_%\_update'"), 'n')
+            : array_column(DB::select("select name n from sqlite_master where type = 'trigger' and name like 'dms\_%\_update' escape '\'"), 'n');
+        $actual = array_map(fn ($n) => substr($n, 4, -7), $names);
+        $expected = array_merge(self::appendOnlyTables(), self::guardedTables());
+        sort($actual);
+        sort($expected);
+
+        $this->assertSame($expected, $actual);
+    }
+
     public function test_down_restores(): void
     {
         $migration = require database_path('migrations/2026_12_05_210000_021_harden_attribution_and_append_only.php');
@@ -101,7 +125,7 @@ class AttributionFkTest extends TestCase
             ? (int) DB::selectOne("select count(*) c from pg_trigger where not tgisinternal and tgname like 'dms\\_%'")->c
             : (int) DB::selectOne("select count(*) c from sqlite_master where type = 'trigger' and name like 'dms\\_%' escape '\\'")->c;
 
-        $this->assertGreaterThan(30, $triggers());
+        $this->assertSame($this->expectedTriggerCount(), $triggers());
 
         $migration->down();
         $this->assertSame(0, $triggers());
@@ -121,7 +145,7 @@ class AttributionFkTest extends TestCase
         DB::table('audit_logs')->delete();
 
         $migration->up();
-        $this->assertGreaterThan(30, $triggers());
+        $this->assertSame($this->expectedTriggerCount(), $triggers());
         $this->assertSame('restrict', $this->action('audit_logs', 'actor_user_id'));
         $this->assertSame('restrict', $this->action('trip_checklists', 'field_event_id'));
     }

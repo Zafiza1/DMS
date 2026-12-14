@@ -248,6 +248,7 @@ class FieldTablesPgTest extends PgTestCase
     public function test_restrict_and_cascade_behave_on_the_database(): void
     {
         $this->suspendHardening(); // T-046: this test exercises the migration as it was written
+        // The FK actions asserted below are those of the migration in isolation (021 suspended); the deployed contract is in AttributionFkTest.
         $event = FieldEvent::factory()->create();
         $this->assertSqlState('23503', fn () => DB::table('trips')->where('id', $event->trip_id)->delete(), 'trip with events');
         $this->assertSqlState('23503', fn () => DB::table('users')->where('id', $event->user_id)->delete(), 'user with events');

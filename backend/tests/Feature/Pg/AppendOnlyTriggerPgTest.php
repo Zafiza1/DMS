@@ -18,18 +18,50 @@ class AppendOnlyTriggerPgTest extends PgTestCase
     /** @return array<string, array{0:string}> */
     public static function guardedProvider(): array
     {
-        $tables = array_merge(self::appendOnlyTables(), [
-            'field_uploads', 'field_event_reviews', 'field_assist_sessions', 'field_devices', 'trip_assignment_history',
-            'role_change_requests', 'role_migration_batches', 'checklist_item_changes', 'roles',
-        ]);
+        $tables = array_merge(self::appendOnlyTables(), self::guardedTables());
 
         return array_combine($tables, array_map(fn ($t) => [$t], $tables));
     }
 
+    /**
+     * Behaviour only. `TRUNCATE ... CASCADE` also reaches the tables that reference this one, so for field_events,
+     * trip_checklists, field_assist_sessions, role_migration_batches and roles it can be refused by ANOTHER table's
+     * trigger: the per-table proof is test_every_protected_table_has_its_own_truncate_trigger (T-046 QA F1).
+     */
     #[DataProvider('guardedProvider')]
     public function test_truncate_denied_pg(string $table): void
     {
         $this->assertTriggerRefuses(fn () => DB::unprepared("TRUNCATE {$table} CASCADE"), "TRUNCATE {$table}");
+    }
+
+    /** F1: the table's OWN statement-level BEFORE TRUNCATE trigger calling dms_deny_truncate, enabled, from the catalog. */
+    #[DataProvider('guardedProvider')]
+    public function test_every_protected_table_has_its_own_truncate_trigger(string $table): void
+    {
+        $count = (int) DB::selectOne(
+            "select count(*) c from pg_trigger t
+             where t.tgrelid = ?::regclass and not t.tgisinternal and t.tgenabled = 'O'
+               and (t.tgtype & 1) = 0 and (t.tgtype & 2) = 2 and (t.tgtype & 32) = 32
+               and t.tgfoid = 'public.dms_deny_truncate'::regproc",
+            [$table]
+        )->c;
+
+        $this->assertSame(1, $count, "{$table}: one statement-level BEFORE TRUNCATE trigger of dms_deny_truncate");
+    }
+
+    /** F3: no other table carries a TRUNCATE trigger, and none of the 21 is missing from the test list. */
+    public function test_the_truncate_trigger_tables_are_exactly_the_protected_lists(): void
+    {
+        $actual = array_column(DB::select(
+            "select distinct t.tgrelid::regclass::text as t from pg_trigger t
+             where not t.tgisinternal and (t.tgtype & 32) = 32 and t.tgfoid = 'public.dms_deny_truncate'::regproc"
+        ), 't');
+        $expected = array_merge(self::appendOnlyTables(), self::guardedTables());
+        sort($actual);
+        sort($expected);
+
+        $this->assertSame($expected, $actual);
+        $this->assertCount(21, $expected);
     }
 
     #[DataProvider('appendOnlyProvider')]

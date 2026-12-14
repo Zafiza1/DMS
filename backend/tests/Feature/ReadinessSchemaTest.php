@@ -189,6 +189,7 @@ class ReadinessSchemaTest extends TestCase
     public function test_checklist_foreign_keys_are_restrict_and_results_cascade(): void
     {
         $this->suspendHardening(); // T-046: this test exercises the migration as it was written
+        // The FK actions asserted below are those of the migration in isolation (021 suspended); the deployed contract is in AttributionFkTest.
         $checklist = $this->tripChecklist();
         $this->checklistResult($checklist->id, ['item_key' => 'tyres']);
         $this->checklistResult($checklist->id, ['item_key' => 'brakes', 'ok' => false, 'note' => 'worn']);
