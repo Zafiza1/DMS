@@ -14,22 +14,27 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionClass;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Tests\Support\ErrorCodeScanner;
 use Tests\TestCase;
 
 /**
  * T-058, NFR-011: API-SPEC 4a is enforced by tests.
  *
  * How "raised" is derived (no global state, order independent):
- *  - emitted by the app: constants of `ViolationCode` and `SelectableLocation`, every literal passed to
- *    `ApiProblem::of('X')`, `ErrorCatalogue::message('X')`, `new self|static|...Problem(status, 'X', ...)` found by
- *    scanning `app/`, plus every code seen in a real HTTP response of `httpCases()` below. `ApiProblem` itself
- *    refuses a code outside the catalogue at construction, so a thrown code cannot bypass the check at run time.
- *  - raised by a test: the generic and specific codes of `httpCases()` are driven through the HTTP stack here;
- *    every other emittable code must appear as a literal or as `ViolationCode::NAME` in another test file.
+ *  - emitted by the app: constants of `ViolationCode` and `SelectableLocation`, plus the code argument of every
+ *    `X::of()`, `ErrorCatalogue::message()` and `new *Problem(status, code, ...)` in `app/`, found with the PHP
+ *    tokenizer (`Tests\Support\ErrorCodeScanner`). That argument must be one string literal, so a constant, variable
+ *    or concatenation fails the test instead of hiding a code. `ApiProblem.php` is the
+ *    plumbing that takes a code as a parameter and is the only file exempt.
+ *  - raised by a test: the codes of `httpCases()` are driven through the HTTP stack here; every other emittable code
+ *    must be asserted on a response in another test file (comments and fixtures do not count, see
+ *    `ErrorCodeScanner::assertedCodes`).
  *  - `pending`: codes with an `owner` task in `ErrorCatalogue`; no code path may emit them yet (the owner flips
  *    the entry to null when it starts emitting, and then this test demands a raising test). T-090 closes the list.
+ *  - an emitted code must not have kind `removed` or `client`.
  */
 class ErrorCatalogueTest extends TestCase
 {
@@ -84,26 +89,44 @@ class ErrorCatalogueTest extends TestCase
         return $found;
     }
 
+    /** Files that take a code as a parameter and therefore cannot name it as a literal. */
+    private const PLUMBING = ['ApiProblem.php'];
+
     /** @return array<string, list<string>> code => files in `app/` that name it as an emitted code */
     private function codesNamedInApp(): array
     {
-        $patterns = [
-            '/\b(?:ApiProblem|[A-Za-z]+Problem|self|static)::of\(\s*\'([A-Z][A-Z0-9_]+)\'/',
-            '/ErrorCatalogue::message\(\s*\'([A-Z][A-Z0-9_]+)\'/',
-            '/new (?:self|static|[A-Za-z]*Problem)\(\s*\d+,\s*\'([A-Z][A-Z0-9_]+)\'/',
-        ];
         $found = [];
+        $offenders = [];
         foreach ($this->files('app') as $file) {
-            $source = (string) preg_replace('~/\*.*?\*/~s', '', (string) file_get_contents($file)); // docblocks quote examples
-            foreach ($patterns as $pattern) {
-                preg_match_all($pattern, $source, $m);
-                foreach ($m[1] as $code) {
-                    $found[$code][] = basename($file);
+            if (in_array(basename($file), self::PLUMBING, true)) {
+                continue;
+            }
+            $scan = ErrorCodeScanner::emitted((string) file_get_contents($file));
+            foreach ($scan['codes'] as $code) {
+                $found[$code][] = basename($file);
+            }
+            foreach ($scan['offenders'] as $offender) {
+                $offenders[] = basename($file).': '.$offender;
+            }
+        }
+        $this->assertSame([], $offenders, 'a code passed to of()/message()/new *Problem() must be one string literal');
+
+        return $found;
+    }
+
+    /** @return array<string, string> `Class::NAME` => code for the classes whose constants are codes */
+    private function constantMap(): array
+    {
+        $map = [];
+        foreach ([ViolationCode::class, SelectableLocation::class] as $class) {
+            foreach ((new ReflectionClass($class))->getConstants() as $name => $value) {
+                if (is_string($value) && preg_match('/^[A-Z][A-Z0-9_]+$/', $value) === 1) {
+                    $map[class_basename($class).'::'.$name] = $value;
                 }
             }
         }
 
-        return $found;
+        return $map;
     }
 
     /** @return list<string> */
@@ -153,14 +176,14 @@ class ErrorCatalogueTest extends TestCase
             $seen[$actual] = true;
         }
 
-        $testSource = '';
+        $constants = $this->constantMap();
+        $asserted = [];
         foreach ($this->files('tests') as $file) {
             if (! str_ends_with($file, 'ErrorCatalogueTest.php')) {
-                $testSource .= file_get_contents($file);
+                $asserted = array_merge($asserted, ErrorCodeScanner::assertedCodes((string) file_get_contents($file), $constants));
             }
         }
-        $appNames = $this->codesNamedInApp();
-        $emitting = array_merge($this->constantCodes(ViolationCode::class), $this->constantCodes(SelectableLocation::class), array_keys($appNames));
+        $emitting = array_merge(array_values($constants), array_keys($this->codesNamedInApp()));
 
         $missing = [];
         foreach (ErrorCatalogue::entries() as $code => $entry) {
@@ -173,22 +196,16 @@ class ErrorCatalogueTest extends TestCase
 
                 continue;
             }
-            $inTests = preg_match('/["\']'.$code.'["\']|ViolationCode::'.$code.'\b/', $testSource) === 1
-                || (in_array($code, ['LOCATION_INACTIVE', 'LOCATION_NOT_FOUND'], true) && str_contains($testSource, 'SelectableLocation::'));
-            if (! isset($seen[$code]) && ! $inTests) {
+            if (! isset($seen[$code]) && ! in_array($code, $asserted, true)) {
                 $missing[] = $code;
             }
         }
-        $this->assertSame([], $missing, 'catalogue codes that are emittable but never raised by a test');
+        $this->assertSame([], $missing, 'catalogue codes that are emittable but never asserted on a response by a test');
     }
 
     public function test_every_raised_code_is_in_catalogue(): void
     {
-        $raised = array_merge(
-            $this->constantCodes(ViolationCode::class),
-            $this->constantCodes(SelectableLocation::class),
-            array_keys($this->codesNamedInApp()),
-        );
+        $raised = array_merge(array_values($this->constantMap()), array_keys($this->codesNamedInApp()));
         foreach ($this->httpCases() as $case) {
             $raised[] = $case();
         }
@@ -197,9 +214,78 @@ class ErrorCatalogueTest extends TestCase
         $unknown = array_values(array_filter(array_unique($raised), fn (string $code) => ! ErrorCatalogue::has($code)));
         $this->assertSame([], $unknown, 'codes emitted by the code base but missing from API-SPEC 4a / ErrorCatalogue');
 
+        // A code the code base still emits must not be retired or client-only in the catalogue.
+        $retired = array_values(array_filter(array_unique($raised), fn (string $code) => in_array(ErrorCatalogue::entry($code)['kind'], [ErrorCatalogue::REMOVED, ErrorCatalogue::CLIENT], true)));
+        $this->assertSame([], $retired, 'emitted codes with kind removed/client');
+
         // The codes in the engine's own list must also not be pending (they are emitted today).
         foreach ($this->constantCodes(ViolationCode::class) as $code) {
             $this->assertNull(ErrorCatalogue::entry($code)['owner'], $code);
+        }
+    }
+
+    /** @return array<string, array{string, bool, string|null}> source, is it an offender, code found */
+    public static function emitterMutants(): array
+    {
+        return [
+            'single quotes (accepted)' => ["<?php ApiProblem::of('ZZ_NEW_CODE');", false, 'ZZ_NEW_CODE'],
+            'double quotes (accepted)' => ['<?php ApiProblem::of("ZZ_NEW_CODE");', false, 'ZZ_NEW_CODE'],
+            'named argument (accepted)' => ["<?php static::of(details: [], code: 'ZZ_NEW_CODE');", false, 'ZZ_NEW_CODE'],
+            'line break (accepted)' => ["<?php ApiProblem\n    ::of(\n        'ZZ_NEW_CODE',\n    );", false, 'ZZ_NEW_CODE'],
+            'message() (accepted)' => ["<?php ErrorCatalogue::message('ZZ_NEW_CODE', ['a' => 1]);", false, 'ZZ_NEW_CODE'],
+            'new Problem (accepted)' => ["<?php new LocationProblem(422, 'ZZ_NEW_CODE', 'x');", false, 'ZZ_NEW_CODE'],
+            'new Problem named (accepted)' => ["<?php new static(status: 422, errorCode: 'ZZ_NEW_CODE', message: 'x');", false, 'ZZ_NEW_CODE'],
+            'class constant (offender)' => ['<?php ApiProblem::of(self::NEWC);', true, null],
+            'variable (offender)' => ["<?php \$c = 'ZZ_NEW_CODE'; ApiProblem::of(\$c);", true, null],
+            'concatenation (offender)' => ["<?php new static(422, 'ZZ_' . 'NEW', 'x');", true, null],
+            'interpolation (offender)' => ['<?php ApiProblem::of("ZZ_{$x}");', true, null],
+            'named argument, variable (offender)' => ['<?php static::of(code: $code);', true, null],
+            'message() constant (offender)' => ['<?php ErrorCatalogue::message(self::INACTIVE);', true, null],
+            'code missing (offender)' => ["<?php ApiProblem::of(details: ['a']);", true, null],
+            'in a comment (ignored)' => ["<?php // ApiProblem::of('ZZ_NEW_CODE');\n/* ErrorCatalogue::message(\$x) */", false, null],
+            'unrelated of() (ignored)' => ['<?php Carbon::of($x); $a->of($b);', false, null],
+        ];
+    }
+
+    #[DataProvider('emitterMutants')]
+    public function test_scanner_sees_every_way_of_naming_a_code(string $source, bool $offender, ?string $code): void
+    {
+        // `self`/`static` count only inside a subclass of ApiProblem, so the snippets are scanned inside one.
+        $scan = ErrorCodeScanner::emitted(str_replace('<?php', '<?php class P extends ApiProblem {}', $source));
+        $this->assertSame($offender, $scan['offenders'] !== [], json_encode($scan));
+        $this->assertSame($code === null ? [] : [$code], $scan['codes']);
+    }
+
+    public function test_scanner_counts_only_response_assertions(): void
+    {
+        $constants = ['ViolationCode::CAPACITY_EXCEEDED' => 'CAPACITY_EXCEEDED'];
+        $source = <<<'PHP'
+<?php
+class T {
+    public function a() {
+        // $this->assertJsonPath('error.code', 'IN_COMMENT');
+        $this->getJson('/x')->assertJsonPath('error.code', 'JSON_PATH');
+        $this->assertSame('SAME_CODE', $r->json('error.code'));
+        $this->assertSame("DOUBLE_QUOTED", $body['error']['details'][0]['issue']);
+        $this->assertSame('VIA_CONST', $x);
+        $r->assertJsonFragment(['code' => ViolationCode::CAPACITY_EXCEEDED]);
+        $fixture = ['code' => 'FIXTURE_ONLY', 'issue' => 'FIXTURE_ISSUE'];
+        $this->assertJsonMissing(['code' => 'NEGATIVE']);
+        $this->assertNotSame('NOT_SAME', $r->json('error.code'));
+        $this->assertSame(1, 'NO_ENVELOPE_KEY' === 'NO_ENVELOPE_KEY' ? 1 : 0);
+    }
+}
+PHP;
+        $found = ErrorCodeScanner::assertedCodes($source, $constants);
+        sort($found);
+        $this->assertSame(['CAPACITY_EXCEEDED', 'DOUBLE_QUOTED', 'JSON_PATH', 'SAME_CODE'], $found);
+    }
+
+    public function test_plumbing_exemption_is_only_the_file_that_takes_a_code_parameter(): void
+    {
+        foreach (self::PLUMBING as $name) {
+            $source = (string) file_get_contents(base_path('app/Support/Errors/'.$name));
+            $this->assertNotSame([], ErrorCodeScanner::emitted($source)['offenders'], "{$name} is exempt only because it passes a code variable");
         }
     }
 }

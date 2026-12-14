@@ -310,10 +310,10 @@ class ConstraintEngineTest extends TestCase
         $this->trip(Vehicle::factory()->create(), []);
 
         $errors = $this->errors();
-        foreach ([ViolationCode::SHIPMENT_NOT_ON_TRIP, ViolationCode::TRIP_NO_VEHICLE, ViolationCode::TRIP_NO_DRIVER,
-            ViolationCode::TRIP_NO_SCHEDULE, ViolationCode::TRIP_NO_JOBS] as $code) {
-            $this->assertContains($code, $errors, $code);
-        }
+        $this->assertSame([], array_values(array_diff(
+            [ViolationCode::SHIPMENT_NOT_ON_TRIP, ViolationCode::TRIP_NO_VEHICLE, ViolationCode::TRIP_NO_DRIVER, ViolationCode::TRIP_NO_SCHEDULE, ViolationCode::TRIP_NO_JOBS],
+            $errors->all(),
+        )), 'violations the engine must report for an incomplete trip');
     }
 
     public function test_two_drivers_on_one_trip_is_an_error(): void

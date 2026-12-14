@@ -3,6 +3,7 @@
 namespace App\Domain\Locations\Rules;
 
 use App\Domain\Locations\Models\Location;
+use App\Support\Errors\ErrorCatalogue;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Str;
@@ -21,15 +22,15 @@ class SelectableLocation implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! is_string($value) || ! Str::isUuid($value)) {
-            $fail(self::UNKNOWN.': Lokasi tidak ditemukan.');
+            $fail(self::UNKNOWN.': '.ErrorCatalogue::message('LOCATION_NOT_FOUND'));
 
             return;
         }
         $location = Location::query()->whereKey($value)->first(['id', 'code', 'is_active']);
         if ($location === null) {
-            $fail(self::UNKNOWN.': Lokasi tidak ditemukan.');
+            $fail(self::UNKNOWN.': '.ErrorCatalogue::message('LOCATION_NOT_FOUND'));
         } elseif (! $location->is_active) {
-            $fail(self::INACTIVE.': Lokasi '.$location->code.' tidak aktif.');
+            $fail(self::INACTIVE.': '.ErrorCatalogue::message('LOCATION_INACTIVE', ['code' => $location->code]));
         }
     }
 }

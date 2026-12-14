@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 /** T-058: the standard error envelope of API-SPEC 4 (CR-09, NFR-009). */
@@ -29,6 +30,11 @@ class ErrorFormatTest extends TestCase
         Route::get('/api/v1/_t/conflict', fn () => throw new ConflictHttpException('Plan DP-1 is approved; only drafts are edited.'));
         Route::get('/api/v1/_t/sql', fn () => throw new QueryException('pgsql', 'select * from secret_table where password = ?', ['hunter2'], new \PDOException('SQLSTATE[42P01]: relation "secret_table" does not exist')));
         Route::get('/api/v1/_t/boom', fn () => throw new \RuntimeException('internal detail App\\Domain\\Planning\\Secret failed'));
+        Route::get('/api/v1/_t/missing-model', fn () => Location::query()->findOrFail(fake()->uuid()));
+        Route::get('/api/v1/_t/type-error', fn () => strlen([]));
+        Route::get('/api/v1/_t/http-secret', fn () => throw new HttpException(503, 'secret upstream App\Domain\Planning\Secret down'));
+        Route::get('/api/v1/_t/abort-secret', fn () => abort(403, 'secret reason App\Policy'));
+        Route::get('/api/v1/_t/status/{status}', fn (int $status) => throw new HttpException($status, 'secret '.$status));
         Route::get('/api/v1/_t/rules', function () {
             ConstraintRefusal::throw('Plan has errors', collect([
                 ConstraintViolation::error('QTY_MISMATCH', 'qty differs', 'item', 'i-1', 'ITEM-1'),
@@ -86,6 +92,7 @@ class ErrorFormatTest extends TestCase
         $this->assertCount(1, $rules['error']['details'], 'only errors are listed as details');
         $this->assertSame(1, $rules['validation']['errors'], 'additive validation key kept');
         $this->assertSame('Plan has errors', $rules['message']);
+        $this->assertArrayNotHasKey('errors', $rules, 'legacy `errors` map is for VALIDATION_FAILED only (the UI would list violations twice)');
     }
 
     public function test_malformed_json_is_bad_request(): void
@@ -119,10 +126,47 @@ class ErrorFormatTest extends TestCase
             }
         }
 
+        // Exceptions that carry their own message or class never show them; the status stays what the framework decided.
+        $needles = ['secret', 'App\\Domain', 'App\\Policy', 'TypeError', 'ModelNotFoundException', 'HttpException', 'strlen', 'Illuminate', 'Symfony', '.php', 'debug'];
+        foreach ([
+            ['missing-model', 404, 'NOT_FOUND', 'Data tidak ditemukan'],
+            ['type-error', 500, 'INTERNAL_ERROR', 'Terjadi gangguan, coba lagi'],
+            ['http-secret', 503, 'INTERNAL_ERROR', 'Terjadi gangguan, coba lagi'],
+            ['abort-secret', 403, 'FORBIDDEN', 'Anda tidak punya akses'],
+        ] as [$route, $status, $code, $message]) {
+            $response = $this->getJson('/api/v1/_t/'.$route);
+            $body = $this->assertEnvelope($response, $status, $code);
+            $this->assertSame($message, $body['error']['message']);
+            $this->assertArrayNotHasKey('debug', $body['error'], "{$route}: no debug block with app.debug=false");
+            foreach ($needles as $needle) {
+                $this->assertStringNotContainsStringIgnoringCase($needle, $response->getContent(), "{$route} must not contain {$needle}");
+            }
+        }
+
         // Developers get a debug block only with APP_DEBUG on; the envelope stays the same.
         config(['app.debug' => true]);
         $debug = $this->assertEnvelope($this->getJson('/api/v1/_t/boom'), 500, 'INTERNAL_ERROR');
         $this->assertArrayHasKey('debug', $debug['error']);
+    }
+
+    /**
+     * Pins the mapping of HttpExceptions the catalogue has no code for (ErrorRenderer docblock): the status the
+     * framework or a throwing task chose is kept, the code is the generic one of its class, and the message is
+     * the catalogue's, never the exception's. A task that wants a dedicated code throws an ApiProblem.
+     */
+    public function test_unmapped_http_statuses_keep_their_status_with_a_generic_code(): void
+    {
+        config(['app.debug' => false]);
+        foreach ([[400, 'BAD_REQUEST'], [410, 'BAD_REQUEST'], [413, 'BAD_REQUEST'], [415, 'BAD_REQUEST'], [418, 'BAD_REQUEST'], [500, 'INTERNAL_ERROR'], [503, 'INTERNAL_ERROR']] as [$status, $code]) {
+            $response = $this->getJson('/api/v1/_t/status/'.$status);
+            $this->assertEnvelope($response, $status, $code);
+            $this->assertStringNotContainsString('secret', $response->getContent());
+            $this->assertArrayNotHasKey('errors', $response->json(), 'legacy 422 keys only on 422');
+        }
+
+        $unprocessable = $this->getJson('/api/v1/_t/status/422');
+        $this->assertEnvelope($unprocessable, 422, 'VALIDATION_FAILED');
+        $this->assertSame('Data yang dikirim belum valid, periksa isian Anda', $unprocessable->json('error.message'));
     }
 
     public function test_validation_issues_listed(): void
@@ -134,12 +178,11 @@ class ErrorFormatTest extends TestCase
         $issues = collect($body['error']['details'])->mapWithKeys(fn ($d) => [$d['field'] => $d['issue']]);
         $this->assertSame('max', $issues['name']);
         $this->assertSame('min', $issues['qty']);
-        $this->assertSame('LOCATION_INACTIVE', $issues['location_id'], 'catalogue prefix of SelectableLocation becomes the issue');
-        $detail = collect($body['error']['details'])->firstWhere('field', 'location_id');
-        $this->assertSame('Lokasi LOC-OFF tidak aktif.', $detail['message'], 'prefix is not part of the message');
+        // The catalogue prefix of SelectableLocation becomes the issue and is not part of the message; the text is the catalogue's.
+        $response->assertJsonFragment(['field' => 'location_id', 'issue' => 'LOCATION_INACTIVE', 'message' => 'Lokasi LOC-OFF tidak aktif']);
 
         $unknown = $this->postJson('/api/v1/_t/validate', ['name' => 'ok', 'qty' => 1, 'location_id' => fake()->uuid()]);
-        $this->assertSame('LOCATION_NOT_FOUND', $unknown->json('error.details.0.issue'));
+        $unknown->assertJsonPath('error.details.0.issue', 'LOCATION_NOT_FOUND')->assertJsonPath('error.details.0.message', 'Lokasi tidak ditemukan');
 
         $missing = $this->postJson('/api/v1/_t/validate', []);
         $this->assertSame(['name' => 'required', 'qty' => 'required'], collect($missing->json('error.details'))->mapWithKeys(fn ($d) => [$d['field'] => $d['issue']])->all());

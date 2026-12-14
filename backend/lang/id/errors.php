@@ -2,8 +2,10 @@
 
 /*
  | Indonesian texts of the error and warning catalogue (API-SPEC 4a, NFR-009). Keys are the stable codes of
- | `App\Support\Errors\ErrorCatalogue`; `:name` marks values filled by the server. Codes whose text the spec
- | gives as "existing" (constraint engine) keep the engine's own message and have no entry here.
+ | `App\Support\Errors\ErrorCatalogue`; `:name` marks values filled by the server. The constraint engine's
+ | `violations[]` carry the engine's own message text; the entries for those codes here are the catalogue texts
+ | the engine does not use yet (T-066/T-068 build their messages from them). Codes without a spec text
+ | (TRIP_*, CREW_INACTIVE, ...) have no entry.
  */
 
 return [
@@ -67,6 +69,17 @@ return [
     'DEADLINE_AT_RISK' => 'Batas waktu terancam',
     'CYLINDER_MOVE_TOO_MANY' => 'Sisa hanya :n tabung',
     'CYLINDER_MOVE_INVALID' => 'Jumlah harus bilangan bulat lebih dari 0',
+
+    // B2. Plan lifecycle (T-058, for product confirmation)
+    'PLAN_STATE_INVALID' => 'Status rencana tidak mengizinkan aksi ini (:status)',
+    'PLAN_CHANGE_STALE' => 'Rencana sudah berubah sejak permintaan perubahan ini diajukan. Tolak permintaan ini dan minta permintaan baru',
+    'PLAN_CHANGE_LIMIT_REACHED' => 'Rencana ini sudah punya :n permintaan perubahan yang menunggu. Putuskan atau tarik sebagian dulu',
+    'PLAN_CHANGE_ALREADY_DECIDED' => 'Permintaan perubahan ini sudah diputuskan (:status)',
+    'PLAN_TRIPS_UNDER_WAY' => 'Rencana ini punya perjalanan yang sudah berjalan (:trips). Gunakan perubahan terkontrol',
+    'REQUESTS_CHANGED' => 'Request berubah sejak perencanaan. Periksa ulang rencana ini',
+    'PLAN_CHANGE_ONLY_REQUESTER' => 'Hanya pengaju yang dapat menarik permintaan perubahan ini',
+    'SOD_OWN_CHANGE_REQUEST' => 'Anda tidak dapat memutuskan permintaan perubahan yang Anda ajukan sendiri. Minta Manager lain',
+    'SOD_OWN_PLAN' => 'Anda ikut menyusun, mengubah, atau mengajukan rencana ini. Persetujuan harus dari Manager lain',
 
     // C. Field app and day of trip
     'PLAN_CHANGED' => 'Rencana berubah, perjalanan ini sudah diperbarui',

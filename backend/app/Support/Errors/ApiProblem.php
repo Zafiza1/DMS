@@ -34,9 +34,10 @@ class ApiProblem extends RuntimeException
      * @param  array<string, scalar|null>  $params  values for the `:name` placeholders of the message
      * @param  list<array<string, mixed>>  $details
      * @param  array<string, mixed>  $extra
+     * @param  array<string, string>  $headers
      */
-    public static function of(string $code, array $params = [], array $details = [], array $extra = [], ?int $status = null): static
+    public static function of(string $code, array $params = [], array $details = [], array $extra = [], ?int $status = null, array $headers = []): static
     {
-        return new static($status ?? ErrorCatalogue::status($code), $code, ErrorCatalogue::message($code, $params), $details, $extra);
+        return new static($status ?? ErrorCatalogue::status($code), $code, ErrorCatalogue::message($code, $params), $details, $extra, $headers);
     }
 }

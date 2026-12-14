@@ -17,8 +17,23 @@ use Throwable;
  * Nothing from the exception (class, SQL, file, trace) reaches the body unless `app.debug` is on, in which case
  * 500 responses carry an extra `error.debug` block for developers.
  *
- * Legacy keys kept for one release (API-SPEC 4): 422 bodies also carry Laravel's `message` and `errors`;
- * `BUSINESS_RULE_VIOLATION` carries `validation` (an `extra` of the problem).
+ * Legacy keys kept for one release (API-SPEC 4): 422 bodies also carry Laravel's `message` and `errors`, except
+ * `BUSINESS_RULE_VIOLATION`, whose legacy keys are exactly the former ones: `message` (the engine's own text, an
+ * `extra` of the problem) and `validation`; it gets no `errors` key because the UI would print it twice.
+ *
+ * Mapping of exceptions that carry no catalogue code:
+ *   ApiProblem               its own status and code
+ *   ValidationException      422 VALIDATION_FAILED
+ *   AuthenticationException  401 UNAUTHENTICATED
+ *   ThrottleRequests / 429   429 RATE_LIMITED (Retry-After kept)
+ *   HttpException 401        UNAUTHENTICATED
+ *                 403        FORBIDDEN       404 NOT_FOUND     405 METHOD_NOT_ALLOWED (Allow kept)
+ *                 409        CONFLICT        422 VALIDATION_FAILED
+ *                 other 4xx  BAD_REQUEST, status kept (410, 413, 415 ... get their own code when their owner task
+ *                            throws an ApiProblem; codes of other statuses are never reused for a different meaning)
+ *                 5xx        INTERNAL_ERROR, status kept
+ *   ModelNotFound, AuthorizationException, TokenMismatch ... are turned into HttpExceptions by Laravel first
+ *   anything else            500 INTERNAL_ERROR
  */
 final class ErrorRenderer
 {
@@ -37,7 +52,7 @@ final class ErrorRenderer
                 'correlationId' => CorrelationId::for($request),
             ],
         ];
-        if ($problem->status === 422) {
+        if ($problem->status === 422 && $problem->errorCode !== 'BUSINESS_RULE_VIOLATION') {
             $legacy = $e instanceof ValidationException ? $e->getMessage() : $problem->getMessage();
             $body = ['message' => $legacy, 'errors' => self::legacyErrors($e, $problem) ?: new \stdClass] + $body;
         }
@@ -66,25 +81,29 @@ final class ErrorRenderer
         if ($e instanceof ThrottleRequestsException) {
             $headers = $e->getHeaders();
             $seconds = (int) ($headers['Retry-After'] ?? 60);
-            $problem = ApiProblem::of('RATE_LIMITED', ['n' => $seconds], [['issue' => 'RATE_LIMITED', 'retryAfterSeconds' => $seconds]]);
 
-            return new ApiProblem($problem->status, $problem->errorCode, $problem->getMessage(), $problem->details, [], array_intersect_key($headers, array_flip(['Retry-After', 'X-RateLimit-Limit', 'X-RateLimit-Remaining'])));
+            return ApiProblem::of(
+                'RATE_LIMITED',
+                ['n' => $seconds],
+                [['issue' => 'RATE_LIMITED', 'retryAfterSeconds' => $seconds]],
+                headers: array_intersect_key($headers, array_flip(['Retry-After', 'X-RateLimit-Limit', 'X-RateLimit-Remaining'])),
+            );
         }
         if ($e instanceof HttpExceptionInterface) {
-            $code = match ($e->getStatusCode()) {
-                401 => 'UNAUTHENTICATED',
-                403 => 'FORBIDDEN',
-                404 => 'NOT_FOUND',
-                405 => 'METHOD_NOT_ALLOWED',
-                409 => 'CONFLICT',
-                429 => 'RATE_LIMITED',
-                default => $e->getStatusCode() >= 500 ? 'INTERNAL_ERROR' : 'BAD_REQUEST',
-            };
             $status = $e->getStatusCode();
-            $headers = $code === 'METHOD_NOT_ALLOWED' ? array_intersect_key($e->getHeaders(), ['Allow' => 1]) : [];
-            $params = $code === 'RATE_LIMITED' ? ['n' => (int) ($e->getHeaders()['Retry-After'] ?? 60)] : [];
 
-            return new ApiProblem($status, $code, ErrorCatalogue::message($code, $params), [], [], $headers);
+            // Literal codes only: ErrorCatalogueTest scans these calls.
+            return match (true) {
+                $status === 401 => ApiProblem::of('UNAUTHENTICATED', status: $status),
+                $status === 403 => ApiProblem::of('FORBIDDEN', status: $status),
+                $status === 404 => ApiProblem::of('NOT_FOUND', status: $status),
+                $status === 405 => ApiProblem::of('METHOD_NOT_ALLOWED', status: $status, headers: array_intersect_key($e->getHeaders(), ['Allow' => 1])),
+                $status === 409 => ApiProblem::of('CONFLICT', status: $status),
+                $status === 422 => ApiProblem::of('VALIDATION_FAILED', status: $status),
+                $status === 429 => ApiProblem::of('RATE_LIMITED', ['n' => (int) ($e->getHeaders()['Retry-After'] ?? 60)], status: $status),
+                $status >= 500 => ApiProblem::of('INTERNAL_ERROR', status: $status),
+                default => ApiProblem::of('BAD_REQUEST', status: $status),
+            };
         }
 
         return ApiProblem::of('INTERNAL_ERROR');

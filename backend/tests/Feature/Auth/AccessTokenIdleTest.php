@@ -3,6 +3,8 @@
 namespace Tests\Feature\Auth;
 
 use App\Domain\Identity\Models\Role;
+use Illuminate\Testing\TestResponse;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /** T-051 / ST-64: idle limit through the real Sanctum guard (real Bearer tokens, time travel). */
 class AccessTokenIdleTest extends AuthTokenTestCase
@@ -13,6 +15,35 @@ class AccessTokenIdleTest extends AuthTokenTestCase
         $this->me($token)->assertOk();
         $this->travel(61)->minutes();
         $this->me($token)->assertStatus(401);
+    }
+
+    public function test_idle_token_answers_with_the_unauthenticated_envelope(): void
+    {
+        $token = $this->loginToken($this->userWithRole('dist_admin'));
+        $this->me($token)->assertOk();
+        $this->travel(61)->minutes();
+
+        $this->assertUnauthenticatedEnvelope($this->me($token));
+    }
+
+    public function test_revoked_token_answers_with_the_unauthenticated_envelope(): void
+    {
+        $token = $this->loginToken($this->userWithRole('dist_admin'));
+        $this->me($token)->assertOk();
+        PersonalAccessToken::query()->delete();
+
+        $this->assertUnauthenticatedEnvelope($this->me($token));
+    }
+
+    /** T-058: expired, idle and revoked tokens use the standard envelope, not Laravel's {"message":"Unauthenticated."}. */
+    private function assertUnauthenticatedEnvelope(TestResponse $response): void
+    {
+        $response->assertStatus(401)
+            ->assertJsonPath('error.code', 'UNAUTHENTICATED')
+            ->assertJsonPath('error.message', 'Sesi berakhir, silakan masuk lagi')
+            ->assertJsonPath('error.correlationId', $response->headers->get('X-Correlation-Id'));
+        $this->assertArrayNotHasKey('message', $response->json(), 'no top-level Laravel message');
+        $this->assertNotEmpty($response->headers->get('X-Correlation-Id'));
     }
 
     public function test_idle_59_min_passes_and_refreshes(): void
