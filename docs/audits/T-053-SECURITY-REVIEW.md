@@ -213,3 +213,31 @@ Also noted, not findings: `change-password` has a 10 per minute per-user throttl
 3. Confirm 021's `role_change_requests` guard list (`once` decided_by, decided_at; `forward` status; `free` updated_at) still passes the whole T-053 flow, including the cancel and expiry paths, then rerun `ci/pg.sh`.
 4. Migration numbers 023-026 sort after 021 and 022; keep the order when rebasing.
 5. `users` trigger or grants, if any, must allow `must_change_password` and `is_active` updates by the application.
+
+## Low findings verification 2026-12-14
+
+Scope: builder commits 7fbbed3 (code and tests), 7c2ed43 (docs), 648b017 (graphify), QA approval 0165b05; head 0165b05. Independent re-check by the security engineer (code read of every changed app file, test review, full suites). No source changed; worktree clean.
+
+**Verdict: APPROVE. SEC-T053-13, -14 and -16 are closed; no new findings above Info.** SEC-T053-15 stays accepted (Info).
+
+### Evidence
+- `vendor/bin/pint --test` (whole backend): passed.
+- SQLite suite `php -d memory_limit=2G vendor/bin/phpunit`: 961 tests, 851 passed, 110 skipped (PG group), 2 incomplete, 8655 assertions, 0 failures.
+- `PG_TEST_DATABASE=dms_t053_pgtest bash ci/pg.sh`: negative control failed as required; pgsql group 110 of 110 passed, 0 skipped; full suite on PostgreSQL 961 tests, 953 passed, 8 skipped by design, 2 incomplete, 9418 assertions, 0 failed. Run in the foreground, one after the other; no process of mine remains.
+
+### Per finding
+| ID | Result | Evidence |
+|---|---|---|
+| SEC-T053-13 | Closed | One rule `Auth/PasswordNotContainingEmail` (`ValidationRule`): refuses the full address always, the local part only when it has at least 4 characters; case-insensitive; empty address or non-string value is a no-op (other rules still reject). Used by admin create, admin update (address from input or the user) and self-service `change-password`. Tests: `ChangePasswordTest::test_password_may_not_contain_the_email_address_or_a_long_local_part` and `test_short_local_part_is_not_a_forbidden_substring_but_the_full_address_still_is`. |
+| SEC-T053-14 | Closed (residual accepted) | When a user completes a forced change and holds `super_admin` or `manager` (`isPrivileged`, read from the database), the audit row carries `forcedChange: true` and `notifyOversight('user.forced_password_change_completed')` fires; ordinary users and non-forced changes stay quiet. The flag is read before it is cleared. Tests `test_forced_change_by_a_privileged_user_is_flagged_in_the_audit_and_notified` and `test_privileged_change_that_was_not_forced_...`. The notice detects the takeover; it does not prevent it. The single-use reset link remains the T-052 follow-up. |
+| SEC-T053-16 | Closed | `SetupMode::readFlag()` lets a read error through; the guard `isClosed()` still fails closed; `dms:close-setup-mode` reads the flag directly and exits FAILURE with "Is migration 023 applied?" instead of "already closed" with exit 0. Test `test_close_fails_loudly_when_migration_023_is_not_applied`. |
+
+### New surface
+- **QA-11, distinct sign-offs:** the command refuses (exit FAILURE) when the Manager and Super Admin sign-off resolve to the same user. It runs before any write. Strengthens SOD-08, no bypass found (both signers are still resolved as active holders of the matching role).
+- **QA-12, reactivation notice:** the immediate reactivation of an ordinary user now notifies oversight (`user.reactivated`, added to the notification doc). Payload is ids and names only, no credentials.
+- **TransientToken fix in `AuthController::changePassword`:** `$currentId` is set only when the current token is a stored `PersonalAccessToken`. Every real request authenticates with a bearer `PersonalAccessToken` (`auth:sanctum` plus `abilities:web`), so production behaviour is unchanged: keep the current token, delete the rest. A transient or session token has no id, so all stored tokens are deleted: fails safe, not open. Not reachable by an attacker as a downgrade.
+- **Test scripts:** `tests/Support/confirm_child.php` (now confirm, reject or cancel) and `update_child.php` live under `tests/`, are loaded only by `autoload-dev`, are not referenced from `app`, `routes`, `config`, `bootstrap` or `ci` except as test fixtures, are CLI scripts with no web route, and no `tests/` path is served. They must not be shipped: the production image should be built with `composer install --no-dev` and exclude `tests/` (T-046 or the deploy task should assert it).
+- Pre-existing `php.exe` and `postgres.exe` entries seen in the process list belong to the PG service and other sessions, not to this run.
+
+### T-046 merge checklist
+The authoritative T-046 and T-053 merge checklist is now `deploy/db/README.md` on `feat/T-046-db-hardening`. QA found the checklist in my earlier "T-046 merge requirements" list and in T-046-SECURITY-REVIEW.md partly wrong (for example `pending_credentials` is SELECT, INSERT, DELETE for `dms_app`, with the row identified by the request id); follow the README, not those lists.
