@@ -117,6 +117,33 @@ Existing v0.7 codes are kept except the renames in the last row of this table.
 | renamed | CAPACITY_WEIGHT → CAPACITY_EXCEEDED, WEIGHT_UNKNOWN → WEIGHT_MISSING, VEHICLE_UNAVAILABLE → VEHICLE_BLOCKED | the old names are accepted by the SPA mapper for one release | |
 | warning (notification) | VEHICLE_DOCUMENT_EXPIRED, CREW_DOCUMENT_EXPIRED | daily re-check (FR-025b) of approved trips, once per trip and cause, to Supervisors and Manager | same codes with `severity: warning` |
 
+**B2. Plan lifecycle conflicts and separation of duties (T-058, implemented; texts for product confirmation)**
+The plan services used generic 409/403 HTTP exceptions with English texts that said what happened; these codes keep that meaning, so "Data sudah diubah orang lain, muat ulang" stays reserved for genuinely stale data (`CONFLICT`).
+| HTTP | Code | Message (id) | Notes |
+|---|---|---|---|
+| 409 | PLAN_STATE_INVALID | Status rencana tidak mengizinkan aksi ini ({status}) | plan edited, submitted, approved, cancelled or changed in a status that does not allow it (race with another user) |
+| 409 | PLAN_CHANGE_STALE | Rencana sudah berubah sejak permintaan perubahan ini diajukan. Tolak permintaan ini dan minta permintaan baru | `base_version` of the change no longer matches, or the change no longer applies |
+| 409 | PLAN_CHANGE_LIMIT_REACHED | Rencana ini sudah punya {n} permintaan perubahan yang menunggu. Putuskan atau tarik sebagian dulu | pending changes per plan are capped |
+| 409 | PLAN_CHANGE_ALREADY_DECIDED | Permintaan perubahan ini sudah diputuskan ({status}) | race on a change that was approved, rejected or withdrawn meanwhile |
+| 409 | PLAN_TRIPS_UNDER_WAY | Rencana ini punya perjalanan yang sudah berjalan ({trips}). Gunakan perubahan terkontrol | cancel of an active plan with started trips |
+| 409 | REQUESTS_CHANGED | Request berubah sejak perencanaan. Periksa ulang rencana ini | a request of the plan was cancelled, changed or taken by another plan before submit/approve |
+| 403 | PLAN_CHANGE_ONLY_REQUESTER | Hanya pengaju yang dapat menarik permintaan perubahan ini | withdraw by someone else |
+| 403 | SOD_OWN_CHANGE_REQUEST | Anda tidak dapat memutuskan permintaan perubahan yang Anda ajukan sendiri. Minta Manager lain | requester decides own change |
+| 403 | SOD_OWN_PLAN | Anda ikut menyusun, mengubah, atau mengajukan rencana ini. Persetujuan harus dari Manager lain | approver built, edited or submitted the plan |
+
+**Texts written by the builder, for product confirmation (T-058).** The spec gives no Indonesian text for these, so the agent wrote generic ones that need a product-owner sign-off: BAD_REQUEST "Permintaan tidak dapat dibaca"; METHOD_NOT_ALLOWED "Metode permintaan tidak diizinkan"; VALIDATION_FAILED "Data yang dikirim belum valid, periksa isian Anda"; BUSINESS_RULE_VIOLATION "Aturan bisnis tidak terpenuhi, periksa pelanggaran yang tercantum"; INTERNAL_ERROR "Terjadi gangguan, coba lagi" (the spec's 5xx text); LOCATION_NOT_FOUND "Lokasi tidak ditemukan"; and every code of B2 above. `{status}` in `PLAN_STATE_INVALID` and `PLAN_CHANGE_ALREADY_DECIDED` is filled with the English enum value ("active", "cancelled") inside the Indonesian sentence (T-058 N3): product decides whether it needs a localized label. Codes beyond the spec text (LOCATION_NOT_FOUND, ERP_PARTNER_CODE_TAKEN, POSSIBLE_DUPLICATE, METHOD_NOT_ALLOWED, BUSINESS_RULE_VIOLATION) are marked as additions in `ErrorCatalogue`.
+
+**HTTP exceptions without a catalogue code.** An `HttpException` keeps the status it carries and gets the generic code of its class: 401/403/404/405/409/422/429 as listed in §4, any other 4xx (410, 413, 415, 418 ...) answers `BAD_REQUEST` with that status, any 5xx answers `INTERNAL_ERROR` with that status. The message is always the catalogue's text, never the exception's. A task that wants a dedicated code throws an `ApiProblem` (pinned by `ErrorFormatTest::test_unmapped_http_statuses_keep_their_status_with_a_generic_code`).
+
+**UI text effects of the single renderer (T-058 QA F4; open for T-078, T-080, T-052, T-056).** The UI builds `err.message` from `error.message`; the frontend was not changed in T-058. There is no §11 in this spec yet, so the list lives here.
+1. Plan and plan-change refusals now carry specific Indonesian texts (B2) instead of the former English sentences; T-078/T-080 decide the wording per screen and read `error.code`.
+2. 403 from the plan services read per code (SOD_OWN_*, PLAN_CHANGE_ONLY_REQUESTER); generic `FORBIDDEN` stays "Anda tidak punya akses".
+3. `ConstraintRefusal` (`BUSINESS_RULE_VIOLATION`) keeps its former legacy shape: the engine's own sentence in the top-level `message`, plus `validation`; no `errors` map (that legacy map is for `VALIDATION_FAILED` only). `error.message` is the generic catalogue text, and `PlanDetail.jsx`, `PlanBuilder.jsx` and `PlanChangeForm.jsx` build `err.message` from `error.message` first, so they now show "Aturan bisnis tidak terpenuhi, periksa pelanggaran yang tercantum" above the violation list instead of the engine sentence (which survives only in the top-level `message` the UI ignores). No duplicate bullet list appears. T-078/T-080 should switch to `error.code` and `violations` and decide the wording. `frontend/src/api/client.js` (`fieldErrors`) ignores the violation array in `error.details` so no "[object Object]" bullets appear (T-058 N1, narrow frontend exception approved by the product owner).
+4. `PlanChangeForm.jsx:188` appends the English "Reload the plan and try again." to the Indonesian text (mixed language in an English UI): T-080.
+5. `LocationProblem` 403 lost its top-level `message` (no UI page reads locations before T-077); the malformed-JSON 400 has no UI reader.
+6. `REQUESTS_CHANGED` no longer names which requests changed (the former English message listed them); the text is generic and `details[]` is empty (T-058 N2). T-080/T-056 add the list as `details[]` if the planner needs it.
+7. Laravel's own validation messages (`details[].message` of rules, app locale `en`) and the login failure "Invalid credentials." are still English (NFR-009 gap): T-052 (login text), T-056 (intake rules: `lang/id/validation.php` or a validator message map), T-078 (display).
+
 **C. Field app and day of trip (AD-03)**
 | HTTP / result | Code | Message (id) | Notes |
 |---|---|---|---|

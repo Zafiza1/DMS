@@ -2,47 +2,35 @@
 
 namespace App\Domain\Locations\Exceptions;
 
-use Illuminate\Http\JsonResponse;
-use RuntimeException;
+use App\Support\Errors\ApiProblem;
+use App\Support\Errors\ErrorCatalogue;
 
 /**
  * A business refusal of the locations API with a stable catalogue code (API-SPEC section 4 and 4a).
  *
- * Renders `{message, error: {code, message, details}}`; 422 also carries Laravel's `errors` key for one
- * release, like the rest of the API (API-SPEC section 4). The shared exception renderer is T-058: when it
- * lands this class can map onto it without changing callers.
+ * Rendered by the shared exception renderer (T-058, `App\Support\Errors`); this class only names the cases.
  */
-class LocationProblem extends RuntimeException
+class LocationProblem extends ApiProblem
 {
-    /**
-     * @param  list<array<string, mixed>>  $details  `[{field, issue, message, ...}]`
-     */
-    public function __construct(
-        public readonly int $status,
-        public readonly string $errorCode,
-        string $message,
-        public readonly array $details = [],
-    ) {
-        parent::__construct($message);
-    }
-
     /** 403: Admin may add locations only from the request form (API-SPEC 5.4a, S5 review L1). */
     public static function createRestricted(): self
     {
-        return new self(403, 'LOCATION_CREATE_RESTRICTED', 'Anda hanya dapat menambah lokasi dari formulir request.');
+        return self::of('LOCATION_CREATE_RESTRICTED');
     }
 
     public static function codeTaken(): self
     {
-        return new self(422, 'LOCATION_CODE_TAKEN', 'Kode lokasi sudah dipakai.', [
-            ['field' => 'code', 'issue' => 'LOCATION_CODE_TAKEN', 'message' => 'Kode lokasi sudah dipakai.'],
+        return self::of('LOCATION_CODE_TAKEN', details: [
+            ['field' => 'code', 'issue' => 'LOCATION_CODE_TAKEN', 'message' => ErrorCatalogue::message('LOCATION_CODE_TAKEN')],
         ]);
     }
 
     public static function erpCodeTaken(): self
     {
-        return new self(422, 'VALIDATION_FAILED', 'Kode mitra ERP sudah dipakai lokasi lain.', [
-            ['field' => 'erp_partner_code', 'issue' => 'ERP_PARTNER_CODE_TAKEN', 'message' => 'Kode mitra ERP sudah dipakai lokasi lain.'],
+        $message = ErrorCatalogue::message('ERP_PARTNER_CODE_TAKEN');
+
+        return new self(422, 'VALIDATION_FAILED', $message, [
+            ['field' => 'erp_partner_code', 'issue' => 'ERP_PARTNER_CODE_TAKEN', 'message' => $message],
         ]);
     }
 
@@ -53,7 +41,7 @@ class LocationProblem extends RuntimeException
      */
     public static function possibleDuplicate(array $matches): self
     {
-        $message = 'Lokasi dengan nama dan alamat yang sama sudah ada. Kirim ulang dengan confirm_duplicate=true untuk tetap menyimpan.';
+        $message = ErrorCatalogue::message('POSSIBLE_DUPLICATE');
 
         return new self(422, 'VALIDATION_FAILED', $message, [[
             'field' => 'name',
@@ -62,22 +50,5 @@ class LocationProblem extends RuntimeException
             'matchingIds' => array_column($matches, 'id'),
             'matches' => $matches,
         ]]);
-    }
-
-    public function render(): JsonResponse
-    {
-        $body = [
-            'message' => $this->getMessage(),
-            'error' => ['code' => $this->errorCode, 'message' => $this->getMessage(), 'details' => $this->details],
-        ];
-        if ($this->status === 422) {
-            $errors = [];
-            foreach ($this->details as $detail) {
-                $errors[$detail['field'] ?? 'location'][] = $detail['message'] ?? $this->getMessage();
-            }
-            $body['errors'] = $errors;
-        }
-
-        return response()->json($body, $this->status);
     }
 }

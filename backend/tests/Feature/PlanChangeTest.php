@@ -15,11 +15,12 @@ use App\Domain\Planning\Models\Shipment;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
+use App\Support\Errors\ApiProblem;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Tests\TestCase;
 
 /** T-028: controlled change to an active plan (FR-017; APR-0005 D-01/D-04). */
@@ -216,13 +217,13 @@ class PlanChangeTest extends TestCase
         $second = $this->change($active['plan'], 'schedule', ['trips' => [['trip_id' => $active['trip']->id, 'shift' => 'malam']]])->json('data.id');
 
         $this->actingAs($this->manager)->postJson("/api/v1/plan-changes/{$first}/approve")->assertOk();
-        $this->actingAs($this->manager)->postJson("/api/v1/plan-changes/{$second}/approve")->assertConflict();
+        $this->actingAs($this->manager)->postJson("/api/v1/plan-changes/{$second}/approve")->assertConflict()->assertJsonPath('error.code', 'PLAN_CHANGE_STALE');
         $this->assertSame('siang', $active['trip']->fresh()->shift);
 
         $this->actingAs($this->planner)->postJson("/api/v1/plans/{$active['plan']->id}/changes", [
             'kind' => 'schedule', 'reason' => 'Ganti shift', 'base_version' => 1,
             'trips' => [['trip_id' => $active['trip']->id, 'shift' => 'malam']],
-        ])->assertConflict();
+        ])->assertConflict()->assertJsonPath('error.code', 'CONFLICT');
     }
 
     public function test_kind_limits_the_fields_and_references_must_belong_to_the_plan(): void
@@ -376,7 +377,9 @@ class PlanChangeTest extends TestCase
                 'proposed_change' => ['base_version' => 1] + $body, 'requested_by' => $this->planner->id, 'requested_at' => now(), 'status' => 'pending']);
         }
 
-        $this->change($active['plan'], 'schedule', $body)->assertConflict();
+        $this->change($active['plan'], 'schedule', $body)->assertConflict()
+            ->assertJsonPath('error.code', 'PLAN_CHANGE_LIMIT_REACHED')
+            ->assertJsonPath('error.message', 'Rencana ini sudah punya '.PlanChangeService::MAX_PENDING_PER_PLAN.' permintaan perubahan yang menunggu. Putuskan atau tarik sebagian dulu');
     }
 
     public function test_a_manager_demoted_meanwhile_cannot_finish_a_decision(): void
@@ -386,7 +389,37 @@ class PlanChangeTest extends TestCase
         $change = PlanChangeRequest::findOrFail($id);
         $this->manager->roles()->detach();
 
-        $this->expectException(AccessDeniedHttpException::class);
-        app(PlanChangeService::class)->approve($change, $this->manager, null);
+        try {
+            app(PlanChangeService::class)->approve($change, $this->manager, null);
+            $this->fail('a demoted manager must not decide');
+        } catch (ApiProblem $e) {
+            $this->assertSame([403, 'FORBIDDEN'], [$e->status, $e->errorCode]);
+        }
+    }
+
+    public function test_service_guards_answer_with_their_own_codes_even_when_the_policy_is_bypassed(): void
+    {
+        $active = $this->activePlan();
+        $body = ['trips' => [['trip_id' => $active['trip']->id, 'shift' => 'siang']]];
+        $mine = PlanChangeRequest::findOrFail($this->change($active['plan'], 'schedule', $body, $this->manager)->json('data.id'));
+        $theirs = PlanChangeRequest::findOrFail($this->change($active['plan'], 'schedule', $body)->json('data.id'));
+        $service = app(PlanChangeService::class);
+
+        // Probe routes call the service directly, as a second request racing the first would.
+        Route::post('/api/v1/_t/own', fn () => $service->approve($mine, $this->manager, null));
+        Route::post('/api/v1/_t/requester', fn () => $service->cancel($theirs, $this->manager, null));
+        Route::post('/api/v1/_t/decided', function () use ($service, $theirs) {
+            PlanChangeRequest::whereKey($theirs->id)->update(['status' => 'cancelled']);
+
+            return $service->cancel($theirs, $this->planner, null);
+        });
+
+        $this->actingAs($this->manager);
+        $this->postJson('/api/v1/_t/own')->assertForbidden()->assertJsonPath('error.code', 'SOD_OWN_CHANGE_REQUEST')
+            ->assertJsonPath('error.message', 'Anda tidak dapat memutuskan permintaan perubahan yang Anda ajukan sendiri. Minta Manager lain');
+        $this->postJson('/api/v1/_t/requester')->assertForbidden()->assertJsonPath('error.code', 'PLAN_CHANGE_ONLY_REQUESTER')
+            ->assertJsonPath('error.message', 'Hanya pengaju yang dapat menarik permintaan perubahan ini');
+        $this->postJson('/api/v1/_t/decided')->assertConflict()->assertJsonPath('error.code', 'PLAN_CHANGE_ALREADY_DECIDED')
+            ->assertJsonPath('error.message', 'Permintaan perubahan ini sudah diputuskan (cancelled)');
     }
 }

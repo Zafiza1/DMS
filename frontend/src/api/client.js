@@ -9,6 +9,17 @@ export function setToken(token) {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
+/**
+ * Field-to-messages map of a failed response. Laravel's legacy `errors` map wins; `error.details` is only a
+ * fallback when it is a plain map. The envelope's `details` of a constraint 422 (BUSINESS_RULE_VIOLATION) is an
+ * array of violation objects, shown through `err.body.validation` / ViolationList, never as field messages.
+ */
+export function fieldErrors(data) {
+  if (data?.errors) return data.errors;
+  const details = data?.error?.details;
+  return details && !Array.isArray(details) && typeof details === 'object' ? details : undefined;
+}
+
 export async function api(path, { method = 'GET', body, formData } = {}) {
   const headers = { Accept: 'application/json' };
   const token = getToken();
@@ -35,7 +46,7 @@ export async function api(path, { method = 'GET', body, formData } = {}) {
   if (!res.ok) {
     const err = new Error(data?.error?.message || data?.message || `HTTP ${res.status}`);
     err.status = res.status;
-    err.errors = data?.errors || data?.error?.details;
+    err.errors = fieldErrors(data);
     err.body = data; // e.g. `validation` on a 422 constraint refusal
     throw err;
   }

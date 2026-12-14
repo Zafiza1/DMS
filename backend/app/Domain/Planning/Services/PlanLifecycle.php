@@ -23,11 +23,10 @@ use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Services\RequestService;
 use App\Models\User;
+use App\Support\Errors\ApiProblem;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Plan lifecycle (T-027; FR-011, FR-012, FR-017, FR-018; APR-0005 D-01/D-02/D-04; APR-0006).
@@ -60,7 +59,7 @@ class PlanLifecycle
         return DB::transaction(function () use ($plan, $actor, $acknowledgeWarnings, $expectedUpdatedAt) {
             $locked = $this->lockIn($plan, [PlanStatus::Draft]);
             if ($expectedUpdatedAt !== null && ! $locked->updated_at->equalTo(Carbon::parse($expectedUpdatedAt))) {
-                throw new ConflictHttpException("Plan {$locked->code} was changed by someone else; reload it before submitting.");
+                throw ApiProblem::of('CONFLICT');
             }
             $this->lockAndRecheckRequests($locked);
 
@@ -90,7 +89,7 @@ class PlanLifecycle
         return DB::transaction(function () use ($plan, $actor, $note, $expectedUpdatedAt) {
             $locked = $this->lockIn($plan, [PlanStatus::PendingApproval]);
             if (! $locked->updated_at->equalTo(Carbon::parse($expectedUpdatedAt))) {
-                throw new ConflictHttpException("Plan {$locked->code} changed after you opened it; review it again before approving.");
+                throw ApiProblem::of('CONFLICT');
             }
             $this->assertIndependentApprover($locked, $actor);
             $requests = $this->lockAndRecheckRequests($locked);
@@ -142,7 +141,7 @@ class PlanLifecycle
             if ($from === PlanStatus::Active) {
                 $started = $locked->trips()->whereNotIn('status', [TripStatus::Planned, TripStatus::Assigned, TripStatus::Cancelled])->pluck('code');
                 if ($started->isNotEmpty()) {
-                    throw new ConflictHttpException("Plan {$locked->code} has trips already under way ({$started->implode(', ')}); use a controlled change instead.");
+                    throw ApiProblem::of('PLAN_TRIPS_UNDER_WAY', ['trips' => $started->implode(', ')]);
                 }
 
                 // Only requests this plan still carries, and never one that now belongs to another live plan.
@@ -191,7 +190,7 @@ class PlanLifecycle
             ->all();
 
         if ($plan->submitted_by === null || in_array($actor->id, [$plan->created_by, $plan->submitted_by, ...$editors], true)) {
-            throw new AccessDeniedHttpException('The approver must not have built, edited or submitted this plan.');
+            throw ApiProblem::of('SOD_OWN_PLAN');
         }
     }
 
@@ -201,7 +200,7 @@ class PlanLifecycle
         $locked = DistributionPlan::query()->lockForUpdate()->findOrFail($plan->id);
 
         if (! in_array($locked->status, $allowed, true)) {
-            throw new ConflictHttpException("Plan {$locked->code} is {$locked->status->value}; the action no longer applies.");
+            throw ApiProblem::of('PLAN_STATE_INVALID', ['status' => $locked->status->value]);
         }
 
         return $locked;
@@ -228,7 +227,7 @@ class PlanLifecycle
 
         $problems = $problems->merge($taken)->values();
         if ($problems->isNotEmpty()) {
-            throw new ConflictHttpException('Requests changed since planning: '.$problems->implode(' '));
+            throw ApiProblem::of('REQUESTS_CHANGED');
         }
 
         return $requests;

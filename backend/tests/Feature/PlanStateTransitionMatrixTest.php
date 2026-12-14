@@ -9,10 +9,10 @@ use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Services\PlanLifecycle;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
+use App\Support\Errors\ApiProblem;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Tests\TestCase;
 
 /**
@@ -267,7 +267,8 @@ class PlanStateTransitionMatrixTest extends TestCase
                 'cancel' => $lifecycle->cancel($stale, $this->manager, 'Alasan uji matriks'),
             };
             $this->fail("{$action} on a plan that is {$nowIn} must be refused");
-        } catch (ConflictHttpException $e) {
+        } catch (ApiProblem $e) {
+            $this->assertSame([409, 'PLAN_STATE_INVALID'], [$e->status, $e->errorCode]);
             $this->assertStringContainsString($nowIn, $e->getMessage());
         }
 
