@@ -111,6 +111,8 @@ jobs:
       - run: npm ci
       - name: Lint (oxlint)
         run: npm run lint
+      - name: Unit tests (vitest)
+        run: npm test
       - name: Build (vite)
         run: npm run build
       - name: Dependency audit

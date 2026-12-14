@@ -14,10 +14,10 @@ use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Shared\Services\CodeSequence;
 use App\Models\User;
+use App\Support\Errors\ApiProblem;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Saves a draft Distribution Plan from a validated document (T-026): shipments split request lines
@@ -66,10 +66,10 @@ class PlanBuilder
             $locked = DistributionPlan::query()->lockForUpdate()->findOrFail($plan->id);
 
             if (! $locked->isEditable()) {
-                throw new ConflictHttpException("Plan {$locked->code} is {$locked->status->value}; only drafts are edited (APR-0005 D-01).");
+                throw ApiProblem::of('PLAN_STATE_INVALID', ['status' => $locked->status->value]);
             }
             if (! $locked->updated_at->equalTo(Carbon::parse($document['expected_updated_at']))) {
-                throw new ConflictHttpException("Plan {$locked->code} was changed by someone else; reload it and apply your changes again.");
+                throw ApiProblem::of('CONFLICT');
             }
 
             $this->lockAndRecheckRequests($document, $locked);

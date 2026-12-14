@@ -20,11 +20,10 @@ use App\Domain\Planning\Models\PlanChangeRequest;
 use App\Domain\Planning\Services\PlanSnapshot;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
+use App\Support\Errors\ApiProblem;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Controlled change to an active plan (T-028; FR-017; APR-0005 D-01/D-04; SECURITY-PLAN §5).
@@ -64,12 +63,12 @@ class PlanChangeService
         return DB::transaction(function () use ($plan, $actor, $kind, $reason, $baseVersion, $proposal, $acknowledgeWarnings) {
             $locked = $this->lockActivePlan($plan->id);
             if ($locked->version !== $baseVersion) {
-                throw new ConflictHttpException("Plan {$locked->code} is now version {$locked->version}; reload it and make the change again.");
+                throw ApiProblem::of('CONFLICT');
             }
 
             $open = PlanChangeRequest::query()->where('plan_id', $locked->id)->where('status', PlanChangeStatus::Pending)->count();
             if ($open >= self::MAX_PENDING_PER_PLAN) {
-                throw new ConflictHttpException("Plan {$locked->code} already has {$open} pending change requests; decide or withdraw some first.");
+                throw ApiProblem::of('PLAN_CHANGE_LIMIT_REACHED', ['n' => $open]);
             }
 
             $violations = $this->dryRun($locked, $kind, $proposal);
@@ -120,7 +119,7 @@ class PlanChangeService
 
             $baseVersion = (int) ($locked->proposed_change['base_version'] ?? 0);
             if ($plan->version !== $baseVersion) {
-                throw new ConflictHttpException("Plan {$plan->code} moved from version {$baseVersion} to {$plan->version} after this change was requested; reject it and ask for a new request.");
+                throw ApiProblem::of('PLAN_CHANGE_STALE');
             }
 
             $this->lockRequests($plan);
@@ -132,7 +131,7 @@ class PlanChangeService
             try {
                 $summary = $this->applier->apply($plan, $locked->kind, $proposal);
             } catch (ChangeNotApplicable $e) {
-                throw new ConflictHttpException("Plan {$plan->code} changed since this request: {$e->getMessage()}");
+                throw ApiProblem::of('PLAN_CHANGE_STALE');
             }
 
             $violations = $this->checker->check(DistributionPlan::query()->findOrFail($plan->id));
@@ -181,7 +180,7 @@ class PlanChangeService
     {
         return $this->close($change, $actor, PlanChangeStatus::Cancelled, $note, function (PlanChangeRequest $locked) use ($actor) {
             if ($locked->requested_by !== $actor->id) {
-                throw new AccessDeniedHttpException('Only the requester can withdraw a change request.');
+                throw ApiProblem::of('PLAN_CHANGE_ONLY_REQUESTER');
             }
         });
     }
@@ -229,7 +228,7 @@ class PlanChangeService
     {
         $plan = DistributionPlan::query()->lockForUpdate()->findOrFail($planId);
         if ($plan->status !== PlanStatus::Active) {
-            throw new ConflictHttpException("Plan {$plan->code} is {$plan->status->value}; only active plans take change requests.");
+            throw ApiProblem::of('PLAN_STATE_INVALID', ['status' => $plan->status->value]);
         }
 
         return $plan;
@@ -239,7 +238,7 @@ class PlanChangeService
     {
         $locked = PlanChangeRequest::query()->lockForUpdate()->findOrFail($change->id);
         if ($locked->status !== PlanChangeStatus::Pending) {
-            throw new ConflictHttpException("This change request is already {$locked->status->value}.");
+            throw ApiProblem::of('PLAN_CHANGE_ALREADY_DECIDED', ['status' => $locked->status->value]);
         }
 
         return $locked;
@@ -253,10 +252,10 @@ class PlanChangeService
     {
         $current = $actor->fresh();
         if ($current === null || ! $current->is_active || ! $current->hasRole(Role::MANAGER)) {
-            throw new AccessDeniedHttpException('Only an active Distribution Manager decides change requests.');
+            throw ApiProblem::of('FORBIDDEN');
         }
         if ($change->requested_by === $actor->id) {
-            throw new AccessDeniedHttpException('A change request is decided by a manager other than its requester.');
+            throw ApiProblem::of('SOD_OWN_CHANGE_REQUEST');
         }
     }
 

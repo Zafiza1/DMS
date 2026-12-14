@@ -2,19 +2,27 @@
 
 namespace App\Domain\Planning\Constraints;
 
-use Illuminate\Http\Exceptions\HttpResponseException;
+use App\Support\Errors\ApiProblem;
 use Illuminate\Support\Collection;
 
-/** 422 response carrying the constraint engine's findings, shared by plan and plan-change actions. */
+/** 422 `BUSINESS_RULE_VIOLATION` carrying the constraint engine's findings, shared by plan and plan-change actions. */
 final class ConstraintRefusal
 {
     /** @param  Collection<int, ConstraintViolation>  $violations */
     public static function throw(string $message, Collection $violations): never
     {
-        throw new HttpResponseException(response()->json([
+        $details = $violations->filter->isError()->map(fn (ConstraintViolation $v) => [
+            'issue' => $v->code,
+            'severity' => $v->severity->value,
+            'message' => $v->message,
+            'entity' => ['type' => $v->entityType, 'id' => $v->entityId, 'code' => $v->entityCode],
+        ])->values()->all();
+
+        // `message` and `validation` stay beside `error` so plan clients keep working (API-SPEC 4, existing versus new).
+        throw ApiProblem::of('BUSINESS_RULE_VIOLATION', details: $details, extra: [
             'message' => $message,
             'validation' => self::summary($violations),
-        ], 422));
+        ]);
     }
 
     /**

@@ -9,10 +9,12 @@ use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\PlanVersion;
 use App\Domain\Planning\Models\Shipment;
 use App\Domain\Planning\Models\Trip;
+use App\Domain\Planning\Services\PlanLifecycle;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 /** T-027: plan lifecycle — validate, submit, approve, reject, cancel (FR-011/012/017/018; APR-0005 D-02/D-04). */
@@ -119,7 +121,7 @@ class PlanLifecycleTest extends TestCase
         $seen = DistributionPlan::findOrFail($id)->updated_at->toIso8601String();
         DistributionPlan::whereKey($id)->update(['updated_at' => now()->addMinute()]); // someone saved meanwhile
 
-        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit", ['expected_updated_at' => $seen])->assertConflict();
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit", ['expected_updated_at' => $seen])->assertConflict()->assertJsonPath('error.code', 'CONFLICT');
         $this->assertSame('draft', DistributionPlan::find($id)->status->value);
 
         $current = DistributionPlan::findOrFail($id)->updated_at->toIso8601String();
@@ -186,7 +188,22 @@ class PlanLifecycleTest extends TestCase
         $draft = $this->submitted();
         $draft['request']->update(['status' => 'cancelled']);
 
-        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$draft['plan']['id']}/approve", $this->reviewed($draft['plan']['id']))->assertConflict();
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$draft['plan']['id']}/approve", $this->reviewed($draft['plan']['id']))->assertConflict()->assertJsonPath('error.code', 'REQUESTS_CHANGED');
+    }
+
+    public function test_a_plan_that_is_no_longer_pending_answers_plan_state_invalid(): void
+    {
+        $id = $this->submitted()['plan']['id'];
+        $stale = DistributionPlan::findOrFail($id);
+        $review = $this->reviewed($id);
+        DistributionPlan::whereKey($id)->update(['status' => 'active']);
+
+        // The policy answers 403 for a plan that is no longer pending; a request that raced past it reaches the service.
+        Route::post('/api/v1/_t/approve', fn () => app(PlanLifecycle::class)->approve($stale, $this->manager, null, $review['expected_updated_at']));
+
+        $this->actingAs($this->manager)->postJson('/api/v1/_t/approve')->assertConflict()
+            ->assertJsonPath('error.code', 'PLAN_STATE_INVALID')
+            ->assertJsonPath('error.message', 'Status rencana tidak mengizinkan aksi ini (active)');
     }
 
     public function test_versions_list_approved_snapshots_for_plan_viewers_only(): void
@@ -306,7 +323,7 @@ class PlanLifecycleTest extends TestCase
         $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertOk();
         Trip::where('plan_id', $id)->update(['status' => 'in_transit']);
 
-        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/cancel", ['note' => 'Batal mendadak'])->assertConflict();
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/cancel", ['note' => 'Batal mendadak'])->assertConflict()->assertJsonPath('error.code', 'PLAN_TRIPS_UNDER_WAY');
     }
 
     public function test_approving_a_version_the_manager_did_not_review_is_refused(): void
@@ -315,7 +332,7 @@ class PlanLifecycleTest extends TestCase
         $stale = $this->reviewed($id);
         DistributionPlan::whereKey($id)->update(['updated_at' => now()->addMinute()]);
 
-        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", $stale)->assertConflict();
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", $stale)->assertConflict()->assertJsonPath('error.code', 'CONFLICT');
         $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve")->assertUnprocessable()->assertJsonValidationErrors(['expected_updated_at']);
         $this->assertSame('pending_approval', DistributionPlan::find($id)->status->value);
     }
@@ -337,7 +354,9 @@ class PlanLifecycleTest extends TestCase
         ])->assertOk();
         $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit")->assertOk();
 
-        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertForbidden();
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertForbidden()
+            ->assertJsonPath('error.code', 'SOD_OWN_PLAN')
+            ->assertJsonPath('error.message', 'Anda ikut menyusun, mengubah, atau mengajukan rencana ini. Persetujuan harus dari Manager lain');
 
         $otherManager = User::factory()->create();
         $otherManager->roles()->attach(Role::where('code', Role::MANAGER)->firstOrFail());

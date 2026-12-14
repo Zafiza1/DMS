@@ -271,7 +271,7 @@ class LocationApiTest extends TestCase
         $this->assertTrue($check($active->id)->passes());
         $bad = $check($inactive->id);
         $this->assertTrue($bad->fails());
-        $this->assertSame('LOCATION_INACTIVE: Lokasi LOC-OFF tidak aktif.', $bad->errors()->first('location_id'));
+        $this->assertSame('LOCATION_INACTIVE: Lokasi LOC-OFF tidak aktif', $bad->errors()->first('location_id'));
         $this->assertStringStartsWith('LOCATION_NOT_FOUND', $check((string) Str::uuid())->errors()->first('location_id'));
         $this->assertStringStartsWith('LOCATION_NOT_FOUND', $check('not-a-uuid')->errors()->first('location_id'));
 
