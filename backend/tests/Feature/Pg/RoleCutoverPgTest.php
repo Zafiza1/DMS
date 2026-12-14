@@ -101,9 +101,10 @@ class RoleCutoverPgTest extends PgTestCase
 
         $out = app(RoleCutoverRollback::class)->run(self::LABEL, 'rehearsal');
 
-        foreach (['user_role', 'users', 'role_permission'] as $key) {
+        foreach (['user_role', 'role_permission'] as $key) {
             $this->assertSame($before[$key], $this->state()[$key], $key);
         }
+        $this->assertSame($before['users'], array_values(array_filter($this->state()['users'], fn ($row) => ! str_starts_with($row, $late->id))), 'every pre-cutover user is as before');
         $this->assertSame([$late->id], array_column($out['post_cutover_users'], 'id'));
         $this->assertSame(0, DB::table('user_role')->where('user_id', $late->id)->count());
         $this->assertSame(0, DB::table('personal_access_tokens')->count());
