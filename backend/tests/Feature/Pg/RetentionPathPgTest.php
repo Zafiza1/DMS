@@ -52,6 +52,7 @@ class RetentionPathPgTest extends PgTestCase
         'role_migration_batches' => 'taken_at',
         'checklist_item_changes' => '!',
         'roles' => '!',
+        'setup_mode_closures' => '!',
     ];
 
     /** @return array<string, array{0:string,1:string}> */
