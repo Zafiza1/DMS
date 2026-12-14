@@ -133,3 +133,16 @@ T-053 adds `setup_mode_closures`, `pending_credentials`, `users.must_change_pass
 3. dms_readonly: nothing to add. New tables and columns are closed by default. Do NOT add `pending_credentials` or `must_change_password` to the allowlist. `DbGrantsTest` and the fixture must still pass unchanged; any allowlist or fixture edit is a deliberate review item.
 4. New FKs to `users` must be RESTRICT (`AttributionFkTest`).
 5. Both branches edit the matrix array and the migration list: expect a textual conflict in grants.sql, then re-run `ci/pg.sh` and the full suite after the merge. New tables must be owned by dms_owner (migrate as dms_owner).
+
+## N1 verification 2026-12-14
+
+Commits checked: 6f99b5e (N1 tests), b43e285 (N3/N4 docs, pg.sh guard), 8c86380 (graphify).
+
+### Verdict: PASS. N1 closed; the condition on the earlier verdict is lifted.
+
+- The F1 and F2 tests now use a horizon of now - 100 days against a 200-day-old row, and assert the precondition (row older than the horizon) first, so only the owner and `session_user` checks can refuse.
+- F1 mutant (`dms_guard_delete` back to `search_path = pg_catalog`, unqualified `pg_class`): `DbGrantsTest` 11/12, the failing test is `test_trigger_refuses_dms_app_with_a_widened_grant_and_a_pg_temp_pg_class_shadow`.
+- F2 mutant (`current_user` only): `DbGrantsTest` 11/12, the failing test is `test_trigger_refuses_an_fk_cascade_started_by_dms_app_with_a_widened_grant`.
+- Whole pgsql group with the F2 mutant: 142/148. Besides the cascade test, five `RequestIntakePgTest` tests fail. This is mutant fallout only: on the mutant the cascade delete succeeds and the committed test's cleanup path then runs against a state the shipped code never reaches. On the shipped code the cleanup is correct: after the mutant run I restored the migration, re-migrated, and the whole pgsql group passed 148/148 with no leftover rows.
+- b43e285: pg.sh `PG_TEST_DATABASE` guard now accepts only `*_test` and `*_pgtest` (default `dms_pgtest` and the CI path still pass); README notes on CONNECT revoke, in-place 021 edit and the remaining `%test` limitation of the role-ownership guard are accurate; the DATABASE-SCHEMA N3 residual-risk note is accurate. No new issue.
+- Runs on the committed head: `pint --test` (whole backend) passed; SQLite suite 960 tests, 812 passed, 148 skipped, 2 incomplete, 0 failed; `ci/pg.sh` exit 0 (pgsql group 148/148, full suite on PostgreSQL 960 tests, 952 passed, 8 skipped by design, 0 failed). Mutations reverted; the worktree is clean.
