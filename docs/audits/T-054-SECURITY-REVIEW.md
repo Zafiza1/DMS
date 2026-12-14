@@ -119,3 +119,7 @@ The T-054 backlog row is not marked done while R1 is open; R1 is a two-line test
 - R1 (Low, test gap): M17a (ignore the `notes` copy) and M17b (ignore the audit copy) survive; no test changes one copy only. Add two cases: edit `notes` to another hash, then the cutover must refuse; delete or alter the audit copy's hash (insert a later `migration.role_signoff` row with another hash), then refuse.
 
 **Evidence.** `PG_TEST_DATABASE=dms_t054_pgtest bash ci/pg.sh`: exit 0, negative control ok, `pgsql` group 199/199 (1955 assertions), full suite on PG 1088 tests, 1080 passed, 8 skipped by design, 2 incomplete, 0 failed, 515 s. SQLite full suite: 1088 tests, 889 passed, 199 skipped (`pgsql` group), 2 incomplete, 0 failed, 200 s. `pint --test` passed. 16 mutants run (M5, M10, M11, M12, M17a-c, M18a-b, M19..M25): 13 killed, M18a/b killed on PG only, M17a/b survived (R1). Tree clean after every mutant.
+
+## R1 verification (commit 25775f7)
+
+R1 is closed. I re-ran M17a (ignore the `notes` hash) and M17b (ignore the audit hash) against `RoleCutoverTest`: both killed (26 tests, 25 passed), by `test_refuses_when_the_notes_hash_was_tampered_with` and `test_refuses_when_a_later_signoff_audit_row_carries_a_different_hash` respectively. Each mutant was reverted byte for byte; tree clean. `--filter RoleCutover` on SQLite: 52 tests, 44 passed, 8 skipped (PG group), 0 failed. `pint --test` passed. No findings are open; final verdict APPROVE.
