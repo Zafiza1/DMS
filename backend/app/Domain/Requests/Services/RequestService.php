@@ -2,6 +2,7 @@
 
 namespace App\Domain\Requests\Services;
 
+use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Requests\Enums\ApprovalAction;
 use App\Domain\Requests\Enums\RequestStatus;
@@ -148,16 +149,29 @@ class RequestService
         return [RequestStatus::Validated, ApprovalAction::Validate, $attributes];
     }
 
-    /** SOD-01 / SOD-02, NULL-safe: an ERP row has no `entered_by`, a manual one may have no `completed_by`. */
+    /**
+     * SOD-01 / SOD-02, NULL-safe and over the whole history: the columns hold only the last actor, so the append-only
+     * audit trail is read too. Anyone who ever created, edited, attached evidence to or submitted the request (across
+     * revision cycles) is refused (T-056 QA F1, F5).
+     */
     public function assertSeparationOfDuties(DistributionRequest $request, User $actor): void
     {
-        if ($request->entered_by !== null && $request->entered_by === $actor->id) {
+        $audited = AuditLog::query()
+            ->where('entity_type', $request->getMorphClass())
+            ->where('entity_id', $request->getKey())
+            ->where('actor_user_id', $actor->id)
+            ->whereIn('action', ['request.created', 'request.updated', 'request.attachment_added', 'request.submitted'])
+            ->pluck('action');
+
+        if (($request->entered_by !== null && $request->entered_by === $actor->id) || $audited->contains('request.created')) {
             throw RequestProblem::ownEntry();
         }
-        foreach ([$request->completed_by, $request->submitted_by] as $participant) {
-            if ($participant !== null && $participant === $actor->id) {
-                throw RequestProblem::ownCompletion();
-            }
+        $participant = $audited->isNotEmpty();
+        foreach ([$request->completed_by, $request->submitted_by] as $column) {
+            $participant = $participant || ($column !== null && $column === $actor->id);
+        }
+        if ($participant) {
+            throw RequestProblem::ownCompletion();
         }
     }
 

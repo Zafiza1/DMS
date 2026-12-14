@@ -24,7 +24,7 @@ class AttachmentService
     public const MAX_PER_REQUEST = 5;
 
     /** Decoded pixel budget: refuses decompression bombs before the image is decoded. */
-    private const MAX_PIXELS = 50_000_000;
+    private const MAX_PIXELS = 16_000_000;
 
     private const TYPES = [
         'application/pdf' => 'pdf',
@@ -50,6 +50,10 @@ class AttachmentService
         if (! isset(self::TYPES[$mime]) || ($mime === 'application/pdf' && ! str_starts_with($bytes, '%PDF-'))) {
             throw RequestProblem::attachmentTypeNotAllowed();
         }
+        if ($mime === 'application/pdf' && preg_match('/<\s*(html|script|svg|!doctype\s+html)\b/i', substr($bytes, 0, 8192)) === 1) {
+            // A PDF that is also markup is refused; on top of that every download is forced and `nosniff`.
+            throw RequestProblem::attachmentTypeNotAllowed();
+        }
         if ($mime !== 'application/pdf') {
             $bytes = $this->reencode($bytes, $mime);
         }
@@ -57,6 +61,7 @@ class AttachmentService
         return DB::transaction(function () use ($request, $file, $purpose, $user, $bytes, $mime) {
             $locked = DistributionRequest::query()->lockForUpdate()->findOrFail($request->id);
             $this->intake->assertEditable($locked);
+            $previousStamp = $locked->updated_at->copy();
             if ($locked->attachments()->count() >= self::MAX_PER_REQUEST) {
                 throw RequestProblem::attachmentLimitReached(self::MAX_PER_REQUEST);
             }
@@ -72,7 +77,7 @@ class AttachmentService
                 'uploaded_by' => $user->id,
                 'purpose' => $purpose,
             ]);
-            $locked->touch();
+            $this->intake->bump($locked, $previousStamp, $user);
             AuditLogger::record('request.attachment_added', $locked, null, ['attachment_id' => $attachment->id, 'purpose' => $purpose, 'mime' => $mime]);
 
             return $attachment;
@@ -85,7 +90,8 @@ class AttachmentService
         if ($info === false || $info[0] < 1 || $info[1] < 1) {
             throw RequestProblem::attachmentTypeNotAllowed();
         }
-        if ($info[0] * $info[1] > self::MAX_PIXELS) {
+        // Header only, before anything is decoded: GD holds 4 bytes per pixel plus the encoder's copy.
+        if ($info[0] * $info[1] > self::MAX_PIXELS || ! $this->fitsMemory($info[0] * $info[1])) {
             throw RequestProblem::attachmentTooLarge((int) (self::MAX_BYTES / 1048576));
         }
         $image = @imagecreatefromstring($bytes);
@@ -111,11 +117,22 @@ class AttachmentService
         return $out;
     }
 
+    /** The decode must fit the PHP memory budget (T-056 QA F2); a fatal error would be a 500 without the envelope. */
+    private function fitsMemory(int $pixels): bool
+    {
+        $limit = ini_parse_quantity((string) ini_get('memory_limit'));
+        if ($limit <= 0) {
+            return true; // -1: unlimited
+        }
+
+        return $pixels * 6 + memory_get_usage() < $limit;
+    }
+
     /** The client's file name is display text only: no path, no control characters, our extension. */
     private function safeName(string $clientName, string $extension): string
     {
         $base = pathinfo(strtr($clientName, [chr(92) => '/']), PATHINFO_FILENAME);
-        $base = trim((string) preg_replace('/[\x00-\x1F\x7F\/:*?"<>|]+/u', '_', $base));
+        $base = trim((string) preg_replace('/[\x00-\x1F\x7F\/:*?"<>|\p{Cc}\p{Cf}\x{2028}\x{2029}]+/u', '_', $base));
         $base = $base === '' ? 'lampiran' : mb_substr($base, 0, 120);
 
         return "{$base}.{$extension}";

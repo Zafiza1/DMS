@@ -122,6 +122,9 @@ class DistributionRequestController extends Controller
         abort_unless($dr && $request->user()->can('view', $dr), 403);
         abort_unless(Storage::disk('local')->exists($attachment->file_path), 404);
 
-        return Storage::disk('local')->download($attachment->file_path, $attachment->original_name);
+        $response = Storage::disk('local')->download($attachment->file_path, $attachment->original_name);
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+
+        return $response;
     }
 }

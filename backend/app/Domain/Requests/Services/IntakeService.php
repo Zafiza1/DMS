@@ -73,6 +73,7 @@ class IntakeService
             $locked = DistributionRequest::query()->lockForUpdate()->findOrFail($request->id);
             $this->assertEditable($locked);
             $this->assertFresh($locked, $data['expected_updated_at']);
+            $previousStamp = $locked->updated_at->copy();
 
             $changed = array_keys(Arr::only($data, array_merge(self::SCALARS, ['priority', 'urgent_reason', 'items', 'locations'])));
             $attributes = Arr::only($data, self::SCALARS);
@@ -98,7 +99,7 @@ class IntakeService
                 $this->syncStops($locked, $data['locations']);
             }
             $this->warnings->syncWeight($locked);
-            $locked->touch();
+            $this->bump($locked, $previousStamp);
 
             // Field names only: requester name and contact are personal data and stay out of the audit trail.
             AuditLogger::record('request.updated', $locked, null, ['fields' => $changed]);
@@ -171,6 +172,26 @@ class IntakeService
         if (! in_array($request->status, [RequestStatus::Draft, RequestStatus::Revision], true)) {
             throw RequestProblem::stateInvalid($request->status);
         }
+    }
+
+    /**
+     * Version token for `expected_updated_at` (T-056 QA F3): `updated_at` has whole-second precision, so a second
+     * write inside the same second would keep the token. Every write through intake moves it at least one second
+     * forward, which makes a stale token fail. Call on the locked row after the other changes.
+     */
+    public function bump(DistributionRequest $locked, CarbonInterface $previous, ?User $humanEditor = null): void
+    {
+        $next = now()->startOfSecond();
+        if ($next->lessThanOrEqualTo($previous)) {
+            $next = $previous->copy()->startOfSecond()->addSecond();
+        }
+        $columns = ['updated_at' => $next];
+        if ($humanEditor !== null && $locked->source === 'erp') {
+            // An edit or an upload on an ERP draft is a completion (SOD-02).
+            $columns += ['completed_by' => $humanEditor->id, 'last_human_edit_at' => now()];
+        }
+        DB::table('distribution_requests')->where('id', $locked->id)->update($columns);
+        $locked->refresh();
     }
 
     private function assertFresh(DistributionRequest $request, string $expected): void

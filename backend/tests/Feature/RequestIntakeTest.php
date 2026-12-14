@@ -310,6 +310,24 @@ class RequestIntakeTest extends TestCase
         $this->assertSame('versi A', $draft->fresh()->description);
     }
 
+    public function test_two_edits_in_the_same_second_with_one_token_cannot_both_win(): void
+    {
+        $this->freezeTime();
+        $draft = $this->createDraft();
+        $stamp = $this->stamp($draft);
+
+        $this->actingAs($this->admin)->patchJson("/api/v1/requests/{$draft->id}", ['expected_updated_at' => $stamp, 'description' => 'versi A'])
+            ->assertOk();
+        $this->actingAs($this->admin)->patchJson("/api/v1/requests/{$draft->id}", ['expected_updated_at' => $stamp, 'description' => 'versi B'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'CONFLICT');
+        $this->assertSame('versi A', $draft->fresh()->description);
+
+        // The fresh token still works, again inside the same frozen second.
+        $this->actingAs($this->admin)->patchJson("/api/v1/requests/{$draft->id}", ['expected_updated_at' => $this->stamp($draft), 'description' => 'versi C'])
+            ->assertOk();
+        $this->assertSame('versi C', $draft->fresh()->description);
+    }
+
     public function test_edit_and_submit_outside_draft_or_revision_answer_state_invalid(): void
     {
         $request = $this->submitted();

@@ -6,7 +6,9 @@ use App\Domain\Identity\Models\Role;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\IntakeFixtures;
 use Tests\TestCase;
 
@@ -86,6 +88,76 @@ class RequestValidationSodTest extends TestCase
         // The one who completed it is a different Admin without validate rights: 403 FORBIDDEN, not a duty code.
         $this->actingAs($this->admin)->postJson("/api/v1/requests/{$erp->id}/validate", $this->body('validate'))
             ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+    }
+
+    private function completionBody(): array
+    {
+        $body = $this->payload();
+        unset($body['request_type_id']);
+
+        return $body;
+    }
+
+    private function patchErp($erp, User $as, array $body)
+    {
+        return $this->actingAs($as)->patchJson("/api/v1/requests/{$erp->id}", ['expected_updated_at' => $erp->fresh()->updated_at->toIso8601String()] + $body);
+    }
+
+    /** T-056 QA F1: `completed_by` and `submitted_by` keep only the last actor; the audit trail keeps everyone. */
+    public function test_an_earlier_completer_stays_refused_after_another_admin_edits_and_submits(): void
+    {
+        $erp = $this->erpDraft();
+        $first = $this->adminSupervisor();
+        $this->patchErp($erp, $first, ['description' => 'dilengkapi pertama'])->assertOk();
+        $this->patchErp($erp, $this->otherAdmin, $this->completionBody())->assertOk();
+        $this->actingAs($this->otherAdmin)->postJson("/api/v1/requests/{$erp->id}/submit")->assertOk();
+
+        $row = DB::table('distribution_requests')->where('id', $erp->id)->first();
+        $this->assertSame($this->otherAdmin->id, $row->completed_by, 'the columns alone would have let the first completer through');
+        foreach (['validate', 'revision', 'reject'] as $decision) {
+            $this->actingAs($first)->postJson("/api/v1/requests/{$erp->id}/validate", $this->body($decision))
+                ->assertForbidden()->assertJsonPath('error.code', 'SOD_OWN_COMPLETION');
+        }
+        $this->actingAs($this->supervisor)->postJson("/api/v1/requests/{$erp->id}/validate", $this->body('validate'))->assertOk();
+    }
+
+    public function test_a_submitter_stays_refused_after_a_return_for_revision_and_a_resubmit_by_someone_else(): void
+    {
+        $erp = $this->erpDraft();
+        $first = $this->adminSupervisor();
+        $this->patchErp($erp, $first, $this->completionBody())->assertOk();
+        $this->actingAs($first)->postJson("/api/v1/requests/{$erp->id}/submit")->assertOk();
+        $this->actingAs($this->supervisor)->postJson("/api/v1/requests/{$erp->id}/validate", $this->body('revision'))->assertOk();
+        $this->patchErp($erp, $this->otherAdmin, ['description' => 'diperbaiki'])->assertOk();
+        $this->actingAs($this->otherAdmin)->postJson("/api/v1/requests/{$erp->id}/submit")->assertOk();
+
+        $this->assertSame($this->otherAdmin->id, DB::table('distribution_requests')->where('id', $erp->id)->value('submitted_by'));
+        $this->actingAs($first)->postJson("/api/v1/requests/{$erp->id}/validate", $this->body('validate'))
+            ->assertForbidden()->assertJsonPath('error.code', 'SOD_OWN_COMPLETION');
+    }
+
+    public function test_the_enterer_stays_refused_with_the_entry_code_across_revision_cycles(): void
+    {
+        $user = $this->adminSupervisor();
+        $request = $this->submitted($user);
+        $this->actingAs($this->supervisor)->postJson("/api/v1/requests/{$request->id}/validate", $this->body('revision'))->assertOk();
+        $this->actingAs($user)->postJson("/api/v1/requests/{$request->id}/submit")->assertOk();
+
+        $this->actingAs($user)->postJson("/api/v1/requests/{$request->id}/validate", $this->body('validate'))
+            ->assertForbidden()->assertJsonPath('error.code', 'SOD_OWN_ENTRY');
+    }
+
+    public function test_an_evidence_uploader_of_an_erp_draft_cannot_validate_it(): void
+    {
+        Storage::fake('local');
+        $erp = $this->erpDraft(['channel' => 'memo']);
+        $uploader = $this->adminSupervisor();
+        $this->actingAs($uploader)->post("/api/v1/requests/{$erp->id}/attachments", ['file' => UploadedFile::fake()->createWithContent('memo.pdf', "%PDF-1.4\n%%EOF\n")], ['Accept' => 'application/json'])->assertCreated();
+        $this->patchErp($erp, $this->otherAdmin, $this->completionBody())->assertOk();
+        $this->actingAs($this->otherAdmin)->postJson("/api/v1/requests/{$erp->id}/submit")->assertOk();
+
+        $this->actingAs($uploader)->postJson("/api/v1/requests/{$erp->id}/validate", $this->body('validate'))
+            ->assertForbidden()->assertJsonPath('error.code', 'SOD_OWN_COMPLETION');
     }
 
     public function test_other_validator_ok_on_system_request(): void

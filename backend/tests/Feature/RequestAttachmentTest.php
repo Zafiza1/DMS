@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Identity\Models\Role;
 use App\Domain\Requests\Models\RequestAttachment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\IntakeFixtures;
 use Tests\TestCase;
@@ -157,6 +159,75 @@ class RequestAttachmentTest extends TestCase
         $this->actingAs($this->admin)->postJson("/api/v1/requests/{$draft->id}/submit")->assertOk();
         $this->upload($draft->id, $this->pdf())->assertStatus(409)->assertJsonPath('error.code', 'REQUEST_STATE_INVALID');
         $this->assertSame(0, RequestAttachment::count());
+    }
+
+    public function test_a_pdf_must_start_with_the_pdf_signature(): void
+    {
+        $draft = $this->createDraft();
+
+        // finfo recognises this as a PDF; the prefix check is what refuses the leading junk.
+        $this->upload($draft->id, UploadedFile::fake()->createWithContent('licin.pdf', "junk\n%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF\n"))
+            ->assertStatus(422)->assertJsonPath('error.details.0.issue', 'ATTACHMENT_TYPE_NOT_ALLOWED');
+        $this->assertSame(0, RequestAttachment::count());
+    }
+
+    public function test_a_pdf_that_is_also_markup_is_refused_and_svg_too(): void
+    {
+        $draft = $this->createDraft();
+
+        $this->upload($draft->id, UploadedFile::fake()->createWithContent('poliglot.pdf', "%PDF-1.4\n<html><script>alert(1)</script></html>\n%%EOF\n"))
+            ->assertStatus(422)->assertJsonPath('error.details.0.issue', 'ATTACHMENT_TYPE_NOT_ALLOWED');
+        $this->upload($draft->id, UploadedFile::fake()->createWithContent('gambar.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>'))
+            ->assertStatus(422)->assertJsonPath('error.details.0.issue', 'ATTACHMENT_TYPE_NOT_ALLOWED');
+    }
+
+    public function test_a_small_file_with_huge_dimensions_is_refused_before_decoding(): void
+    {
+        $draft = $this->createDraft();
+        $image = imagecreatetruecolor(5000, 5000); // 25 MP: tiny as a flat JPEG, above the 16 MP budget
+        ob_start();
+        imagejpeg($image, null, 50);
+        $bytes = ob_get_clean();
+        $this->assertLessThan(1024 * 1024, strlen($bytes));
+
+        $this->upload($draft->id, UploadedFile::fake()->createWithContent('raksasa.jpg', $bytes))
+            ->assertStatus(422)->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonPath('error.details.0.issue', 'ATTACHMENT_TOO_LARGE');
+        $this->assertSame(0, RequestAttachment::count());
+    }
+
+    public function test_download_needs_request_view_and_is_forced_and_nosniff(): void
+    {
+        $draft = $this->createDraft();
+        $this->upload($draft->id, $this->pdf())->assertCreated();
+        $attachment = RequestAttachment::firstOrFail();
+        $helper = $this->userWithRoles([Role::HELPER]);
+
+        $this->actingAs($helper)->get("/api/v1/requests/attachments/{$attachment->id}/download")->assertForbidden();
+        $response = $this->actingAs($this->supervisor)->get("/api/v1/requests/attachments/{$attachment->id}/download")
+            ->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertStringStartsWith('attachment', (string) $response->headers->get('Content-Disposition'));
+    }
+
+    public function test_bidi_and_control_characters_are_stripped_from_the_file_name(): void
+    {
+        $draft = $this->createDraft();
+
+        $this->upload($draft->id, $this->pdf("faktur\u{202E}fdp.exe\u{200B}x\u{2066}.pdf"))->assertCreated();
+        $name = RequestAttachment::firstOrFail()->original_name;
+        $this->assertDoesNotMatchRegularExpression('/[\p{Cc}\p{Cf}]/u', $name);
+        $this->assertStringEndsWith('.pdf', $name);
+    }
+
+    public function test_an_upload_to_an_erp_draft_counts_as_completion(): void
+    {
+        $erp = $this->erpDraft(['channel' => 'memo']);
+        $multi = $this->userWithRoles([Role::DIST_ADMIN, Role::SUPERVISOR]);
+
+        $this->upload($erp->id, $this->pdf(), null, $multi)->assertCreated();
+        $row = DB::table('distribution_requests')->where('id', $erp->id)->first();
+        $this->assertSame($multi->id, $row->completed_by);
+        $this->assertNotNull($row->last_human_edit_at);
     }
 
     public function test_a_missing_file_is_a_validation_error(): void
