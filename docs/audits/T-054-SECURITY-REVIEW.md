@@ -94,3 +94,28 @@ I received the builder's deviations 1..5 and open question 5 (pre-existing `dist
 ## Backlog
 
 Verdict is not APPROVE with zero open findings, so the T-054 row in `docs/plans/SPRINT-BACKLOG-S3.md` is **not** marked done.
+
+## Re-verification (commits fd0fa7d, 990c6f6; d49b887 is graphify)
+
+Verdict: **APPROVE, one Low test gap open (R1).** F1..F8 are closed in code and, except the two hash copies, by tests.
+The T-054 backlog row is not marked done while R1 is open; R1 is a two-line test and does not need another review of the design.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| F1 seeder | Closed | M5 now killed (new test that the new roles hold their catalogue permissions; post-check). |
+| F2 list not bound | Closed | `dms:role-cutover-signoff` stores SHA-256 of the sorted lowercase list in `notes` and in an append-only `migration.role_signoff` audit row; the cutover recomputes it from `--super-admins` and requires BOTH copies to match (`hash_equals`), refusing otherwise. M17c (drop the check) killed. |
+| F3 rollback tests | Closed | M10, M11, M12 each now killed alone. |
+| F4 actor | Closed | `actor_user_id` is null in cutover and rollback audit rows; operator/host/db_user in the JSON. |
+| F5 demo accounts | Closed | production refuses any active `@dms.local` user; M19 killed. |
+| F6 leavers | Closed | see below; M20 killed. |
+| F7 owner / leak | Closed | `OwnerCheck` runs first in cutover, rollback and sign-off (PG privilege probe, nothing touched). The command catch prints only the exception class and a fixed text; the log gets class and batch label. No SQL, ids or message text reach console or log. PG test runs on the `pgsql_app` connection. M18a/b survive on SQLite (the check is PG-only by design) and are killed on PG: `RoleCutoverPgTest` goes 8/8 to 7/8 with either call removed. |
+| F8 | Closed | step 2 also deletes `password_reset_tokens` (M22 killed); maintenance mode is re-checked just before step 7 (M21 killed). Sessions are deleted in step 2; a post-check on sessions was not added, accepted (login is blocked by maintenance mode). |
+
+**Sign-off command abuse.** Self sign-off: refused (same user for both roles; M23 killed). Signer must be an active Manager and an active user on the list; every listed user must be active and hold admin or super_admin (M24, M25 killed). One signing per batch: refused once `signed_off_at` is set, and the UPDATE is `WHERE status='taken' AND signed_off_at IS NULL`, plus the `once` column guard and the advisory/row lock on PG. List changed after signing: the cutover refuses on hash mismatch. `notes` is mutable (`free` column in the 021 guard, and `dms_app` has UPDATE), so it is not trusted alone: the cutover also reads the audit copy (latest `migration.role_signoff` for the batch) and needs both to equal the hash. Residual (accepted, Low): a principal with INSERT on `audit_logs` and UPDATE on `notes` could forge both; `dms_app` cannot update or delete audit rows but can insert, so the control defends against operator error and a single tampered copy, not a fully compromised app role. The sign-off command takes the two emails from the operator; it proves the signers exist and hold the roles, not that they consented. That is a process control for the runbook (T-062), not a code defect.
+
+**Leavers.** Rollback reactivates only users the cutover deactivated (taken from the `migration.users_deactivated` audit row); a user active at the snapshot and inactive now without being in that list is kept inactive and listed (`leavers_kept_inactive`); users inactive at the snapshot stay inactive. This fails safe (never reactivates a leaver with old `admin`). Cost: a leaver's roles are still restored while inactive, harmless as inactive users cannot authenticate (`TokenValidity`). Rows that lose `granted_by`/`granted_at` are counted in the audit row.
+
+**Open**
+- R1 (Low, test gap): M17a (ignore the `notes` copy) and M17b (ignore the audit copy) survive; no test changes one copy only. Add two cases: edit `notes` to another hash, then the cutover must refuse; delete or alter the audit copy's hash (insert a later `migration.role_signoff` row with another hash), then refuse.
+
+**Evidence.** `PG_TEST_DATABASE=dms_t054_pgtest bash ci/pg.sh`: exit 0, negative control ok, `pgsql` group 199/199 (1955 assertions), full suite on PG 1088 tests, 1080 passed, 8 skipped by design, 2 incomplete, 0 failed, 515 s. SQLite full suite: 1088 tests, 889 passed, 199 skipped (`pgsql` group), 2 incomplete, 0 failed, 200 s. `pint --test` passed. 16 mutants run (M5, M10, M11, M12, M17a-c, M18a-b, M19..M25): 13 killed, M18a/b killed on PG only, M17a/b survived (R1). Tree clean after every mutant.
