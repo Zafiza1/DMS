@@ -34,7 +34,12 @@ BEGIN
     END IF;
 
     EXECUTE format('ALTER DATABASE %I OWNER TO dms_owner', current_database());
+    -- PUBLIC may neither connect nor create temp tables (T-046 review F1: a role with TEMP could shadow pg_class in
+    -- pg_temp). CONNECT for the three roles, TEMP for the owner only (migrations, retention jobs).
+    EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', current_database());
+    EXECUTE format('REVOKE ALL ON DATABASE %I FROM dms_app, dms_readonly', current_database());
     EXECUTE format('GRANT CONNECT ON DATABASE %I TO dms_owner, dms_app, dms_readonly', current_database());
+    EXECUTE format('GRANT TEMPORARY ON DATABASE %I TO dms_owner', current_database());
 END $$;
 
 ALTER SCHEMA public OWNER TO dms_owner;

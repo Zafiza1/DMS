@@ -15,6 +15,7 @@
 # WARNING: local runs execute ALTER ROLE ... PASSWORD on dms_owner and dms_app, resetting them to the known
 #   throwaway test passwords below. Only run against a development PostgreSQL, never a shared or real one.
 # Settings (env): DB_HOST DB_PORT PG_TEST_DATABASE (default dms_pgtest; DB_DATABASE is ignored)
+#   PG_RESET_ROLES (0; set 1 to allow resetting roles that own non-test databases)
 #   PG_SUPER_USER (postgres) PG_SUPER_PASSWORD PG_OWNER_PASSWORD PG_APP_PASSWORD (throwaway test values) PSQL
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -52,6 +53,16 @@ PHPUNIT=(php -d memory_limit=2G vendor/bin/phpunit)
 step "roles and database ($PG_OWNER_USERNAME, $PG_APP_USERNAME, $DB_DATABASE)"
 # roles.sql (T-046) creates dms_owner, dms_app and dms_readonly (idempotent) and fixes the schema ownership; the
 # throwaway passwords are set here, never in the file.
+# Guard (T-046 review F1/F5): the roles are cluster-wide and the passwords below are reset to known throwaway values.
+# Refuse when dms_owner or dms_app already own a database whose name does not end in "test" (a real DMS cluster),
+# unless PG_RESET_ROLES=1 is set explicitly.
+if [ "${PG_RESET_ROLES:-0}" != "1" ]; then
+  foreign=$(sql -d postgres -tA -c "SELECT string_agg(d.datname, ', ') FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba WHERE r.rolname IN ('$PG_OWNER_USERNAME', '$PG_APP_USERNAME', 'dms_readonly') AND d.datname NOT LIKE '%test'")
+  if [ -n "$foreign" ]; then
+    echo "Refusing: roles $PG_OWNER_USERNAME/$PG_APP_USERNAME already own non-test database(s): $foreign. This script resets their passwords to known test values. Set PG_RESET_ROLES=1 only if this cluster is a disposable development one." >&2
+    exit 1
+  fi
+fi
 if [ -z "$(sql -d postgres -tA -c "SELECT 1 FROM pg_database WHERE datname = '$DB_DATABASE'")" ]; then
   sql -d postgres -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$PG_OWNER_USERNAME') THEN CREATE ROLE $PG_OWNER_USERNAME LOGIN; END IF; END \$\$"
   sql -d postgres -c "CREATE DATABASE $DB_DATABASE OWNER $PG_OWNER_USERNAME"

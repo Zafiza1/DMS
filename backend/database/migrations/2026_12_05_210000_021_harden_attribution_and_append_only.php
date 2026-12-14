@@ -18,7 +18,8 @@ use Illuminate\Support\Facades\DB;
  * 2. Triggers (PostgreSQL plpgsql; SQLite RAISE(ABORT) equivalents for UPDATE and DELETE, no TRUNCATE and no roles in
  *    SQLite). The per-table rules are the constants below and the matrix in DATABASE-SCHEMA 18.1.
  * 3. Owner retention path (PostgreSQL only). A DELETE on a protected table passes only when ALL hold: the session's
- *    `current_user` owns the table (so `dms_app` can never use it, whatever GUC it sets), the transaction set
+ *    `current_user` AND `session_user` own the table (so `dms_app` can never use it, whatever GUC it sets, also not
+ *    through an RI cascade where current_user is the child's owner), the transaction set
  *    `dms.retention_horizon` (a past UTC timestamp) and the row's retention column is older than the horizon.
  *    Tables whose column is '' need no row age (children deleted with a parent), '!' tables can never be deleted.
  *    UPDATE and TRUNCATE have no bypass. Nothing about it can be done by a role that does not own the table.
@@ -199,28 +200,29 @@ return new class extends Migration
     {
         // SQLSTATE DM001 (class DM, "DMS integrity") so tests and code tell a trigger refusal from a grant refusal (42501).
         DB::unprepared(<<<'SQL'
-            CREATE OR REPLACE FUNCTION dms_deny_update() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $fn$
+            CREATE OR REPLACE FUNCTION dms_deny_update() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
             BEGIN
                 RAISE EXCEPTION 'append-only table %: UPDATE is not allowed', TG_TABLE_NAME USING ERRCODE = 'DM001';
             END $fn$;
 
-            CREATE OR REPLACE FUNCTION dms_deny_truncate() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $fn$
+            CREATE OR REPLACE FUNCTION dms_deny_truncate() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
             BEGIN
                 RAISE EXCEPTION 'protected table %: TRUNCATE is not allowed', TG_TABLE_NAME USING ERRCODE = 'DM001';
             END $fn$;
 
             -- TG_ARGV[0]: retention column of the row ('' = no row age needed, '!' = never deletable).
-            CREATE OR REPLACE FUNCTION dms_guard_delete() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $fn$
+            CREATE OR REPLACE FUNCTION dms_guard_delete() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
             DECLARE
                 ts_col text := TG_ARGV[0];
                 horizon text := nullif(pg_catalog.current_setting('dms.retention_horizon', true), '');
                 owner_name name;
             BEGIN
                 IF ts_col <> '!' AND horizon IS NOT NULL THEN
-                    SELECT pg_get_userbyid(c.relowner) INTO owner_name FROM pg_class c WHERE c.oid = TG_RELID;
-                    IF current_user = owner_name
-                       AND horizon::timestamp <= (now() AT TIME ZONE 'UTC')
-                       AND (ts_col = '' OR (to_jsonb(OLD) ->> ts_col)::timestamp < horizon::timestamp) THEN
+                    SELECT pg_catalog.pg_get_userbyid(c.relowner) INTO owner_name FROM pg_catalog.pg_class c WHERE c.oid = TG_RELID;
+                    -- session_user too: inside an RI cascade current_user is the child table owner, session_user stays the login
+                    IF current_user = owner_name AND session_user = owner_name
+                       AND horizon::timestamp <= (pg_catalog.now() AT TIME ZONE 'UTC')
+                       AND (ts_col = '' OR (pg_catalog.to_jsonb(OLD) ->> ts_col)::timestamp < horizon::timestamp) THEN
                         RETURN OLD;
                     END IF;
                 END IF;
@@ -228,7 +230,7 @@ return new class extends Migration
             END $fn$;
 
             -- TG_ARGV: once, free, falling, forward (comma lists). Every other column is immutable.
-            CREATE OR REPLACE FUNCTION dms_guard_columns() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $fn$
+            CREATE OR REPLACE FUNCTION dms_guard_columns() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
             DECLARE
                 o jsonb := to_jsonb(OLD);
                 n jsonb := to_jsonb(NEW);
@@ -251,7 +253,7 @@ return new class extends Migration
 
             -- roles: id and code never change; retired_at goes NULL -> value only (T-045 F7). The one exception is the 020
             -- rollback (DB 13.3 step c), which clears it, and only while a batch is marked rolled_back.
-            CREATE OR REPLACE FUNCTION dms_guard_roles() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $fn$
+            CREATE OR REPLACE FUNCTION dms_guard_roles() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
             BEGIN
                 IF NEW.id IS DISTINCT FROM OLD.id OR NEW.code IS DISTINCT FROM OLD.code THEN
                     RAISE EXCEPTION 'roles.id and roles.code are immutable' USING ERRCODE = 'DM001';
@@ -264,7 +266,7 @@ return new class extends Migration
             END $fn$;
 
             -- user_role INSERT: no self grant; a retired role is never granted, except restoring a snapshot row (020 rollback).
-            CREATE OR REPLACE FUNCTION dms_guard_user_role() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $fn$
+            CREATE OR REPLACE FUNCTION dms_guard_user_role() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
             BEGIN
                 IF NEW.granted_by IS NOT NULL AND NEW.granted_by = NEW.user_id THEN
                     RAISE EXCEPTION 'user_role: a user cannot grant a role to themselves' USING ERRCODE = 'DM001';
@@ -277,7 +279,7 @@ return new class extends Migration
             END $fn$;
 
             -- trips: only trips of a draft plan can be deleted (PlanBuilder::clearStructure rebuilds drafts).
-            CREATE OR REPLACE FUNCTION dms_guard_trip_delete() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $fn$
+            CREATE OR REPLACE FUNCTION dms_guard_trip_delete() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
             BEGIN
                 IF NOT EXISTS (SELECT 1 FROM public.distribution_plans WHERE id = OLD.plan_id AND status = 'draft') THEN
                     RAISE EXCEPTION 'trips: only trips of a draft plan can be deleted' USING ERRCODE = 'DM001';

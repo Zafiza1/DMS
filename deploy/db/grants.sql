@@ -90,39 +90,90 @@ END $$;
 
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO dms_app;
 
--- ------------------------------------------------------------------ dms_readonly (column level, never SELECT *)
+-- ------------------------------------------------------------------ dms_readonly (ALLOWLIST, column level)
+-- Decision by the product owner, 2026-12-14 (T-046 security review F3): only the columns listed here are readable.
+-- A table or column that is not listed is CLOSED, so a new table or column is never exposed by default (fail
+-- closed, like dms_app). Left out on purpose: names, email and phone of users and crew, requester name/contact,
+-- location and request contact/address columns, attachment file_path/original_name, every free-text note, reason
+-- and description, erp_snapshot, payloads, secrets, tokens, and the snapshot/session/cache/queue tables.
+-- Kept: ids, codes, statuses, quantities, timestamps, foreign keys and other operational fields.
+-- To expose a new column, add it here in the same pull request; DbGrantsTest pins the exact result against
+-- backend/tests/Fixtures/dms_readonly_columns.txt, so every change is a visible diff.
 DO $$
 DECLARE
-    -- tables with no reporting access at all
-    excluded_tables text[] := ARRAY[
-        'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'migrations', 'data_migration_log', 'notifications',
-        'outbox_events', 'password_reset_tokens', 'personal_access_tokens', 'sessions',
-        'role_permission_snapshots', 'user_role_snapshots', 'user_status_snapshots'
+    allowlist text[] := ARRAY[
+        'app_settings=key,updated_by,updated_at',
+        'audit_logs=id,actor_user_id,action,entity_type,entity_id,created_at',
+        'cargo_compatibility_rules=id,class_a,class_b,is_allowed,severity,is_provisional,updated_by,created_at,updated_at',
+        'checklist_item_changes=id,item_id,kind,status,requested_by,requested_at,decided_by,decided_at',
+        'checklist_items=id,item_key,label,critical,sort_order,is_active,updated_by,created_at,updated_at',
+        'code_sequences=prefix,last_value',
+        'crew_leaves=id,crew_member_id,from_date,to_date,created_by,created_at,updated_at',
+        'crew_members=id,user_id,role,is_active,created_at,updated_at,license_class,license_expires_on',
+        'departments=id,code,name,is_active,created_at,updated_at',
+        'distribution_plans=id,code,status,version,created_by,submitted_by,submitted_at,approved_by,approved_at,created_at,updated_at',
+        'distribution_requests=id,code,request_type_id,requester_user_id,department_id,business_ref_type,business_ref_no,priority,is_emergency,needed_by,status,submitted_at,decided_at,decided_by,created_at,updated_at,requested_priority,validated_by,validated_at,source,entered_by,completed_by,submitted_by,channel,erp_system,erp_doc_type,erp_doc_no,erp_doc_no_display,erp_revision,erp_payload_hash,last_human_edit_at',
+        'erp_connections=id,system,auth_type,secret_changed_at,is_active,interval_minutes,updated_by,created_at,updated_at',
+        'erp_sync_cursors=system,last_changed_at,last_doc_key,owner_run_id,heartbeat_at,updated_at',
+        'erp_sync_failures=id,system,doc_type,doc_no,consecutive_failures,reason_code,first_failed_at,last_failed_at,last_run_id,last_revision,quarantined_at,retried_by,retried_at',
+        'erp_sync_run_items=id,run_id,doc_type,doc_no,revision,outcome,reason_code,field_names,distribution_request_id,created_at',
+        'erp_sync_runs=id,system,trigger,triggered_by,status,queued_at,started_at,finished_at,heartbeat_at,docs_read,docs_created,docs_updated,docs_skipped,docs_failed,docs_warned,error_code,cursor_before,cursor_after',
+        'field_assist_sessions=id,device_id,supervisor_user_id,driver_user_id,issued_at,expires_at,ended_at,driver_confirmed_at,driver_disputed_at,created_at',
+        'field_devices=id,device_id,user_id,token_id,last_seen_at,first_seen_at,revoked_at,revoked_by',
+        'field_event_discards=id,user_id,client_event_id,trip_id,event_type,client_at,reason_code,received_at,assist_session_id',
+        'field_event_reviews=id,field_event_id,needs_review,review_outcome,reviewed_by,reviewed_at,driver_confirmed_at,driver_disputed_at,created_at,updated_at',
+        'field_events=id,user_id,client_event_id,trip_id,stop_id,on_behalf_of,on_behalf,type,plan_version,payload_hash,status,code,client_at,received_at,clock_skew_ms,late_after_token_expiry,token_id,device_id,assist_session_id,resend_of_event_id,original_client_at,created_at',
+        'field_uploads=id,user_id,client_upload_id,trip_id,stop_id,kind,mime,size_bytes,width,height,sha256,captured_at,received_at,attached_event_id,assist_session_id,created_at',
+        'locations=id,code,name,type,city,region,latitude,longitude,time_window_start,time_window_end,is_active,erp_partner_code,source,created_via_request_id,migration_key,created_by,updated_by,created_at,updated_at',
+        'permissions=id,code,description,created_at,updated_at',
+        'plan_change_requests=id,plan_id,shipment_id,trip_id,kind,source,requested_by,requested_at,status,decided_by,decided_at,resulting_plan_version,created_at,updated_at',
+        'plan_versions=id,plan_id,version,created_by,created_at',
+        'request_approvals=id,distribution_request_id,approver_user_id,action,decided_at',
+        'request_attachments=id,distribution_request_id,mime,size_bytes,uploaded_by,created_at,updated_at,purpose',
+        'request_items=id,distribution_request_id,line_no,direction,qty,uom,weight_kg,volume_m3,asset_tracking_mode,created_at,updated_at,cargo_class',
+        'request_locations=id,distribution_request_id,seq,role,location_name,lat,lng,created_at,updated_at,time_window_start,time_window_end,location_id',
+        'request_types=id,code,name,requires_business_ref,is_active,created_at,updated_at',
+        'request_warnings=id,distribution_request_id,code,severity,status,raised_by_run_id,raised_at,acknowledged_by,acknowledged_at,resolved_at',
+        'role_change_requests=id,target_user_id,requested_by,add_roles,remove_roles,change_type,requires_confirmation,status,decided_by,decided_at,expires_at,created_at,updated_at',
+        'role_migration_batches=id,label,taken_at,taken_by,signed_off_by_manager,signed_off_by_super_admin,signed_off_at,applied_at,status',
+        'role_permission=role_id,permission_id',
+        'roles=id,code,name,created_at,updated_at,channel,retired_at',
+        'shifts=id,code,label,starts_at,ends_at,is_active,created_at,updated_at',
+        'shipments=id,code,plan_id,distribution_request_id,seq,planned_qty,actual_qty,status,created_at,updated_at',
+        'trip_assignment_history=id,trip_id,crew_member_id,user_id,role,assigned_at,removed_at,removed_in_plan_version',
+        'trip_check_ins=id,trip_id,crew_member_id,recorded_by,on_behalf,client_at,received_at,field_event_id',
+        'trip_checklist_results=id,trip_checklist_id,item_key,label,critical,ok',
+        'trip_checklists=id,trip_id,vehicle_id,submitted_by,field_event_id,client_at,received_at,has_failed_critical,has_failed_noncritical',
+        'trip_crew=id,trip_id,crew_member_id,role,created_at,updated_at',
+        'trip_jobs=id,trip_id,shipment_id,distribution_request_id,seq,status,completed_at,created_at,updated_at',
+        'trip_loading_checks=id,trip_id,plan_id,result,checked_by,checked_at',
+        'trip_readiness_warnings=id,trip_id,resource_type,resource_id,code,document,expires_on,raised_at,resolved_at',
+        'trip_stops=id,trip_id,seq,request_location_id,role,label,planned_arrival_at,arrived_at,departed_at,created_at,updated_at',
+        'trips=id,code,plan_id,vehicle_id,driver_id,status,trip_date,shift,scheduled_depart_at,planned_arrival_at,planned_return_at,actual_depart_at,actual_return_at,version,created_at,updated_at',
+        'user_role=user_id,role_id,granted_at,granted_by,role_change_request_id',
+        'users=id,email_verified_at,created_at,updated_at,department_id,is_active',
+        'vehicle_attachments=id,vehicle_id,kind,mime,size_bytes,uploaded_by,created_at,updated_at',
+        'vehicle_blocks=id,vehicle_id,block_type,starts_at,ends_at,origin,trip_checklist_id,created_by,cleared_at,cleared_by,created_at,updated_at',
+        'vehicles=id,plate_no,type,ownership,capacity_weight_kg,capacity_volume_m3,capacity_dims,equipment,eligible_cargo,status,created_at,updated_at,brand,model,year,colour,chassis_no,engine_no,stnk_no,kir_no,stnk_expires_on,kir_expires_on,insurance_expires_on,tax_due_on,fuel_type,odometer_km,odometer_read_on,required_license_class,home_depot_id,gps_device_id,vendor_name,contract_from,contract_to,updated_by'
     ];
-    -- columns that hold personal data, free text, secrets or storage locations (DB 14, 18.2)
-    excluded_columns text[] := ARRAY[
-        'users.password', 'users.remember_token',
-        'audit_logs.before', 'audit_logs.after', 'audit_logs.ip', 'audit_logs.user_agent',
-        'field_events.payload', 'field_uploads.storage_path', 'field_devices.device_name',
-        'field_event_discards.reason_text', 'field_event_discards.summary',
-        'field_event_reviews.dispute_note', 'field_assist_sessions.dispute_note',
-        'erp_connections.secret', 'crew_members.license_no', 'crew_members.id_number', 'crew_members.photo_path',
-        'crew_leaves.reason', 'role_change_requests.payload'
-    ];
-    t record;
-    cols text;
+    entry text;
+    tbl text;
+    col text;
+    cols text[];
 BEGIN
-    FOR t IN
-        SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname <> ALL (excluded_tables) ORDER BY c.relname
-    LOOP
-        SELECT string_agg(format('%I', a.attname), ', ' ORDER BY a.attnum) INTO cols
-        FROM pg_attribute a
-        WHERE a.attrelid = format('public.%I', t.relname)::regclass AND a.attnum > 0 AND NOT a.attisdropped
-          AND (t.relname || '.' || a.attname) <> ALL (excluded_columns);
-        IF cols IS NOT NULL THEN
-            EXECUTE format('GRANT SELECT (%s) ON TABLE public.%I TO dms_readonly', cols, t.relname);
-        END IF;
+    FOREACH entry IN ARRAY allowlist LOOP
+        tbl := split_part(entry, '=', 1);
+        cols := string_to_array(split_part(entry, '=', 2), ',');
+        FOREACH col IN ARRAY cols LOOP
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_attribute a
+                WHERE a.attrelid = to_regclass(format('public.%I', tbl)) AND a.attname = col AND a.attnum > 0 AND NOT a.attisdropped
+            ) THEN
+                RAISE EXCEPTION 'grants.sql: dms_readonly allowlist names unknown column %.%', tbl, col;
+            END IF;
+        END LOOP;
+        EXECUTE format('GRANT SELECT (%s) ON TABLE public.%I TO dms_readonly',
+            (SELECT string_agg(format('%I', c), ', ') FROM unnest(cols) c), tbl);
     END LOOP;
 END $$;
 

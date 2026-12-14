@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Pg;
 
+use App\Domain\Requests\Models\DistributionRequest;
+use App\Models\User;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -120,10 +122,112 @@ class DbGrantsTest extends PgTestCase
         $this->appDenied('CREATE TABLE sneaky (id int)', 'CREATE TABLE');
     }
 
+    /** grants.sql exactly as the pipeline applies it (psql meta commands are not SQL), as dms_owner. */
+    private function applyGrants(): void
+    {
+        $sql = implode("\n", array_filter(explode("\n", $this->grantsSql()), fn ($line) => ! str_starts_with($line, '\\')));
+        DB::connection('pgsql_owner')->unprepared($sql);
+    }
+
     public function test_the_retention_setting_is_useless_to_the_app_role(): void
     {
-        // dms_app may set any custom GUC, but the trigger also demands that current_user owns the table, and the grant is missing anyway.
+        // dms_app may set any custom GUC; without a DELETE grant the statement dies on 42501 (first line of defence).
         $this->appDenied("SET LOCAL dms.retention_horizon = '2100-01-01'; DELETE FROM audit_logs", 'retention bypass');
+    }
+
+    public function test_public_cannot_connect_and_the_app_roles_cannot_create_temp_tables(): void
+    {
+        $owner = DB::connection('pgsql_owner');
+        $db = $owner->getDatabaseName();
+        $has = fn (string $role, string $privilege) => (bool) $owner->selectOne('select has_database_privilege(?, ?, ?) p', [$role, $db, $privilege])->p;
+        $this->assertFalse((bool) $owner->selectOne("select has_database_privilege('public', ?, 'CONNECT') p", [$db])->p);
+        foreach (['dms_app', 'dms_readonly'] as $role) {
+            $this->assertTrue($has($role, 'CONNECT'), "{$role} connects");
+            $this->assertFalse($has($role, 'TEMPORARY'), "{$role} has no TEMP (pg_temp shadowing, review F1)");
+            $this->assertFalse($has($role, 'CREATE'), "{$role} has no CREATE on the database");
+        }
+        $this->assertTrue($has('dms_owner', 'TEMPORARY'));
+    }
+
+    /**
+     * Second line of defence (review F1, F2, F4): the grant is WRONG on purpose (DELETE widened for dms_app) and the trigger
+     * alone must still refuse. The widening is committed so the dms_app connection sees it, and always reverted in finally
+     * (grants.sql is re-applied, which resets every dms_app privilege).
+     *
+     * @param  list<string>  $grants  SQL run as dms_owner; {db} is the quoted database name
+     */
+    private function withWidenedGrants(array $grants, callable $test): void
+    {
+        $owner = DB::connection('pgsql_owner');
+        $db = '"'.$owner->getDatabaseName().'"';
+        try {
+            foreach ($grants as $sql) {
+                $owner->unprepared(str_replace('{db}', $db, $sql));
+            }
+            $test($owner);
+        } finally {
+            $owner->unprepared("REVOKE TEMPORARY ON DATABASE {$db} FROM dms_app");
+            $this->applyGrants();
+        }
+    }
+
+    private function appTriggerRefuses(string $sql, string $because): void
+    {
+        $app = DB::connection('pgsql_app');
+        $app->beginTransaction();
+        try {
+            $app->unprepared($sql);
+            $this->fail("trigger must refuse: {$because}");
+        } catch (QueryException $e) {
+            $this->assertSame('DM001', $e->errorInfo[0] ?? null, "{$because}: ".$e->getMessage());
+        } finally {
+            $app->rollBack();
+        }
+    }
+
+    public function test_trigger_refuses_dms_app_with_a_widened_grant_and_a_pg_temp_pg_class_shadow(): void
+    {
+        $this->withWidenedGrants(['GRANT DELETE ON audit_logs TO dms_app', 'GRANT TEMPORARY ON DATABASE {db} TO dms_app'], function (Connection $owner) {
+            $id = (string) Str::uuid();
+            $owner->insert("insert into audit_logs (id, action, entity_type, created_at) values (?, 'a.old', 't', now() - interval '200 days')", [$id]);
+            $past = "set local dms.retention_horizon = '2000-01-01 00:00:00'";
+
+            $this->appTriggerRefuses("{$past}; delete from audit_logs where id = '{$id}'", 'widened grant, retention GUC set, no shadow');
+            // a pg_temp.pg_class claiming dms_app owns audit_logs must not fool the trigger (pinned search_path, qualified names)
+            $this->appTriggerRefuses(
+                "create temp table pg_class (oid oid, relowner oid); insert into pg_temp.pg_class values ('audit_logs'::regclass::oid, 'dms_app'::regrole::oid); {$past}; delete from audit_logs where id = '{$id}'",
+                'pg_temp.pg_class shadow'
+            );
+            $this->assertSame(1, (int) $owner->selectOne('select count(*) c from audit_logs where id = ?', [$id])->c);
+        });
+    }
+
+    public function test_trigger_refuses_an_fk_cascade_started_by_dms_app_with_a_widened_grant(): void
+    {
+        $this->withWidenedGrants(['GRANT DELETE ON distribution_requests TO dms_app'], function (Connection $owner) {
+            $request = DistributionRequest::factory()->create();
+            $approval = (string) Str::uuid();
+            $approver = User::factory()->create()->id;
+            $owner->table('request_approvals')->insert(['id' => $approval, 'distribution_request_id' => $request->id,
+                'approver_user_id' => $approver, 'action' => 'approved', 'decided_at' => now()->subDays(200)]);
+
+            // inside the RI cascade current_user is the child's owner (dms_owner); session_user is still dms_app
+            foreach (['2100-01-01', '2000-01-01'] as $horizon) {
+                $this->appTriggerRefuses(
+                    "set local dms.retention_horizon = '{$horizon} 00:00:00'; delete from distribution_requests where id = '{$request->id}'",
+                    "cascade into request_approvals (horizon {$horizon})"
+                );
+            }
+            $this->assertSame(1, (int) $owner->selectOne('select count(*) c from request_approvals where id = ?', [$approval])->c);
+
+            // leave no rows behind (other PG tests count requests): owner retention path, child first
+            $owner->transaction(function () use ($owner, $request, $approval, $approver) {
+                $owner->selectOne("select set_config('dms.retention_horizon', to_char(now() - interval '100 days', 'YYYY-MM-DD HH24:MI:SS'), true)");
+                $owner->delete('delete from request_approvals where id = ?', [$approval]);
+                $owner->delete('delete from distribution_requests where id = ?', [$request->id]);
+                $owner->delete('delete from users where id in (?, ?)', [$approver, $request->requester_user_id]);
+            });
+        });
     }
 
     public function test_least_privilege_decisions(): void
@@ -143,30 +247,48 @@ class DbGrantsTest extends PgTestCase
         $this->assertTrue($has('crew_members', 'UPDATE'), 'T-047: crew PII is written by the application');
     }
 
-    public function test_readonly_columns_exclude_personal_data_and_secrets(): void
+    public function test_readonly_readable_columns_are_exactly_the_pinned_allowlist(): void
     {
         $owner = DB::connection('pgsql_owner');
-        $column = fn (string $table, string $col) => (bool) $owner->selectOne('select has_column_privilege(?, ?, ?, ?) p', ['dms_readonly', $table, $col, 'SELECT'])->p;
+        $rows = $owner->select("select table_name, column_name from information_schema.column_privileges where grantee = 'dms_readonly' and table_schema = 'public' and privilege_type = 'SELECT' group by 1, 2");
+        $actual = array_map(fn ($r) => "{$r->table_name}.{$r->column_name}", $rows);
+        sort($actual);
+        $expected = array_values(array_filter(array_map('trim', explode("\n", (string) file_get_contents(base_path('tests/Fixtures/dms_readonly_columns.txt'))))));
+        sort($expected);
+        // a change to the readable columns must be a visible diff of the fixture (product owner decision 2026-12-14, review F3)
+        $this->assertSame($expected, $actual, 'dms_readonly privileges differ from tests/Fixtures/dms_readonly_columns.txt');
 
+        $column = fn (string $table, string $col) => (bool) $owner->selectOne('select has_column_privilege(?, ?, ?, ?) p', ['dms_readonly', $table, $col, 'SELECT'])->p;
         foreach ([
-            ['field_events', 'payload'], ['field_uploads', 'storage_path'], ['field_devices', 'device_name'], ['field_event_discards', 'reason_text'],
-            ['field_event_discards', 'summary'], ['field_event_reviews', 'dispute_note'], ['field_assist_sessions', 'dispute_note'],
-            ['erp_connections', 'secret'], ['crew_members', 'license_no'], ['crew_members', 'id_number'], ['crew_members', 'photo_path'],
-            ['role_change_requests', 'payload'], ['users', 'password'], ['audit_logs', 'before'], ['crew_leaves', 'reason'],
+            ['users', 'password'], ['users', 'name'], ['users', 'email'], ['users', 'phone'], ['crew_members', 'name'], ['crew_members', 'phone'],
+            ['crew_members', 'license_no'], ['crew_members', 'id_number'], ['distribution_requests', 'requester_name'], ['distribution_requests', 'requester_contact'],
+            ['distribution_requests', 'erp_snapshot'], ['locations', 'address'], ['locations', 'contact_phone'], ['request_locations', 'contact_name'],
+            ['request_attachments', 'file_path'], ['request_attachments', 'original_name'], ['vehicle_attachments', 'file_path'],
+            ['request_approvals', 'note'], ['field_events', 'payload'], ['audit_logs', 'before'], ['erp_connections', 'secret'],
         ] as [$table, $col]) {
             $this->assertFalse($column($table, $col), "dms_readonly must not read {$table}.{$col}");
         }
-        foreach ([['crew_members', 'name'], ['field_events', 'type'], ['erp_connections', 'system'], ['audit_logs', 'action'], ['distribution_requests', 'status']] as [$table, $col]) {
+        foreach ([['field_events', 'type'], ['audit_logs', 'action'], ['distribution_requests', 'status'], ['crew_members', 'id']] as [$table, $col]) {
             $this->assertTrue($column($table, $col), "dms_readonly reads {$table}.{$col}");
-        }
-        foreach (['personal_access_tokens', 'sessions', 'data_migration_log', 'user_role_snapshots', 'role_permission_snapshots', 'user_status_snapshots', 'outbox_events'] as $table) {
-            $this->assertFalse((bool) $owner->selectOne("select bool_or(has_column_privilege('dms_readonly', c.oid, a.attnum, 'SELECT')) p from pg_class c join pg_attribute a on a.attrelid = c.oid where c.relname = ? and a.attnum > 0", [$table])->p, "{$table} not readable");
         }
         foreach ($this->tables() as $table) {
             $this->assertFalse((bool) $owner->selectOne('select has_table_privilege(?, ?, ?) p', ['dms_readonly', $table, 'SELECT'])->p, "{$table}: only column grants, never table-wide SELECT");
             foreach (['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'] as $privilege) {
                 $this->assertFalse((bool) $owner->selectOne('select has_table_privilege(?, ?, ?) p', ['dms_readonly', $table, $privilege])->p, "{$table} {$privilege}");
             }
+        }
+    }
+
+    public function test_readonly_allowlist_is_closed_by_default_for_a_new_column(): void
+    {
+        $owner = DB::connection('pgsql_owner');
+        try {
+            $owner->unprepared('alter table users add column zz_probe text');
+            $this->applyGrants();
+            $this->assertFalse((bool) $owner->selectOne("select has_column_privilege('dms_readonly', 'users', 'zz_probe', 'SELECT') p")->p, 'a new column is not readable until it is allowlisted');
+            $this->assertTrue((bool) $owner->selectOne("select has_column_privilege('dms_readonly', 'users', 'id', 'SELECT') p")->p);
+        } finally {
+            $owner->unprepared('alter table users drop column if exists zz_probe');
         }
     }
 
