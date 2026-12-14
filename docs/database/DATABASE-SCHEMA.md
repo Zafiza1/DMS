@@ -664,6 +664,8 @@ Run by a Super Admin through a command in the maintenance window, with precondit
 | 024 | yes (drop index) | no |
 | 025 | yes (drop column) | no |
 | 026 | refuses while undecided credential changes exist | no |
+
+**Multi-step rollback of 023 to 026 (T-053 runbook line).** Laravel does not wrap a rollback batch in one transaction, so `migrate:rollback --step=N` may stop part way when a `down()` refuses. Run it in this order and expect it: 026, 025 and 024 roll back first and are then done; 023 refuses while the `setup_mode_closures` row exists (and 026 refuses while undecided credential changes exist). A rollback that stops at 023 after 026, 025 and 024 are already rolled back is the intended outcome, not a half-applied state: each of the four migrations is independent. Clear the refusing data deliberately (an owner-role step) and rerun the rollback for the rest.
 Dropping any deprecated column is **not** part of this plan.
 
 **Rule for the 013, 015 and 022 rollbacks (T-039):** every rollback procedure must stamp `data_migration_log.rolled_back_at` on **every** log row of its migration, including rows it lists and skips (for example a migrated location that is still referenced and is kept, or a request that moved on and cannot go back). Otherwise `down()` of migration 010 refuses (it treats a row with `rolled_back_at IS NULL` as a live data migration) and 010 cannot be rolled back. A kept or skipped row is reported in the rollback report, not left open in the log.
