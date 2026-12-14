@@ -325,7 +325,7 @@ class RbacCatalogueTest extends TestCase
         // The only places allowed to name retired roles: their own constant holder, the seeder that retires them and the 020 cutover (T-054).
         $allowed = [
             'app/Domain/Identity/Models/RetiredRoles.php', 'database/seeders/RbacSeeder.php',
-            'app/Domain/Identity/Cutover/RoleCutover.php', 'app/Domain/Identity/Cutover/RoleCutoverRollback.php', 'app/Domain/Identity/Cutover/RoleMapping.php',
+            'app/Domain/Identity/Cutover/RoleCutover.php', 'app/Domain/Identity/Cutover/RoleCutoverRollback.php', 'app/Domain/Identity/Cutover/RoleMapping.php', 'app/Domain/Identity/Cutover/RoleCutoverSignoff.php',
         ];
 
         $files = [];
