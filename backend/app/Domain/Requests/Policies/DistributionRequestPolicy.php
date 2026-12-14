@@ -83,6 +83,12 @@ class DistributionRequestPolicy
             && $request->entered_by === $user->id;
     }
 
+    /** Manual-intake control view (FR-003a): `request:control-view` (Manager, Super Admin). */
+    public function viewControl(User $user): bool
+    {
+        return $user->is_active && $user->hasPermission('request:control-view');
+    }
+
     public function viewWarnings(User $user, DistributionRequest $request): bool
     {
         return $user->is_active && $user->hasPermission('request:warnings');
