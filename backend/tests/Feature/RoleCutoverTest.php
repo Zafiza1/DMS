@@ -10,6 +10,7 @@ use App\Domain\Identity\Rbac\PermissionCatalogue;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\CutoverScenario;
 use Tests\TestCase;
@@ -324,5 +325,24 @@ class RoleCutoverTest extends TestCase
 
         $this->artisan('dms:role-cutover', ['--batch' => self::LABEL, '--super-admins' => implode(',', $this->signedList()), '--force' => true])
             ->expectsOutputToContain('RuntimeException')->doesntExpectOutputToContain('secret_column')->doesntExpectOutputToContain('01234567')->assertExitCode(1);
+    }
+
+    public function test_refuses_when_the_notes_hash_was_tampered_with(): void
+    {
+        $this->buildScenario();
+        DB::table('role_migration_batches')->where('id', $this->batchId)->update(['notes' => json_encode(['signed_list_sha256' => SignedList::hash(['other@dms.test'])])]);
+
+        $this->refused(fn () => $this->run020(), 'SHA-256 mismatch');
+    }
+
+    public function test_refuses_when_a_later_signoff_audit_row_carries_a_different_hash(): void
+    {
+        $this->buildScenario();
+        DB::table('audit_logs')->insert([
+            'id' => (string) Str::uuid(), 'action' => 'migration.role_signoff', 'entity_type' => 'role_migration_batch', 'entity_id' => $this->batchId,
+            'after' => json_encode(['signed_list_sha256' => SignedList::hash(['other@dms.test'])]), 'created_at' => now()->addMinute(),
+        ]);
+
+        $this->refused(fn () => $this->run020(), 'SHA-256 mismatch');
     }
 }
