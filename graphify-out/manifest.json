@@ -830,9 +830,9 @@
     "semantic_hash": ""
   },
   "docs/database/DATABASE-SCHEMA.md": {
-    "mtime": 1797213692.168034,
-    "seen": 1797215339.2263567,
-    "ast_hash": "e660bd48c51987346486967b743e80e6",
+    "mtime": 1797216417.5764344,
+    "seen": 1797216939.573768,
+    "ast_hash": "a38023c6858df8acea0256c73c50279a",
     "semantic_hash": ""
   },
   "docs/design/UI-UX.md": {
@@ -1640,9 +1640,9 @@
     "semantic_hash": ""
   },
   "ci/pg.sh": {
-    "mtime": 1797213675.7530785,
-    "seen": 1797215339.200757,
-    "ast_hash": "d64066cc70f626348d044fb56bec8216",
+    "mtime": 1797216417.5764344,
+    "seen": 1797216939.5470912,
+    "ast_hash": "2ffce5f97565ffb5f2da6b7cedc2d3f7",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0010.md": {
@@ -2558,8 +2558,8 @@
     "semantic_hash": ""
   },
   "backend/database/migrations/2026_12_05_210000_021_harden_attribution_and_append_only.php": {
-    "mtime": 1797213549.1607933,
-    "seen": 1797215339.1819496,
+    "mtime": 1797216399.2972603,
+    "seen": 1797216939.5276282,
     "ast_hash": "7bf8d6cd98334656b6474c916a02a897",
     "semantic_hash": ""
   },
@@ -2588,9 +2588,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/DbGrantsTest.php": {
-    "mtime": 1797214726.591998,
-    "seen": 1797215339.1903286,
-    "ast_hash": "84f79c1594fdbefc57b472fda07fe1a7",
+    "mtime": 1797216281.986917,
+    "seen": 1797216939.5364347,
+    "ast_hash": "71b2eb62384a1c1b5a21480fd90f3571",
     "semantic_hash": ""
   },
   "backend/tests/Support/LegacyGrants.php": {
@@ -2612,21 +2612,21 @@
     "semantic_hash": ""
   },
   "deploy/db/README.md": {
-    "mtime": 1797213692.168034,
-    "seen": 1797215339.2179196,
-    "ast_hash": "88dab43959c9a98d87c9ed2e431bff0a",
+    "mtime": 1797216422.5871649,
+    "seen": 1797216939.5646718,
+    "ast_hash": "e74dd54cbb6c1042663649e9bdba35d2",
     "semantic_hash": ""
   },
   "backend/tests/Fixtures/dms_readonly_columns.txt": {
-    "mtime": 1797213660.340771,
-    "seen": 1797215339.217914,
-    "ast_hash": "83756667450a57703cbd603a38862afa",
+    "mtime": 1797215345.2701015,
+    "seen": 1797216939.564667,
+    "ast_hash": "41f86da6f64bf6a77f05379e5ea7f6c7",
     "semantic_hash": ""
   },
   "docs/audits/T-046-SECURITY-REVIEW.md": {
-    "mtime": 1797213440.839481,
-    "seen": 1797215339.2247162,
-    "ast_hash": "a0a608314ae94f7ce0af175f0a935d90",
+    "mtime": 1797216184.7282295,
+    "seen": 1797216939.572047,
+    "ast_hash": "25bd9b336494d84074d7c23dc846dd72",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

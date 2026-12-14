@@ -1,7 +1,7 @@
 # Graph Report - dms-t046  (2026-12-14)
 
 ## Corpus Check
-- 338 files · ~333,137 words
+- 338 files · ~334,672 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 24 file(s) not represented in the graph (top: (none) 21, .example 1, .xml 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8cf1ef8f`
+- Built from commit: `b43e2850`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -607,17 +607,17 @@ Nodes (4): GITHUB_TOKEN, PG_SUPER_PASSWORD, PG_SUPER_USER, env
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `DistributionRequest` connect `Illuminate\Database\Eloquent\Relations\BelongsTo` to `DistributionRequestTest`, `RequestIntakePgTest.php`, `Illuminate\Http\Request`, `Shipment`, `Illuminate\Database\Eloquent\Relations\HasMany`, `RequestDataMigrationTest`, `Illuminate\Database\Eloquent\Factories\Factory`, `RequestIntakeSchemaTest.php`, `Illuminate\Database\Eloquent\Factories\HasFactory`, `Illuminate\Database\Eloquent\Model`, `Tests\TestCase`?**
-  _High betweenness centrality (0.036) - this node is a cross-community bridge._
+- **Why does `User` connect `User` to `DistributionRequestTest`, `PlanBuilderApiTest`, `Role`, `Illuminate\Database\Eloquent\Relations\HasMany`, `RequestListQuery.php`, `Illuminate\Database\Eloquent\Builder`, `Illuminate\Database\Eloquent\Relations\BelongsTo`, `MultiRoleSodTest`, `DistributionValidationTest`, `FleetApiTest`, `PlanChangeTest`, `RequestQueueQaTest`, `Illuminate\Database\Eloquent\Model`, `Tests\TestCase`, `PlanLifecycleTest`, `PlanChangeQaTest`, `PlanGherkinGapsTest`, `RequestQueueTest`, `App\Domain\Planning\Models\PlanChangeRequest`, `App\Domain\Planning\Models\Shipment`, `PlanStateTransitionMatrixTest`, `Illuminate\Database\Eloquent\Factories\HasFactory`?**
+  _High betweenness centrality (0.040) - this node is a cross-community bridge._
 - **What connects `DB_HOST`, `DB_PORT`, `DB_DATABASE` to the rest of the system?**
   _123 weakly-connected nodes found - possible missing edges._
 - **Should `PlanBuilder.jsx` be split into smaller, more focused modules?**
   _Cohesion score 0.11215686274509803 - nodes in this community are weakly interconnected._
-- **Why does `User` connect `User` to `DistributionRequestTest`, `PlanBuilderApiTest`, `Role`, `Illuminate\Database\Eloquent\Relations\HasMany`, `RequestListQuery.php`, `Illuminate\Database\Eloquent\Builder`, `Illuminate\Database\Eloquent\Relations\BelongsTo`, `MultiRoleSodTest`, `DistributionValidationTest`, `FleetApiTest`, `PlanChangeTest`, `RequestQueueQaTest`, `Illuminate\Database\Eloquent\Model`, `Tests\TestCase`, `PlanLifecycleTest`, `PlanChangeQaTest`, `PlanGherkinGapsTest`, `RequestQueueTest`, `App\Domain\Planning\Models\PlanChangeRequest`, `App\Domain\Planning\Models\Shipment`, `PlanStateTransitionMatrixTest`, `Illuminate\Database\Eloquent\Factories\HasFactory`?**
-  _High betweenness centrality (0.035) - this node is a cross-community bridge._
+- **Why does `CrewPiiMigrationTest` connect `CrewPiiMigrationTest` to `CrewPiiMigrationTest.php`, `CrewPii`, `Tests\TestCase`?**
+  _High betweenness centrality (0.024) - this node is a cross-community bridge._
 - **Should `ImmutableColumnsTest.php` be split into smaller, more focused modules?**
   _Cohesion score 0.044444444444444446 - nodes in this community are weakly interconnected._
-- **Why does `ReadinessSchemaTest` connect `ReadinessSchemaTest` to `ReadinessSchemaPgTest`, `FieldTablesPgTest`, `ReadinessSchemaTest.php`, `Tests\TestCase`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+- **Why does `Role` connect `Tests\TestCase` to `DistributionRequestTest`, `RbacCatalogueTest.php`, `Role`, `PermissionCatalogue`, `.userWithRole`, `AppServiceProvider`, `Illuminate\Database\Eloquent\Model`, `User`?**
+  _High betweenness centrality (0.018) - this node is a cross-community bridge._
 - **Should `frontend/package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.05585106382978723 - nodes in this community are weakly interconnected._
