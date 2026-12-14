@@ -6,7 +6,7 @@
 #
 # What it does:
 #   1. creates roles dms_owner, dms_app, dms_readonly from deploy/db/roles.sql and the throwaway test database
-#      (idempotent; DATABASE-SCHEMA 18.1). The DB name MUST end in "test": it is wiped with migrate:fresh.
+#      (idempotent; DATABASE-SCHEMA 18.1). The DB name MUST end in "_test" or "_pgtest": it is wiped with migrate:fresh.
 #   2. migrate:fresh as dms_owner (the tables are owned by it), then deploy/db/grants.sql (T-046: per-table
 #      least privilege for dms_app, column grants for dms_readonly)
 #   3. negative control: CI_REQUIRE_PG=1 against SQLite must FAIL the `pgsql` group
@@ -36,8 +36,8 @@ export DB_USERNAME=$PG_OWNER_USERNAME
 export DB_PASSWORD=$PG_OWNER_PASSWORD
 
 case "$PG_TEST_DATABASE" in
-  *test) ;;
-  *) echo "Refusing: PG_TEST_DATABASE='$PG_TEST_DATABASE' must end in 'test' (it is wiped with migrate:fresh)." >&2; exit 1 ;;
+  *_test|*_pgtest) ;;
+  *) echo "Refusing: PG_TEST_DATABASE='$PG_TEST_DATABASE' must end in '_test' or '_pgtest' (it is wiped with migrate:fresh)." >&2; exit 1 ;;
 esac
 
 PSQL=${PSQL:-$(command -v psql || true)}
