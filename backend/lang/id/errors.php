@@ -125,6 +125,9 @@ return [
     'ROLE_CHANGE_STALE' => 'Perubahan peran sudah kedaluwarsa atau diubah orang lain',
 
     // T-053 x T-058 (for product confirmation): written by the agent, the spec gives no text for these.
+    'INVALID_CREDENTIALS' => 'E-mail atau kata sandi salah',
+    'CURRENT_PASSWORD_WRONG' => 'Kata sandi saat ini salah',
+    'PASSWORD_TOO_COMMON' => 'Kata sandi terlalu umum, pilih kata sandi lain',
     'PASSWORD_CHANGE_REQUIRED' => 'Anda harus mengganti kata sandi sebelum melanjutkan',
     'ROLE_CHANGE_PENDING' => 'Masih ada perubahan yang menunggu konfirmasi untuk pengguna ini',
     'NO_CHANGE' => 'Tidak ada perubahan yang perlu dilakukan',

@@ -5,19 +5,29 @@ namespace App\Domain\Identity\Http\Controllers;
 use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Identity\Admin\Services\AdminNotifier;
 use App\Domain\Identity\Admin\Services\RoleChangeService;
-use App\Domain\Identity\Auth\PasswordNotContainingEmail;
+use App\Domain\Identity\Auth\DummyPasswordHash;
+use App\Domain\Identity\Auth\LoginThrottle;
+use App\Domain\Identity\Auth\PasswordPolicy;
 use App\Domain\Identity\Auth\TokenIssuer;
+use App\Domain\Identity\Models\Role;
 use App\Models\User;
+use App\Support\Errors\ApiProblem;
+use App\Support\Errors\ErrorCatalogue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
+    /**
+     * PC-01 and SR-49 (SECURITY-PLAN 4.1). Order matters: lock or backoff is answered first (429, same for every
+     * username), then the password is always checked (a dummy hash for an unknown or inactive account, so the time
+     * does not tell), and only after a correct password may a role error (`FIELD_ONLY_ACCOUNT`) be answered.
+     * The failure text is identical for an unknown user, an inactive user and a wrong password.
+     */
     public function login(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -26,20 +36,47 @@ class AuthController extends Controller
             'device_name' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $user = User::where('email', $data['email'])->first();
+        $throttle = LoginThrottle::for(LoginThrottle::SCOPE_WEB, $data['email'], $request->ip());
+        $throttle->ensureAvailable();
 
-        if (! $user || ! $user->is_active || ! Hash::check($data['password'], $user->password)) {
-            throw ValidationException::withMessages(['email' => ['Invalid credentials.']]);
+        $user = User::where('email', $data['email'])->first();
+        $passwordOk = Hash::check($data['password'], $user?->password ?? DummyPasswordHash::value());
+
+        if (! $user || ! $passwordOk || ! $user->is_active) {
+            $locked = $throttle->recordFailure();
+            AuditLogger::record('auth.login_failed', $user ?? new User, null, ['failures' => $throttle->failures()] + ($user ? [] : ['usernameRef' => self::usernameRef($data['email'])]));
+            if ($locked) {
+                AuditLogger::record('auth.locked', $user ?? new User, null, ['lockSeconds' => LoginThrottle::LOCK_SECONDS] + ($user ? [] : ['usernameRef' => self::usernameRef($data['email'])]));
+
+                throw LoginThrottle::tooMany(LoginThrottle::LOCK_SECONDS);
+            }
+
+            throw ValidationException::withMessages(['email' => ['INVALID_CREDENTIALS: '.ErrorCatalogue::message('INVALID_CREDENTIALS')]]);
         }
 
+        $user->loadMissing('roles');
+        $codes = $user->roles->pluck('code')->all();
+        if ($codes !== [] && array_diff($codes, Role::FIELD) === []) {
+            AuditLogger::record('auth.login_failed', $user, null, ['reason' => 'field_only_account']);
+
+            throw ApiProblem::of('FIELD_ONLY_ACCOUNT');
+        }
+
+        $throttle->clear();
         $token = TokenIssuer::issueWeb($user, $data['device_name'] ?? 'api')->plainTextToken;
 
-        AuditLogger::record('auth.login', $user);
+        AuditLogger::record('auth.login', $user, null, null, $user->id); // SEC-10: the actor is the user who just logged in
 
         return response()->json([
             'token' => $token,
             'user' => $this->userPayload($user->load('roles', 'department')),
         ]);
+    }
+
+    /** A short keyed hash that lets an auditor tell attempts on the same unknown name apart without storing it. */
+    private static function usernameRef(string $email): string
+    {
+        return substr(hash_hmac('sha256', mb_strtolower(trim($email)), (string) config('app.key')), 0, 16);
     }
 
     public function logout(Request $request): JsonResponse
@@ -56,7 +93,7 @@ class AuthController extends Controller
 
     /**
      * Self-service password change (APR-0012, SEC-T053-04): clears `must_change_password`. Reachable while the flag is
-     * set. Keeps the current token and revokes every other one. T-052 may harden the rules further.
+     * set. Keeps the current token and revokes every other one. Rules: `PasswordPolicy` (T-052).
      *
      * SEC-T053-14: when someone completes a FORCED change and holds `super_admin` or `manager`, the audit row carries
      * `forcedChange: true` and the Manager and all Super Admins are notified, because the requester who typed the
@@ -67,11 +104,23 @@ class AuthController extends Controller
         $user = $request->user();
         $data = $request->validate([
             'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', Password::min(12), 'different:current_password', new PasswordNotContainingEmail((string) $user->email)],
+            'password' => ['required', 'string', 'different:current_password', ...PasswordPolicy::rules((string) $user->email)],
         ]);
+
+        // A stolen token must not be able to guess the current password: the same lockout as login (PC-01), keyed on
+        // the user id and IP, scope `password-change`.
+        $throttle = LoginThrottle::for(LoginThrottle::SCOPE_PASSWORD_CHANGE, (string) $user->id, $request->ip());
+        $throttle->ensureAvailable();
         if (! $user->is_active || ! Hash::check($data['current_password'], $user->password)) {
-            throw ValidationException::withMessages(['current_password' => ['Invalid credentials.']]);
+            if ($throttle->recordFailure()) {
+                AuditLogger::record('auth.locked', $user, null, ['lockSeconds' => LoginThrottle::LOCK_SECONDS, 'scope' => LoginThrottle::SCOPE_PASSWORD_CHANGE]);
+
+                throw LoginThrottle::tooMany(LoginThrottle::LOCK_SECONDS);
+            }
+
+            throw ValidationException::withMessages(['current_password' => ['CURRENT_PASSWORD_WRONG: '.ErrorCatalogue::message('CURRENT_PASSWORD_WRONG')]]);
         }
+        $throttle->clear();
 
         $forced = (bool) $user->must_change_password;
         $user->forceFill(['password' => $data['password'], 'must_change_password' => false])->save();
