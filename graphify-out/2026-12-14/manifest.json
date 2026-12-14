@@ -416,10 +416,10 @@
     "semantic_hash": "5e6e3cea3e89137071c142dd7835b0ef"
   },
   "frontend/package.json": {
-    "mtime": 1797056549.4927745,
-    "seen": 1797058456.941238,
-    "ast_hash": "72cf96b53d8a417f4d8a565f0aa0813e",
-    "semantic_hash": "72cf96b53d8a417f4d8a565f0aa0813e"
+    "mtime": 1797213827.8039732,
+    "seen": 1797213879.2426004,
+    "ast_hash": "9af5729f35f80eb83557a240017f4b9b",
+    "semantic_hash": ""
   },
   "frontend/src/App.jsx": {
     "mtime": 1797056549.494774,
@@ -428,9 +428,9 @@
     "semantic_hash": ""
   },
   "frontend/src/api/client.js": {
-    "mtime": 1797056549.4957733,
-    "seen": 1797058456.9412436,
-    "ast_hash": "3b4a9aaa5371a1905120f6bb0fce0682",
+    "mtime": 1797213827.8039732,
+    "seen": 1797213879.2426069,
+    "ast_hash": "07bf53f2844f940b8acd086897cef99e",
     "semantic_hash": ""
   },
   "frontend/src/auth/AuthContext.jsx": {
@@ -788,9 +788,9 @@
     "semantic_hash": ""
   },
   "docs/api/API-SPEC.md": {
-    "mtime": 1797211744.868459,
-    "seen": 1797212613.6417751,
-    "ast_hash": "6f81aeae1bf43d93ee49bc72be0a78ec",
+    "mtime": 1797213857.6533184,
+    "seen": 1797213879.2430024,
+    "ast_hash": "01e2c55bc45acc5802b4c2a348e7e8f7",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0001.md": {
@@ -1652,9 +1652,9 @@
     "semantic_hash": ""
   },
   "docs/plans/SPRINT-BACKLOG-S3.md": {
-    "mtime": 1797211788.1286685,
-    "seen": 1797212613.6418724,
-    "ast_hash": "a41f1740bbe79156753bc3e98fadd09e",
+    "mtime": 1797213672.9267218,
+    "seen": 1797213879.2431269,
+    "ast_hash": "262377ae1ff431aead7d7a419316eed8",
     "semantic_hash": ""
   },
   "backend/app/Console/Commands/RevokeAllTokens.php": {
@@ -2570,8 +2570,8 @@
     "semantic_hash": ""
   },
   "backend/app/Support/Errors/ErrorCatalogue.php": {
-    "mtime": 1797059236.613441,
-    "seen": 1797212613.641199,
+    "mtime": 1797213209.4148066,
+    "seen": 1797213879.2421288,
     "ast_hash": "3dfb64f84a201fb0748614095c8a7d2f",
     "semantic_hash": ""
   },
@@ -2612,15 +2612,21 @@
     "semantic_hash": ""
   },
   "docs/audits/T-058-QA-REVIEW.md": {
-    "mtime": 1797059108.7193527,
-    "seen": 1797212613.641853,
-    "ast_hash": "d44378fb329ba7758c19decb8aa16729",
+    "mtime": 1797213703.86405,
+    "seen": 1797213879.243101,
+    "ast_hash": "883106958d087664ab03b66d6d461d16",
+    "semantic_hash": ""
+  },
+  "frontend/src/api/client.test.js": {
+    "mtime": 1797213846.1498454,
+    "seen": 1797213879.2426183,
+    "ast_hash": "a2684e8a2d7b5c97284bcefcfe81f81a",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
-    "mtime": 1797056549.4917767,
-    "seen": 1797058456.9416146,
-    "ast_hash": "82811e14eb7317d06f357a4ed64a358a",
-    "semantic_hash": "82811e14eb7317d06f357a4ed64a358a"
+    "mtime": 1797213816.3743646,
+    "seen": 1797213879.2431676,
+    "ast_hash": "a517ac186cecd3a1f6cc2f8a5626a00e",
+    "semantic_hash": ""
   }
 }
