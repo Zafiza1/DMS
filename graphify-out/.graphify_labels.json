@@ -2,7 +2,6 @@
   "9": "composer.json",
   "10": "require-dev",
   "11": "scripts",
-  "13": "bootstrap/app.php",
   "15": "config",
   "16": "RequestPriority",
   "17": ".oxlintrc.json",

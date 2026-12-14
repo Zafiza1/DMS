@@ -18,9 +18,9 @@
     "semantic_hash": "48ddcc0476fda2e1b479ccc0613a5012"
   },
   "backend/app/Domain/Identity/Http/Controllers/AuthController.php": {
-    "mtime": 1797212237.312966,
-    "seen": 1797213772.1901562,
-    "ast_hash": "11fed0ac8d252df13a921a03e8ab4266",
+    "mtime": 1797217327.7117221,
+    "seen": 1797219506.9316936,
+    "ast_hash": "9689ab3cfe0ec8fbeec7c9c887d69e04",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Models/Department.php": {
@@ -362,8 +362,8 @@
     "semantic_hash": "1a03818ea91deb4f3989c6c994e5867c"
   },
   "backend/routes/api.php": {
-    "mtime": 1797212414.7682712,
-    "seen": 1797213772.1905844,
+    "mtime": 1797217104.9046562,
+    "seen": 1797219506.9325244,
     "ast_hash": "01d670cd43a5959bded9475d45b23385",
     "semantic_hash": ""
   },
@@ -788,9 +788,9 @@
     "semantic_hash": ""
   },
   "docs/api/API-SPEC.md": {
-    "mtime": 1797212870.9474356,
-    "seen": 1797213772.1909742,
-    "ast_hash": "f24ebf5143382b7e60bb3e03cc343fc6",
+    "mtime": 1797217603.4921505,
+    "seen": 1797219506.9333642,
+    "ast_hash": "c1e470c29d19df59cb3b690a8c1a2d08",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0001.md": {
@@ -830,9 +830,9 @@
     "semantic_hash": ""
   },
   "docs/database/DATABASE-SCHEMA.md": {
-    "mtime": 1797212909.8472972,
-    "seen": 1797213772.1910589,
-    "ast_hash": "9205a6b1437eee388c5fe3dc38add4e7",
+    "mtime": 1797217586.2499032,
+    "seen": 1797219506.9334824,
+    "ast_hash": "b9a0cc851eb7d739d624f716e8e372ff",
     "semantic_hash": ""
   },
   "docs/design/UI-UX.md": {
@@ -1652,9 +1652,9 @@
     "semantic_hash": ""
   },
   "docs/plans/SPRINT-BACKLOG-S3.md": {
-    "mtime": 1797058336.4398034,
-    "seen": 1797213772.1910744,
-    "ast_hash": "a269784387a26d4cc0fe9bde4f7fbea1",
+    "mtime": 1797217603.4921505,
+    "seen": 1797219506.9334989,
+    "ast_hash": "681e32b768849b04964a672973c3c23c",
     "semantic_hash": ""
   },
   "backend/app/Console/Commands/RevokeAllTokens.php": {
@@ -2558,9 +2558,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Admin/Console/CloseSetupMode.php": {
-    "mtime": 1797212122.6365542,
-    "seen": 1797213772.1901126,
-    "ast_hash": "a2c8b10a087c8525e05c014ad9f6495b",
+    "mtime": 1797217285.468053,
+    "seen": 1797219506.931558,
+    "ast_hash": "d7b86230b6be8792daef87115dfb66a7",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Admin/Console/ExpireRoleChanges.php": {
@@ -2576,26 +2576,26 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Admin/Http/Controllers/RoleAdminController.php": {
-    "mtime": 1797057515.1527848,
-    "seen": 1797213772.190119,
+    "mtime": 1797215900.7777994,
+    "seen": 1797219506.931568,
     "ast_hash": "14615d053f443a915d019f2fe03a9f61",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Admin/Http/Controllers/RoleChangeController.php": {
-    "mtime": 1797212189.900462,
-    "seen": 1797213772.190121,
+    "mtime": 1797217182.852376,
+    "seen": 1797219506.9315705,
     "ast_hash": "fcb6a2cf140db521ae0f16a00c474322",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Admin/Http/Controllers/UserAdminController.php": {
-    "mtime": 1797212203.817254,
-    "seen": 1797213772.190123,
-    "ast_hash": "e77fac8730eede299c5e561625c9a3fb",
+    "mtime": 1797217311.0684812,
+    "seen": 1797219506.9315732,
+    "ast_hash": "02126f2b4ee23e71d0dd15f160bce113",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Admin/Http/Resources/RoleChangeResource.php": {
-    "mtime": 1797212176.5866551,
-    "seen": 1797213772.1901255,
+    "mtime": 1797217184.912551,
+    "seen": 1797219506.9315844,
     "ast_hash": "66b162d6d099e714b87c48abd76d76b4",
     "semantic_hash": ""
   },
@@ -2606,9 +2606,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Admin/Notifications/AdminChangeNotification.php": {
-    "mtime": 1797057515.3605182,
-    "seen": 1797213772.19013,
-    "ast_hash": "1fb93fa7c3fd4ab74824a8aeafcf3d3d",
+    "mtime": 1797216851.360609,
+    "seen": 1797219506.9315987,
+    "ast_hash": "0b21e256fc2b1173876bce3990c11b6d",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Admin/Policies/RoleChangePolicy.php": {
@@ -2624,32 +2624,32 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Admin/Services/AdminNotifier.php": {
-    "mtime": 1797057289.7654185,
-    "seen": 1797213772.1901364,
+    "mtime": 1797216150.1199174,
+    "seen": 1797219506.9316275,
     "ast_hash": "9c4cdd299cb8a9c968e53f3ccf5e3691",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Admin/Services/RoleChangeService.php": {
-    "mtime": 1797212167.1198921,
-    "seen": 1797213772.1901386,
-    "ast_hash": "99d2348ff0883681815929b1f9174111",
+    "mtime": 1797218807.8217916,
+    "seen": 1797219506.9316301,
+    "ast_hash": "aa5c8cd9bf14da65c2592791c3a5dd63",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Admin/Services/SetupMode.php": {
-    "mtime": 1797212122.5473254,
-    "seen": 1797213772.190141,
-    "ast_hash": "05229d69e86688929b1cd6d79d9b8676",
+    "mtime": 1797216851.3567142,
+    "seen": 1797219506.931633,
+    "ast_hash": "dfeaa22f1d78f38a989f8cabf3f21116",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Admin/Services/UserAdminService.php": {
-    "mtime": 1797212237.309255,
-    "seen": 1797213772.1901429,
-    "ast_hash": "da4ad3aed21baf805651e34a52eda94f",
+    "mtime": 1797217275.1028807,
+    "seen": 1797219506.9316456,
+    "ast_hash": "349f30b4adfe45d5a510d56c288f363f",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Auth/EnforcePasswordChange.php": {
-    "mtime": 1797212218.7571893,
-    "seen": 1797213772.1901448,
+    "mtime": 1797215787.8948436,
+    "seen": 1797219506.9316504,
     "ast_hash": "43343c525d063cbf79aebc0a72b86036",
     "semantic_hash": ""
   },
@@ -2696,9 +2696,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Admin/Apr0012Test.php": {
-    "mtime": 1797212415.244786,
-    "seen": 1797213772.1905928,
-    "ast_hash": "b068889662a85c858a31f32d6122c85f",
+    "mtime": 1797217051.6491318,
+    "seen": 1797219506.932595,
+    "ast_hash": "f089c520b922242281fa2c8f831fdb05",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Admin/RoleAdminTest.php": {
@@ -2714,21 +2714,21 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Admin/SetupModeTest.php": {
-    "mtime": 1797058022.1685255,
-    "seen": 1797213772.1905987,
-    "ast_hash": "3ca12a966126863fe8c3272c8b3820fd",
+    "mtime": 1797217070.4546318,
+    "seen": 1797219506.9326134,
+    "ast_hash": "aa0b71e05163de282bbfedeb08dc4062",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/RoleAdminPgTest.php": {
-    "mtime": 1797212656.2090776,
-    "seen": 1797213772.1906629,
-    "ast_hash": "e8aea57181b85c8e04d62c60f2a0ba23",
+    "mtime": 1797218880.4778497,
+    "seen": 1797219506.932811,
+    "ast_hash": "157668099326b27eadca4e8bb2852f84",
     "semantic_hash": ""
   },
   "backend/tests/Support/confirm_child.php": {
-    "mtime": 1797058333.032585,
-    "seen": 1797213772.190738,
-    "ast_hash": "e106182ea1b65fe6311b941b3e0047de",
+    "mtime": 1797217389.0044186,
+    "seen": 1797219506.9330328,
+    "ast_hash": "404838c6c8802530cf3f185ac2961daa",
     "semantic_hash": ""
   },
   "backend/tests/Support/update_child.php": {
@@ -2750,9 +2750,45 @@
     "semantic_hash": ""
   },
   "docs/audits/T-053-SECURITY-REVIEW.md": {
-    "mtime": 1797211877.4743562,
-    "seen": 1797213772.1910477,
-    "ast_hash": "a46675f4df41fdd51d3990599596afdc",
+    "mtime": 1797214692.6894064,
+    "seen": 1797219506.933471,
+    "ast_hash": "3b80de4ad4156b6c4686dfe49e2066be",
+    "semantic_hash": ""
+  },
+  "backend/app/Domain/Identity/Auth/PasswordNotContainingEmail.php": {
+    "mtime": 1797217133.4240294,
+    "seen": 1797219506.9316537,
+    "ast_hash": "b73413a8d958156ce50880e4652e65ec",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/Admin/AdminListsTest.php": {
+    "mtime": 1797216893.0560265,
+    "seen": 1797219506.9325788,
+    "ast_hash": "43f8dcd15025d97f0f15483d22971693",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/Admin/ChangePasswordTest.php": {
+    "mtime": 1797217148.1214547,
+    "seen": 1797219506.9325988,
+    "ast_hash": "513f0acfb417a95b0a3470c86538d6a5",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/Admin/ConfirmRevalidationTest.php": {
+    "mtime": 1797217035.3855593,
+    "seen": 1797219506.932603,
+    "ast_hash": "3566e288fd7c43b20222a16fd979a0c4",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-053-QA-REVIEW.md": {
+    "mtime": 1797216619.2864382,
+    "seen": 1797219506.933465,
+    "ast_hash": "4d692f9088893a26fe480b142d2ab13d",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-053-REVIEW-FIX-NOTES.md": {
+    "mtime": 1797219490.7860918,
+    "seen": 1797219506.9334679,
+    "ast_hash": "e89c8dddfd1c3a2428e5d1f2e000d069",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
