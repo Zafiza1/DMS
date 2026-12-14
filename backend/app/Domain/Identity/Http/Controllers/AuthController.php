@@ -3,6 +3,9 @@
 namespace App\Domain\Identity\Http\Controllers;
 
 use App\Domain\Audit\Services\AuditLogger;
+use App\Domain\Identity\Admin\Services\AdminNotifier;
+use App\Domain\Identity\Admin\Services\RoleChangeService;
+use App\Domain\Identity\Auth\PasswordNotContainingEmail;
 use App\Domain\Identity\Auth\TokenIssuer;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -11,6 +14,7 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -53,27 +57,34 @@ class AuthController extends Controller
     /**
      * Self-service password change (APR-0012, SEC-T053-04): clears `must_change_password`. Reachable while the flag is
      * set. Keeps the current token and revokes every other one. T-052 may harden the rules further.
+     *
+     * SEC-T053-14: when someone completes a FORCED change and holds `super_admin` or `manager`, the audit row carries
+     * `forcedChange: true` and the Manager and all Super Admins are notified, because the requester who typed the
+     * password could be the one who completes it (residual of the accepted design; T-052: single-use reset link).
      */
-    public function changePassword(Request $request): JsonResponse
+    public function changePassword(Request $request, RoleChangeService $roles, AdminNotifier $notifier): JsonResponse
     {
         $user = $request->user();
         $data = $request->validate([
             'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', Password::min(12), 'different:current_password', function (string $attribute, mixed $value, \Closure $fail) use ($user) {
-                $local = explode('@', mb_strtolower($user->email))[0];
-                if (str_contains(mb_strtolower($value), mb_strtolower($user->email)) || ($local !== '' && str_contains(mb_strtolower($value), $local))) {
-                    $fail('The password must not contain your e-mail address.');
-                }
-            }],
+            'password' => ['required', 'string', Password::min(12), 'different:current_password', new PasswordNotContainingEmail((string) $user->email)],
         ]);
         if (! $user->is_active || ! Hash::check($data['current_password'], $user->password)) {
             throw ValidationException::withMessages(['current_password' => ['Invalid credentials.']]);
         }
 
+        $forced = (bool) $user->must_change_password;
         $user->forceFill(['password' => $data['password'], 'must_change_password' => false])->save();
         $current = $user->currentAccessToken();
-        $user->tokens()->when($current?->id, fn ($q, $id) => $q->where('id', '<>', $id))->delete();
-        AuditLogger::record('user.password_changed', $user, null, ['self' => true]);
+        $currentId = $current instanceof PersonalAccessToken ? $current->id : null; // a session or test login has no stored token
+        $user->tokens()->when($currentId, fn ($q, $id) => $q->where('id', '<>', $id))->delete();
+        $privilegedForced = $forced && $roles->isPrivileged($user);
+        AuditLogger::record('user.password_changed', $user, null, ['self' => true] + ($privilegedForced ? ['forcedChange' => true] : []));
+        if ($privilegedForced) {
+            $notifier->notifyOversight('user.forced_password_change_completed', [
+                'targetUserId' => $user->id, 'targetName' => $user->name, 'actorUserId' => $user->id, 'actorName' => $user->name,
+            ]);
+        }
 
         return response()->json(['message' => 'Password changed', 'user' => $this->userPayload($user->load('roles', 'department'))]);
     }

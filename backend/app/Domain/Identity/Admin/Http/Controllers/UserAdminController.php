@@ -5,6 +5,7 @@ namespace App\Domain\Identity\Admin\Http\Controllers;
 use App\Domain\Identity\Admin\Http\Resources\RoleChangeResource;
 use App\Domain\Identity\Admin\Http\Resources\UserAdminResource;
 use App\Domain\Identity\Admin\Services\UserAdminService;
+use App\Domain\Identity\Auth\PasswordNotContainingEmail;
 use App\Domain\Identity\Models\Role;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -123,15 +124,9 @@ class UserAdminController extends Controller
         };
     }
 
-    /** SECURITY-PLAN 4.1: a password may not contain the account e-mail or its local part. */
-    private function notContainingEmail(Request $request, ?User $user = null): \Closure
+    /** SECURITY-PLAN 4.1: shared with the self-service change (SEC-T053-13). */
+    private function notContainingEmail(Request $request, ?User $user = null): PasswordNotContainingEmail
     {
-        return function (string $attribute, mixed $value, \Closure $fail) use ($request, $user) {
-            $email = mb_strtolower((string) ($request->input('email') ?? $user?->email));
-            $local = explode('@', $email)[0] ?? '';
-            if ($email !== '' && is_string($value) && (str_contains(mb_strtolower($value), $email) || (mb_strlen($local) >= 4 && str_contains(mb_strtolower($value), $local)))) {
-                $fail('Kata sandi tidak boleh memuat alamat e-mail.');
-            }
-        };
+        return new PasswordNotContainingEmail((string) ($request->input('email') ?? $user?->email));
     }
 }

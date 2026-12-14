@@ -7,6 +7,7 @@ use App\Domain\Identity\Admin\Services\SetupMode;
 use App\Domain\Identity\Models\Role;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 
 /** T-053: setup mode (SOD-08, SECURITY-PLAN 4.5). */
 class SetupModeTest extends AdminTestCase
@@ -75,5 +76,35 @@ class SetupModeTest extends AdminTestCase
         $this->as($sas[0])->postJson("/api/v1/admin/users/{$mgs[1]->id}/roles", ['remove' => ['manager'], 'reason' => 'alasan ok'])
             ->assertStatus(409)->assertJsonPath('error.code', 'LAST_PRIVILEGED_ROLE');
         $this->assertSame(['manager'], $this->codes($mgs[1]));
+    }
+
+    // QA-11: the two sign-offs are two different people (owner default, T-053 review fix notes).
+    public function test_one_person_holding_both_roles_cannot_sign_twice(): void
+    {
+        ['mg' => $mgs] = $this->withTwoOfEach();
+        $dual = $this->userWith(Role::SUPER_ADMIN, Role::MANAGER);
+
+        $this->assertSame(1, $this->close($dual->email, $dual->email));
+        $this->assertTrue(SetupMode::isOpen());
+        $this->assertSame(0, AuditLog::where('action', 'system.setup_closed')->count());
+        $this->assertStringContainsString('two different people', Artisan::output());
+
+        // The same dual-role person may sign ONE of the two lines when the other is somebody else.
+        $this->assertSame(0, $this->close($mgs[0]->email, $dual->email));
+        $this->assertTrue(SetupMode::isClosed());
+    }
+
+    // SEC-T053-16: a missing flag table is a loud failure, not "already closed".
+    public function test_close_fails_loudly_when_migration_023_is_not_applied(): void
+    {
+        ['sa' => $sas, 'mg' => $mgs] = $this->withTwoOfEach();
+        Schema::drop('setup_mode_closures');
+
+        $this->assertSame(1, $this->close($mgs[0]->email, $sas[0]->email));
+        $output = Artisan::output();
+        $this->assertStringContainsString('migration 023', $output);
+        $this->assertStringNotContainsString('already closed', $output);
+        $this->assertSame(0, AuditLog::where('action', 'system.setup_closed')->count());
+        $this->assertTrue(SetupMode::isClosed(), 'the guard itself still fails closed');
     }
 }

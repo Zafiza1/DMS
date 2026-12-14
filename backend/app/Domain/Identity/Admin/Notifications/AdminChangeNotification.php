@@ -10,7 +10,7 @@ use Illuminate\Notifications\Notification;
  * Stored on the `database` channel (the standard `notifications` table, `type` = this class, `data` = below), so the
  * in-app list and any e-mail relay of T-010 read the same rows. Nothing secret goes in `data`.
  * `event` is one of: role.change_requested, role.applied, role.rejected, role.cancelled, role.expired,
- * user.created, user.deactivated, user.credentials_changed.
+ * user.created, user.deactivated, user.reactivated, user.credentials_changed, user.forced_password_change_completed.
  */
 class AdminChangeNotification extends Notification
 {

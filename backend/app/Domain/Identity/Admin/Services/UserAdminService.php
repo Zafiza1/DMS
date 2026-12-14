@@ -128,6 +128,10 @@ class UserAdminService
             if ($activeChanged && ! $deactivating) {
                 $target->forceFill(['is_active' => true])->save();
                 AuditLogger::record('user.reactivated', $target, ['isActive' => false], ['isActive' => true]);
+                // Symmetry with deactivation (QA-12): oversight hears about every reactivation, not only the privileged ones.
+                $this->notifier->notifyOversight('user.reactivated', [
+                    'targetUserId' => $target->id, 'targetName' => $target->name, 'actorUserId' => $actor->id, 'actorName' => $actor->name,
+                ]);
             }
             if ($credentials !== []) {
                 $target->fill($credentials);

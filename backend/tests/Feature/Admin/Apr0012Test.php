@@ -205,6 +205,28 @@ class Apr0012Test extends AdminTestCase
         $this->assertTrue($ordinary->fresh()->is_active);
     }
 
+    // QA-12: reactivating an ordinary user tells the Manager and all Super Admins, like deactivation does.
+    public function test_reactivating_an_ordinary_user_notifies_oversight(): void
+    {
+        $sa = $this->userWith(Role::SUPER_ADMIN);
+        $other = $this->userWith(Role::SUPER_ADMIN);
+        $manager = $this->userWith(Role::MANAGER);
+        $bystander = $this->userWith(Role::SUPERVISOR);
+        $ordinary = $this->userWith(Role::DRIVER);
+        $ordinary->forceFill(['is_active' => false])->save();
+
+        $this->as($sa)->patchJson("/api/v1/admin/users/{$ordinary->id}", ['is_active' => true])->assertOk();
+
+        foreach ([$sa, $other, $manager] as $recipient) {
+            $events = $recipient->notifications()->get();
+            $this->assertSame(['user.reactivated'], $events->pluck('data.event')->all());
+            $this->assertSame($ordinary->id, $events->first()->data['targetUserId']);
+            $this->assertSame($sa->id, $events->first()->data['actorUserId']);
+        }
+        $this->assertSame(0, $bystander->notifications()->count());
+        $this->assertSame(0, $ordinary->notifications()->count());
+    }
+
     // SEC-T053-07 -----------------------------------------------------------------------------------------------
 
     public function test_case_variant_email_is_refused(): void
@@ -232,10 +254,11 @@ class Apr0012Test extends AdminTestCase
         $target = $this->userWith(Role::SUPERVISOR);
 
         DB::table('roles')->where('code', 'dist_admin')->update(['retired_at' => now()]);
-        $this->roles($sa, $target, ['add' => ['dist_admin']])->assertStatus(422);
+        $this->roles($sa, $target, ['add' => ['dist_admin']])->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')->assertJsonPath('error.details.0.issue', 'ROLE_UNAVAILABLE');
 
         DB::table('roles')->where('code', 'dist_admin')->delete();
-        $this->roles($sa, $target, ['add' => ['dist_admin']])->assertStatus(422);
+        $this->roles($sa, $target, ['add' => ['dist_admin']])->assertStatus(422)->assertJsonPath('error.details.0.issue', 'ROLE_UNAVAILABLE');
         $this->assertSame(['supervisor'], $this->codes($target));
         $this->assertSame(0, RoleChangeRequest::count());
     }

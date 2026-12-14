@@ -377,11 +377,7 @@ class RoleChangeService
         $this->notifier->notifyOversight('role.expired', $this->notificationData($change, $change->target, null));
     }
 
-    /**
-     * @param  list<string>  $add
-     * @param  list<string>  $remove
-     * @param  array<string, string>|null  $payload
-     */
+    /** Deletes the undecided credentials of a change once it is decided or has expired (SEC-T053-01). */
     private function clearCredentials(RoleChangeRequest $change): void
     {
         PendingCredential::query()->where('role_change_request_id', $change->id)->delete();
@@ -402,6 +398,11 @@ class RoleChangeService
         }
     }
 
+    /**
+     * @param  list<string>  $add
+     * @param  list<string>  $remove
+     * @param  array<string, string>|null  $payload
+     */
     private function newChange(User $actor, User $target, string $type, array $add, array $remove, ?array $payload, string $reason, bool $requiresConfirmation): RoleChangeRequest
     {
         $change = new RoleChangeRequest;

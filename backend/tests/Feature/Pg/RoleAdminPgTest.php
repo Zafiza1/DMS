@@ -12,11 +12,19 @@ use Tests\Support\PgTestCase;
 
 /**
  * T-053 on PostgreSQL: two confirmations at once apply once. Real concurrency: the data is committed, the parent holds
- * a row lock on the change, two child PHP processes (a Super Admin and a Manager) both call the service and block on its
- * `lockForUpdate`, then the parent releases. The loser must see `applied` and fail with ROLE_CHANGE_STALE.
+ * a row lock on the change, two child PHP processes (a Super Admin and a Manager) both call the service and queue behind
+ * locks, then the parent releases. The loser must see `applied` and fail with ROLE_CHANGE_STALE.
+ *
+ * What each test proves (QA-09): the two-confirm test proves the privileged-role-row lock (the role lock serialises the
+ * confirmers, so it would pass without the change-row lock); the cancel-versus-confirm test proves the `lockForUpdate`
+ * on the change row in `decide()`, because `cancel()` takes no role lock and only the change-row lock orders it against
+ * a confirm that has already read the change as pending.
  *
  * Also (SEC-T053 review): two concurrent removals that would breach LAST_PRIVILEGED_ROLE (one OK, one 409), and the lock
  * order of PATCH /admin/users (privileged role rows before the target row, SEC-T053-05).
+ *
+ * The children are never waited for with a fixed sleep: the parent polls `pg_locks` until the expected number of
+ * backends of this database are blocked (waitForBlocked), so a slow host cannot make a test pass vacuously.
  */
 #[Group('pgsql')]
 class RoleAdminPgTest extends PgTestCase
@@ -65,15 +73,30 @@ class RoleAdminPgTest extends PgTestCase
         return $user;
     }
 
+    /** Polls until at least `$count` backends of this database wait for a lock (a child is queued only once it is blocked). */
+    private function waitForBlocked(int $count, ?callable $giveUp = null): void
+    {
+        $sql = 'select count(distinct l.pid) as n from pg_locks l join pg_stat_activity a on a.pid = l.pid where not l.granted and a.datname = current_database()';
+        $deadline = microtime(true) + 60;
+        do {
+            DB::connection('pgsql_owner')->select('select pg_stat_clear_snapshot()'); // activity is cached per transaction, and the holder runs in one
+            if ((int) DB::connection('pgsql_owner')->selectOne($sql)->n >= $count || ($giveUp !== null && $giveUp())) {
+                return;
+            }
+            usleep(50_000);
+        } while (microtime(true) < $deadline);
+        $this->fail("fewer than {$count} backends became blocked within 60 s");
+    }
+
     /** @return array{0: resource, 1: array<int, resource>} */
-    private function spawn(string $actorId, string $changeId, string $script = 'confirm_child.php')
+    private function spawn(string $actorId, string $changeId, string $script = 'confirm_child.php', string $action = 'confirm')
     {
         $cfg = config('database.connections.'.config('database.default'));
         $env = array_merge(getenv(), [
             'APP_ENV' => 'testing', 'DB_CONNECTION' => 'pgsql', 'DB_HOST' => (string) $cfg['host'], 'DB_PORT' => (string) $cfg['port'],
             'DB_DATABASE' => (string) $cfg['database'], 'DB_USERNAME' => (string) $cfg['username'], 'DB_PASSWORD' => (string) $cfg['password'],
         ]);
-        $proc = proc_open([PHP_BINARY, base_path('tests/Support/'.$script), $actorId, $changeId], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), $env);
+        $proc = proc_open([PHP_BINARY, base_path('tests/Support/'.$script), $actorId, $changeId, $action], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), $env);
         $this->assertIsResource($proc);
 
         return [$proc, $pipes];
@@ -97,7 +120,7 @@ class RoleAdminPgTest extends PgTestCase
 
         [$procA, $pipesA] = $this->spawn($confirmerA->id, $id);
         [$procB, $pipesB] = $this->spawn($confirmerB->id, $id);
-        usleep(2_500_000); // both children are booted and blocked on the lock
+        $this->waitForBlocked(2); // both children are booted and blocked: one on the change row, one on the role rows
         $holder->commit();
 
         $out = [trim((string) stream_get_contents($pipesA[1])), trim((string) stream_get_contents($pipesB[1]))];
@@ -117,8 +140,8 @@ class RoleAdminPgTest extends PgTestCase
         $holder = DB::connection('pgsql_owner');
         $holder->beginTransaction();
         $holder->select($lockSql, $lockBindings);
-        $procs = array_map(fn (array $job) => $this->spawn($job[0], $job[1], $job[2] ?? 'confirm_child.php'), $jobs);
-        usleep(2_500_000);
+        $procs = array_map(fn (array $job) => $this->spawn($job[0], $job[1], $job[2] ?? 'confirm_child.php', $job[3] ?? 'confirm'), $jobs);
+        $this->waitForBlocked(count($jobs));
         $holder->commit();
         $out = [];
         foreach ($procs as [$proc, $pipes]) {
@@ -167,7 +190,7 @@ class RoleAdminPgTest extends PgTestCase
         $holder->beginTransaction();
         $holder->select("select id from roles where code in ('manager','super_admin') order by code for update");
         [$proc, $pipes] = $this->spawn($admin->id, $target->id, 'update_child.php');
-        usleep(2_500_000); // the child is booted and queued behind the role rows
+        $this->waitForBlocked(1); // the child is booted and queued behind the role rows
         try {
             // Roles first, then target: the child holds nothing on the user row yet, so NOWAIT succeeds. The old order (target first) fails here.
             $holder->select('select id from users where id = ? for update nowait', [$target->id]);
@@ -178,6 +201,64 @@ class RoleAdminPgTest extends PgTestCase
         proc_close($proc);
 
         $this->assertSame('OK Renamed by child', $out);
+    }
+
+    /** @return array{0: User, 1: User, 2: User, 3: string} requester (Super Admin), confirmer (Manager), target, pending change id */
+    private function pendingGrant(): array
+    {
+        $requester = $this->make(Role::SUPER_ADMIN);
+        $confirmer = $this->make(Role::MANAGER);
+        $target = $this->make(Role::SUPERVISOR);
+        $id = $this->actingAs($requester)->postJson("/api/v1/admin/users/{$target->id}/roles", ['add' => ['manager'], 'reason' => 'Uji paralel'])
+            ->assertStatus(202)->json('changeId');
+
+        return [$requester, $confirmer, $target, $id];
+    }
+
+    /** QA-09 (a): fails when `decide()` stops taking `lockForUpdate` on the change row (a cancel would slip in after the confirm read "pending"). */
+    public function test_a_cancel_cannot_slip_in_after_a_confirm_has_read_the_change(): void
+    {
+        $this->seedRoles();
+        [$requester, $confirmer, $target, $id] = $this->pendingGrant();
+
+        // The confirm child takes the role lock and the change-row lock, then blocks on the target row held here.
+        $holder = DB::connection('pgsql_owner');
+        $holder->beginTransaction();
+        $holder->selectOne('select id from users where id = ? for update', [$target->id]);
+        [$confirmProc, $confirmPipes] = $this->spawn($confirmer->id, $id);
+        $this->waitForBlocked(1);
+
+        // The cancel child must queue behind the confirm's lock on the change row. Without that lock it would cancel at once and exit.
+        [$cancelProc, $cancelPipes] = $this->spawn($requester->id, $id, 'confirm_child.php', 'cancel');
+        $this->waitForBlocked(2, fn () => ! proc_get_status($cancelProc)['running']);
+        $holder->commit();
+
+        $confirmOut = trim((string) stream_get_contents($confirmPipes[1]));
+        $cancelOut = trim((string) stream_get_contents($cancelPipes[1]));
+        proc_close($confirmProc);
+        proc_close($cancelProc);
+
+        $this->assertSame('OK applied', $confirmOut);
+        $this->assertSame('PROBLEM ROLE_CHANGE_STALE', $cancelOut, 'the cancel saw the applied change');
+        $this->assertSame('applied', RoleChangeRequest::findOrFail($id)->status);
+        $this->assertSame(1, DB::table('user_role')->where('role_change_request_id', $id)->count());
+    }
+
+    /** QA-09 (b): confirm and cancel queued on the same change: exactly one wins and the stored state matches the winner. */
+    public function test_confirm_and_cancel_racing_for_one_change_have_one_winner(): void
+    {
+        $this->seedRoles();
+        [$requester, $confirmer, $target, $id] = $this->pendingGrant();
+
+        $out = $this->race('select id from role_change_requests where id = ? for update', [$id], [[$confirmer->id, $id, 'confirm_child.php', 'confirm'], [$requester->id, $id, 'confirm_child.php', 'cancel']]);
+
+        $this->assertContains('PROBLEM ROLE_CHANGE_STALE', $out, implode(' | ', $out));
+        $winner = array_values(array_diff($out, ['PROBLEM ROLE_CHANGE_STALE']));
+        $this->assertCount(1, $winner, implode(' | ', $out));
+        $this->assertContains($winner[0], ['OK applied', 'OK cancelled']);
+        $status = RoleChangeRequest::findOrFail($id)->status;
+        $this->assertSame('OK '.$status, $winner[0]);
+        $this->assertSame($status === 'applied' ? 1 : 0, DB::table('user_role')->where('role_change_request_id', $id)->count());
     }
 
     public function test_non_uuid_route_params_are_404_not_500(): void

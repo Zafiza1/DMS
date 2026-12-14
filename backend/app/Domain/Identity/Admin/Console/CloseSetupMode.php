@@ -8,10 +8,11 @@ use App\Domain\Identity\Models\Role;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * One-time, audited close of setup mode (SECURITY-PLAN 4.5, SOD-08, SR-77). After it, `LAST_PRIVILEGED_ROLE` is a hard 409.
- * Run by devops with Manager and Super Admin sign-off, named by e-mail. No API route calls this or reopens setup mode.
+ * Run by devops with Manager and Super Admin sign-off, named by e-mail; the two signers must be different people. No API route calls this or reopens setup mode.
  */
 class CloseSetupMode extends Command
 {
@@ -23,7 +24,16 @@ class CloseSetupMode extends Command
 
     public function handle(): int
     {
-        if (SetupMode::isClosed()) {
+        // Read the flag table directly: SetupMode::isClosed() fails closed on a read error, which here would print
+        // "already closed" with exit 0 when migration 023 is missing (SEC-T053-16).
+        try {
+            $alreadyClosed = SetupMode::readFlag();
+        } catch (Throwable $e) {
+            $this->error('Refused: the setup_mode_closures table cannot be read. Is migration 023 applied? ('.$e->getMessage().')');
+
+            return self::FAILURE;
+        }
+        if ($alreadyClosed) {
             $this->info('Setup mode is already closed. Nothing changed.');
 
             return self::SUCCESS;
@@ -33,6 +43,12 @@ class CloseSetupMode extends Command
         $superAdmin = $this->signer((string) $this->option('super-admin-signoff'), Role::SUPER_ADMIN);
         if ($manager === null || $superAdmin === null) {
             $this->error('Refused: --manager-signoff and --super-admin-signoff must name an active Manager and an active Super Admin.');
+
+            return self::FAILURE;
+        }
+        if ($manager->id === $superAdmin->id) {
+            // Two-person sign-off (SOD-08): one person who holds both roles may not sign twice. Owner default, review fix notes T-053.
+            $this->error('Refused: the two sign-offs must be two different people.');
 
             return self::FAILURE;
         }

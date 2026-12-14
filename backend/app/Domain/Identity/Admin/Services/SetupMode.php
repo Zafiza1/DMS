@@ -24,11 +24,20 @@ final class SetupMode
     public static function isClosed(): bool
     {
         try {
-            // A nested transaction is a savepoint on PostgreSQL, so a failed read does not abort the caller's transaction.
-            return DB::transaction(fn () => DB::table('setup_mode_closures')->exists());
+            return self::readFlag();
         } catch (Throwable) {
             return true;
         }
+    }
+
+    /**
+     * Reads the flag table and lets a read error through. The guard uses `isClosed()` (fail closed); the close command
+     * uses this so a missing migration 023 is a loud failure instead of "already closed" (SEC-T053-16).
+     */
+    public static function readFlag(): bool
+    {
+        // A nested transaction is a savepoint on PostgreSQL, so a failed read does not abort the caller's transaction.
+        return DB::transaction(fn () => DB::table('setup_mode_closures')->exists());
     }
 
     public static function isOpen(): bool
