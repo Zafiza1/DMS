@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Identity\Admin\Services\RoleChangeService;
 use App\Domain\Identity\Admin\Services\SetupMode;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\RoleChangeRequest;
@@ -12,10 +13,13 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Tests\Support\SuspendsHardening;
 
 /** T-053 security review fixes and APR-0012: SEC-T053-01, -02, -03, -04, -06, -07, -08, -09. */
 class Apr0012Test extends AdminTestCase
 {
+    use SuspendsHardening;
+
     private const NEW_PASS = 'a-very-long-new-pass-1';
 
     private function roles(User $actor, User $target, array $body)
@@ -55,14 +59,17 @@ class Apr0012Test extends AdminTestCase
         $other = $this->userWith(Role::SUPER_ADMIN);
         foreach (['reject', 'cancel', 'expire'] as $how) {
             $manager = $this->userWith(Role::MANAGER);
+            if ($how === 'expire') {
+                $this->travel(-(RoleChangeService::TTL_HOURS + 1))->hours(); // expires_at is immutable (T-046 guard): create it in the past
+            }
             $id = $this->as($sa)->patchJson("/api/v1/admin/users/{$manager->id}", ['password' => self::NEW_PASS])->assertStatus(202)->json('changeId');
+            $this->travelBack();
             $this->assertSame(1, DB::table('pending_credentials')->count());
             if ($how === 'reject') {
                 $this->as($other)->postJson("/api/v1/admin/role-changes/{$id}/reject")->assertOk();
             } elseif ($how === 'cancel') {
                 $this->as($sa)->postJson("/api/v1/admin/role-changes/{$id}/cancel")->assertOk();
             } else {
-                RoleChangeRequest::whereKey($id)->update(['expires_at' => now()->subMinute()]);
                 Artisan::call('dms:expire-role-changes');
                 $this->assertSame('expired', RoleChangeRequest::findOrFail($id)->status);
             }
@@ -80,6 +87,7 @@ class Apr0012Test extends AdminTestCase
         $this->assertSame(1, AuditLog::where('action', 'system.setup_closed')->count());
         $this->assertSame(1, DB::table('setup_mode_closures')->count(), 'flag and audit row written together');
 
+        $this->suspendHardening(); // audit_logs is append-only (T-046): this simulates a retention purge, which the flag must survive
         AuditLog::where('action', 'system.setup_closed')->delete();
         $this->assertTrue(SetupMode::isClosed());
         $this->as($sas[0])->postJson("/api/v1/admin/users/{$mgs[1]->id}/roles", ['remove' => ['manager'], 'reason' => 'alasan ok'])
@@ -257,6 +265,7 @@ class Apr0012Test extends AdminTestCase
         $this->roles($sa, $target, ['add' => ['dist_admin']])->assertStatus(422)
             ->assertJsonPath('error.code', 'VALIDATION_FAILED')->assertJsonPath('error.details.0.issue', 'ROLE_UNAVAILABLE');
 
+        $this->suspendHardening(); // roles are not deletable (T-046); a deleted row is simulated for the defensive 422
         DB::table('roles')->where('code', 'dist_admin')->delete();
         $this->roles($sa, $target, ['add' => ['dist_admin']])->assertStatus(422)->assertJsonPath('error.details.0.issue', 'ROLE_UNAVAILABLE');
         $this->assertSame(['supervisor'], $this->codes($target));

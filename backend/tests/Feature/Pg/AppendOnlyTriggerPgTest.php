@@ -49,7 +49,7 @@ class AppendOnlyTriggerPgTest extends PgTestCase
         $this->assertSame(1, $count, "{$table}: one statement-level BEFORE TRUNCATE trigger of dms_deny_truncate");
     }
 
-    /** F3: no other table carries a TRUNCATE trigger, and none of the 21 is missing from the test list. */
+    /** F3: no other table carries a TRUNCATE trigger, and none of the 22 is missing from the test list. */
     public function test_the_truncate_trigger_tables_are_exactly_the_protected_lists(): void
     {
         $actual = array_column(DB::select(
@@ -61,7 +61,7 @@ class AppendOnlyTriggerPgTest extends PgTestCase
         sort($expected);
 
         $this->assertSame($expected, $actual);
-        $this->assertCount(21, $expected);
+        $this->assertCount(22, $expected);
     }
 
     #[DataProvider('appendOnlyProvider')]

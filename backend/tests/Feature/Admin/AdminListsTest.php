@@ -3,8 +3,8 @@
 namespace Tests\Feature\Admin;
 
 use App\Domain\Fleet\Models\CrewMember;
+use App\Domain\Identity\Admin\Services\RoleChangeService;
 use App\Domain\Identity\Models\Role;
-use App\Domain\Identity\Models\RoleChangeRequest;
 use App\Models\User;
 
 /** QA-01: content, filters, escaping and paging of `GET /admin/users`, `GET /admin/users/{id}` and `GET /admin/role-changes`. */
@@ -118,9 +118,11 @@ class AdminListsTest extends AdminTestCase
         $post = fn (User $t, string $role) => $this->as($this->sa)->postJson("/api/v1/admin/users/{$t->id}/roles", ['add' => [$role], 'reason' => 'Penugasan baru'])->assertStatus(202)->json('changeId');
         $idA = $post($targetA, 'manager');
         $idB = $post($targetB, 'super_admin');
-        $idC = $post($targetC, 'manager');
         $this->as($other)->postJson("/api/v1/admin/role-changes/{$idB}/reject")->assertOk();
-        RoleChangeRequest::whereKey($idC)->update(['expires_at' => now()->subMinute()]); // overdue, the job has not run
+        // overdue, the job has not run. expires_at is immutable under T-046's column guard, so the change is created in the past
+        $this->travel(-(RoleChangeService::TTL_HOURS + 1))->hours();
+        $idC = $post($targetC, 'manager');
+        $this->travelBack();
 
         $listed = fn (string $q = '') => $this->as($this->sa)->getJson('/api/v1/admin/role-changes'.$q)->assertOk()->json('data');
         $this->assertEqualsCanonicalizing([$idA, $idC], collect($listed('?status=pending'))->pluck('id')->all());

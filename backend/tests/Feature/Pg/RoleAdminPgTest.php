@@ -43,24 +43,47 @@ class RoleAdminPgTest extends PgTestCase
         }
     }
 
+    /**
+     * This class commits real rows (the child processes need them), so it must remove them again. T-046 protects four of
+     * those tables, and the cleanup is the owner's, never the application's: audit_logs and role_change_requests go
+     * through the retention path (horizon = this transaction's start, every row is older), pending_credentials has no
+     * delete guard and goes first (FK RESTRICT to the request). `roles` and `setup_mode_closures` are never deletable,
+     * not even for the owner, so their delete trigger is disabled for this one transaction (owner DDL, rolled back with it
+     * on failure; the lock is released at commit).
+     */
     protected function tearDown(): void
     {
-        if (DB::getDriverName() === 'pgsql') {
-            DB::connection('pgsql_owner')->table('setup_mode_closures')->delete(); // only this test class closes setup mode here
+        if (DB::getDriverName() !== 'pgsql') {
+            parent::tearDown(); // skipped on SQLite: nothing was committed
+
+            return;
         }
-        if ($this->userIds !== []) {
-            DB::table('personal_access_tokens')->whereIn('tokenable_id', $this->userIds)->delete();
-            DB::table('notifications')->whereIn('notifiable_id', $this->userIds)->delete();
-            DB::table('user_role')->whereIn('user_id', $this->userIds)->delete();
-            DB::table('audit_logs')->whereIn('actor_user_id', $this->userIds)->delete();
-            DB::table('role_change_requests')->whereIn('target_user_id', $this->userIds)->delete();
-            DB::table('users')->whereIn('id', $this->userIds)->delete();
-        }
-        if ($this->seededHere) {
-            DB::table('role_permission')->delete();
-            DB::table('permissions')->delete();
-            DB::table('roles')->delete();
-        }
+
+        $owner = DB::connection('pgsql_owner');
+        $owner->transaction(function () use ($owner) {
+            $owner->statement('ALTER TABLE setup_mode_closures DISABLE TRIGGER dms_setup_mode_closures_delete');
+            $owner->table('setup_mode_closures')->delete(); // only this test class closes setup mode here
+            $owner->statement('ALTER TABLE setup_mode_closures ENABLE TRIGGER dms_setup_mode_closures_delete');
+
+            if ($this->userIds !== []) {
+                $owner->selectOne("select set_config('dms.retention_horizon', to_char(now() at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS'), true)");
+                $owner->table('personal_access_tokens')->whereIn('tokenable_id', $this->userIds)->delete();
+                $owner->table('notifications')->whereIn('notifiable_id', $this->userIds)->delete();
+                $owner->table('user_role')->whereIn('user_id', $this->userIds)->delete();
+                $owner->table('audit_logs')->whereIn('actor_user_id', $this->userIds)->delete();
+                $changes = $owner->table('role_change_requests')->whereIn('target_user_id', $this->userIds)->pluck('id');
+                $owner->table('pending_credentials')->whereIn('role_change_request_id', $changes)->delete(); // before the request
+                $owner->table('role_change_requests')->whereIn('id', $changes)->delete();
+                $owner->table('users')->whereIn('id', $this->userIds)->delete();
+            }
+            if ($this->seededHere) {
+                $owner->statement('ALTER TABLE roles DISABLE TRIGGER dms_roles_delete');
+                $owner->table('role_permission')->delete();
+                $owner->table('permissions')->delete();
+                $owner->table('roles')->delete();
+                $owner->statement('ALTER TABLE roles ENABLE TRIGGER dms_roles_delete');
+            }
+        });
         parent::tearDown();
     }
 

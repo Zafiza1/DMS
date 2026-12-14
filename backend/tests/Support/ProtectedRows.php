@@ -4,6 +4,7 @@ namespace Tests\Support;
 
 use App\Domain\Field\Models\FieldEvent;
 use App\Domain\Field\Models\FieldEventDiscard;
+use App\Domain\Identity\Models\RoleChangeRequest;
 use App\Domain\Identity\Models\RoleMigrationBatch;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Requests\Models\DistributionRequest;
@@ -27,7 +28,14 @@ trait ProtectedRows
             'audit_logs', 'plan_versions', 'field_events', 'field_event_discards', 'erp_sync_run_items', 'request_approvals',
             'user_role_snapshots', 'user_status_snapshots', 'role_permission_snapshots',
             'trip_checklists', 'trip_checklist_results', 'trip_check_ins',
+            'setup_mode_closures',
         ];
+    }
+
+    /** @return string[] tables of migration 027 that refuse UPDATE but are deleted by design (no DELETE or TRUNCATE trigger) */
+    public static function noUpdateTables(): array
+    {
+        return ['pending_credentials'];
     }
 
     /** @return string[] column-guarded tables of migration 021 (UPDATE guard; `roles` has its own function) */
@@ -96,6 +104,20 @@ trait ProtectedRows
                 return ['id' => $this->checklistResult($this->tripChecklist()->id)->id];
             case 'trip_check_ins':
                 return ['id' => $this->checkIn(['received_at' => now()->subDays(200)])->id];
+            case 'setup_mode_closures':
+                if (! DB::table($table)->where('id', 1)->exists()) {
+                    DB::table($table)->insert(['id' => 1, 'closed_at' => now()->subDays(200),
+                        'manager_signoff_id' => User::factory()->create()->id, 'super_admin_signoff_id' => User::factory()->create()->id,
+                        'super_admin_count' => 1, 'manager_count' => 1]);
+                }
+
+                return ['id' => 1];
+            case 'pending_credentials':
+                $request = RoleChangeRequest::factory()->create();
+                DB::table($table)->insert(['role_change_request_id' => $request->id, 'new_email' => 'p'.substr($id, 0, 8).'@x.test',
+                    'password_hash' => 'hash', 'sets_password' => true, 'created_at' => now()]);
+
+                return ['role_change_request_id' => $request->id];
         }
         throw new \InvalidArgumentException("No fixture for {$table}");
     }
