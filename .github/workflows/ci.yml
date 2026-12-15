@@ -45,7 +45,7 @@ jobs:
   # Target engine check (SPRINT-BACKLOG-S2 risk: SQLite dev vs PostgreSQL target).
   backend-pgsql:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:17

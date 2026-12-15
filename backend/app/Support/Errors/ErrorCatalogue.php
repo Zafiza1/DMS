@@ -202,22 +202,28 @@ final class ErrorCatalogue
 
         // D. Readiness, master data, roles
         $add('SOD_LOADING_CHECK', self::HTTP, 403, 'T-067');
-        $add('NOTE_REQUIRED', self::HTTP, 422, 'T-064');
+        $add('NOTE_REQUIRED', self::HTTP, 422);
         $add('NOT_IN_DOWNTIME', self::HTTP, 409, 'T-064');
         $add('DOWNTIME_ACTIVE', self::HTTP, 409, 'T-064');
         $add('CRITICAL_CHANGE_NEEDS_MANAGER', self::HTTP, 409, 'T-067');
-        $add('ACCOUNT_CHANGE_CONFIRMATION_REQUIRED', self::HTTP, 409, 'T-053');
+        $add('ACCOUNT_CHANGE_CONFIRMATION_REQUIRED', self::REMOVED, null); // four-eyes answers 202 (§5.9), T-053
         $add('ON_BEHALF_NOT_ALLOWED', self::HTTP, 403, 'T-074');
         $add('LOCATION_CREATE_RESTRICTED', self::HTTP, 403);
         $add('CHECKLIST_ALREADY_SUBMITTED', self::HTTP, 409, 'T-067');
-        $add('SOD_OWN_ROLE', self::HTTP, 403, 'T-053');
+        $add('SOD_OWN_ROLE', self::HTTP, 403);
         $add('SOD_ASSIST_OWN_PLAN', self::HTTP, 403, 'T-076');
         $add('ASSIST_LIMIT_REACHED', self::HTTP, 409, 'T-076');
         $add('CLIENT_AT_AFTER_ASSIST', self::EVENT, null, 'T-076');
-        $add('CONFIRMATION_REQUIRED', self::HTTP, 409, 'T-053');
-        $add('CONFIRMATION_SAME_USER', self::HTTP, 403, 'T-053');
-        $add('LAST_PRIVILEGED_ROLE', self::HTTP, 409, 'T-053');
-        $add('ROLE_CHANGE_STALE', self::HTTP, 409, 'T-053');
+        $add('CONFIRMATION_REQUIRED', self::REMOVED, null); // four-eyes answers 202 (§5.9), T-053
+        $add('CONFIRMATION_SAME_USER', self::HTTP, 403);
+        $add('LAST_PRIVILEGED_ROLE', self::HTTP, 409); // also a warning in `warnings[]` during setup mode
+        $add('ROLE_CHANGE_STALE', self::HTTP, 409);
+        // T-053 x T-058 (for product confirmation): password gate and the role administration issue codes.
+        $add('PASSWORD_CHANGE_REQUIRED', self::HTTP, 403);
+        $add('ROLE_CHANGE_PENDING', self::ISSUE, 409);
+        foreach (['NO_CHANGE', 'ROLE_IN_ADD_AND_REMOVE', 'ROLE_UNAVAILABLE', 'ONE_SENSITIVE_CHANGE'] as $code) {
+            $add($code, self::ISSUE, 422);
+        }
         $add('EXPIRY_EDIT_NEAR_TRIP', self::WARNING, null, 'T-064');
 
         return $e;

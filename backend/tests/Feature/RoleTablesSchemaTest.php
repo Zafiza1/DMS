@@ -28,6 +28,9 @@ class RoleTablesSchemaTest extends TestCase
 
     private function migration(): object
     {
+        // Migration 026 (pending_credentials, T-053) references role_change_requests: it is rolled back before 019, as in a real rollback.
+        Schema::dropIfExists('pending_credentials');
+
         return require database_path('migrations/2026_12_05_190000_019_create_role_tables.php');
     }
 

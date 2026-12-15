@@ -2,6 +2,10 @@
 
 use App\Domain\Fleet\Http\Controllers\CrewMemberController;
 use App\Domain\Fleet\Http\Controllers\VehicleController;
+use App\Domain\Identity\Admin\Http\Controllers\RoleAdminController;
+use App\Domain\Identity\Admin\Http\Controllers\RoleChangeController;
+use App\Domain\Identity\Admin\Http\Controllers\UserAdminController;
+use App\Domain\Identity\Auth\EnforcePasswordChange;
 use App\Domain\Identity\Http\Controllers\AuthController;
 use App\Domain\Locations\Http\Controllers\LocationController;
 use App\Domain\Locations\Http\Controllers\LocationMigrationController;
@@ -16,69 +20,87 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 
-Route::middleware('auth:sanctum')->group(function () {
-    Route::post('/auth/logout', [AuthController::class, 'logout']);
-    Route::get('/auth/me', [AuthController::class, 'me']);
+// `EnforcePasswordChange` guards every authenticated route; only logout, me and change-password skip it (APR-0012).
+Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(function () {
+    Route::post('/auth/logout', [AuthController::class, 'logout'])->withoutMiddleware(EnforcePasswordChange::class);
+    Route::get('/auth/me', [AuthController::class, 'me'])->withoutMiddleware(EnforcePasswordChange::class);
+    Route::post('/auth/change-password', [AuthController::class, 'changePassword'])->middleware(['abilities:web', 'throttle:10,1'])->withoutMiddleware(EnforcePasswordChange::class);
 
-    Route::get('/request-types', function (Request $request) {
-        return RequestType::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name', 'requires_business_ref']);
+    // Every office route needs a token with exactly the ability `web`: `field` and `*` tokens get 403 (T-053, T-051 review).
+    Route::middleware('abilities:web')->group(function () {
+
+        Route::get('/request-types', function (Request $request) {
+            return RequestType::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name', 'requires_business_ref']);
+        });
+
+        Route::get('/requests', [DistributionRequestController::class, 'index']);
+        Route::post('/requests', [DistributionRequestController::class, 'store']);
+        Route::get('/requests/{distributionRequest}', [DistributionRequestController::class, 'show']);
+        Route::match(['patch', 'put'], '/requests/{distributionRequest}', [DistributionRequestController::class, 'update']);
+        Route::post('/requests/{distributionRequest}/submit', [DistributionRequestController::class, 'submit']);
+        // Retired by CR-0001 (department approval, emergency path): 410 ENDPOINT_RETIRED for one release.
+        Route::post('/requests/{distributionRequest}/decide', [DistributionRequestController::class, 'retired']);
+        Route::post('/requests/{distributionRequest}/validate', [DistributionRequestController::class, 'validateRequest']);
+        Route::post('/requests/{distributionRequest}/emergency-approve', [DistributionRequestController::class, 'retired']);
+        Route::post('/requests/{distributionRequest}/cancel', [DistributionRequestController::class, 'cancel']);
+        Route::get('/requests/{distributionRequest}/warnings', [DistributionRequestController::class, 'warnings'])->whereUuid('distributionRequest');
+        Route::post('/requests/{distributionRequest}/attachments', [DistributionRequestController::class, 'storeAttachment'])->whereUuid('distributionRequest')->middleware('throttle:30,1');
+        // Locations master data (T-055, API-SPEC 5.4a). No DELETE route by design (405); uuid params 404 on other input.
+        Route::get('/locations', [LocationController::class, 'index']);
+        Route::post('/locations', [LocationController::class, 'store'])->middleware('throttle:60,1,locations-write');
+        Route::post('/locations/migrate-from-requests', [LocationMigrationController::class, 'store'])->middleware('throttle:3,1,locations-migrate');
+        Route::get('/locations/{location}', [LocationController::class, 'show'])->whereUuid('location');
+        Route::patch('/locations/{location}', [LocationController::class, 'update'])->whereUuid('location')->middleware('throttle:60,1,locations-write');
+        Route::post('/requests/{distributionRequest}/locations', [RequestLocationController::class, 'store'])->whereUuid('distributionRequest')->middleware('throttle:60,1,locations-write');
+        // Fleet master data (T-024, API-SPEC §5.4) — no delete routes by design.
+        Route::get('/vehicles', [VehicleController::class, 'index']);
+        Route::post('/vehicles', [VehicleController::class, 'store']);
+        Route::get('/vehicles/{vehicle}', [VehicleController::class, 'show']);
+        Route::patch('/vehicles/{vehicle}', [VehicleController::class, 'update']);
+        Route::post('/vehicles/{vehicle}/status', [VehicleController::class, 'changeStatus']);
+        Route::get('/vehicles/{vehicle}/availability', [VehicleController::class, 'availability']);
+        Route::get('/crew', [CrewMemberController::class, 'index']);
+        Route::post('/crew', [CrewMemberController::class, 'store']);
+        Route::get('/crew/{crewMember}', [CrewMemberController::class, 'show']);
+        Route::patch('/crew/{crewMember}', [CrewMemberController::class, 'update']);
+
+        // Plans: builder (T-026) and lifecycle (T-027).
+        Route::get('/plans', [PlanController::class, 'index']);
+        Route::post('/plans', [PlanController::class, 'store'])->middleware('throttle:30,1');
+        Route::get('/plans/{plan}', [PlanController::class, 'show']);
+        Route::patch('/plans/{plan}', [PlanController::class, 'update'])->middleware('throttle:60,1');
+        Route::post('/plans/{plan}/validate', [PlanController::class, 'validatePlan'])->middleware('throttle:60,1');
+        Route::post('/plans/{plan}/submit', [PlanController::class, 'submit'])->middleware('throttle:30,1');
+        Route::post('/plans/{plan}/approve', [PlanController::class, 'approve'])->middleware('throttle:30,1');
+        Route::post('/plans/{plan}/reject', [PlanController::class, 'reject'])->middleware('throttle:30,1');
+        Route::post('/plans/{plan}/cancel', [PlanController::class, 'cancel'])->middleware('throttle:30,1');
+        Route::get('/plans/{plan}/versions', [PlanController::class, 'versions']);
+
+        // Controlled changes to active plans (T-028, FR-017).
+        Route::get('/plans/{plan}/changes', [PlanChangeController::class, 'index']);
+        Route::post('/plans/{plan}/changes', [PlanChangeController::class, 'store'])->middleware('throttle:30,1');
+        Route::get('/plan-changes/{planChange}', [PlanChangeController::class, 'show']);
+        Route::post('/plan-changes/{planChange}/approve', [PlanChangeController::class, 'approve'])->middleware('throttle:30,1');
+        Route::post('/plan-changes/{planChange}/reject', [PlanChangeController::class, 'reject'])->middleware('throttle:30,1');
+        Route::post('/plan-changes/{planChange}/cancel', [PlanChangeController::class, 'cancel'])->middleware('throttle:30,1');
+
+        // Cargo compatibility matrix (T-025) — no create/delete by design.
+        Route::get('/cargo-rules', [CargoCompatibilityRuleController::class, 'index']);
+        Route::patch('/cargo-rules/{rule}', [CargoCompatibilityRuleController::class, 'update']);
+
+        Route::get('/requests/attachments/{attachment}/download', [DistributionRequestController::class, 'downloadAttachment'])
+            ->name('requests.attachments.download');
+
+        // Role administration (T-053, API-SPEC 5.9). Reads: Super Admin, Manager. Writes: Super Admin. Confirm and reject: Super Admin or Manager (APR-0011).
+        Route::get('/admin/users', [UserAdminController::class, 'index']);
+        Route::post('/admin/users', [UserAdminController::class, 'store'])->middleware('throttle:30,1,admin-write');
+        Route::get('/admin/users/{user}', [UserAdminController::class, 'show'])->whereUuid('user');
+        Route::patch('/admin/users/{user}', [UserAdminController::class, 'update'])->whereUuid('user')->middleware('throttle:30,1,admin-write');
+        Route::post('/admin/users/{user}/roles', [RoleAdminController::class, 'changeRoles'])->whereUuid('user')->middleware('throttle:30,1,admin-write');
+        Route::get('/admin/roles', [RoleAdminController::class, 'index']);
+        Route::get('/admin/role-changes', [RoleChangeController::class, 'index']);
+        Route::post('/admin/role-changes/{change}/confirm', [RoleChangeController::class, 'confirm'])->whereUuid('change')->middleware('throttle:30,1,admin-write');
+        Route::post('/admin/role-changes/{change}/reject', [RoleChangeController::class, 'reject'])->whereUuid('change')->middleware('throttle:30,1,admin-write');
+        Route::post('/admin/role-changes/{change}/cancel', [RoleChangeController::class, 'cancel'])->whereUuid('change')->middleware('throttle:30,1,admin-write');
     });
-
-    Route::get('/requests', [DistributionRequestController::class, 'index']);
-    Route::post('/requests', [DistributionRequestController::class, 'store']);
-    Route::get('/requests/{distributionRequest}', [DistributionRequestController::class, 'show']);
-    Route::match(['patch', 'put'], '/requests/{distributionRequest}', [DistributionRequestController::class, 'update']);
-    Route::post('/requests/{distributionRequest}/submit', [DistributionRequestController::class, 'submit']);
-    // Retired by CR-0001 (department approval, emergency path): 410 ENDPOINT_RETIRED for one release.
-    Route::post('/requests/{distributionRequest}/decide', [DistributionRequestController::class, 'retired']);
-    Route::post('/requests/{distributionRequest}/validate', [DistributionRequestController::class, 'validateRequest']);
-    Route::post('/requests/{distributionRequest}/emergency-approve', [DistributionRequestController::class, 'retired']);
-    Route::post('/requests/{distributionRequest}/cancel', [DistributionRequestController::class, 'cancel']);
-    Route::get('/requests/{distributionRequest}/warnings', [DistributionRequestController::class, 'warnings'])->whereUuid('distributionRequest');
-    Route::post('/requests/{distributionRequest}/attachments', [DistributionRequestController::class, 'storeAttachment'])->whereUuid('distributionRequest')->middleware('throttle:30,1');
-    // Locations master data (T-055, API-SPEC 5.4a). No DELETE route by design (405); uuid params 404 on other input.
-    Route::get('/locations', [LocationController::class, 'index']);
-    Route::post('/locations', [LocationController::class, 'store'])->middleware('throttle:60,1,locations-write');
-    Route::post('/locations/migrate-from-requests', [LocationMigrationController::class, 'store'])->middleware('throttle:3,1,locations-migrate');
-    Route::get('/locations/{location}', [LocationController::class, 'show'])->whereUuid('location');
-    Route::patch('/locations/{location}', [LocationController::class, 'update'])->whereUuid('location')->middleware('throttle:60,1,locations-write');
-    Route::post('/requests/{distributionRequest}/locations', [RequestLocationController::class, 'store'])->whereUuid('distributionRequest')->middleware('throttle:60,1,locations-write');
-    // Fleet master data (T-024, API-SPEC §5.4) — no delete routes by design.
-    Route::get('/vehicles', [VehicleController::class, 'index']);
-    Route::post('/vehicles', [VehicleController::class, 'store']);
-    Route::get('/vehicles/{vehicle}', [VehicleController::class, 'show']);
-    Route::patch('/vehicles/{vehicle}', [VehicleController::class, 'update']);
-    Route::post('/vehicles/{vehicle}/status', [VehicleController::class, 'changeStatus']);
-    Route::get('/vehicles/{vehicle}/availability', [VehicleController::class, 'availability']);
-    Route::get('/crew', [CrewMemberController::class, 'index']);
-    Route::post('/crew', [CrewMemberController::class, 'store']);
-    Route::get('/crew/{crewMember}', [CrewMemberController::class, 'show']);
-    Route::patch('/crew/{crewMember}', [CrewMemberController::class, 'update']);
-
-    // Plans: builder (T-026) and lifecycle (T-027).
-    Route::get('/plans', [PlanController::class, 'index']);
-    Route::post('/plans', [PlanController::class, 'store'])->middleware('throttle:30,1');
-    Route::get('/plans/{plan}', [PlanController::class, 'show']);
-    Route::patch('/plans/{plan}', [PlanController::class, 'update'])->middleware('throttle:60,1');
-    Route::post('/plans/{plan}/validate', [PlanController::class, 'validatePlan'])->middleware('throttle:60,1');
-    Route::post('/plans/{plan}/submit', [PlanController::class, 'submit'])->middleware('throttle:30,1');
-    Route::post('/plans/{plan}/approve', [PlanController::class, 'approve'])->middleware('throttle:30,1');
-    Route::post('/plans/{plan}/reject', [PlanController::class, 'reject'])->middleware('throttle:30,1');
-    Route::post('/plans/{plan}/cancel', [PlanController::class, 'cancel'])->middleware('throttle:30,1');
-    Route::get('/plans/{plan}/versions', [PlanController::class, 'versions']);
-
-    // Controlled changes to active plans (T-028, FR-017).
-    Route::get('/plans/{plan}/changes', [PlanChangeController::class, 'index']);
-    Route::post('/plans/{plan}/changes', [PlanChangeController::class, 'store'])->middleware('throttle:30,1');
-    Route::get('/plan-changes/{planChange}', [PlanChangeController::class, 'show']);
-    Route::post('/plan-changes/{planChange}/approve', [PlanChangeController::class, 'approve'])->middleware('throttle:30,1');
-    Route::post('/plan-changes/{planChange}/reject', [PlanChangeController::class, 'reject'])->middleware('throttle:30,1');
-    Route::post('/plan-changes/{planChange}/cancel', [PlanChangeController::class, 'cancel'])->middleware('throttle:30,1');
-
-    // Cargo compatibility matrix (T-025) — no create/delete by design.
-    Route::get('/cargo-rules', [CargoCompatibilityRuleController::class, 'index']);
-    Route::patch('/cargo-rules/{rule}', [CargoCompatibilityRuleController::class, 'update']);
-
-    Route::get('/requests/attachments/{attachment}/download', [DistributionRequestController::class, 'downloadAttachment'])
-        ->name('requests.attachments.download');
 });
