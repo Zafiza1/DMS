@@ -299,7 +299,7 @@ class PlanGherkinGapsTest extends TestCase
         $id = $this->create(['shipments' => [['key' => 's1', 'distribution_request_id' => $request->id, 'planned_qty' => [$this->line($request, 100)]]], 'trips' => [$this->tripDoc($vehicle, ['s1'])]]);
         $this->assertSame([], $this->validated($id, 'error'));
 
-        $this->actingAs($this->fleet)->postJson("/api/v1/vehicles/{$vehicle->id}/status", ['status' => 'maintenance'])->assertOk();
+        $this->actingAs($this->fleet)->postJson("/api/v1/vehicles/{$vehicle->id}/status", ['status' => 'maintenance', 'from' => '2026-12-01'])->assertOk();
 
         $this->actingAs($this->planner)->getJson("/api/v1/vehicles/{$vehicle->id}/availability?date=2026-12-10&shift=pagi")
             ->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.vehicleStatus', 'maintenance');
