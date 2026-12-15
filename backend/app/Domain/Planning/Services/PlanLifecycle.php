@@ -2,10 +2,10 @@
 
 namespace App\Domain\Planning\Services;
 
-use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Planning\Audit\PlanEditorTrail;
 use App\Domain\Planning\Changes\Events\PlanChangeDecided;
 use App\Domain\Planning\Constraints\ConstraintRefusal;
 use App\Domain\Planning\Constraints\ConstraintViolation;
@@ -182,12 +182,7 @@ class PlanLifecycle
      */
     private function assertIndependentApprover(DistributionPlan $plan, User $actor): void
     {
-        $editors = AuditLog::query()
-            ->where('entity_type', $plan->getMorphClass())
-            ->where('entity_id', $plan->id)
-            ->whereIn('action', ['plan.created', 'plan.updated'])
-            ->pluck('actor_user_id')
-            ->all();
+        $editors = PlanEditorTrail::editorIds($plan);
 
         if ($plan->submitted_by === null || in_array($actor->id, [$plan->created_by, $plan->submitted_by, ...$editors], true)) {
             throw ApiProblem::of('SOD_OWN_PLAN');

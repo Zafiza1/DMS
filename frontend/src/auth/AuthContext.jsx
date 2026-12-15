@@ -33,10 +33,13 @@ export function AuthProvider({ children }) {
     queryClient.clear() // no cached data (e.g. crew phone/licence) survives into the next user's session
   }
 
+  /** Replace the signed-in user (e.g. after the forced password change clears `mustChangePassword`). */
+  const updateUser = (next) => setUser(next)
+
   const hasRole = (...codes) => codes.some((c) => user?.roles?.includes(c))
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, hasRole }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, hasRole, updateUser }}>
       {children}
     </AuthContext.Provider>
   )

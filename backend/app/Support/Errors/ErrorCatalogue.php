@@ -179,6 +179,8 @@ final class ErrorCatalogue
         $add('PLAN_CHANGE_LIMIT_REACHED', self::HTTP, 409);
         $add('PLAN_CHANGE_ALREADY_DECIDED', self::HTTP, 409);
         $add('PLAN_TRIPS_UNDER_WAY', self::HTTP, 409);
+        $add('TRIP_STARTED', self::HTTP, 409); // T-063: cancel of a trip that already departed
+        $add('TRIP_STATE_INVALID', self::HTTP, 409); // T-063: assign or cancel of a trip that is already cancelled
         $add('REQUESTS_CHANGED', self::HTTP, 409);
         $add('PLAN_CHANGE_ONLY_REQUESTER', self::HTTP, 403);
         $add('SOD_OWN_CHANGE_REQUEST', self::HTTP, 403);
@@ -193,7 +195,7 @@ final class ErrorCatalogue
         $add('UPLOAD_TOO_LARGE', self::HTTP, 413, 'T-075');
         $add('UPLOAD_TYPE_NOT_ALLOWED', self::HTTP, 415, 'T-075');
         $add('UPLOAD_LIMIT_REACHED', self::HTTP, 422, 'T-075');
-        $add('FIELD_ONLY_ACCOUNT', self::HTTP, 403, 'T-073');
+        $add('FIELD_ONLY_ACCOUNT', self::HTTP, 403); // web login refuses field-only users (T-052); T-073 reuses it
         $add('ROLE_NOT_ALLOWED_ON_FIELD', self::HTTP, 403, 'T-073');
         $add('SESSION_EXPIRED', self::HTTP, 401, 'T-073');
         $add('ACCOUNT_INACTIVE', self::HTTP, 403, 'T-073');
@@ -220,6 +222,10 @@ final class ErrorCatalogue
         $add('ROLE_CHANGE_STALE', self::HTTP, 409);
         // T-053 x T-058 (for product confirmation): password gate and the role administration issue codes.
         $add('PASSWORD_CHANGE_REQUIRED', self::HTTP, 403);
+        // T-052: login and password rules, issues under VALIDATION_FAILED (details[].issue).
+        foreach (['INVALID_CREDENTIALS', 'CURRENT_PASSWORD_WRONG', 'PASSWORD_TOO_COMMON'] as $code) {
+            $add($code, self::ISSUE, 422);
+        }
         $add('ROLE_CHANGE_PENDING', self::ISSUE, 409);
         foreach (['NO_CHANGE', 'ROLE_IN_ADD_AND_REMOVE', 'ROLE_UNAVAILABLE', 'ONE_SENSITIVE_CHANGE'] as $code) {
             $add($code, self::ISSUE, 422);

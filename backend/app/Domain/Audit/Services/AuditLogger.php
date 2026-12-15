@@ -9,12 +9,13 @@ use Illuminate\Support\Str;
 
 class AuditLogger
 {
-    public static function record(string $action, ?Model $entity = null, ?array $before = null, ?array $after = null): AuditLog
+    /** `$actorUserId` names the actor when nobody is authenticated yet, as at login (SEC-10). */
+    public static function record(string $action, ?Model $entity = null, ?array $before = null, ?array $after = null, int|string|null $actorUserId = null): AuditLog
     {
         $request = request();
 
         return AuditLog::create([
-            'actor_user_id' => Auth::id(),
+            'actor_user_id' => $actorUserId ?? Auth::id(),
             'action' => $action,
             'entity_type' => $entity ? $entity->getMorphClass() : null,
             'entity_id' => $entity?->getKey(),

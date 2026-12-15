@@ -14,6 +14,7 @@ use App\Domain\Locations\Http\Controllers\RequestLocationController;
 use App\Domain\Planning\Changes\Http\PlanChangeController;
 use App\Domain\Planning\Http\Controllers\CargoCompatibilityRuleController;
 use App\Domain\Planning\Http\Controllers\PlanController;
+use App\Domain\Planning\Http\Controllers\TripController;
 use App\Domain\Requests\Http\Controllers\DistributionRequestController;
 use App\Domain\Requests\Models\RequestType;
 use Illuminate\Http\Request;
@@ -35,6 +36,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         });
 
         Route::get('/requests', [DistributionRequestController::class, 'index']);
+        Route::get('/requests/control-view', [DistributionRequestController::class, 'controlView']);
         Route::post('/requests', [DistributionRequestController::class, 'store']);
         Route::get('/requests/{distributionRequest}', [DistributionRequestController::class, 'show']);
         Route::match(['patch', 'put'], '/requests/{distributionRequest}', [DistributionRequestController::class, 'update']);
@@ -87,6 +89,9 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/plan-changes/{planChange}', [PlanChangeController::class, 'show']);
         Route::post('/plan-changes/{planChange}/approve', [PlanChangeController::class, 'approve'])->middleware('throttle:30,1');
         Route::post('/plan-changes/{planChange}/reject', [PlanChangeController::class, 'reject'])->middleware('throttle:30,1');
+        // Trip assign and cancel (T-063, R-2); both audit as plan.trip_* on the plan.
+        Route::post('/trips/{trip}/assign', [TripController::class, 'assign'])->middleware('throttle:60,1');
+        Route::post('/trips/{trip}/cancel', [TripController::class, 'cancel'])->middleware('throttle:30,1');
         Route::post('/plan-changes/{planChange}/cancel', [PlanChangeController::class, 'cancel'])->middleware('throttle:30,1');
 
         // Cargo compatibility matrix (T-025) — no create/delete by design.

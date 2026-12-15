@@ -398,4 +398,46 @@ class PlanLifecycleTest extends TestCase
         $this->assertStringNotContainsString('TRIP-SECRET', $body->getContent());
         $this->assertContains('VEHICLE_DOUBLE_BOOKED', array_column($body->json('data.validation.violations'), 'code'));
     }
+
+    public function test_rejecting_manager_cannot_approve_resubmission(): void
+    {
+        $plan = $this->submitted()['plan'];
+        $id = $plan['id'];
+        $second = User::factory()->create(['is_active' => true]);
+        $second->roles()->attach(Role::where('code', Role::MANAGER)->firstOrFail());
+
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/reject", ['note' => 'Muatan belum lengkap'])->assertOk()->assertJsonPath('data.status', 'draft');
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit")->assertOk();
+
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))
+            ->assertForbidden()->assertJsonPath('error.code', 'SOD_OWN_PLAN');
+        $this->assertSame('pending_approval', DistributionPlan::find($id)->status->value);
+        $this->actingAs($second)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertOk()->assertJsonPath('data.status', 'active');
+    }
+
+    public function test_super_admin_cannot_approve_plan(): void
+    {
+        $id = $this->submitted()['plan']['id'];
+        $superAdmin = $this->user('superadmin@dms.local');
+
+        $this->actingAs($superAdmin)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertForbidden();
+        $this->actingAs($superAdmin)->postJson("/api/v1/plans/{$id}/reject", ['note' => 'Tidak boleh'])->assertForbidden();
+        $this->assertSame('pending_approval', DistributionPlan::find($id)->status->value);
+    }
+
+    public function test_trip_assign_counts_as_editor(): void
+    {
+        $draft = $this->draft();
+        $id = $draft['plan']['id'];
+        $trip = Trip::where('plan_id', $id)->firstOrFail();
+
+        // The Manager assigns a vehicle to the trip of someone else's draft, then the plan is submitted by the Supervisor.
+        $this->actingAs($this->manager)->postJson("/api/v1/trips/{$trip->id}/assign", $this->reviewed($id) + [
+            'vehicle_id' => Vehicle::factory()->create(['capacity_weight_kg' => 2000])->id,
+        ])->assertOk();
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit")->assertOk();
+
+        $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))
+            ->assertForbidden()->assertJsonPath('error.code', 'SOD_OWN_PLAN');
+    }
 }

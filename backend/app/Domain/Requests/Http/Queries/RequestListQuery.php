@@ -13,8 +13,10 @@ use Closure;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
@@ -24,6 +26,9 @@ use Illuminate\Validation\Rule;
  * list), emergency, dueBefore/dueAfter (needed_by), overdue (needed_by in the past, request not
  * closed/cancelled/rejected), region (text in a location's name or address — there is no region master
  * yet), inPlan (a non-cancelled shipment in a draft/pending/active plan).
+ * FR-009 (T-057), all ANDed: source (erp|manual), department (comma list of ids or codes), neededFrom/neededTo,
+ * createdFrom/createdTo, locationId, cargoClass (comma list), enteredBy (user id), q (code, business ref,
+ * requester name, location name).
  *
  * Sorts:
  * - `created` (default): newest first.
@@ -54,6 +59,17 @@ class RequestListQuery
             'priority' => ['nullable', 'string', 'max:100'],
             'dueBefore' => ['nullable', 'date'],
             'dueAfter' => ['nullable', 'date'],
+            // FR-009 (T-057)
+            'source' => ['nullable', Rule::in(['erp', 'manual'])],
+            'department' => ['nullable', 'string', 'max:300'],
+            'neededFrom' => ['nullable', 'date'],
+            'neededTo' => ['nullable', 'date'],
+            'createdFrom' => ['nullable', 'date'],
+            'createdTo' => ['nullable', 'date'],
+            'locationId' => ['nullable', 'uuid'],
+            'cargoClass' => ['nullable', 'string', 'max:200'],
+            'enteredBy' => ['nullable', 'uuid'],
+            'q' => ['nullable', 'string', 'min:2', 'max:100'],
         ]);
 
         $base = DistributionRequest::query();
@@ -65,7 +81,7 @@ class RequestListQuery
             ? $base->orderByDesc('created_at')->orderByDesc('id')
             : $this->queueOrder($base, $sort);
 
-        $page = $query->with(['requestType', 'requester.department', 'department'])
+        $page = $query->with(['requestType', 'requester.department', 'department', 'enteredBy', 'openWarnings'])
             ->cursorPaginate((int) ($filters['limit'] ?? 20));
 
         $this->attachLinkedPlans($page->getCollection());
@@ -106,9 +122,51 @@ class RequestListQuery
                     ->whereRaw("LOWER(location_name) LIKE ? ESCAPE '!'", [$needle])
                     ->orWhereRaw("LOWER(address) LIKE ? ESCAPE '!'", [$needle])));
             })
+            ->when(isset($filters['source']), fn ($q) => $q->where('source', $filters['source']))
+            ->when(isset($filters['department']), fn ($q) => $this->filterDepartments($q, $filters['department']))
+            ->when(isset($filters['neededFrom']), fn ($q) => $q->where('needed_by', '>=', $this->bound($filters['neededFrom'], false)))
+            ->when(isset($filters['neededTo']), fn ($q) => $q->where('needed_by', '<=', $this->bound($filters['neededTo'], true)))
+            ->when(isset($filters['createdFrom']), fn ($q) => $q->where('created_at', '>=', $this->bound($filters['createdFrom'], false)))
+            ->when(isset($filters['createdTo']), fn ($q) => $q->where('created_at', '<=', $this->bound($filters['createdTo'], true)))
+            ->when(isset($filters['locationId']), fn ($q) => $q->whereHas('locations', fn ($l) => $l->where('location_id', $filters['locationId'])))
+            ->when(isset($filters['cargoClass']), fn ($q) => $q->whereHas('items', fn ($i) => $i->whereIn('cargo_class', explode(',', $filters['cargoClass']))))
+            ->when(isset($filters['enteredBy']), fn ($q) => $q->where('entered_by', $filters['enteredBy']))
+            ->when(isset($filters['q']), fn ($q) => $this->search($q, $filters['q']))
             ->when(isset($filters['inPlan']), fn ($q) => $filters['inPlan']
                 ? $q->whereExists($this->liveShipments())
                 : $q->whereNotExists($this->liveShipments()));
+    }
+
+    /** `department`: a comma list of ids or codes (FR-009). Ids and codes are split so a code never reaches a uuid column. */
+    private function filterDepartments(Builder $query, string $list): void
+    {
+        $values = array_values(array_filter(array_map('trim', explode(',', $list)), fn ($v) => $v !== ''));
+        $ids = array_values(array_filter($values, fn ($v) => Str::isUuid($v)));
+        $codes = array_values(array_diff($values, $ids));
+
+        $query->where(fn ($w) => $w
+            ->whereIn('department_id', $ids)
+            ->orWhereHas('department', fn ($d) => $d->whereIn('code', $codes)));
+    }
+
+    /** `q`: case-insensitive text over code, business ref, requester name and a stop's location name (FR-009). */
+    private function search(Builder $query, string $text): void
+    {
+        $needle = '%'.strtr(mb_strtolower($text), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+
+        $query->where(fn ($w) => $w
+            ->whereRaw("LOWER(distribution_requests.code) LIKE ? ESCAPE '!'", [$needle])
+            ->orWhereRaw("LOWER(distribution_requests.business_ref_no) LIKE ? ESCAPE '!'", [$needle])
+            ->orWhereRaw("LOWER(distribution_requests.requester_name) LIKE ? ESCAPE '!'", [$needle])
+            ->orWhereHas('locations', fn ($l) => $l->whereRaw("LOWER(location_name) LIKE ? ESCAPE '!'", [$needle])));
+    }
+
+    /** A date-only upper bound means the whole day; a lower bound or a full timestamp is taken as given. */
+    private function bound(string $value, bool $upper): Carbon
+    {
+        $date = Carbon::parse($value);
+
+        return $upper && strlen($value) <= 10 ? $date->endOfDay() : $date;
     }
 
     /** Correlated sub-query: a non-cancelled shipment of this request in a draft, pending or active plan. */

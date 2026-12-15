@@ -5,7 +5,7 @@ namespace App\Domain\Identity\Admin\Http\Controllers;
 use App\Domain\Identity\Admin\Http\Resources\RoleChangeResource;
 use App\Domain\Identity\Admin\Http\Resources\UserAdminResource;
 use App\Domain\Identity\Admin\Services\UserAdminService;
-use App\Domain\Identity\Auth\PasswordNotContainingEmail;
+use App\Domain\Identity\Auth\PasswordPolicy;
 use App\Domain\Identity\Models\Role;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -13,7 +13,6 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 /** `/admin/users` (API-SPEC 5.9). Reads: `admin:users-view`; writes: `admin:users` (Super Admin). */
@@ -66,7 +65,7 @@ class UserAdminController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email:rfc', 'max:190', $this->uniqueEmail()],
-            'password' => ['required', 'string', Password::min(12), $this->notContainingEmail($request)],
+            'password' => ['required', 'string', ...PasswordPolicy::rules((string) $request->input('email'))],
             'phone' => ['sometimes', 'nullable', 'string', 'max:30'],
             'department_id' => ['sometimes', 'nullable', 'bail', 'uuid', 'exists:departments,id'],
             'is_active' => ['sometimes', 'boolean'],
@@ -87,7 +86,7 @@ class UserAdminController extends Controller
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:120'],
             'email' => ['sometimes', 'email:rfc', 'max:190', $this->uniqueEmail($user)],
-            'password' => ['sometimes', 'string', Password::min(12), $this->notContainingEmail($request, $user)],
+            'password' => ['sometimes', 'string', ...PasswordPolicy::rules((string) ($request->input('email') ?? $user->email))],
             'phone' => ['sometimes', 'nullable', 'string', 'max:30'],
             'department_id' => ['sometimes', 'nullable', 'bail', 'uuid', 'exists:departments,id'],
             'is_active' => ['sometimes', 'boolean'],
@@ -122,11 +121,5 @@ class UserAdminController extends Controller
                 $fail(__('validation.unique', ['attribute' => $attribute]));
             }
         };
-    }
-
-    /** SECURITY-PLAN 4.1: shared with the self-service change (SEC-T053-13). */
-    private function notContainingEmail(Request $request, ?User $user = null): PasswordNotContainingEmail
-    {
-        return new PasswordNotContainingEmail((string) ($request->input('email') ?? $user?->email));
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Domain\Requests\Http\Controllers;
 
 use App\Domain\Requests\Exceptions\RequestProblem;
+use App\Domain\Requests\Http\Queries\ManualIntakeControlQuery;
 use App\Domain\Requests\Http\Queries\RequestListQuery;
 use App\Domain\Requests\Http\Requests\CancelDistributionRequest;
 use App\Domain\Requests\Http\Requests\StoreDistributionRequest;
@@ -46,6 +47,15 @@ class DistributionRequestController extends Controller
         $this->authorize('viewAny', DistributionRequest::class);
 
         return DistributionRequestResource::collection($list->paginate($request, $request->user()));
+    }
+
+    /** Manual requests without evidence and the urgent share per enterer (FR-003a). */
+    public function controlView(Request $request, ManualIntakeControlQuery $control): AnonymousResourceCollection
+    {
+        $this->authorize('viewControl', DistributionRequest::class);
+
+        return DistributionRequestResource::collection($control->paginate($request))
+            ->additional(['enterers' => $control->enterers($request)]);
     }
 
     /** Manual request as `draft`, entered by Admin Distribusi (FR-001, FR-003, FR-004). */
