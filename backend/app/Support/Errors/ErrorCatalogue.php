@@ -164,8 +164,8 @@ final class ErrorCatalogue
         foreach (['TRIP_NO_VEHICLE', 'TRIP_NO_DRIVER', 'TRIP_MULTIPLE_DRIVERS', 'TRIP_NO_SCHEDULE', 'TRIP_NO_JOBS', 'SHIPMENT_NOT_ON_TRIP', 'SHIPMENT_ON_MULTIPLE_TRIPS', 'INVALID_SHIPMENT_LINE'] as $code) {
             $add($code, self::VIOLATION, 422);
         }
-        $add('CYLINDER_MOVE_TOO_MANY', self::HTTP, 422, 'T-068');
-        $add('CYLINDER_MOVE_INVALID', self::HTTP, 422, 'T-068');
+        $add('CYLINDER_MOVE_TOO_MANY', self::HTTP, 422);
+        $add('CYLINDER_MOVE_INVALID', self::HTTP, 422);
         $add('CAPACITY_VOLUME', self::LEGACY, null, null, 'T-068'); // spec: removed (FR-014); still emitted
         $add('VOLUME_UNKNOWN', self::LEGACY, null, null, 'T-068'); // spec: removed (FR-014); still emitted
         $add('CAPACITY_WEIGHT', self::LEGACY, 422, null, 'T-068'); // renamed to CAPACITY_EXCEEDED
