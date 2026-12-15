@@ -61,6 +61,13 @@ class PlanBuilderApiPgTest extends PgTestCase
             'moves' => [['request_item_id' => $with->items->first()->id, 'from_trip_key' => $a, 'to_trip_key' => $b, 'qty' => 4]],
         ])->assertOk()->assertJsonPath('data.validation.errors', 0);
 
+        // Refusal path on PostgreSQL: row locks, savepoint-free rollback and the engine finding in the 422.
+        $item = $with->items->first()->id;
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/allocations", [
+            'expected_updated_at' => DistributionPlan::findOrFail($id)->updated_at->toIso8601String(),
+            'moves' => [['request_item_id' => $item, 'from_trip_key' => $b, 'to_trip_key' => $a, 'qty' => 99]],
+        ])->assertStatus(422)->assertJsonPath('error.code', 'CYLINDER_MOVE_TOO_MANY');
+
         $list = fn (array $q) => $this->actingAs($this->planner)->getJson('/api/v1/plans?'.http_build_query($q))->assertOk();
         $list(['status' => 'draft,active', 'dateFrom' => '2026-12-01', 'dateTo' => '2026-12-31', 'q' => '50%_', 'builderId' => $this->planner->id])->assertJsonCount(1, 'data');
         $list(['vehicleId' => Trip::where('plan_id', $id)->value('vehicle_id')])->assertJsonCount(1, 'data');

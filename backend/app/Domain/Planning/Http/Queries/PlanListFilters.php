@@ -44,8 +44,10 @@ final class PlanListFilters
     {
         return $query
             ->when(isset($f['status']), fn ($q) => $q->whereIn('status', $f['status']))
-            ->when(isset($f['dateFrom']), fn ($q) => $q->whereHas('trips', fn ($t) => $t->whereDate('trip_date', '>=', $f['dateFrom'])))
-            ->when(isset($f['dateTo']), fn ($q) => $q->whereHas('trips', fn ($t) => $t->whereDate('trip_date', '<=', $f['dateTo'])))
+            // Both bounds apply to the same trip: a plan with trips on 10 and 25 Dec is not in 12..20 Dec.
+            ->when(isset($f['dateFrom']) || isset($f['dateTo']), fn ($q) => $q->whereHas('trips', fn ($t) => $t
+                ->when(isset($f['dateFrom']), fn ($t) => $t->whereDate('trip_date', '>=', $f['dateFrom']))
+                ->when(isset($f['dateTo']), fn ($t) => $t->whereDate('trip_date', '<=', $f['dateTo']))))
             ->when(isset($f['vehicleId']), fn ($q) => $q->whereHas('trips', fn ($t) => $t->where('vehicle_id', $f['vehicleId'])))
             ->when(isset($f['driverId']), fn ($q) => $q->whereHas('trips.crew', fn ($c) => $c->where('crew_member_id', $f['driverId'])->where('role', 'driver')))
             ->when(isset($f['builderId']), fn ($q) => $q->where('created_by', $f['builderId']))

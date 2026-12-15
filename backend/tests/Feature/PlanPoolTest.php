@@ -135,6 +135,14 @@ class PlanPoolTest extends TestCase
         $this->pool(['source' => 'sms'])->assertStatus(422);
     }
 
+    public function test_bad_enum_filters_are_422(): void
+    {
+        foreach (['priority' => 'asap', 'cargoClass' => 'plasma', 'type' => 'a b!', 'department' => "x'y"] as $k => $v) {
+            $this->pool([$k => $v])->assertStatus(422);
+        }
+        $this->pool(['priority' => 'urgent,high', 'cargoClass' => 'general,fragile'])->assertOk();
+    }
+
     public function test_only_plan_builders_read_the_pool(): void
     {
         $this->actingAs(User::where('email', 'distadmin@dms.local')->firstOrFail())->getJson('/api/v1/plans/pool')->assertForbidden();

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Planning\Models\DistributionPlan;
@@ -73,7 +74,7 @@ class CylinderAllocationTest extends TestCase
         return ['moves' => [['request_item_id' => $request->items->first()->id, 'from_trip_key' => $from, 'to_trip_key' => $to, 'qty' => $qty]]];
     }
 
-    public function test_moves_n(): void
+    public function test_moves_n_cylinders_between_trips(): void
     {
         $request = $this->cylinders();
         [$id, $plan] = $this->plan($request);
@@ -101,7 +102,7 @@ class CylinderAllocationTest extends TestCase
             ->assertJsonPath('data.validation.violations.0.code', 'TRIP_NO_JOBS');
     }
 
-    public function test_too_many(): void
+    public function test_move_larger_than_remaining_is_refused(): void
     {
         $request = $this->cylinders();
         [$id, $plan] = $this->plan($request);
@@ -118,7 +119,7 @@ class CylinderAllocationTest extends TestCase
         $this->assertSame(['TRIP-00001' => 10.0, 'TRIP-00002' => 0.0], $this->carried($plan, $request));
     }
 
-    public function test_non_integer(): void
+    public function test_non_integer_counts_are_invalid(): void
     {
         $request = $this->cylinders();
         [$id, $plan] = $this->plan($request);
@@ -136,7 +137,7 @@ class CylinderAllocationTest extends TestCase
         $this->assertSame(3.0, $this->carried($plan, $request)['TRIP-00002']);
     }
 
-    public function test_double_drop_idempotent(): void
+    public function test_double_drop_does_not_move_twice(): void
     {
         $request = $this->cylinders(); // 10 requested, 4 planned on trip A: 6 are still unassigned
         [$id, $plan] = $this->plan($request, 4);
@@ -156,7 +157,7 @@ class CylinderAllocationTest extends TestCase
             ->assertJsonPath('error.message', 'Sisa hanya 0 tabung');
     }
 
-    public function test_capacity_exceeded(): void
+    public function test_capacity_exceeded_refuses_the_move(): void
     {
         // 10 cylinders weigh 5000 kg, 500 kg each: trip B takes 2000 kg, so 4 fit and 5 do not.
         $request = $this->cylinders(10, 5000);
@@ -180,7 +181,7 @@ class CylinderAllocationTest extends TestCase
         $this->allocate($id2, $plan2, ['target_qty' => 4] + $body)->assertOk();
     }
 
-    public function test_incompatible_class(): void
+    public function test_incompatible_cargo_class_refuses_the_move(): void
     {
         $gas = $this->cylinders(10, 500);
         $other = DistributionRequest::factory()->withCargo(5, 'hazardous', 100)->create(['status' => 'validated'])->fresh(['items']);
@@ -202,7 +203,7 @@ class CylinderAllocationTest extends TestCase
         $this->assertSame(['TRIP-00001' => 10.0, 'TRIP-00002' => 0.0], $this->carried($plan, $gas));
     }
 
-    public function test_serial_optional(): void
+    public function test_serials_are_optional(): void
     {
         $request = $this->cylinders();
         [$id, $plan] = $this->plan($request);
@@ -213,6 +214,36 @@ class CylinderAllocationTest extends TestCase
         $body['moves'][0]['units'] = [['serial' => 'TB-0001'], ['serial' => null]];
         $this->allocate($id, $plan, $body)->assertOk();
         $this->assertSame(3.0, $this->carried($plan, $request)['TRIP-00002']);
+    }
+
+    public function test_repeated_target_changes_nothing_and_leaves_no_trace(): void
+    {
+        $request = $this->cylinders();
+        [$id, $plan] = $this->plan($request, 4);
+        $body = ['request_item_id' => $request->items->first()->id, 'trip_key' => 'TRIP-00002', 'target_qty' => 3];
+
+        $this->allocate($id, $plan, $body)->assertOk();
+        $token = $plan->fresh()->updated_at;
+        $audits = AuditLog::where('entity_id', $id)->where('action', 'plan.allocated')->count();
+
+        $this->allocate($id, $plan, $body)->assertOk();
+        $this->assertTrue($plan->fresh()->updated_at->equalTo($token));
+        $this->assertSame($audits, AuditLog::where('entity_id', $id)->where('action', 'plan.allocated')->count());
+    }
+
+    public function test_second_move_refused_rolls_back_the_first(): void
+    {
+        $request = $this->cylinders(10, 5000); // 500 kg each; trip B takes 2000 kg = 4 cylinders
+        [$id, $plan] = $this->plan($request, 10, 6000, 2000);
+        $item = $request->items->first()->id;
+        $body = ['moves' => [
+            ['request_item_id' => $item, 'from_trip_key' => 'TRIP-00001', 'to_trip_key' => 'TRIP-00002', 'qty' => 2],
+            ['request_item_id' => $item, 'from_trip_key' => 'TRIP-00001', 'to_trip_key' => 'TRIP-00002', 'qty' => 3],
+        ]];
+
+        $this->allocate($id, $plan, $body)->assertStatus(422)->assertJsonPath('error.code', 'BUSINESS_RULE_VIOLATION');
+        $this->assertSame(['TRIP-00001' => 10.0, 'TRIP-00002' => 0.0], $this->carried($plan, $request), 'the first move is undone too');
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'plan.allocated', 'entity_id' => $id]);
     }
 
     public function test_other_items_and_states_are_refused(): void

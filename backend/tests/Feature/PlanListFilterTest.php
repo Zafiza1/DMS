@@ -77,6 +77,19 @@ class PlanListFilterTest extends TestCase
         $this->assertSame([], $this->codes(['builderId' => $this->manager->id, 'vehicleId' => $truck->id]));
     }
 
+    public function test_date_range_applies_to_one_trip(): void
+    {
+        $plan = $this->plan($this->supervisor, '2026-12-10');
+        $second = $plan->trips()->first()->replicate(['id', 'code']);
+        $second->code = 'TRIP-X2';
+        $second->trip_date = '2026-12-25';
+        $second->save();
+
+        // trips on 10 and 25 Dec: no single trip falls in 12..20 Dec
+        $this->assertSame([], $this->codes(['dateFrom' => '2026-12-12', 'dateTo' => '2026-12-20']));
+        $this->assertSame([$plan->code], $this->codes(['dateFrom' => '2026-12-24', 'dateTo' => '2026-12-26']));
+    }
+
     public function test_bad_filters_are_422(): void
     {
         foreach (['status' => 'nonsense', 'dateFrom' => 'tomorrow', 'vehicleId' => 'not-a-uuid', 'driverId' => 'x', 'builderId' => '1'] as $key => $value) {

@@ -15,6 +15,7 @@ use App\Domain\Planning\Models\Shipment;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripJob;
 use App\Domain\Requests\Enums\RequestStatus;
+use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestItem;
 use App\Domain\Shared\Services\CodeSequence;
 use App\Support\Errors\ApiProblem;
@@ -45,6 +46,12 @@ class CylinderAllocator
     /** Finding codes that refuse a move when they appear on the target trip (capacity of any dimension, cargo mixing). */
     private const BLOCKING_PREFIX = 'CAPACITY';
 
+    /** @var array<string, RequestItem> items of the current call, loaded once with their requests */
+    private array $items = [];
+
+    /** @var array<string, Trip> trips of the current call by code */
+    private array $trips = [];
+
     public function __construct(
         private readonly PlanConstraintChecker $checker,
         private readonly CodeSequence $codes,
@@ -72,14 +79,20 @@ class CylinderAllocator
                 throw ApiProblem::of('CONFLICT');
             }
 
+            $this->preload($locked, $document);
             $before = $this->allocations($locked);
+            $changed = true;
 
             if (isset($document['moves'])) {
                 foreach (array_values($document['moves']) as $i => $move) {
                     $this->move($locked, $i, $move['request_item_id'], $move['from_trip_key'] ?? null, $move['to_trip_key'], $move['qty'] ?? null);
                 }
             } else {
-                $this->target($locked, $document['request_item_id'], $document['trip_key'], $document['target_qty'] ?? null);
+                $changed = $this->target($locked, $document['request_item_id'], $document['trip_key'], $document['target_qty'] ?? null);
+            }
+
+            if (! $changed) {
+                return $locked; // a repeated drop: nothing moved, so no new version and no audit row
             }
 
             // The concurrency token must change on every save, even within the same second (as PlanBuilder::update).
@@ -94,6 +107,20 @@ class CylinderAllocator
 
             return $locked;
         });
+    }
+
+    /** Locks the requests of the items (id order, so two callers cannot deadlock) and loads items and trips once. */
+    private function preload(DistributionPlan $plan, array $document): void
+    {
+        $ids = isset($document['moves']) ? array_column($document['moves'], 'request_item_id') : [$document['request_item_id']];
+        $items = RequestItem::query()->whereIn('id', array_unique($ids))->get()->keyBy('id');
+
+        // Read the request status only after the lock, so a concurrent plan cannot slip the same request in.
+        $requests = DistributionRequest::query()->whereIn('id', $items->pluck('distribution_request_id')->unique()->sort()->values())
+            ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $this->items = $items->each(fn (RequestItem $i) => $i->setRelation('request', $requests->get($i->distribution_request_id)))->all();
+
+        $this->trips = Trip::query()->where('plan_id', $plan->id)->get()->keyBy('code')->all();
     }
 
     private function move(DistributionPlan $plan, int $index, string $itemId, ?string $fromKey, string $toKey, mixed $rawQty): void
@@ -121,7 +148,7 @@ class CylinderAllocator
     }
 
     /** Idempotent form: the trip ends with exactly `target_qty` of the item, taken from or returned to the unassigned rest. */
-    private function target(DistributionPlan $plan, string $itemId, string $tripKey, mixed $rawTarget): void
+    private function target(DistributionPlan $plan, string $itemId, string $tripKey, mixed $rawTarget): bool
     {
         $target = $this->wholeNumber($rawTarget, 'target_qty');
         $item = $this->cylinderItem($plan, $itemId, 'request_item_id');
@@ -141,6 +168,8 @@ class CylinderAllocator
         } elseif ($delta < 0) {
             $this->shrink($plan, $item, $trip, -$delta);
         }
+
+        return abs($delta) > 0.0005;
     }
 
     /** Whole numbers greater than 0 only; JSON `3.0` counts, `2.5`, `0`, `-1`, `"abc"`, booleans and null do not. */
@@ -167,7 +196,7 @@ class CylinderAllocator
 
     private function cylinderItem(DistributionPlan $plan, string $itemId, string $field): RequestItem
     {
-        $item = RequestItem::query()->with('request')->find($itemId);
+        $item = $this->items[$itemId] ?? null;
         if ($item === null) {
             throw ValidationException::withMessages([$field => ['Unknown request item.']]);
         }
@@ -197,7 +226,7 @@ class CylinderAllocator
 
     private function trip(DistributionPlan $plan, string $key, string $field): Trip
     {
-        $trip = Trip::query()->where('plan_id', $plan->id)->where('code', $key)->first();
+        $trip = $this->trips[$key] ?? null;
         if ($trip === null || in_array($trip->status, self::INACTIVE_TRIP, true)) {
             throw ValidationException::withMessages([$field => ["Trip {$key} is not an open trip of this plan."]]);
         }

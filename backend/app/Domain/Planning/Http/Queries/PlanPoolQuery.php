@@ -8,6 +8,7 @@ use App\Domain\Planning\Enums\ShipmentStatus;
 use App\Domain\Planning\Models\Shipment;
 use App\Domain\Planning\Services\CylinderAllocator;
 use App\Domain\Planning\Services\PlanBuilder;
+use App\Domain\Requests\Enums\CargoClass;
 use App\Domain\Requests\Enums\RequestPriority;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
@@ -16,13 +17,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * GET /plans/pool (FR-012a): validated requests with something left to plan. Filters are ANDed; `meta.total` is the
  * size of the unfiltered pool and `meta.shown` the size after filtering ("Menampilkan N dari M order").
  *
  * `remainingQty` per item is the requested quantity minus what shipments of draft, pending and active plans carry
- * (cancelled shipments carry nothing). A request whose lines are all fully allocated leaves the pool; one still
+ * (cancelled shipments carry nothing). `limit` caps `data` at 200 (default 50); narrow with filters, `meta.shown` says how many match. A request whose lines are all fully allocated leaves the pool; one still
  * partly free (cylinders split over trips) stays, with `linkedPlan` showing where the rest went.
  */
 class PlanPoolQuery
@@ -32,8 +34,8 @@ class PlanPoolQuery
     {
         $f = $request->validate([
             'q' => ['nullable', 'string', 'min:2', 'max:100'],
-            'type' => ['nullable', 'string', 'max:200'],
-            'department' => ['nullable', 'string', 'max:300'],
+            'type' => ['nullable', 'string', 'max:200', 'regex:/^[A-Za-z0-9_-]+(,[A-Za-z0-9_-]+)*$/'],
+            'department' => ['nullable', 'string', 'max:300', 'regex:/^[A-Za-z0-9_-]+(,[A-Za-z0-9_-]+)*$/'],
             'priority' => ['nullable', 'string', 'max:100'],
             'neededFrom' => ['nullable', 'date'],
             'neededTo' => ['nullable', 'date'],
@@ -44,12 +46,27 @@ class PlanPoolQuery
             'limit' => ['nullable', 'integer', 'min:1', 'max:200'],
         ]);
 
-        $liveByRequest = $this->liveQuantities();
-        $closed = $this->fullyAllocated($liveByRequest);
+        foreach (['priority' => array_column(RequestPriority::cases(), 'value'), 'cargoClass' => CargoClass::values()] as $key => $allowed) {
+            if (isset($f[$key]) && array_diff($this->list($f[$key]), $allowed) !== []) {
+                throw ValidationException::withMessages([$key => ["Unknown {$key} value."]]);
+            }
+        }
+        if (isset($f['department'])) { // a list of department ids or codes; a mix is fine, anything else cannot match
+            $f['department'] = implode(',', $this->list($f['department']));
+        }
 
+        $liveByRequest = $this->liveQuantities();
+        $open = $this->stillOpen($liveByRequest);
+
+        // In the pool: validated, and either in no live plan (subquery, so the list never grows with live plans)
+        // or in one but with quantity left (a short list: only requests that are partly planned).
         $pool = fn (): Builder => DistributionRequest::query()
             ->where('status', RequestStatus::Validated->value)
-            ->when($closed !== [], fn ($q) => $q->whereNotIn('id', $closed));
+            ->where(fn ($q) => $q
+                ->whereNotIn('id', Shipment::query()->select('distribution_request_id')
+                    ->where('status', '!=', ShipmentStatus::Cancelled->value)
+                    ->whereHas('plan', fn ($p) => $p->whereIn('status', array_map(fn ($s) => $s->value, PlanBuilder::LIVE_STATUSES))))
+                ->when($open !== [], fn ($q) => $q->orWhereIn('id', $open)));
 
         $total = $pool()->count();
         $filtered = $this->filter($pool(), $f);
@@ -155,12 +172,12 @@ class PlanPoolQuery
     }
 
     /**
-     * Requests in live plans whose every quantity line is fully carried.
+     * Requests in live plans that still have quantity left on some line.
      *
      * @param  array<string, array<string, float>>  $live
      * @return list<string>
      */
-    private function fullyAllocated(array $live): array
+    private function stillOpen(array $live): array
     {
         if ($live === []) {
             return [];
@@ -169,8 +186,7 @@ class PlanPoolQuery
         $closed = [];
         DistributionRequest::query()->with('items:id,distribution_request_id,qty')->whereIn('id', array_keys($live))->get()
             ->each(function (DistributionRequest $r) use ($live, &$closed) {
-                $open = $r->items->contains(fn ($i) => $i->qty !== null && (float) $i->qty - ($live[$r->id][$i->id] ?? 0.0) > 0.0005);
-                if (! $open) {
+                if ($r->items->contains(fn ($i) => $i->qty !== null && (float) $i->qty - ($live[$r->id][$i->id] ?? 0.0) > 0.0005)) {
                     $closed[] = $r->id;
                 }
             });
