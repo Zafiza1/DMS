@@ -203,16 +203,16 @@ final class ErrorCatalogue
         $add('CLOCK_SKEW', self::WARNING, null, 'T-074');
 
         // D. Readiness, master data, roles
-        $add('SOD_LOADING_CHECK', self::HTTP, 403, 'T-067');
+        $add('SOD_LOADING_CHECK', self::HTTP, 403);
         $add('NOTE_REQUIRED', self::HTTP, 422);
         $add('NOT_IN_DOWNTIME', self::HTTP, 409);
         $add('CREW_LEAVE_OVERLAP', self::HTTP, 409);
         $add('DOWNTIME_ACTIVE', self::HTTP, 409);
-        $add('CRITICAL_CHANGE_NEEDS_MANAGER', self::HTTP, 409, 'T-067');
+        $add('CRITICAL_CHANGE_NEEDS_MANAGER', self::HTTP, 409);
         $add('ACCOUNT_CHANGE_CONFIRMATION_REQUIRED', self::REMOVED, null); // four-eyes answers 202 (§5.9), T-053
         $add('ON_BEHALF_NOT_ALLOWED', self::HTTP, 403, 'T-074');
         $add('LOCATION_CREATE_RESTRICTED', self::HTTP, 403);
-        $add('CHECKLIST_ALREADY_SUBMITTED', self::HTTP, 409, 'T-067');
+        $add('CHECKLIST_ALREADY_SUBMITTED', self::HTTP, 409);
         $add('SOD_OWN_ROLE', self::HTTP, 403);
         $add('SOD_ASSIST_OWN_PLAN', self::HTTP, 403, 'T-076');
         $add('ASSIST_LIMIT_REACHED', self::HTTP, 409, 'T-076');
