@@ -27,4 +27,7 @@ return [
     'max_documents' => 2000,
     'overlap_minutes' => 5,
     'future_tolerance_minutes' => 10,
+
+    /** A run with no heartbeat for this long is abandoned and may be taken over (ADR-0005 D3). */
+    'stale_run_seconds' => 900,
 ];

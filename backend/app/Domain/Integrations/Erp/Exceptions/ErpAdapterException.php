@@ -18,7 +18,9 @@ class ErpAdapterException extends RuntimeException
 
     public const PAYLOAD_INVALID = 'PAYLOAD_INVALID';
 
-    public const CODES = [self::UNREACHABLE, self::TIMEOUT, self::AUTH_FAILED, self::PAYLOAD_INVALID];
+    public const ORDER_VIOLATION = 'ERP_ORDER_VIOLATION';
+
+    public const CODES = [self::UNREACHABLE, self::TIMEOUT, self::AUTH_FAILED, self::PAYLOAD_INVALID, self::ORDER_VIOLATION];
 
     private function __construct(public readonly string $reason)
     {
