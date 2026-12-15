@@ -21,7 +21,7 @@ All files are new, in `backend/tests/Feature/Pg/`, prefix `T060`. They share onl
 
 | Engine | Command | Result |
 |---|---|---|
-| PostgreSQL 17, DB `dms_t060_pgtest`, roles `dms_owner`/`dms_app` from `deploy/db/roles.sql` and `grants.sql` | `phpunit tests/Feature/Pg/T060*` with `DB_CONNECTION=pgsql CI_REQUIRE_PG=1` (setup as `ci/pg.sh`: roles.sql, `migrate:fresh` as owner, grants.sql) | 117 tests, 0 failed |
+| PostgreSQL 17, DB `dms_t060_pgtest`, roles `dms_owner`/`dms_app` from `deploy/db/roles.sql` and `grants.sql` | `phpunit tests/Feature/Pg/T060*` with `DB_CONNECTION=pgsql CI_REQUIRE_PG=1` (setup as `ci/pg.sh`: roles.sql, `migrate:fresh` as owner, grants.sql) | 136 tests, 0 failed (after audit fixes) |
 | same | `phpunit --filter 'T060\|PgHarnessTest\|DbGrantsTest\|RetentionPathPgTest' tests/Feature/Pg` (the builders' neighbours as regression guard) | 156 tests, 154 passed, 1 skipped (the SQLite-only test on PG), 0 failed |
 | SQLite in memory | `phpunit tests/Feature/Pg/T060MigrationRoundTripSqliteTest.php` | 1 passed |
 
@@ -37,9 +37,13 @@ The T060 triggers/grants/retention/token/cutover tests are in group `pgsql`: on 
 | Owner-only commands (`dms:migration-013-rollback` as `dms_app` vs `dms_owner`, cutover "table owner" refusal) | there is one SQLite user | `T060RetentionPgTest`, `T060CutoverPgTest` |
 | Token owner column type (Sanctum `morphs` is bigint; a UUID owner fails with 22P02) | SQLite accepts any text in an integer-affinity column | `T060TokenUuidPgTest` |
 | `uuid` column types, `jsonb`, FK enforcement strictness, real row locks and advisory locks | type affinity, loose typing, no `FOR UPDATE` | catalog assertions in the T060 files |
-| Transactional DDL for a migration round trip on a populated schema, trigger functions dropped and recreated | different DDL and no `pg_trigger`/`pg_proc` | `T060MigrationRoundTripPgTest` |
+| Transactional DDL for a migration round trip on the empty test schema, trigger functions dropped and recreated (`down()` with data present is NOT covered) | different DDL and no `pg_trigger`/`pg_proc` | `T060MigrationRoundTripPgTest` |
 | Concurrency (two sessions, lock waits, serialisation of the cutover) | in-memory SQLite is single connection | NOT covered by T-060 either: each test runs on one connection inside one transaction. Left to the T-062 dry run on a copy of production-like data |
 | Real commit/rollback of the cutover transaction | the tests nest the run in the test transaction (savepoint); a failed step releases to the savepoint, not to a top-level ROLLBACK | NOT covered: T-062 rehearsal |
+
+Audit follow-up (T-060-AUDIT-REVIEW): `T060GrantsPgTest` names the `dms_readonly` check a denylist of 14 known sensitive columns plus "no table-level or write privilege"; it does not assert the exact readable set (the builders' `DbGrantsTest` compares it with `tests/Fixtures/dms_readonly_columns.txt`). The 9 guarded tables now have an owner UPDATE test on an immutable column and a DELETE-without-horizon test (DM001; `field_devices` has no DELETE trigger by design), and `pending_credentials` UPDATE/consuming DELETE.
+
+Independence limits (audit F6, F7): row fixtures come from the builders' `ProtectedRows`/`CutoverScenario` and factories (data only); `T060GrantsPgTest::setUp` re-applies the repo's `grants.sql`, so it proves that file's effect, not a CI-provisioned state. `TRUNCATE ONLY` accepts 0A000 (FK) as well as DM001, so only the CASCADE half and the catalog test detect a removed trigger. Failure injection is a `RuntimeException` hook, not a real PostgreSQL error mid-step (no aborted-transaction 25P02 path). The retention locality test commits the test transaction, so a mid-test failure can leave a 400-day `audit_logs` row behind.
 
 ## 4. Findings and observations (none fixed here; owner decides)
 

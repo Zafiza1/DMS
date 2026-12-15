@@ -56,6 +56,57 @@ class T060TriggersPgTest extends PgTestCase
         return array_combine($all, array_map(fn ($t) => [$t], $all));
     }
 
+    /** @return array<string, array{0:string,1:string}> table => [a column the guard never lets change, its changed value] */
+    public static function guardedImmutable(): array
+    {
+        $ts = fn (string $c) => "{$c} = {$c} + interval '1 day'";
+
+        return [
+            'field_uploads' => ['field_uploads', $ts('received_at')],
+            'field_event_reviews' => ['field_event_reviews', $ts('created_at')],
+            'field_assist_sessions' => ['field_assist_sessions', $ts('created_at')],
+            'field_devices' => ['field_devices', $ts('first_seen_at')],
+            'trip_assignment_history' => ['trip_assignment_history', $ts('assigned_at')],
+            'role_change_requests' => ['role_change_requests', $ts('created_at')],
+            'role_migration_batches' => ['role_migration_batches', $ts('taken_at')],
+            'checklist_item_changes' => ['checklist_item_changes', $ts('requested_at')],
+            'roles' => ['roles', "code = code || 'x'"],
+        ];
+    }
+
+    #[DataProvider('guardedImmutable')]
+    public function test_guarded_table_refuses_a_change_of_an_immutable_column_for_the_owner(string $table, string $set): void
+    {
+        $key = $this->protectedRowOf($table);
+
+        $this->refusedWith('DM001', fn () => DB::update("update {$table} set {$set} where id = ?", [$key['id']]), "UPDATE {$table}");
+        $this->assertTrue(DB::table($table)->where($key)->exists());
+    }
+
+    #[DataProvider('guardedImmutable')]
+    public function test_guarded_table_refuses_delete_without_a_retention_horizon_for_the_owner(string $table, string $set): void
+    {
+        if ($table === 'field_devices') {
+            // by design (migration 021, delete => null): a device row has no retention rule and no DELETE trigger
+            $this->assertNotContains('field_devices', $this->tablesWith('dms_guard_delete'));
+
+            return;
+        }
+        $key = $this->protectedRowOf($table);
+        DB::selectOne("select set_config('dms.retention_horizon', '', true)");
+
+        $this->refusedWith('DM001', fn () => DB::table($table)->where($key)->delete(), "DELETE {$table}");
+        $this->assertTrue(DB::table($table)->where($key)->exists());
+    }
+
+    public function test_pending_credentials_refuses_update_but_not_its_consuming_delete(): void
+    {
+        $key = $this->protectedRow('pending_credentials');
+
+        $this->refusedWith('DM001', fn () => DB::table('pending_credentials')->where($key)->update(['new_email' => 'changed@x.test']), 'UPDATE pending_credentials');
+        $this->assertSame(1, DB::table('pending_credentials')->where($key)->delete(), 'consumption by DELETE is allowed');
+    }
+
     /** @return list<string> tables carrying a trigger that calls the given function */
     private function tablesWith(string $function): array
     {

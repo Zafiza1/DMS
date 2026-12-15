@@ -131,12 +131,10 @@ class T060GrantsPgTest extends PgTestCase
             'create table t060_nope (id int)', 'drop table audit_logs', 'alter table audit_logs disable trigger all',
             'alter table audit_logs add column t060 int', 'create function public.t060() returns int language sql as \'select 1\'',
             'create schema t060_schema', 'alter table audit_logs owner to dms_app',
-            'drop trigger dms_audit_logs_no_update on audit_logs',
+            'drop trigger dms_audit_logs_update on audit_logs',
         ] as $sql) {
-            $this->assertContains($this->appRun($sql), ['42501', '42P01', '42704'], $sql.' must be refused (privilege or ownership)');
-            $this->assertNotNull($this->appRun($sql), $sql);
+            $this->assertSame('42501', $this->appRun($sql), $sql.' must be refused by privilege or ownership');
         }
-        $this->assertSame('42501', $this->appRun('create table t060_nope (id int)'));
     }
 
     public function test_no_table_grants_dms_app_truncate_references_or_trigger(): void
@@ -154,7 +152,7 @@ class T060GrantsPgTest extends PgTestCase
         $this->assertSame([], $bad);
     }
 
-    public function test_dms_app_has_no_write_access_to_a_sequence_or_default_privilege_leak_for_public(): void
+    public function test_public_holds_no_table_privilege_and_no_connect_on_the_database(): void
     {
         $this->assertSame(0, (int) DB::connection('pgsql_owner')->selectOne(
             "select count(*) c from information_schema.role_table_grants where table_schema = 'public' and grantee = 'PUBLIC'"
@@ -164,7 +162,7 @@ class T060GrantsPgTest extends PgTestCase
 
     /** T-047 F7: the personal and secret columns are closed to the reporting role. */
     #[DataProvider('closedToReadonly')]
-    public function test_dms_readonly_cannot_read_personal_or_secret_columns(string $table, string $column): void
+    public function test_dms_readonly_cannot_read_these_known_sensitive_columns_denylist(string $table, string $column): void
     {
         $this->assertFalse($this->colHas('dms_readonly', $table, $column), "dms_readonly must not SELECT {$table}.{$column}");
     }
@@ -182,7 +180,7 @@ class T060GrantsPgTest extends PgTestCase
         return array_combine(array_map(fn ($p) => $p[0].'.'.$p[1], $pairs), $pairs);
     }
 
-    public function test_dms_readonly_is_select_only_and_an_allowlist(): void
+    public function test_dms_readonly_has_no_table_level_or_write_privilege(): void
     {
         $owner = DB::connection('pgsql_owner');
         $tables = array_column($owner->select("select tablename from pg_tables where schemaname = 'public'"), 'tablename');
