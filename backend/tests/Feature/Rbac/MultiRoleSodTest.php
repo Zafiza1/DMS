@@ -70,9 +70,37 @@ class MultiRoleSodTest extends TestCase
 
     // PLACEHOLDERS: each row of the SECURITY-PLAN §5.3 table gets a multi-role case in the task that implements it.
 
+    /** SOD-01 and SOD-02 (T-056): through the API, per record, with the specific refusal codes. */
+    public function test_dist_admin_plus_supervisor_is_refused_on_requests_they_entered_completed_or_submitted(): void
+    {
+        $user = $this->userWith([Role::DIST_ADMIN, Role::SUPERVISOR]);
+        $other = User::factory()->create()->id;
+        $body = ['decision' => 'validate', 'priority' => 'high'];
+        $cases = [
+            'entered' => ['entered_by' => $user->id, 'completed_by' => null, 'submitted_by' => $other, 'SOD_OWN_ENTRY'],
+            'completed' => ['entered_by' => $other, 'completed_by' => $user->id, 'submitted_by' => $other, 'SOD_OWN_COMPLETION'],
+            'submitted' => ['entered_by' => $other, 'completed_by' => $other, 'submitted_by' => $user->id, 'SOD_OWN_COMPLETION'],
+        ];
+        foreach ($cases as $label => $case) {
+            $code = array_pop($case);
+            $request = DistributionRequest::factory()->create($case + ['status' => 'in_review', 'requester_user_id' => null]);
+            $this->actingAs($user)->postJson("/api/v1/requests/{$request->id}/validate", $body)
+                ->assertForbidden()->assertJsonPath('error.code', $code);
+            $this->assertSame('in_review', $request->fresh()->status->value, $label);
+        }
+
+        $untouched = DistributionRequest::factory()->create(['status' => 'in_review', 'requester_user_id' => null, 'entered_by' => $other, 'submitted_by' => $other]);
+        $this->actingAs($user)->postJson("/api/v1/requests/{$untouched->id}/validate", $body)->assertOk()
+            ->assertJsonPath('data.status', 'validated');
+        // SOD-02: the operational priority is part of validation, so it is refused on the same records.
+        $own = DistributionRequest::factory()->create(['status' => 'in_review', 'entered_by' => $user->id]);
+        $this->actingAs($user)->postJson("/api/v1/requests/{$own->id}/validate", ['decision' => 'validate', 'priority' => 'low'])->assertForbidden();
+        $this->assertNotSame('low', $own->fresh()->priority->value);
+    }
+
     public function test_placeholder_sod_rows_for_dist_admin_plus_supervisor(): void
     {
-        $this->markTestIncomplete('T-056 (SOD-01, SOD-02 request validate and priority), T-063 (SOD-03 plan editor), T-067 (SOD-05 loading check), T-064 (SOD-09 downtime), T-067 (SOD-18 critical flag) add the multi-role cases here.');
+        $this->markTestIncomplete('T-063 (SOD-03 plan editor), T-067 (SOD-05 loading check), T-064 (SOD-09 downtime), T-067 (SOD-18 critical flag) add the multi-role cases here.');
     }
 
     public function test_placeholder_sod_rows_for_supervisor_plus_manager(): void
