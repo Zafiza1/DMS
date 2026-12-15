@@ -944,9 +944,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Models/Vehicle.php": {
-    "mtime": 1797302174.0209723,
-    "seen": 1797302831.5192347,
-    "ast_hash": "e3ad2066fad8521d5494e1c822356bca",
+    "mtime": 1797303936.8829286,
+    "seen": 1797304292.193387,
+    "ast_hash": "b49692492119e47f2b3982fc7e3f80f4",
     "semantic_hash": ""
   },
   "backend/app/Domain/Planning/Enums/PlanChangeKind.php": {
@@ -1106,9 +1106,9 @@
     "semantic_hash": ""
   },
   "backend/database/seeders/FleetSeeder.php": {
-    "mtime": 1797237412.0009441,
-    "seen": 1797302831.5198247,
-    "ast_hash": "ce6e3ef5179799edc47405a10810118f",
+    "mtime": 1797303988.5003526,
+    "seen": 1797304292.2510586,
+    "ast_hash": "9c00822711ca95f4ef93a0372117aace",
     "semantic_hash": ""
   },
   "backend/tests/Feature/FleetMasterDataTest.php": {
@@ -1178,9 +1178,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Http/Controllers/VehicleController.php": {
-    "mtime": 1797302697.945404,
-    "seen": 1797302831.51921,
-    "ast_hash": "1d511508f4189fd7f7e979e340d7dbf5",
+    "mtime": 1797303935.2122333,
+    "seen": 1797304292.191236,
+    "ast_hash": "89c093ad8102bb263afad204f9e0fcd0",
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Http/Requests/CrewMemberRequest.php": {
@@ -1190,9 +1190,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Http/Requests/VehicleRequest.php": {
-    "mtime": 1797302209.6093392,
-    "seen": 1797302831.5192149,
-    "ast_hash": "4c178e52ec3870c07e86e3de50f040f1",
+    "mtime": 1797303936.6090417,
+    "seen": 1797304292.1915228,
+    "ast_hash": "27eb30cb6dee990fd537f45ac0d00f79",
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Http/Resources/CrewMemberResource.php": {
@@ -1226,9 +1226,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Planning/Constraints/PlanConstraintChecker.php": {
-    "mtime": 1797302155.5926125,
-    "seen": 1797302831.519455,
-    "ast_hash": "802b51ae1232b052ca505bf2dbbc410f",
+    "mtime": 1797303950.0340595,
+    "seen": 1797304292.2098074,
+    "ast_hash": "f5fc2acdb4fc4bd6abb8f998d38c4a40",
     "semantic_hash": ""
   },
   "backend/app/Domain/Planning/Constraints/ViolationCode.php": {
@@ -1304,9 +1304,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/PlanLifecycleTest.php": {
-    "mtime": 1797237412.0562623,
-    "seen": 1797302831.520041,
-    "ast_hash": "abfef66de6555999c2173053504824d5",
+    "mtime": 1797304013.007931,
+    "seen": 1797304292.281618,
+    "ast_hash": "eacdce1c8f8d94cd96c7288f4444032d",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0007.md": {
@@ -1652,9 +1652,9 @@
     "semantic_hash": ""
   },
   "docs/plans/SPRINT-BACKLOG-S3.md": {
-    "mtime": 1797302821.208855,
-    "seen": 1797302831.520459,
-    "ast_hash": "3d7c078d7179f8792d76d446cdcbf8e4",
+    "mtime": 1797304259.777681,
+    "seen": 1797304292.340391,
+    "ast_hash": "f0a08d40ff1ff9b69dc6ae418b6916b7",
     "semantic_hash": ""
   },
   "backend/app/Console/Commands/RevokeAllTokens.php": {
@@ -1862,9 +1862,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Models/VehicleAttachment.php": {
-    "mtime": 1797302174.066802,
-    "seen": 1797302831.5192368,
-    "ast_hash": "d5cec5b596918bec3842d0b1c88faf93",
+    "mtime": 1797303937.0019076,
+    "seen": 1797304292.1933904,
+    "ast_hash": "3dfe07357f9a9fc26bf658926b0cc4e7",
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Models/VehicleBlock.php": {
@@ -3110,15 +3110,15 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Vehicles/Http/Controllers/VehicleDocumentController.php": {
-    "mtime": 1797302305.080093,
-    "seen": 1797302831.5192506,
-    "ast_hash": "91badfd1fb6e3026691b8de8fa86112a",
+    "mtime": 1797303949.9830618,
+    "seen": 1797304292.1941576,
+    "ast_hash": "648321a09fcadf38d67248911853dbb6",
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Vehicles/Http/Resources/VehicleDetailResource.php": {
-    "mtime": 1797302256.7142572,
-    "seen": 1797302831.519253,
-    "ast_hash": "41ff733ee3b2ac99520f7560c41a6a6d",
+    "mtime": 1797303963.754349,
+    "seen": 1797304292.194161,
+    "ast_hash": "7fe1255bd5ebd6f6d3303c86d7797b51",
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Vehicles/Notifications/VehicleEventNotification.php": {
@@ -3128,9 +3128,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Vehicles/Services/VehicleBlockService.php": {
-    "mtime": 1797302316.7313423,
-    "seen": 1797302831.5192575,
-    "ast_hash": "678d1f6545d450bf2689bb0da8655778",
+    "mtime": 1797303935.4413872,
+    "seen": 1797304292.1943557,
+    "ast_hash": "8596ca6d0c2f364c9b5c321e292b2ffe",
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Vehicles/Services/VehicleExpiryService.php": {
@@ -3158,9 +3158,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Fleet/DowntimeTest.php": {
-    "mtime": 1797302575.1412039,
-    "seen": 1797302831.519958,
-    "ast_hash": "6dce0ed6375b4298cbc5eb7022f1b5dd",
+    "mtime": 1797304042.8448098,
+    "seen": 1797304292.2583826,
+    "ast_hash": "5d8dc4320ac896d14ce1a6b42d091419",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Fleet/ExpiryEditAuditTest.php": {
@@ -3170,15 +3170,15 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Fleet/VehicleApiTest.php": {
-    "mtime": 1797302570.78276,
-    "seen": 1797302831.5199628,
-    "ast_hash": "6842be97b7a86dcc08af2299dfde210b",
+    "mtime": 1797304061.07646,
+    "seen": 1797304292.258566,
+    "ast_hash": "815ae0388a021941299ea062876cf1a3",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Fleet/VehicleAttachmentTest.php": {
-    "mtime": 1797302571.9512246,
-    "seen": 1797302831.519965,
-    "ast_hash": "8499e53a1c1cf1b42c4ff31649c683b2",
+    "mtime": 1797304042.845813,
+    "seen": 1797304292.25857,
+    "ast_hash": "90b6811d436a4447f17b2d41581b31bd",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Fleet/VehicleTestCase.php": {
@@ -3191,6 +3191,12 @@
     "mtime": 1797302726.6188211,
     "seen": 1797302831.5200284,
     "ast_hash": "a5103c5e89bcc613d17a29a59be7051d",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-064-QA-REVIEW.md": {
+    "mtime": 1797303483.133539,
+    "seen": 1797304292.3391232,
+    "ast_hash": "6a1bb0048cb1726f663697323a17a866",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
