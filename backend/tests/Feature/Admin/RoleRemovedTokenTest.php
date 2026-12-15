@@ -1,0 +1,60 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Domain\Identity\Auth\TokenIssuer;
+use App\Domain\Identity\Models\Role;
+use Illuminate\Support\Facades\Route;
+
+/** T-053 (deferred from T-051): role change revokes tokens; `abilities:web` on every office route. */
+class RoleRemovedTokenTest extends AdminTestCase
+{
+    private function bearer(string $token): static
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->withHeader('Authorization', 'Bearer '.$token);
+    }
+
+    public function test_removing_a_role_revokes_tokens_and_the_old_token_is_401(): void
+    {
+        $sa = $this->userWith(Role::SUPER_ADMIN);
+        $target = $this->userWith(Role::SUPERVISOR);
+        $token = TokenIssuer::issueWeb($target)->plainTextToken;
+        $this->bearer($token)->getJson('/api/v1/auth/me')->assertOk();
+
+        $this->as($sa)->postJson("/api/v1/admin/users/{$target->id}/roles", ['add' => ['dist_admin'], 'remove' => ['supervisor'], 'reason' => 'alasan ok'])->assertOk();
+        $this->assertSame(0, $target->tokens()->count());
+        $this->bearer($token)->getJson('/api/v1/auth/me')->assertUnauthorized();
+    }
+
+    public function test_field_and_wildcard_tokens_get_403_on_office_routes(): void
+    {
+        $sa = $this->userWith(Role::SUPER_ADMIN);
+        $field = TokenIssuer::issueField($sa, 'dev')->plainTextToken;
+        $star = $sa->createToken('x', ['*'], now()->addHour())->plainTextToken;
+        $web = TokenIssuer::issueWeb($sa)->plainTextToken;
+
+        foreach (['/api/v1/admin/users', '/api/v1/admin/roles', '/api/v1/locations', '/api/v1/requests', '/api/v1/vehicles', '/api/v1/plans', '/api/v1/request-types'] as $path) {
+            $this->bearer($field)->getJson($path)->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+            $this->bearer($star)->getJson($path)->assertForbidden();
+        }
+        $this->bearer($web)->getJson('/api/v1/admin/users')->assertOk();
+        $this->bearer($field)->getJson('/api/v1/auth/me')->assertOk(); // /auth/me stays open to any valid token
+    }
+
+    public function test_every_authenticated_office_route_carries_abilities_web(): void
+    {
+        $missing = [];
+        foreach (Route::getRoutes() as $route) {
+            $uri = $route->uri();
+            if (! str_starts_with($uri, 'api/v1/') || in_array($uri, ['api/v1/auth/login', 'api/v1/auth/logout', 'api/v1/auth/me'], true)) {
+                continue;
+            }
+            if (! in_array('abilities:web', $route->gatherMiddleware(), true)) {
+                $missing[] = $route->methods()[0].' '.$uri;
+            }
+        }
+        $this->assertSame([], $missing, 'office routes without abilities:web (T-050 route matrix asserts this too)');
+    }
+}

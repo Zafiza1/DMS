@@ -1,5 +1,7 @@
 <?php
 
+use App\Domain\Identity\Auth\EnforcePasswordChange;
+use App\Domain\Identity\Auth\RequireTokenAbility;
 use App\Support\Errors\CorrelationId;
 use App\Support\Errors\ErrorRenderer;
 use App\Support\Errors\RejectMalformedJson;
@@ -17,6 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // `abilities:web` on office routes: exact ability, wildcard tokens refused (T-053, T-051 review).
+        $middleware->alias(['abilities' => RequireTokenAbility::class, 'password.changed' => EnforcePasswordChange::class]);
         // T-058: X-Correlation-Id on every response (also 404s) and 400 BAD_REQUEST for undecodable JSON.
         $middleware->append(CorrelationId::class);
         $middleware->api(append: [RejectMalformedJson::class]);

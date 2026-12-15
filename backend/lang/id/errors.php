@@ -116,7 +116,6 @@ return [
     'NOT_IN_DOWNTIME' => 'Kendaraan tidak sedang downtime',
     'DOWNTIME_ACTIVE' => 'Kendaraan sedang downtime, gunakan "Hapus downtime" dengan catatan',
     'CRITICAL_CHANGE_NEEDS_MANAGER' => 'Perubahan item kritis perlu konfirmasi Manager',
-    'ACCOUNT_CHANGE_CONFIRMATION_REQUIRED' => 'Perubahan kredensial atau email akun ini perlu konfirmasi Super Admin kedua',
     'ON_BEHALF_NOT_ALLOWED' => 'Anggota kru ini harus check-in sendiri',
     'LOCATION_CREATE_RESTRICTED' => 'Anda hanya dapat menambah lokasi dari formulir request',
     'CHECKLIST_ALREADY_SUBMITTED' => 'Checklist sudah dikirim',
@@ -124,9 +123,16 @@ return [
     'SOD_ASSIST_OWN_PLAN' => 'Anda ikut menyusun rencana untuk perjalanan di antrean ini. Minta Supervisor lain membantu.',
     'ASSIST_LIMIT_REACHED' => 'Batas bantuan 3 kali per hari untuk perangkat ini sudah tercapai',
     'CLIENT_AT_AFTER_ASSIST' => 'Waktu kejadian lebih baru dari waktu bantuan dikeluarkan',
-    'CONFIRMATION_REQUIRED' => 'Perubahan peran Super Admin atau Manager perlu konfirmasi Super Admin kedua',
-    'CONFIRMATION_SAME_USER' => 'Konfirmasi harus dari Super Admin lain',
-    'LAST_PRIVILEGED_ROLE' => 'Minimal dua Super Admin dan dua Manager aktif harus tersisa',
+    'CONFIRMATION_SAME_USER' => 'Konfirmasi harus dari Super Admin atau Manager lain',
+    'LAST_PRIVILEGED_ROLE' => 'Minimal dua Super Admin dan dua Manager aktif harus tersisa (peran: :role)',
     'ROLE_CHANGE_STALE' => 'Perubahan peran sudah kedaluwarsa atau diubah orang lain',
+
+    // T-053 x T-058 (for product confirmation): written by the agent, the spec gives no text for these.
+    'PASSWORD_CHANGE_REQUIRED' => 'Anda harus mengganti kata sandi sebelum melanjutkan',
+    'ROLE_CHANGE_PENDING' => 'Masih ada perubahan yang menunggu konfirmasi untuk pengguna ini',
+    'NO_CHANGE' => 'Tidak ada perubahan yang perlu dilakukan',
+    'ROLE_IN_ADD_AND_REMOVE' => 'Satu peran tidak boleh ditambah dan dihapus sekaligus',
+    'ROLE_UNAVAILABLE' => 'Peran tidak tersedia atau sudah dipensiunkan',
+    'ONE_SENSITIVE_CHANGE' => 'Ajukan satu perubahan sensitif per permintaan untuk Super Admin atau Manager',
     'EXPIRY_EDIT_NEAR_TRIP' => 'Masa berlaku dokumen diubah dalam 7 hari sebelum perjalanan',
 ];
