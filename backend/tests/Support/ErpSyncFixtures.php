@@ -10,6 +10,7 @@ use App\Domain\Integrations\Models\ErpSyncRun;
 use App\Domain\Locations\Models\Location;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DmsSeeder;
+use Illuminate\Support\Carbon;
 
 /**
  * Setup of the ERP sync tests (T-070): seeded request types and departments, one ERP connection, the company's own
@@ -22,7 +23,7 @@ trait ErpSyncFixtures
     protected function setUpErp(): void
     {
         CarbonImmutable::setTestNow('2026-12-15 12:00:00');
-        \Illuminate\Support\Carbon::setTestNow('2026-12-15 12:00:00');
+        Carbon::setTestNow('2026-12-15 12:00:00');
         $this->seed(DmsSeeder::class);
         ErpConnection::forceCreate(['system' => 'ERP-A', 'base_url' => 'https://erp.example.test', 'auth_type' => 'api_key', 'is_active' => true, 'interval_minutes' => 15]);
         $this->home = Location::factory()->warehouse()->withCoordinates(-6.2, 106.8)->create(['name' => 'Gudang Utama']);

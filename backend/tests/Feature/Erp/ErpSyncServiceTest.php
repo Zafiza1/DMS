@@ -3,9 +3,12 @@
 namespace Tests\Feature\Erp;
 
 use App\Domain\Integrations\Erp\Dto\ErpCursor;
+use App\Domain\Integrations\Erp\Dto\ErpPage;
+use App\Domain\Integrations\Erp\ErpSourceAdapter;
 use App\Domain\Integrations\Erp\Exceptions\ErpSyncInProgress;
 use App\Domain\Integrations\Erp\Mock\MockErpAdapter;
 use App\Domain\Integrations\Erp\Sync\ErpRunRegistry;
+use App\Domain\Integrations\Erp\Sync\ErpSyncService;
 use App\Domain\Integrations\Models\ErpSyncFailure;
 use App\Domain\Integrations\Models\ErpSyncRun;
 use App\Domain\Integrations\Models\ErpSyncRunItem;
@@ -15,6 +18,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\ErpSyncFixtures;
 use Tests\TestCase;
 
@@ -383,7 +387,7 @@ class ErpSyncServiceTest extends TestCase
     {
         $queued = ErpSyncRun::forceCreate(['system' => 'ERP-A', 'trigger' => 'manual', 'status' => 'queued', 'queued_at' => now()]);
 
-        $run = app(\App\Domain\Integrations\Erp\Sync\ErpSyncService::class)->run('ERP-A', 'manual', null, $queued->id, $this->erpMock('run1'));
+        $run = app(ErpSyncService::class)->run('ERP-A', 'manual', null, $queued->id, $this->erpMock('run1'));
 
         $this->assertSame($queued->id, $run->id);
         $this->assertSame(1, ErpSyncRun::count());
@@ -393,13 +397,13 @@ class ErpSyncServiceTest extends TestCase
     public function test_a_worker_that_lost_ownership_writes_nothing_more(): void
     {
         $inner = $this->erpMock('run1');
-        $adapter = new class($inner) implements \App\Domain\Integrations\Erp\ErpSourceAdapter
+        $adapter = new class($inner) implements ErpSourceAdapter
         {
             public function __construct(private readonly MockErpAdapter $inner) {}
 
             public function ping(): void {}
 
-            public function fetchChanges(?ErpCursor $since, int $limit): \App\Domain\Integrations\Erp\Dto\ErpPage
+            public function fetchChanges(?ErpCursor $since, int $limit): ErpPage
             {
                 // Takeover while the page is in flight: another worker closes this run and clears the fence.
                 DB::table('erp_sync_runs')->update(['status' => 'failed', 'finished_at' => now(), 'error_code' => 'RUN_ABANDONED']);
@@ -430,7 +434,7 @@ class ErpSyncServiceTest extends TestCase
         $this->assertSame('SO:C', DB::table('erp_sync_cursors')->value('last_doc_key'));
 
         $stranger = new ErpSyncRun;
-        $stranger->forceFill(['id' => (string) \Illuminate\Support\Str::uuid(), 'system' => 'ERP-A']);
+        $stranger->forceFill(['id' => (string) Str::uuid(), 'system' => 'ERP-A']);
         $this->assertFalse($registry->advance($stranger, new ErpCursor($at->addHour(), 'SO:D')), 'not the owner');
         $this->assertSame('2026-12-15 05:00:00', DB::table('erp_sync_cursors')->value('last_changed_at'));
     }
