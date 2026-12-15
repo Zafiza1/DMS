@@ -58,6 +58,8 @@ class DowntimePermissionTest extends TestCase
         $this->as('supervisor@dms.local')->postJson("/api/v1/vehicles/{$vehicle->id}/status", ['status' => 'downtime', 'note' => 'Ban pecah'])
             ->assertOk()->assertJsonPath('data.status', 'downtime');
         $this->as('supervisor@dms.local')->postJson("/api/v1/vehicles/{$vehicle->id}/status", ['status' => 'available', 'note' => 'Ban diganti'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'DOWNTIME_ACTIVE');
+        $this->as('supervisor@dms.local')->postJson("/api/v1/vehicles/{$vehicle->id}/downtime/clear", ['note' => 'Ban sudah diganti'])
             ->assertOk()->assertJsonPath('data.status', 'available');
     }
 

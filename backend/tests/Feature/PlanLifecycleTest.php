@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Fleet\Models\VehicleBlock;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\PlanVersion;
@@ -174,6 +175,7 @@ class PlanLifecycleTest extends TestCase
     {
         $draft = $this->submitted();
         $draft['vehicle']->update(['status' => 'maintenance']); // truck broke down after submission
+        VehicleBlock::factory()->create(['vehicle_id' => $draft['vehicle']->id, 'starts_at' => now()->subYear()]);
 
         $this->actingAs($this->manager)->postJson("/api/v1/plans/{$draft['plan']['id']}/approve", $this->reviewed($draft['plan']['id']))
             ->assertUnprocessable()
