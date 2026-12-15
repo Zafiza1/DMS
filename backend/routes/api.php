@@ -2,6 +2,7 @@
 
 use App\Domain\Fleet\Http\Controllers\CrewMemberController;
 use App\Domain\Fleet\Http\Controllers\VehicleController;
+use App\Domain\Fleet\Vehicles\Http\Controllers\VehicleDocumentController;
 use App\Domain\Identity\Admin\Http\Controllers\RoleAdminController;
 use App\Domain\Identity\Admin\Http\Controllers\RoleChangeController;
 use App\Domain\Identity\Admin\Http\Controllers\UserAdminController;
@@ -55,10 +56,14 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         // Fleet master data (T-024, API-SPEC §5.4) — no delete routes by design.
         Route::get('/vehicles', [VehicleController::class, 'index']);
         Route::post('/vehicles', [VehicleController::class, 'store']);
-        Route::get('/vehicles/{vehicle}', [VehicleController::class, 'show']);
-        Route::patch('/vehicles/{vehicle}', [VehicleController::class, 'update']);
-        Route::post('/vehicles/{vehicle}/status', [VehicleController::class, 'changeStatus']);
-        Route::get('/vehicles/{vehicle}/availability', [VehicleController::class, 'availability']);
+        Route::get('/vehicles/{vehicle}', [VehicleController::class, 'show'])->whereUuid('vehicle');
+        Route::patch('/vehicles/{vehicle}', [VehicleController::class, 'update'])->whereUuid('vehicle');
+        Route::post('/vehicles/{vehicle}/status', [VehicleController::class, 'changeStatus'])->whereUuid('vehicle');
+        Route::get('/vehicles/{vehicle}/availability', [VehicleController::class, 'availability'])->whereUuid('vehicle');
+        Route::post('/vehicles/{vehicle}/downtime/clear', [VehicleController::class, 'clearDowntime'])->whereUuid('vehicle');
+        Route::post('/vehicles/{vehicle}/documents', [VehicleDocumentController::class, 'store'])->whereUuid('vehicle');
+        Route::get('/vehicles/{vehicle}/documents/{attachmentId}', [VehicleDocumentController::class, 'download'])->whereUuid(['vehicle', 'attachmentId']);
+        Route::delete('/vehicles/{vehicle}/documents/{attachmentId}', [VehicleDocumentController::class, 'destroy'])->whereUuid(['vehicle', 'attachmentId']);
         Route::get('/crew', [CrewMemberController::class, 'index']);
         Route::post('/crew', [CrewMemberController::class, 'store']);
         Route::get('/crew/{crewMember}', [CrewMemberController::class, 'show']);

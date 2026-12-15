@@ -29,6 +29,14 @@ class AppSetting extends Model
         return ['value' => 'json'];
     }
 
+    /** Setting value, or `$default` when the key is absent (a missing key must never break a caller). */
+    public static function valueOr(string $key, mixed $default): mixed
+    {
+        $row = static::query()->find($key);
+
+        return $row === null || $row->value === null ? $default : $row->value;
+    }
+
     public function updater(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');
