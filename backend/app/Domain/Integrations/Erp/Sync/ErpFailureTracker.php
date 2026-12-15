@@ -8,8 +8,10 @@ use App\Domain\Integrations\Models\ErpSyncRun;
 /**
  * Consecutive-failure counter and quarantine per document (ADR-0005 D3). A document that fails in
  * `ErpSyncFailure::QUARANTINE_AFTER` consecutive runs is quarantined and stops holding the cursor back; a new
- * revision resets the counter and a success removes the row. Runs of one system are serialised by the run registry,
- * so there is one writer per row (the unique key is the backstop).
+ * revision resets the counter. `dms_app` has no DELETE on `erp_sync_failures` (grants.sql: history), so a row is never
+ * removed: a success (or the audited retry of T-072) marks it cleared with `retried_at` and drops the quarantine; the
+ * next failure of that document starts again at 1. Runs of one system are serialised by the run registry, so there is
+ * one writer per row (the unique key is the backstop).
  */
 class ErpFailureTracker
 {
@@ -22,7 +24,7 @@ class ErpFailureTracker
     public function isQuarantined(string $system, string $docType, string $docNo, ?int $revision): bool
     {
         $failure = $this->find($system, $docType, $docNo);
-        if ($failure === null || $failure->quarantined_at === null) {
+        if ($failure === null || $failure->retried_at !== null || $failure->quarantined_at === null) {
             return false;
         }
 
@@ -37,9 +39,10 @@ class ErpFailureTracker
     public function record(ErpSyncRun $run, string $docType, string $docNo, string $reason, ?int $revision): bool
     {
         $failure = $this->find($run->system, $docType, $docNo);
+        $cleared = $failure !== null && $failure->retried_at !== null;
         $newRevision = $failure !== null && $revision !== null && $failure->last_revision !== null && $revision > $failure->last_revision;
 
-        if ($failure === null || $newRevision) {
+        if ($failure === null || $cleared || $newRevision) {
             $failure ??= new ErpSyncFailure;
             $count = 1;
             $first = now();
@@ -56,13 +59,16 @@ class ErpFailureTracker
             'first_failed_at' => $first, 'last_failed_at' => now(), 'last_run_id' => $run->id,
             'last_revision' => $revision ?? $failure->last_revision,
             'quarantined_at' => $count >= ErpSyncFailure::QUARANTINE_AFTER ? ($failure->quarantined_at ?? now()) : null,
+            'retried_by' => $count === 1 ? null : $failure->retried_by, 'retried_at' => $count === 1 ? null : $failure->retried_at,
         ])->save();
 
         return $failure->quarantined_at !== null;
     }
 
+    /** The document was processed: close its open failure record without deleting it. */
     public function clear(string $system, string $docType, string $docNo): void
     {
-        ErpSyncFailure::query()->where('system', $system)->where('doc_type', $docType)->where('doc_no', $docNo)->delete();
+        ErpSyncFailure::query()->where('system', $system)->where('doc_type', $docType)->where('doc_no', $docNo)
+            ->whereNull('retried_at')->update(['quarantined_at' => null, 'retried_at' => now()]);
     }
 }

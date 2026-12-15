@@ -257,10 +257,20 @@ class ErpSyncServiceTest extends TestCase
         $adapter = $this->erpMock('mixed-page');
         $this->sync($adapter);
         $this->assertSame(1, ErpSyncFailure::count());
+        $this->assertNull(ErpSyncFailure::first()->retried_at);
 
         $this->sync($this->setOf($adapter, $this->erpDoc('SO', 'SO-3002', 2, '2026-12-15T02:00:00+00:00')));
 
-        $this->assertSame(0, ErpSyncFailure::count());
+        $failure = ErpSyncFailure::firstOrFail(); // never deleted (no DELETE grant), closed by a retried_at stamp
+        $this->assertNotNull($failure->retried_at);
+        $this->assertNull($failure->retried_by);
+        $this->assertNull($failure->quarantined_at);
+
+        // A later failure of the same document starts counting again from 1.
+        $this->sync($this->setOf($adapter, $this->erpDoc('SO', 'SO-3002', 3, '2026-12-15T02:30:00+00:00', ['revision' => -1])));
+        $failure->refresh();
+        $this->assertSame(1, $failure->consecutive_failures);
+        $this->assertNull($failure->retried_at);
     }
 
     public function test_erp_down_fails_the_run_without_touching_anything(): void
