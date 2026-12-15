@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Rbac;
 
+use App\Domain\Fleet\Models\CrewLeave;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Models\VehicleAttachment;
@@ -203,7 +204,10 @@ trait RunsRbacMatrix
             ])->id;
         }
         if (isset($need['crewMember'])) {
-            $p['crewMember'] = CrewMember::factory()->create()->id;
+            $p['crewMember'] = CrewMember::factory()->create(['license_class' => 'B1'])->id;
+        }
+        if (isset($need['leave'])) {
+            $p['leave'] = CrewLeave::factory()->create(['crew_member_id' => $p['crewMember']])->id;
         }
         if (isset($need['rule'])) {
             $p['rule'] = CargoCompatibilityRule::query()->orderBy('id')->firstOrFail()->id;
@@ -316,6 +320,8 @@ trailer<<>>
             'vehicle_downtime' => ['status' => 'downtime', 'reason' => 'Mesin rusak', 'expected_back_at' => '2026-12-20'],
             'crew_create' => ['name' => 'Matriks Helper', 'role' => 'helper'],
             'crew_patch' => ['phone' => '0812000111'],
+            'crew_reveal' => ['field' => 'license_no'],
+            'crew_leave' => ['from' => '2026-12-20', 'to' => '2026-12-22', 'reason' => 'Cuti uji matriks'],
             'rule_patch' => ['note' => 'Catatan uji matriks RBAC'],
             'location_create' => ['name' => 'Gudang Matriks', 'address' => 'Jl. Uji 1', 'city' => 'Jakarta'],
             'location_patch' => ['name' => 'Gudang Matriks 2'],
