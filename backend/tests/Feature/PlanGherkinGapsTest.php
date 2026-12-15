@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Identity\Models\Role;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Shipment;
 use App\Domain\Planning\Models\Trip;
@@ -323,7 +324,12 @@ class PlanGherkinGapsTest extends TestCase
         $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit")->assertOk();
         $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/reject", ['note' => 'Perlu revisi jadwal'])->assertOk();
         $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit")->assertOk();
-        $this->approve($id);
+        // R-5: the Manager who rejected cannot approve the resubmission; a second Manager does.
+        $approver = User::factory()->create(['is_active' => true]);
+        $approver->roles()->attach(Role::where('code', Role::MANAGER)->firstOrFail());
+        $this->actingAs($approver)->postJson("/api/v1/plans/{$id}/approve", [
+            'expected_updated_at' => DistributionPlan::findOrFail($id)->updated_at->toIso8601String(),
+        ])->assertOk();
 
         $tripId = Trip::where('plan_id', $id)->firstOrFail()->id;
         $change = fn () => $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/changes", [
@@ -343,7 +349,7 @@ class PlanGherkinGapsTest extends TestCase
             ['plan.created', $id, $this->planner],
             ['plan.submitted', $id, $this->planner],
             ['plan.rejected', $id, $this->manager],
-            ['plan.approved', $id, $this->manager],
+            ['plan.approved', $id, $approver],
             ['plan_change.requested', $withdrawn, $this->planner],
             ['plan_change.cancelled', $withdrawn, $this->planner],
             ['plan_change.rejected', $rejected, $this->manager],
