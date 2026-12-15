@@ -1,17 +1,17 @@
 # Graph Report - dms-t050  (2026-12-15)
 
 ## Corpus Check
-- 426 files · ~410,237 words
+- 426 files · ~410,325 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 25 file(s) not represented in the graph (top: (none) 22, .example 1, .xml 1)
 
 ## Summary
-- 4748 nodes · 11411 edges · 205 communities (113 shown, 92 thin omitted)
+- 4748 nodes · 11412 edges · 205 communities (113 shown, 92 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 183 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `4050ee56`
+- Built from commit: `89d37a04`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -131,7 +131,7 @@
 - CrewRoleReportTest
 - .as
 - Illuminate\Validation\Rule
-- FleetMasterDataTest
+- Tests\TestCase
 - Illuminate\Support\Facades\Schema
 - RequestListQuery
 - ReencryptCoverageTest.php
@@ -172,6 +172,7 @@
 - PlanConstraintChecker.php
 - Reencrypt.php
 - VehicleBlockMigrationTest
+- RbacCatalogueTest.php
 - .withTwoOfEach
 - ErrorFormatTest
 - Tests\Support\PgTestCase
@@ -212,10 +213,10 @@
 10. `CrewMember` - 45 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `{closure#41}()` --calls--> `FieldDevice`  [INFERRED]
-  backend/tests/Feature/FieldTablesSchemaTest.php → backend/app/Domain/Field/Models/FieldDevice.php
 - `{closure#3}()` --calls--> `CutoverRefused`  [INFERRED]
   backend/app/Domain/Identity/Cutover/RoleCutoverSignoff.php → backend/app/Domain/Identity/Cutover/CutoverRefused.php
+- `{closure#41}()` --calls--> `FieldDevice`  [INFERRED]
+  backend/tests/Feature/FieldTablesSchemaTest.php → backend/app/Domain/Field/Models/FieldDevice.php
 - `{closure#39}()` --calls--> `FieldEventReview`  [INFERRED]
   backend/tests/Feature/FieldTablesSchemaTest.php → backend/app/Domain/Field/Models/FieldEventReview.php
 - `{closure#40}()` --calls--> `FieldEventReview`  [INFERRED]
@@ -349,8 +350,8 @@ Cohesion: 0.07
 Nodes (7): PlanningRbacMatrixTest, RbacMatrix, {closure#1}(), {closure#2}(), RouteRbacMatrixTest, RunsRbacMatrix, TokenAbilityMatrixTest
 
 ### Community 53 - "App\Domain\Identity\Models\Role"
-Cohesion: 0.09
-Nodes (5): {closure#1}(), {closure#1}(), {closure#2}(), {closure#3}(), RbacLists
+Cohesion: 0.07
+Nodes (5): {closure#1}(), {closure#1}(), {closure#2}(), {closure#3}(), {closure#1}()
 
 ### Community 55 - "2026_12_05_170000_017_create_readiness_tables.php"
 Cohesion: 0.09
@@ -361,8 +362,8 @@ Cohesion: 0.06
 Nodes (13): VehicleStatus, Assigned, Available, Downtime, Maintenance, Retired, {closure#24}(), {closure#27}() (+5 more)
 
 ### Community 60 - "App\Models\User"
-Cohesion: 0.10
-Nodes (19): {closure#1}(), VehicleTestCase, {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}() (+11 more)
+Cohesion: 0.20
+Nodes (17): {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}() (+9 more)
 
 ### Community 61 - "LocationApiTest.php"
 Cohesion: 0.15
@@ -681,24 +682,24 @@ Cohesion: 0.40
 Nodes (4): {closure#3}(), {closure#4}(), {closure#8}(), {closure#9}()
 
 ## Knowledge Gaps
-- **123 isolated node(s):** `Approved`, `Cancelled`, `Pending`, `Rejected`, `Master` (+118 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 1479 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **123 isolated node(s):** `DriverException`, `Planner`, `WarehouseDeviation`, `Approved`, `Cancelled` (+118 more)
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 1478 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **92 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `User` connect `User` to `PlanBuilderApiTest`, `Illuminate\Validation\Rule`, `DistributionPlan`, `RequestStatus`, `RequestListQuery`, `Illuminate\Http\JsonResponse`, `.userWithRole`, `Illuminate\Database\Eloquent\Model`, `RequestListQuery.php`, `FieldEvent`, `Illuminate\Foundation\Testing\DatabaseTransactions`, `FieldUpload`, `LocationsSchemaPgTest`, `CrewMember`, `RequestIntakePgTest.php`, `ConfirmRevalidationTest`, `.as`, `Illuminate\Http\Request`, `DistributionValidationTest`, `Trip`, `RoleTablesSchemaTest.php`, `Illuminate\Database\Eloquent\Relations\HasMany`, `.withTwoOfEach`, `AppServiceProvider.php`, `UserAdminService.php`, `App\Domain\Identity\Models\Role`, `DbGrantsTest.php`, `DistributionRequestTest`, `RoleAdminPgTest`, `App\Models\User`, `LocationApiTest.php`, `Illuminate\Foundation\Testing\RefreshDatabase`, `DistributionRequestFactory.php`, `AdminTestCase`, `ErrorFormatTest.php`, `AdminChangeNotification`, `LocationApiPgTest.php`, `PlanChangeQaTest`, `Illuminate\Support\Str`, `RoleCutoverRollbackTest.php`, `VehicleBlock`, `RoleChangeService`, `FieldDevice`, `FleetDetailSchemaPgTest.php`, `RequestIntakeSchemaTest.php`, `PlanChangeTest.php`, `RetentionPathPgTest.php`, `ErrorCatalogueTest.php`, `.of`, `TokenUuidMorphTest.php`, `PlanStateTransitionMatrixTest`, `Illuminate\Database\Eloquent\Factories\Factory`, `.userWith`, `Location`, `Role`, `RequestQueueQaTest`, `ChangePasswordTest`?**
+- **Why does `User` connect `User` to `PlanBuilderApiTest`, `Illuminate\Validation\Rule`, `DistributionPlan`, `RequestStatus`, `RequestListQuery`, `Illuminate\Http\JsonResponse`, `.userWithRole`, `Illuminate\Database\Eloquent\Model`, `RequestListQuery.php`, `FieldEvent`, `Illuminate\Foundation\Testing\DatabaseTransactions`, `FieldUpload`, `LocationsSchemaPgTest`, `CrewMember`, `RequestIntakePgTest.php`, `ConfirmRevalidationTest`, `.as`, `Illuminate\Http\Request`, `DistributionValidationTest`, `Trip`, `RoleTablesSchemaTest.php`, `Illuminate\Database\Eloquent\Relations\HasMany`, `RbacCatalogueTest.php`, `.withTwoOfEach`, `AppServiceProvider.php`, `UserAdminService.php`, `App\Domain\Identity\Models\Role`, `DbGrantsTest.php`, `DistributionRequestTest`, `RoleAdminPgTest`, `LocationApiTest.php`, `Illuminate\Foundation\Testing\RefreshDatabase`, `DistributionRequestFactory.php`, `AdminTestCase`, `ErrorFormatTest.php`, `AdminChangeNotification`, `LocationApiPgTest.php`, `PlanChangeQaTest`, `Illuminate\Support\Str`, `RoleCutoverRollbackTest.php`, `VehicleBlock`, `RoleChangeService`, `FieldDevice`, `FleetDetailSchemaPgTest.php`, `RequestIntakeSchemaTest.php`, `RetentionPathPgTest.php`, `ErrorCatalogueTest.php`, `.of`, `TokenUuidMorphTest.php`, `PlanStateTransitionMatrixTest`, `Illuminate\Database\Eloquent\Factories\Factory`, `.userWith`, `Location`, `Role`, `RequestQueueQaTest`, `ChangePasswordTest`?**
   _High betweenness centrality (0.149) - this node is a cross-community bridge._
-- **What connects `Approved`, `Cancelled`, `Pending` to the rest of the system?**
+- **What connects `DriverException`, `Planner`, `WarehouseDeviation` to the rest of the system?**
   _123 weakly-connected nodes found - possible missing edges._
 - **Should `PlanBuilder.jsx` be split into smaller, more focused modules?**
   _Cohesion score 0.1038961038961039 - nodes in this community are weakly interconnected._
-- **Why does `Vehicle` connect `Illuminate\Database\Eloquent\Relations\HasMany` to `PlanBuilderApiTest`, `.as`, `Illuminate\Database\Eloquent\Model`, `VehicleRequest.php`, `Illuminate\Foundation\Testing\DatabaseTransactions`, `User`, `Trip`, `VehicleBlockService`, `PlanConstraintChecker.php`, `ConstraintEngineTest`, `VehicleAttachment`, `VehicleController.php`, `App\Models\User`, `VehicleAvailability.php`, `VehicleBlockService.php`, `Illuminate\Foundation\Testing\RefreshDatabase`, `PlanLifecycleTest`, `VehicleFactory.php`, `PlanGherkinGapsTest`, `VehicleBlock`, `App\Domain\Planning\Models\Trip`, `FleetDetailSchemaPgTest.php`, `PlanChangeTest.php`, `.of`, `Illuminate\Database\Eloquent\Factories\Factory`, `Illuminate\Support\Str`, `App\Domain\Planning\Models\DistributionPlan`?**
-  _High betweenness centrality (0.073) - this node is a cross-community bridge._
+- **Why does `Vehicle` connect `Illuminate\Database\Eloquent\Relations\HasMany` to `PlanBuilderApiTest`, `.as`, `Tests\TestCase`, `Illuminate\Database\Eloquent\Model`, `VehicleRequest.php`, `Illuminate\Foundation\Testing\DatabaseTransactions`, `User`, `Trip`, `VehicleBlockService`, `PlanConstraintChecker.php`, `ConstraintEngineTest`, `VehicleAttachment`, `VehicleController.php`, `VehicleAvailability.php`, `VehicleBlockService.php`, `Illuminate\Foundation\Testing\RefreshDatabase`, `PlanLifecycleTest`, `VehicleFactory.php`, `PlanGherkinGapsTest`, `VehicleBlock`, `App\Domain\Planning\Models\Trip`, `FleetDetailSchemaPgTest.php`, `.of`, `Illuminate\Database\Eloquent\Factories\Factory`, `Illuminate\Support\Str`, `App\Domain\Planning\Models\DistributionPlan`?**
+  _High betweenness centrality (0.043) - this node is a cross-community bridge._
 - **Should `Illuminate\Support\Facades\Schema` be split into smaller, more focused modules?**
   _Cohesion score 0.06722689075630252 - nodes in this community are weakly interconnected._
 - **Why does `DistributionRequest` connect `Illuminate\Database\Eloquent\Model` to `PlanBuilderApiTest`, `Illuminate\Validation\Rule`, `DistributionPlan`, `RequestStatus`, `RequestListQuery.php`, `Illuminate\Routing\Controller`, `LocationsSchemaPgTest`, `User`, `RequestIntakePgTest.php`, `Illuminate\Http\Request`, `DistributionValidationTest`, `Trip`, `Illuminate\Database\Eloquent\Relations\HasMany`, `ConstraintEngineTest`, `LocationApiTest`, `DistributionRequestTest`, `LocationApiTest.php`, `Illuminate\Foundation\Testing\RefreshDatabase`, `DistributionRequestFactory.php`, `LocationApiPgTest.php`, `Illuminate\Support\Str`, `RequestIntakeSchemaTest.php`, `.of`, `RequestDataMigrationTest`, `Illuminate\Database\Eloquent\Factories\Factory`, `Location`, `RequestQueueQaTest`?**
-  _High betweenness centrality (0.038) - this node is a cross-community bridge._
+  _High betweenness centrality (0.036) - this node is a cross-community bridge._
 - **Should `frontend/package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.1368421052631579 - nodes in this community are weakly interconnected._
