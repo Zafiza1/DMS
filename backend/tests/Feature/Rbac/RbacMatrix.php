@@ -108,7 +108,6 @@ final class RbacMatrix
         return [
             'GET /field/trips' => ['task' => 'T-0xx field API', 'perm' => 'trip:field-read', 'roles' => [self::DR, self::HP], 'denied' => 403, 'note' => 'field token only; web roles 403'],
             'GET /field/trips/{id}' => ['task' => 'T-0xx field API', 'perm' => 'trip:field-read', 'roles' => [self::DR, self::HP], 'denied' => 404, 'note' => 'own assigned trip only; any other trip is 404 TRIP_NOT_FOUND'],
-            'POST /field/uploads' => ['task' => 'T-0xx field API', 'perm' => 'field:stop-events', 'roles' => [self::DR, self::HP], 'denied' => 404, 'note' => 'own trip only'],
             'POST /integrations/erp/sync' => ['task' => 'T-0xx ERP adapter', 'perm' => 'erp:sync', 'roles' => [self::MG, self::DA], 'denied' => 403, 'note' => 'abilities:web'],
             'GET /integrations/erp/sync-runs' => ['task' => 'T-0xx ERP adapter', 'perm' => 'erp:log-view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web'],
             // ST-01 routes (SECURITY-PLAN ST-01): enforced the moment each route exists (pending rows are promoted, see the coverage test).
@@ -143,6 +142,9 @@ final class RbacMatrix
             'POST /auth/logout' => self::row('auth_any', '-', 'office', [['roles' => [self::ACTIVE]]]),
             'GET /auth/me' => self::row('auth_any', '-', 'office', [['roles' => [self::ACTIVE]]]),
             'POST /auth/change-password' => self::row('office_any', '-', 'office', [['roles' => [self::ACTIVE]]]),
+
+            // ----- trip evidence (T-075, SR-47): role first, then the lookup; an unknown upload is 404 -----
+            'GET /trips/{trip}/evidence/{upload}' => self::row('office', 'trip:evidence-view', 'office', [['roles' => [self::SA, self::MG, self::SV], 'ok' => 404]]),
 
             // ----- request-types lookup (G-02) -----
             'GET /request-types' => self::row('office', 'settings:request-types-read', 'office', [['roles' => [self::SA, self::DA], 'ok' => 200, 'gap' => 'G-02']]),
@@ -276,6 +278,8 @@ final class RbacMatrix
     {
         return [
             'GET /field/session' => ['perm' => 'trip:field-read', 'roles' => [self::DR, self::HP]],
+            // T-075: reaches the action (422 on the empty body); another user's trip or stop is 404 (FieldUploadTest).
+            'POST /field/uploads' => ['perm' => 'field:stop-events', 'roles' => [self::DR, self::HP]],
         ];
     }
 

@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Domain\Field\Auth\Policies\FieldDevicePolicy;
 use App\Domain\Field\Models\FieldDevice;
+use App\Domain\Field\Models\FieldUpload;
+use App\Domain\Field\Uploads\Policies\TripEvidencePolicy;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Policies\FleetPolicy;
@@ -55,6 +57,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(DistributionPlan::class, DistributionPlanPolicy::class);
         Gate::policy(PlanChangeRequest::class, PlanChangeRequestPolicy::class);
         Gate::policy(Trip::class, TripPolicy::class);
+        Gate::policy(FieldUpload::class, TripEvidencePolicy::class);
         Gate::policy(CargoCompatibilityRule::class, CargoCompatibilityRulePolicy::class);
         Gate::policy(Location::class, LocationPolicy::class);
         Gate::policy(Vehicle::class, FleetPolicy::class);

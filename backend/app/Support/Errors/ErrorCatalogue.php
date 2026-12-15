@@ -192,9 +192,9 @@ final class ErrorCatalogue
         }
         $add('TRIP_NOT_FOUND', self::HTTP, 404, 'T-074');
         $add('EVENT_ID_REUSED', self::HTTP, 409, 'T-074');
-        $add('UPLOAD_TOO_LARGE', self::HTTP, 413, 'T-075');
-        $add('UPLOAD_TYPE_NOT_ALLOWED', self::HTTP, 415, 'T-075');
-        $add('UPLOAD_LIMIT_REACHED', self::HTTP, 422, 'T-075');
+        $add('UPLOAD_TOO_LARGE', self::HTTP, 413);
+        $add('UPLOAD_TYPE_NOT_ALLOWED', self::HTTP, 415);
+        $add('UPLOAD_LIMIT_REACHED', self::HTTP, 422);
         $add('FIELD_ONLY_ACCOUNT', self::HTTP, 403); // web login refuses field-only users (T-052); T-073 reuses it
         $add('ROLE_NOT_ALLOWED_ON_FIELD', self::HTTP, 403);
         $add('SESSION_EXPIRED', self::HTTP, 401);
