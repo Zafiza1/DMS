@@ -11,7 +11,9 @@ use App\Domain\Readiness\Models\TripChecklist;
 use App\Domain\Readiness\Services\ChecklistSubmitService;
 use App\Support\Errors\ApiProblem;
 use Database\Seeders\DmsSeeder;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\ReadinessScenario;
@@ -59,9 +61,10 @@ class ChecklistSubmitTest extends TestCase
         try {
             $service->submit($s['trip'], $s['driverUser'], $this->answers());
             $this->fail('expected CHECKLIST_ALREADY_SUBMITTED');
-        } catch (ApiProblem $e) {
-            $this->assertSame('CHECKLIST_ALREADY_SUBMITTED', $e->errorCode);
-            $this->assertSame(409, $e->status);
+        } catch (ApiProblem $problem) {
+            $response = app(ExceptionHandler::class)->render(Request::create('/api/v1/x', 'GET', server: ['HTTP_ACCEPT' => 'application/json']), $problem);
+            $this->assertSame(409, $response->getStatusCode());
+            $this->assertSame('CHECKLIST_ALREADY_SUBMITTED', json_decode($response->getContent(), true)['error']['code']);
         }
         $this->assertSame(1, TripChecklist::count());
     }

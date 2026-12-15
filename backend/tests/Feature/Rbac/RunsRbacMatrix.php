@@ -14,6 +14,9 @@ use App\Domain\Locations\Models\Location;
 use App\Domain\Planning\Models\CargoCompatibilityRule;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\PlanChangeRequest;
+use App\Domain\Planning\Models\TripCrew;
+use App\Domain\Readiness\Models\ChecklistItem;
+use App\Domain\Readiness\Models\ChecklistItemChange;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestAttachment;
 use App\Models\User;
@@ -167,6 +170,12 @@ trait RunsRbacMatrix
     private function build(array $with, string $path, string $payloadKey = 'none'): array
     {
         $this->planFixture = [];
+        $this->planBuilder = Role::SUPERVISOR;
+        if (($with['plan_builder'] ?? null) === 'other') {
+            // SOD-05: build the plan as a Supervisor who is not the principal under test, so the principal can reach the loading check.
+            $this->tokens['plan_builder'] = TokenIssuer::issueWeb($this->userWithRole(Role::SUPERVISOR), 'matrix')->plainTextToken;
+            $this->planBuilder = 'plan_builder';
+        }
         preg_match_all('/\{(\w+)\}/', $path, $m);
         $need = array_flip($m[1]);
         $p = [];
@@ -224,6 +233,12 @@ trait RunsRbacMatrix
             $p['trip'] = $built['plan']->trips()->orderBy('created_at')->orderBy('id')->firstOrFail()->id;
             $this->planFixture = $built;
         }
+        if (isset($need['templateChange'])) {
+            $p['templateChange'] = ChecklistItemChange::query()->forceCreate([
+                'item_id' => ChecklistItem::query()->where('item_key', 'p3k')->value('id'), 'kind' => 'update', 'proposed' => ['critical' => true],
+                'status' => 'pending', 'requested_by' => $other->id, 'requested_at' => now(),
+            ])->id;
+        }
         if (isset($need['plan']) || isset($need['planChange']) || in_array($payloadKey, ['plan_create', 'plan_patch', 'change_create', 'approve'], true)) {
             $built = $this->buildPlan($with['plan'] ?? 'draft', isset($need['planChange']) || ($with['change'] ?? false));
             $p['plan'] = $built['plan']->id;
@@ -236,6 +251,9 @@ trait RunsRbacMatrix
 
     /** @var array<string, mixed> */
     private array $planFixture = [];
+
+    /** Token name that builds fixture plans (the Supervisor principal unless a case says otherwise). */
+    private string $planBuilder = Role::SUPERVISOR;
 
     /** @param  array<string, string>  $params */
     private function fill(string $path, array $params): string
@@ -271,10 +289,10 @@ trait RunsRbacMatrix
             ];
         }
 
-        $id = $this->callAs(Role::SUPERVISOR, 'POST', '/plans', ['shipments' => $shipments, 'trips' => $trips])->assertCreated()->json('data.id');
+        $id = $this->callAs($this->planBuilder, 'POST', '/plans', ['shipments' => $shipments, 'trips' => $trips])->assertCreated()->json('data.id');
 
         if ($state !== 'draft') {
-            $this->callAs(Role::SUPERVISOR, 'POST', "/plans/{$id}/submit")->assertOk();
+            $this->callAs($this->planBuilder, 'POST', "/plans/{$id}/submit")->assertOk();
         }
         if ($state === 'active') {
             $this->callAs(Role::MANAGER, 'POST', "/plans/{$id}/approve", [
@@ -321,6 +339,9 @@ trailer<<>>
             'crew_create' => ['name' => 'Matriks Helper', 'role' => 'helper'],
             'crew_patch' => ['phone' => '0812000111'],
             'crew_reveal' => ['field' => 'license_no'],
+            'loading_check' => ['trip_id' => $b['plan']->trips()->firstOrFail()->id, 'result' => 'ok'],
+            'check_in' => ['crew_member_id' => TripCrew::query()->where('trip_id', $fixture['trip'])->firstOrFail()->crew_member_id],
+            'template_edit' => ['items' => [['key' => 'p3k', 'label' => 'P3K lengkap']]],
             'crew_leave' => ['from' => '2026-12-20', 'to' => '2026-12-22', 'reason' => 'Cuti uji matriks'],
             'rule_patch' => ['note' => 'Catatan uji matriks RBAC'],
             'location_create' => ['name' => 'Gudang Matriks', 'address' => 'Jl. Uji 1', 'city' => 'Jakarta'],
