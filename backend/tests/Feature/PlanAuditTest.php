@@ -50,7 +50,7 @@ class PlanAuditTest extends TestCase
         $this->assertContains('plan.created', $this->actions($id));
 
         $trip = Trip::where('plan_id', $id)->firstOrFail();
-        $this->actingAs($sup)->postJson("/api/v1/trips/{$trip->id}/assign", ['vehicle_id' => Vehicle::factory()->create(['capacity_weight_kg' => 2000])->id])->assertOk();
+        $this->actingAs($sup)->postJson("/api/v1/trips/{$trip->id}/assign", $this->reviewedToken($id) + ['vehicle_id' => Vehicle::factory()->create(['capacity_weight_kg' => 2000])->id])->assertOk();
         $this->assertContains('plan.trip_assigned', $this->actions($id));
 
         $this->actingAs($sup)->patchJson("/api/v1/plans/{$id}", $this->updateBody($id))->assertOk();
@@ -74,6 +74,7 @@ class PlanAuditTest extends TestCase
         $this->actingAs($mgr)->postJson("/api/v1/plan-changes/{$change}/approve")->assertOk();
         $this->assertContains('plan.changed', $this->actions($id));
 
+        $this->addLiveTrip($id);
         $this->actingAs($mgr)->postJson("/api/v1/trips/{$trip->id}/cancel", ['note' => 'Truk rusak'])->assertOk();
         $this->assertContains('plan.trip_cancelled', $this->actions($id));
 
@@ -126,7 +127,7 @@ class PlanAuditTest extends TestCase
         foreach ([
             fn () => $this->actingAs($sup)->postJson("/api/v1/plans/{$id}/submit"),
             fn () => $this->actingAs($sup)->postJson("/api/v1/trips/{$trip->id}/cancel", ['note' => 'Truk rusak']),
-            fn () => $this->actingAs($sup)->postJson("/api/v1/trips/{$trip->id}/assign", ['shift' => 'malam']),
+            fn () => $this->actingAs($sup)->postJson("/api/v1/trips/{$trip->id}/assign", $this->reviewedToken($id) + ['shift' => 'malam']),
             fn () => $this->actingAs($sup)->postJson("/api/v1/plans/{$id}/cancel", ['note' => 'Batal total']),
         ] as $call) {
             try {

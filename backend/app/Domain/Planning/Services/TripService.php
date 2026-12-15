@@ -5,6 +5,7 @@ namespace App\Domain\Planning\Services;
 use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Fleet\Enums\CrewRole;
 use App\Domain\Fleet\Models\CrewMember;
+use App\Domain\Planning\Constraints\PlanConstraintChecker;
 use App\Domain\Planning\Enums\PlanStatus;
 use App\Domain\Planning\Enums\ShipmentStatus;
 use App\Domain\Planning\Enums\TripJobStatus;
@@ -36,16 +37,24 @@ class TripService
     /** Trip statuses before departure; anything later has started and cannot be cancelled. */
     private const NOT_STARTED = [TripStatus::Draft, TripStatus::Planned, TripStatus::Assigned, TripStatus::Ready];
 
-    public function __construct(private readonly RequestService $requests) {}
+    public function __construct(
+        private readonly RequestService $requests,
+        private readonly PlanSnapshot $snapshots,
+        private readonly PlanConstraintChecker $checker,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data  validated AssignTripRequest data
      */
     public function assign(Trip $trip, User $actor, array $data): Trip
     {
-        return DB::transaction(function () use ($trip, $data) {
+        return DB::transaction(function () use ($trip, $actor, $data) {
             $plan = $this->lockPlan($trip, [PlanStatus::Draft]);
-            if (! empty($data['expected_updated_at']) && ! $plan->updated_at->equalTo(Carbon::parse($data['expected_updated_at']))) {
+            $current = $actor->fresh();
+            if ($current === null || ! $current->is_active || ! $current->hasPermission('trip:assign')) {
+                throw ApiProblem::of('FORBIDDEN');
+            }
+            if (! $plan->updated_at->equalTo(Carbon::parse($data['expected_updated_at']))) {
                 throw ApiProblem::of('CONFLICT');
             }
             $locked = $this->lockTrip($trip, $plan);
@@ -96,6 +105,14 @@ class TripService
                 throw ApiProblem::of('TRIP_STARTED', ['trip' => $locked->code]);
             }
 
+            if ($plan->status === PlanStatus::Active
+                && ! Trip::query()->where('plan_id', $plan->id)->whereKeyNot($locked->id)->where('status', '!=', TripStatus::Cancelled)->exists()) {
+                // Default, product owner to confirm: the last live trip of an active plan is cancelled with the plan.
+                throw ApiProblem::of('TRIP_STATE_INVALID', ['status' => 'last_live_trip'], [[
+                    'field' => 'trip', 'issue' => 'LAST_LIVE_TRIP', 'message' => 'Ini perjalanan terakhir yang masih aktif. Batalkan rencana, bukan perjalanannya.',
+                ]]);
+            }
+
             $shipmentIds = TripJob::query()->where('trip_id', $locked->id)->pluck('shipment_id')->unique()->values();
             $requestIds = Shipment::query()->whereIn('id', $shipmentIds)->pluck('distribution_request_id')->unique()->sort()->values();
             DistributionRequest::query()->whereIn('id', $requestIds)->orderBy('id')->lockForUpdate()->get();
@@ -111,9 +128,18 @@ class TripService
             }
 
             $this->touch($plan);
+            if ($plan->status === PlanStatus::Active) {
+                // Same as an approved change: a new version, so changes pinned to the old base_version go stale (PLAN_CHANGE_STALE).
+                $fromVersion = $plan->version;
+                $plan->update(['version' => $fromVersion + 1]);
+                $this->snapshots->record($plan, $actor, $this->checker->check(DistributionPlan::query()->findOrFail($plan->id)), [
+                    'id' => null, 'kind' => 'trip_cancel', 'reason' => $note, 'trip' => $locked->code,
+                    'requested_by' => $actor->id, 'decided_by' => $actor->id, 'from_version' => $fromVersion,
+                ]);
+            }
             AuditLogger::record('plan.trip_cancelled', $plan, ['trip' => $locked->code, 'status' => $from->value], [
                 'trip' => $locked->code, 'status' => TripStatus::Cancelled->value, 'plan_status' => $plan->status->value,
-                'note' => $note, 'shipments' => $shipmentIds->count(), 'requests_released' => $released,
+                'note' => $note, 'version' => $plan->version, 'shipments' => $shipmentIds->count(), 'requests_released' => $released,
             ]);
 
             return $locked;

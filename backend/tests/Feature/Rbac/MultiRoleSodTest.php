@@ -78,7 +78,7 @@ class MultiRoleSodTest extends TestCase
         $plan = $this->draftPlan($builder);
         $trip = Trip::where('plan_id', $plan['id'])->firstOrFail();
 
-        $this->actingAs($user)->postJson("/api/v1/trips/{$trip->id}/assign", ['shift' => 'siang'])->assertOk();
+        $this->actingAs($user)->postJson("/api/v1/trips/{$trip->id}/assign", $this->reviewedToken($plan['id']) + ['shift' => 'siang'])->assertOk();
         $this->actingAs($builder)->postJson("/api/v1/plans/{$plan['id']}/submit")->assertOk();
 
         $this->actingAs($user)->postJson("/api/v1/plans/{$plan['id']}/approve", $this->reviewedToken($plan['id']))

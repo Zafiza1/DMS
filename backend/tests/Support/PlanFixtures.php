@@ -6,6 +6,7 @@ use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Planning\Models\DistributionPlan;
+use App\Domain\Planning\Models\Trip;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
 
@@ -52,6 +53,12 @@ trait PlanFixtures
     private function reviewedToken(string $planId): array
     {
         return ['expected_updated_at' => DistributionPlan::findOrFail($planId)->updated_at->toIso8601String()];
+    }
+
+    /** A second live trip so the plan's first trip is not its last one (cancelling the last live trip is refused). */
+    private function addLiveTrip(string $planId): void
+    {
+        Trip::factory()->create(['plan_id' => $planId, 'status' => 'planned']);
     }
 
     private function activePlanId(): string

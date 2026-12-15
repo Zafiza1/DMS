@@ -430,7 +430,7 @@ class PlanLifecycleTest extends TestCase
         $trip = Trip::where('plan_id', $id)->firstOrFail();
 
         // The Manager assigns a vehicle to the trip of someone else's draft, then the plan is submitted by the Supervisor.
-        $this->actingAs($this->manager)->postJson("/api/v1/trips/{$trip->id}/assign", [
+        $this->actingAs($this->manager)->postJson("/api/v1/trips/{$trip->id}/assign", $this->reviewed($id) + [
             'vehicle_id' => Vehicle::factory()->create(['capacity_weight_kg' => 2000])->id,
         ])->assertOk();
         $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit")->assertOk();

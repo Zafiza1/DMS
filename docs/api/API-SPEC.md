@@ -326,7 +326,7 @@ Constraint engine (`PlanConstraintChecker`, used by validate/submit/approve and 
 |---|---|---|
 | `GET /trips` | all four web roles (read) | Trip board w/ per-stop status |
 | `GET /trips/{id}` | all four web roles (read); assigned driver and helper through `GET /field/trips/{id}` | Trip detail |
-| `POST /trips/{id}/assign` | `supervisor`, `manager` | Assign vehicle+crew+schedule+stop order (FR-012/023) |
+| `POST /trips/{id}/assign` | `supervisor`, `manager` (draft plans only; body `expected_updated_at` of the plan is required, stale 409 `CONFLICT`) | Assign vehicle+crew+schedule+stop order (FR-012/023) |
 | `POST /trips/{id}/dispatch-check` | `supervisor`, `manager` | Verify loading+docs → `Ready` (FR-033) |
 | `POST /trips/{id}/depart` | assigned `driver` through the `trip.start` event; web correction by `supervisor` | Trip → In Transit |
 | `POST /trips/{id}/return` | assigned `driver` through the `trip.finish` event; web correction by `supervisor` | Trip → Returned |

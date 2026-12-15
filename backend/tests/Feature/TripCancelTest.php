@@ -12,6 +12,7 @@ use App\Domain\Planning\Models\Trip;
 use App\Domain\Requests\Models\DistributionRequest;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Tests\Support\PlanFixtures;
 use Tests\TestCase;
 
@@ -31,7 +32,7 @@ class TripCancelTest extends TestCase
         return Trip::where('plan_id', $planId)->firstOrFail();
     }
 
-    private function cancel(Trip $trip, string $as): \Illuminate\Testing\TestResponse
+    private function cancel(Trip $trip, string $as): TestResponse
     {
         return $this->actingAs($this->seededUser($as))->postJson("/api/v1/trips/{$trip->id}/cancel", ['note' => 'Truk rusak']);
     }
@@ -68,6 +69,7 @@ class TripCancelTest extends TestCase
     {
         $planId = $this->activePlanId();
         $trip = $this->tripOf($planId);
+        $this->addLiveTrip($planId);
         $request = DistributionRequest::findOrFail(Shipment::where('plan_id', $planId)->value('distribution_request_id'));
         $this->assertSame('planned', $request->status->value);
 
@@ -108,6 +110,42 @@ class TripCancelTest extends TestCase
         $this->cancel($trip, 'supervisor@dms.local')->assertConflict()->assertJsonPath('error.code', 'PLAN_STATE_INVALID');
     }
 
+    public function test_cancel_on_an_active_plan_bumps_the_version_and_stales_pending_changes(): void
+    {
+        $planId = $this->activePlanId();
+        $trip = $this->tripOf($planId);
+        $change = $this->actingAs($this->seededUser('supervisor@dms.local'))->postJson("/api/v1/plans/{$planId}/changes", [
+            'kind' => 'vehicle', 'reason' => 'Truk masuk bengkel', 'base_version' => 1,
+            'trips' => [['trip_id' => $trip->id, 'vehicle_id' => Vehicle::factory()->create(['capacity_weight_kg' => 3000])->id]],
+        ])->assertCreated()->json('data.id');
+        $this->addLiveTrip($planId);
+
+        $this->cancel($trip, 'manager@dms.local')->assertOk();
+
+        $this->assertSame(2, DistributionPlan::find($planId)->version);
+        $this->assertDatabaseHas('plan_versions', ['plan_id' => $planId, 'version' => 2]);
+        $this->actingAs($this->seededUser('manager@dms.local'))->postJson("/api/v1/plan-changes/{$change}/approve")
+            ->assertConflict()->assertJsonPath('error.code', 'PLAN_CHANGE_STALE');
+    }
+
+    public function test_the_last_live_trip_of_an_active_plan_is_not_cancelled(): void
+    {
+        $planId = $this->activePlanId();
+        $trip = $this->tripOf($planId);
+
+        $this->cancel($trip, 'manager@dms.local')->assertConflict()->assertJsonPath('error.code', 'TRIP_STATE_INVALID');
+        $this->assertSame(TripStatus::Planned, $trip->fresh()->status);
+        $this->assertSame(1, DistributionPlan::find($planId)->version);
+    }
+
+    public function test_assign_needs_the_plan_token(): void
+    {
+        $trip = $this->tripOf($this->draftPlan()['id']);
+
+        $this->actingAs($this->seededUser('supervisor@dms.local'))->postJson("/api/v1/trips/{$trip->id}/assign", ['shift' => 'malam'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['expected_updated_at']);
+    }
+
     public function test_cancel_needs_a_note(): void
     {
         $trip = $this->tripOf($this->draftPlan()['id']);
@@ -139,17 +177,17 @@ class TripCancelTest extends TestCase
     {
         $plan = $this->draftPlan();
         $trip = $this->tripOf($plan['id']);
-        $body = ['vehicle_id' => Vehicle::factory()->create()->id];
+        $body = $this->reviewedToken($plan['id']) + ['vehicle_id' => Vehicle::factory()->create()->id];
 
         $this->actingAs($this->seededUser('superadmin@dms.local'))->postJson("/api/v1/trips/{$trip->id}/assign", $body)->assertForbidden();
         $this->actingAs($this->seededUser('distadmin@dms.local'))->postJson("/api/v1/trips/{$trip->id}/assign", $body)->assertForbidden();
-        $this->actingAs($this->seededUser('supervisor@dms.local'))->postJson("/api/v1/trips/{$trip->id}/assign", $body + ['expected_updated_at' => '2020-01-01T00:00:00Z'])
+        $this->actingAs($this->seededUser('supervisor@dms.local'))->postJson("/api/v1/trips/{$trip->id}/assign", array_replace($body, ['expected_updated_at' => '2020-01-01T00:00:00Z']))
             ->assertConflict()->assertJsonPath('error.code', 'CONFLICT');
         $this->actingAs($this->seededUser('supervisor@dms.local'))->postJson("/api/v1/trips/{$trip->id}/assign", $body + ['stop_order' => [$trip->stops()->value('id')]])
             ->assertUnprocessable();
 
         $active = $this->tripOf($this->activePlanId());
-        $this->actingAs($this->seededUser('supervisor@dms.local'))->postJson("/api/v1/trips/{$active->id}/assign", $body)
+        $this->actingAs($this->seededUser('supervisor@dms.local'))->postJson("/api/v1/trips/{$active->id}/assign", $this->reviewedToken($active->plan_id) + $body)
             ->assertConflict()->assertJsonPath('error.code', 'PLAN_STATE_INVALID');
     }
 }

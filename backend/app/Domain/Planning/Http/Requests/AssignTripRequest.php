@@ -20,7 +20,7 @@ class AssignTripRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'expected_updated_at' => ['nullable', 'date'],
+            'expected_updated_at' => ['required', 'date'],
             'vehicle_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('vehicles', 'id')],
             'trip_date' => ['sometimes', 'date_format:Y-m-d'],
             'shift' => ['sometimes', 'nullable', 'string', 'max:20'],
