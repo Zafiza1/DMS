@@ -25,7 +25,7 @@ class ErpAppRolePgTest extends PgTestCase
 {
     use ErpSyncFixtures;
 
-    private string $previous;
+    private ?string $previous = null;
 
     protected function setUp(): void
     {
@@ -47,8 +47,11 @@ class ErpAppRolePgTest extends PgTestCase
 
     protected function tearDown(): void
     {
-        DB::rollBack();
-        DB::setDefaultConnection($this->previous);
+        // parent::setUp() skips this class off PostgreSQL before $previous is set.
+        if ($this->previous !== null) {
+            DB::rollBack();
+            DB::setDefaultConnection($this->previous);
+        }
         Carbon::setTestNow();
         CarbonImmutable::setTestNow();
         parent::tearDown();
