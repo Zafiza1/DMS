@@ -78,7 +78,7 @@ class VehicleController extends Controller
             ->when(($filters['readiness'] ?? null) === 'ready', fn ($q) => $notBlocked($q)->where(fn ($w) => collect($expiryColumns)->each(fn ($c) => $w->where(fn ($x) => $x->whereNull($c)->orWhere($c, '>=', $today)))))
             ->when(($filters['readiness'] ?? null) === 'not_ready', fn ($q) => $notBlocked($q)->where($hasExpired))
             ->when(isset($filters['q']), function ($q) use ($filters) {
-                $term = '%'.mb_strtolower(str_replace(['%', '_', '\\'], '', $filters['q'])).'%';
+                $term = '%'.mb_strtolower(str_replace(['%', '_', chr(92)], '', $filters['q'])).'%';
                 $q->where(fn ($w) => $w->whereRaw('lower(plate_no) like ?', [$term])->orWhereRaw('lower(brand) like ?', [$term])->orWhereRaw('lower(model) like ?', [$term]));
             })
             ->orderBy('plate_no')
