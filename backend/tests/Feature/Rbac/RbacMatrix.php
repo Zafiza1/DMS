@@ -64,12 +64,9 @@ final class RbacMatrix
      * @var array<string, string>
      */
     public const GAPS = [
-        'G-01' => 'POST /requests/{id}/decide and /emergency-approve are still served (department approval path). API-SPEC §4.? and SECURITY-PLAN §5.1 retire them: 410 ENDPOINT_RETIRED for every role for one release. Owner: T-056.',
         'G-02' => 'GET /request-types has no permission check (any web token, any role). SECURITY-PLAN §5.1a: the settings read is super_admin and dist_admin only (manager none); the documented route is /settings/request-types. Owner: T-056 (settings routes).',
-        'G-03' => 'dist_admin may cancel any own non-terminal request; SECURITY-PLAN §5.1 request:cancel says own DRAFT only (the draft state arrives with T-056; the policy comment says so).',
         'G-05' => 'A field-assist token reaches GET /auth/me; SECURITY-PLAN 4.3 limits it to POST /field/assist/upload-queue and /wipe-confirmation (no assist route exists yet). Asserted in TokenAbilityMatrixTest. Owner: the assist task.',
         'G-06' => 'Route-model binding runs before abilities:web: a field, field-assist or wildcard token gets 404 for an unknown id and 403 for an existing one on every bound office route, so such a token can probe whether an id exists. Plan: 403 FORBIDDEN before any lookup (API-SPEC 3). Asserted in TokenAbilityMatrixTest. Owner: security follow-up of T-051 (middleware priority).',
-        'G-07' => 'GET /requests/attachments/{id}/download answers 500 INTERNAL_ERROR for every allowed role: DistributionRequestController::downloadAttachment is typed `: Response` but returns a StreamedResponse (TypeError). Expected 200 with the file. Owner: T-056 (attachments) or a hotfix.',
     ];
 
     /** Gap ids that are asserted outside the route rows (the rows check only the gaps they carry). */
@@ -116,16 +113,12 @@ final class RbacMatrix
             'POST /field/uploads' => ['task' => 'T-0xx field API', 'perm' => 'field:stop-events', 'roles' => [self::DR, self::HP], 'denied' => 404, 'note' => 'own trip only'],
             'POST /integrations/erp/sync' => ['task' => 'T-0xx ERP adapter', 'perm' => 'erp:sync', 'roles' => [self::MG, self::DA], 'denied' => 403, 'note' => 'abilities:web'],
             'GET /integrations/erp/sync-runs' => ['task' => 'T-0xx ERP adapter', 'perm' => 'erp:log-view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web'],
-            'GET /requests/control-view' => ['task' => 'T-056', 'perm' => 'request:control-view', 'roles' => [self::SA, self::MG], 'denied' => 403, 'note' => 'abilities:web'],
-            'GET /requests/{id}/warnings' => ['task' => 'T-056', 'perm' => 'request:warnings', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web; dismiss is MG, SV, DA only'],
             // ST-01 routes (SECURITY-PLAN ST-01): enforced the moment each route exists (pending rows are promoted, see the coverage test).
             'GET /trips' => ['task' => 'T-0xx trips', 'perm' => 'trip:view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web'],
             'GET /trips/{id}' => ['task' => 'T-0xx trips', 'perm' => 'trip:view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web; drivers use GET /field/trips/{id}'],
-            'POST /trips/{id}/assign' => ['task' => 'T-0xx trips', 'perm' => 'plan:build', 'roles' => [self::MG, self::SV], 'denied' => 403, 'note' => 'abilities:web'],
             'POST /trips/{id}/dispatch-check' => ['task' => 'T-0xx trips', 'perm' => 'plan:loading-check', 'roles' => [self::MG, self::SV], 'denied' => 403, 'note' => 'abilities:web'],
             'POST /trips/{id}/depart' => ['task' => 'T-0xx trips', 'perm' => 'trip correction', 'roles' => [self::SV], 'denied' => 403, 'note' => 'web correction by supervisor only; the driver departs through the field trip.start event'],
             'POST /trips/{id}/return' => ['task' => 'T-0xx trips', 'perm' => 'trip correction', 'roles' => [self::SV], 'denied' => 403, 'note' => 'web correction by supervisor only; the driver returns through the field trip.finish event'],
-            'POST /trips/{id}/cancel' => ['task' => 'T-0xx trips', 'perm' => 'plan:build / plan:approve', 'roles' => [self::MG, self::SV], 'denied' => 403, 'note' => 'API-SPEC 5.5: supervisor only for a trip of a draft or pending plan, manager for any; super_admin and dist_admin 403; started trip 409'],
             'GET /trips/{id}/events' => ['task' => 'T-0xx trips', 'perm' => 'trip:events', 'roles' => [self::SA, self::MG, self::SV], 'denied' => 403, 'note' => 'dist_admin 403'],
             'PUT /readiness/checklist-template' => ['task' => 'T-0xx readiness', 'perm' => 'readiness:checklist-edit', 'roles' => [self::SV], 'denied' => 403, 'note' => 'supervisor only; confirm of critical items is manager only'],
             'GET /audit-logs' => ['task' => 'T-0xx audit', 'perm' => 'audit:view', 'roles' => [self::SA, self::MG], 'denied' => 403, 'note' => 'abilities:web'],
@@ -160,32 +153,39 @@ final class RbacMatrix
             'POST /requests' => self::row('office', 'request:enter', 'office', [['roles' => [self::DA], 'ok' => 422]]),
             'GET /requests/{distributionRequest}' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),
             'PATCH /requests/{distributionRequest}' => self::row('office', 'request:enter', 'office', [
-                ['label' => 'own revision request', 'roles' => [self::DA], 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]], 'ok' => 200],
+                ['label' => 'own revision request', 'roles' => [self::DA], 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]], 'payload' => 'request_patch', 'ok' => 200],
             ]),
             'PUT /requests/{distributionRequest}' => self::row('office', 'request:enter', 'office', [
-                ['label' => 'own revision request', 'roles' => [self::DA], 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]], 'ok' => 200],
+                ['label' => 'own revision request', 'roles' => [self::DA], 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]], 'payload' => 'request_patch', 'ok' => 200],
             ]),
             'POST /requests/{distributionRequest}/submit' => self::row('office', 'request:enter', 'office', [
-                ['label' => 'own revision request', 'roles' => [self::DA], 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]], 'ok' => 200],
+                ['label' => 'own revision request', 'roles' => [self::DA], 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]], 'ok' => 422],
             ]),
             'POST /requests/{distributionRequest}/decide' => self::row('office', 'retired (410 ENDPOINT_RETIRED)', 'office', [
-                ['label' => 'retired for every role', 'roles' => [], 'denied' => 410, 'with' => ['request' => ['status' => 'submitted']], 'gap' => 'G-01'],
+                ['label' => 'retired for every role', 'roles' => [], 'denied' => 410, 'with' => ['request' => ['status' => 'submitted']]],
             ]),
             'POST /requests/{distributionRequest}/validate' => self::row('office', 'request:validate', 'office', [
                 ['label' => 'in review, other requester', 'roles' => $MS, 'with' => ['request' => ['status' => 'in_review']], 'ok' => 422],
             ]),
             'POST /requests/{distributionRequest}/emergency-approve' => self::row('office', 'retired (410 ENDPOINT_RETIRED)', 'office', [
-                ['label' => 'retired for every role', 'roles' => [], 'denied' => 410, 'with' => ['request' => ['status' => 'submitted', 'emergency' => true]], 'gap' => 'G-01'],
+                ['label' => 'retired for every role', 'roles' => [], 'denied' => 410, 'with' => ['request' => ['status' => 'submitted', 'emergency' => true]]],
             ]),
+            // request:cancel is Manager and Supervisor (any cancellable request); dist_admin only their OWN DRAFT (SP 5.1; G-03 is closed).
             'POST /requests/{distributionRequest}/cancel' => self::row('office', 'request:cancel', 'office', [
-                ['label' => 'validated request of someone else', 'roles' => $MS, 'ok' => 200, 'with' => ['request' => ['status' => 'validated']]],
-                ['label' => 'dist_admin on own non-draft request (own DRAFT only)', 'roles' => $MS, 'ok' => 200, 'with' => ['request' => ['status' => 'validated', 'owner' => self::DA]], 'gap' => 'G-03'],
+                ['label' => 'validated request of someone else', 'roles' => $MS, 'ok' => 200, 'payload' => 'request_cancel', 'with' => ['request' => ['status' => 'validated']]],
+                ['label' => 'dist_admin on own non-draft request (own DRAFT only)', 'roles' => $MS, 'ok' => 200, 'payload' => 'request_cancel', 'with' => ['request' => ['status' => 'validated', 'owner' => self::DA]]],
+                ['label' => 'dist_admin on own DRAFT', 'roles' => [self::MG, self::SV, self::DA], 'ok' => 200, 'payload' => 'request_cancel', 'with' => ['request' => ['status' => 'draft', 'owner' => self::DA]]],
+            ]),
+            'GET /requests/control-view' => self::row('office', 'request:control-view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
+            'GET /requests/{distributionRequest}/warnings' => self::row('office', 'request:warnings', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'POST /requests/{distributionRequest}/attachments' => self::row('office', 'request:enter (own request or ERP draft)', 'office', [
+                ['label' => 'own revision request, with file', 'roles' => [self::DA], 'ok' => 201, 'payload' => 'upload', 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]]],
             ]),
             'POST /requests/{distributionRequest}/locations' => self::row('office', 'request:enter', 'office', [
                 ['label' => 'own revision request', 'roles' => [self::DA], 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]], 'ok' => 422, 'payload' => 'location_create'],
             ]),
             'GET /requests/attachments/{attachment}/download' => self::row('office', 'request:view', 'office', [
-                ['roles' => $W4, 'ok' => 200, 'with' => ['attachment' => true], 'gap' => 'G-07'],
+                ['roles' => $W4, 'ok' => 200, 'with' => ['attachment' => true]],
             ]),
 
             // ----- locations (location:*) -----
@@ -205,6 +205,13 @@ final class RbacMatrix
                 ['label' => 'maintenance', 'roles' => $SS, 'ok' => 200, 'payload' => 'vehicle_status'],
                 ['label' => 'downtime (supervisor only, §5.1a)', 'roles' => [self::SV], 'ok' => 200, 'payload' => 'vehicle_downtime'],
             ]),
+            // ----- trips (T-063; TripPolicy: trip:assign / trip:cancel, a trip of an ACTIVE plan is Manager only, R-2) -----
+            'POST /trips/{trip}/assign' => self::row('office', 'trip:assign', 'office', [['roles' => $MS, 'ok' => 200, 'payload' => 'trip_assign', 'with' => ['plan' => 'draft']]]),
+            'POST /trips/{trip}/cancel' => self::row('office', 'trip:cancel (+ plan:approve when the plan is active)', 'office', [
+                ['label' => 'trip of a pending plan', 'roles' => $MS, 'ok' => 200, 'payload' => 'trip_cancel', 'with' => ['plan' => 'pending', 'trips' => 2]],
+                ['label' => 'trip of an active plan (manager only)', 'roles' => [self::MG], 'ok' => 200, 'payload' => 'trip_cancel', 'with' => ['plan' => 'active', 'trips' => 2]],
+            ]),
+
             // T-064 vehicle backend. Documents follow FleetPolicy: view = fleet:view, upload and delete = fleet:manage.
             // The empty upload fails validation (422) AFTER authorization, so 422 proves the role passed.
             'POST /vehicles/{vehicle}/documents' => self::row('office', 'fleet:manage', 'office', [['roles' => $SS, 'ok' => 422]]),

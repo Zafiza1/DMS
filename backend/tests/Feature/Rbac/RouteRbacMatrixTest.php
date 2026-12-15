@@ -184,6 +184,9 @@ class RouteRbacMatrixTest extends TestCase
             if (! str_contains($key, '{') || $row['kind'] !== 'office') {
                 continue;
             }
+            if (str_contains($row['perm'], 'retired')) {
+                continue; // answers 410 ENDPOINT_RETIRED for every role before any lookup (asserted by the row itself)
+            }
             [$method, $path] = explode(' ', $key, 2);
             $uri = preg_replace_callback('/\{(\w+)\}/', fn () => (string) Str::uuid(), $path);
             $status = $this->callAs(Role::SUPER_ADMIN, $method, $uri)->getStatusCode();

@@ -17,6 +17,7 @@ use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestAttachment;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -85,6 +86,12 @@ trait RunsRbacMatrix
         $this->flushHeaders();
         if ($name !== 'anonymous') {
             $this->withToken($this->tokens[$name]);
+        }
+
+        if (array_filter($payload, fn ($v) => $v instanceof UploadedFile) !== []) {
+            $files = $this->extractFilesFromDataArray($payload);
+
+            return $this->call($method, '/api/v1'.$uri, $payload, [], $files, $this->transformHeadersToServerVars(['Accept' => 'application/json']));
         }
 
         return $this->json($method, '/api/v1'.$uri, $payload);
@@ -208,6 +215,11 @@ trait RunsRbacMatrix
             $by = ($with['role_change']['by'] ?? 'other') === 'other' ? $other : $this->principals[$with['role_change']['by']];
             $p['change'] = RoleChangeRequest::factory()->create(['requested_by' => $by->id, 'target_user_id' => User::factory()->create()->id])->id;
         }
+        if (isset($need['trip'])) {
+            $built = $this->buildPlan($with['plan'] ?? 'draft', false, $with['trips'] ?? 1);
+            $p['trip'] = $built['plan']->trips()->orderBy('created_at')->orderBy('id')->firstOrFail()->id;
+            $this->planFixture = $built;
+        }
         if (isset($need['plan']) || isset($need['planChange']) || in_array($payloadKey, ['plan_create', 'plan_patch', 'change_create', 'approve'], true)) {
             $built = $this->buildPlan($with['plan'] ?? 'draft', isset($need['planChange']) || ($with['change'] ?? false));
             $p['plan'] = $built['plan']->id;
@@ -233,21 +245,29 @@ trait RunsRbacMatrix
      *
      * @return array{plan: DistributionPlan, vehicle: Vehicle, change: ?PlanChangeRequest, request: DistributionRequest, spare: DistributionRequest, replacement: Vehicle}
      */
-    private function buildPlan(string $state, bool $withChange): array
+    private function buildPlan(string $state, bool $withChange, int $tripCount = 1): array
     {
         $request = DistributionRequest::factory()->withCargo(100, 'general', 500)->create(['status' => 'validated'])->fresh(['items', 'locations']);
         $spare = DistributionRequest::factory()->withCargo(10, 'general', 50)->create(['status' => 'validated'])->fresh(['items', 'locations']);
         $vehicle = Vehicle::factory()->create(['capacity_weight_kg' => 2000]);
         $replacement = Vehicle::factory()->create(['capacity_weight_kg' => 3000]);
 
-        $id = $this->callAs(Role::SUPERVISOR, 'POST', '/plans', [
-            'shipments' => [['key' => 's1', 'distribution_request_id' => $request->id, 'planned_qty' => [['request_item_id' => $request->items->first()->id, 'qty' => 100]]]],
-            'trips' => [[
-                'vehicle_id' => $vehicle->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi', 'scheduled_depart_at' => '2026-12-10 07:00:00',
+        $shipments = [['key' => 's1', 'distribution_request_id' => $request->id, 'planned_qty' => [['request_item_id' => $request->items->first()->id, 'qty' => 100]]]];
+        $trips = [[
+            'vehicle_id' => $vehicle->id, 'trip_date' => '2026-12-10', 'shift' => 'pagi', 'scheduled_depart_at' => '2026-12-10 07:00:00',
+            'crew' => [['crew_member_id' => CrewMember::factory()->create()->id, 'role' => 'driver']],
+            'shipment_keys' => ['s1'], 'stops' => [['role' => 'depot', 'label' => 'Gudang']],
+        ]];
+        if ($tripCount > 1) { // a second live trip, so cancelling one trip of an active plan does not end the plan (T-063)
+            $shipments[] = ['key' => 's2', 'distribution_request_id' => $spare->id, 'planned_qty' => [['request_item_id' => $spare->items->first()->id, 'qty' => 10]]];
+            $trips[] = [
+                'vehicle_id' => Vehicle::factory()->create(['capacity_weight_kg' => 2000])->id, 'trip_date' => '2026-12-10', 'shift' => 'siang', 'scheduled_depart_at' => '2026-12-10 13:00:00',
                 'crew' => [['crew_member_id' => CrewMember::factory()->create()->id, 'role' => 'driver']],
-                'shipment_keys' => ['s1'], 'stops' => [['role' => 'depot', 'label' => 'Gudang']],
-            ]],
-        ])->assertCreated()->json('data.id');
+                'shipment_keys' => ['s2'], 'stops' => [['role' => 'depot', 'label' => 'Gudang']],
+            ];
+        }
+
+        $id = $this->callAs(Role::SUPERVISOR, 'POST', '/plans', ['shipments' => $shipments, 'trips' => $trips])->assertCreated()->json('data.id');
 
         if ($state !== 'draft') {
             $this->callAs(Role::SUPERVISOR, 'POST', "/plans/{$id}/submit")->assertOk();
@@ -281,6 +301,15 @@ trait RunsRbacMatrix
             'note' => ['note' => 'Catatan uji matriks RBAC'],
             'approve' => ['expected_updated_at' => $b['plan']->updated_at->toIso8601String()],
             'availability' => ['date' => '2026-12-10'],
+            'request_patch' => ['expected_updated_at' => DistributionRequest::findOrFail($fixture['distributionRequest'])->updated_at->toIso8601String(), 'description' => 'Catatan uji matriks RBAC'],
+            'upload' => ['file' => UploadedFile::fake()->createWithContent('bukti.pdf', '%PDF-1.4
+1 0 obj<<>>endobj
+trailer<<>>
+%%EOF
+'), 'purpose' => 'evidence'],
+            'request_cancel' => ['note' => 'Pembatalan uji matriks RBAC'],
+            'trip_assign' => ['expected_updated_at' => $b['plan']->updated_at->toIso8601String()],
+            'trip_cancel' => ['note' => 'Pembatalan uji matriks RBAC'],
             'vehicle_create' => ['plate_no' => 'B 9999 RBAC', 'type' => 'box_truck', 'ownership' => 'own', 'capacity_weight_kg' => 2000, 'eligible_cargo' => ['general']],
             'vehicle_patch' => ['capacity_weight_kg' => 2500],
             'vehicle_status' => ['status' => 'maintenance'],
