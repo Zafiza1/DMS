@@ -2,6 +2,7 @@
 
 namespace App\Domain\Integrations\Models;
 
+use App\Domain\Integrations\Erp\Security\ErpUrlPolicy;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -41,7 +42,7 @@ class ErpConnection extends Model
 
     /**
      * T-043 review F3, ADR-0005 D9: credentials are never sent to a newly chosen host. Whenever a save changes the
-     * host (or port) of `base_url` and does not set a new secret in the same save, the stored secret is discarded, so
+     * host, port or scheme of `base_url` (judged by the one `ErpUrlPolicy` parser, T-070 review F9) and does not set a new secret in the same save, the stored secret is discarded, so
      * no code path (service, tinker, seeder) can keep the old credential on a new endpoint. Query-builder writes
      * bypass model events; the settings service (T-071) goes through the model.
      */
@@ -51,23 +52,11 @@ class ErpConnection extends Model
             if (! $connection->exists || ! $connection->isDirty('base_url') || $connection->isDirty('secret')) {
                 return;
             }
-            if (self::authority($connection->getOriginal('base_url')) !== self::authority($connection->base_url)) {
+            if (ErpUrlPolicy::identityOf($connection->getOriginal('base_url')) !== ErpUrlPolicy::identityOf($connection->base_url)) {
                 $connection->secret = null;
                 $connection->secret_changed_at = null;
             }
         });
-    }
-
-    /** Lower-case `host:port` of a URL; a string that does not parse compares as itself, so a change is still seen. */
-    private static function authority(?string $url): string
-    {
-        $parts = parse_url((string) $url);
-        if (! is_array($parts) || ! isset($parts['host'])) {
-            return mb_strtolower(trim((string) $url));
-        }
-        $port = $parts['port'] ?? (($parts['scheme'] ?? 'https') === 'http' ? 80 : 443);
-
-        return mb_strtolower($parts['host']).':'.$port;
     }
 
     public function hasSecret(): bool

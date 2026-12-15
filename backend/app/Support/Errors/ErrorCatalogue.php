@@ -139,7 +139,11 @@ final class ErrorCatalogue
             $add($code, self::RUN_ITEM, null, 'T-070');
         }
         $add('QUARANTINE_NOT_FOUND', self::HTTP, 404, 'T-072');
-        $add('ERP_MOCK_IN_PRODUCTION', self::HTTP, 403, 'T-071');
+        $add('ERP_MOCK_IN_PRODUCTION', self::HTTP, 403);
+        $add('SECRET_REQUIRED_FOR_NEW_HOST', self::HTTP, 422); // addition (T-071)
+        $add('HOST_NOT_ALLOWED', self::ISSUE, 422); // addition (T-071)
+        $add('PORT_NOT_ALLOWED', self::ISSUE, 422); // addition (T-071)
+        $add('URL_INSECURE', self::ISSUE, 422); // addition (T-071)
 
         // B. Plan, capacity, readiness (constraint engine)
         $add('CAPACITY_EXCEEDED', self::VIOLATION, 422, 'T-068');

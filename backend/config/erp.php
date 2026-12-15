@@ -6,6 +6,24 @@ return [
 
     'system' => env('ERP_SYSTEM', 'ERP-A'),
 
+    /**
+     * Connection security (ADR-0005 D9). Set by devops in the server environment, never from the UI.
+     * `ERP_ALLOWED_HOSTS`: comma separated `host` or `host:port`; EMPTY DENIES EVERYTHING. A bare host allows the
+     * default port only (443; also 80 where plain http is permitted, i.e. the local environment).
+     */
+    'allowed_hosts' => array_values(array_filter(array_map('trim', explode(',', (string) env('ERP_ALLOWED_HOSTS', ''))))),
+
+    /** Pre-go-live demo only: lets the mock driver run when APP_ENV=production (otherwise ERP_MOCK_IN_PRODUCTION). */
+    'allow_mock_in_production' => (bool) env('ERP_ALLOW_MOCK_IN_PRODUCTION', false),
+
+    'http' => [
+        'connect_timeout' => 10,
+        'timeout' => 30,
+        /** Hard cap on the bytes read from the wire and, separately, on the decompressed body. */
+        'max_body_bytes' => 6 * 1024 * 1024,
+        'max_json_depth' => 16,
+    ],
+
     /** ERP document type to DMS request type code (ADR-0005 D1). Any other type is skipped as UNMAPPED_DOC_TYPE. */
     'doc_types' => ['SO' => 'DLV', 'PO' => 'PUP'],
 

@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Domain\Integrations\Erp\Security;
+
+use App\Domain\Integrations\Erp\Exceptions\ErpAdapterException;
+use App\Domain\Integrations\Models\ErpConnection;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Facades\Http;
+use Throwable;
+
+/**
+ * The only way ERP code may talk HTTP (ADR-0005 D9, SR-30..SR-32). The adapter hands over the connection row and a
+ * relative path; this class validates and pins the target, attaches the credential, refuses redirects, caps and
+ * parses the body. TLS verification is always on and no option can turn it off. Failures surface as an
+ * `ErpAdapterException` code only: no URL, address, header, secret or ERP text is carried or logged.
+ */
+class GuardedErpHttp
+{
+    public function __construct(private readonly ErpTargetGuard $guard, private readonly BoundedPayload $payload) {}
+
+    /**
+     * @param  array<string, scalar>  $query
+     * @return array<mixed> decoded JSON
+     *
+     * @throws ErpAdapterException
+     */
+    public function getJson(ErpConnection $connection, string $path, array $query = []): array
+    {
+        if (preg_match('#\A/[A-Za-z0-9._~/-]*\z#', $path) !== 1 || str_contains($path, '..') || str_contains($path, '//')) {
+            throw ErpAdapterException::because(ErpAdapterException::UNREACHABLE);
+        }
+
+        try {
+            $pinned = $this->guard->pin((string) $connection->base_url);
+        } catch (ErpUrlRejected) {
+            throw ErpAdapterException::because(ErpAdapterException::UNREACHABLE);
+        }
+
+        try {
+            $request = $this->request($pinned, $connection);
+            $response = $request->get($pinned->target->baseUrl().$path, $query);
+        } catch (ErpAdapterException $e) {
+            throw $e;
+        } catch (ConnectionException $e) {
+            throw ErpAdapterException::because(str_contains($e->getMessage(), 'cURL error 28') ? ErpAdapterException::TIMEOUT : ErpAdapterException::UNREACHABLE);
+        } catch (Throwable) {
+            throw ErpAdapterException::because(ErpAdapterException::UNREACHABLE);
+        }
+
+        $status = $response->status();
+        if ($status === 401 || $status === 403) {
+            throw ErpAdapterException::because(ErpAdapterException::AUTH_FAILED);
+        }
+        if ($status < 200 || $status > 299) { // includes every 3xx: redirects are never followed
+            throw ErpAdapterException::because(ErpAdapterException::UNREACHABLE);
+        }
+
+        $psr = $response->toPsrResponse();
+
+        return $this->payload->decode($psr->getBody(), $psr->getHeaderLine('Content-Encoding'));
+    }
+
+    private function request(PinnedTarget $pinned, ErpConnection $connection): PendingRequest
+    {
+        try {
+            $secret = $connection->secret;
+        } catch (DecryptException) {
+            throw ErpAdapterException::because(ErpAdapterException::AUTH_FAILED);
+        }
+        if (! is_string($secret) || $secret === '') {
+            throw ErpAdapterException::because(ErpAdapterException::AUTH_FAILED);
+        }
+
+        $protocols = $pinned->target->scheme === 'https' ? CURLPROTO_HTTPS : (CURLPROTO_HTTPS | CURLPROTO_HTTP);
+        $request = Http::withOptions([
+            'verify' => true,
+            'allow_redirects' => false,
+            'stream' => true,
+            'decode_content' => false,
+            'proxy' => '', // an environment proxy would route around the pinned address
+            'connect_timeout' => (int) config('erp.http.connect_timeout', 10),
+            'timeout' => (int) config('erp.http.timeout', 30),
+            'curl' => [
+                CURLOPT_RESOLVE => [$pinned->curlResolve()],
+                CURLOPT_PROTOCOLS => $protocols,
+                CURLOPT_FOLLOWLOCATION => false,
+            ],
+        ])->withHeaders(['Accept' => 'application/json', 'Accept-Encoding' => 'gzip'])
+            ->withoutRedirecting();
+
+        return $connection->auth_type === 'bearer'
+            ? $request->withToken($secret)
+            : $request->withHeaders(['X-Api-Key' => $secret]);
+    }
+}
