@@ -41,7 +41,7 @@ class FieldAuthController extends Controller
         $throttle = LoginThrottle::for(LoginThrottle::SCOPE_FIELD, $data['username'], $request->ip());
         $throttle->ensureAvailable();
 
-        $user = User::where('email', $data['username'])->first();
+        $user = User::whereRaw('lower(email) = ?', [mb_strtolower(trim($data['username']))])->first();
         $passwordOk = Hash::check($data['password'], $user?->password ?? DummyPasswordHash::value());
 
         if (! $user || ! $passwordOk) {
@@ -58,7 +58,7 @@ class FieldAuthController extends Controller
             }
 
             // Code per API-SPEC (401 UNAUTHENTICATED), text for a login form (the catalogue text says the session ended).
-            throw new ApiProblem(401, 'UNAUTHENTICATED', ErrorCatalogue::message('INVALID_CREDENTIALS'));
+            throw new ApiProblem(401, 'UNAUTHENTICATED', ErrorCatalogue::message('INVALID_CREDENTIALS'), [['field' => 'username', 'issue' => 'INVALID_CREDENTIALS', 'message' => ErrorCatalogue::message('INVALID_CREDENTIALS')]]);
         }
 
         // The password is proven: the lockout has done its job. Cleared here, outside any transaction (review F4).

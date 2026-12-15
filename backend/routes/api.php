@@ -26,8 +26,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
-// Field login (T-073, ADR-0006 D4): 10/min per IP here, lockout and backoff per username+IP in LoginThrottle (scope `field`).
-Route::post('/auth/field-login', [FieldAuthController::class, 'login'])->middleware([ClientVersionGate::class, 'throttle:10,1']);
+// Field login (T-073, ADR-0006 D4): 10/min per IP+username here (limiter `field-login`, so a depot NAT is not one bucket), lockout and backoff per username+IP in LoginThrottle (scope `field`).
+Route::post('/auth/field-login', [FieldAuthController::class, 'login'])->middleware([ClientVersionGate::class, 'throttle:field-login']);
 
 // Field routes: exactly the ability `field` (a `web` or `*` token is 403), password-change gate, device binding.
 // An expired, revoked or mismatched session is 401 SESSION_EXPIRED (FieldAuthenticate, EnforceDeviceBinding).
@@ -39,7 +39,8 @@ Route::middleware([ClientVersionGate::class, FieldAuthenticate::class.':sanctum'
 // `EnforcePasswordChange` guards every authenticated route; only logout, me and change-password skip it (APR-0012).
 Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout'])->withoutMiddleware(EnforcePasswordChange::class);
-    Route::get('/auth/me', [AuthController::class, 'me'])->withoutMiddleware(EnforcePasswordChange::class);
+    // A field token must pass device binding here too (T-073 review F8); web tokens are unaffected.
+    Route::get('/auth/me', [AuthController::class, 'me'])->middleware(EnforceDeviceBinding::class.':ifField')->withoutMiddleware(EnforcePasswordChange::class);
     Route::post('/auth/change-password', [AuthController::class, 'changePassword'])->middleware(['abilities:web', 'throttle:10,1'])->withoutMiddleware(EnforcePasswordChange::class);
 
     // Every office route needs a token with exactly the ability `web`: `field` and `*` tokens get 403 (T-053, T-051 review).

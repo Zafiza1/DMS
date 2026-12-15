@@ -53,8 +53,8 @@ class FieldRouteRbacMatrixTest extends TestCase
             if (in_array($role, $allowedRoles, true)) {
                 $this->assertContains($status, [200, 201, 204, 422], "{$key}: field token of {$role} must reach the action, got {$status}");
             } else {
-                // Role permissions of the field API are checked by the policies of each route; the token gate is the same.
-                $this->assertNotSame(401, $status, "{$key}: {$role} authenticates, got {$status}");
+                // A user who is not a Driver or Helper with an active crew record has no field session (T-073 review F2).
+                $this->assertSame(401, $status, "{$key}: {$role} is not eligible for the field app, got {$status}");
             }
             $this->assertSame(401, $this->hit($method, $uri, $field->plainTextToken, (string) Str::uuid())->getStatusCode(), "{$key}: wrong device is 401");
             $this->assertSame(401, $this->hit($method, $uri, $field->plainTextToken, null)->getStatusCode(), "{$key}: no device header is 401");

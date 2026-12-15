@@ -26,8 +26,11 @@ use App\Domain\Planning\Policies\TripPolicy;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Policies\DistributionRequestPolicy;
 use App\Models\User;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\Sanctum;
 
@@ -48,6 +51,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // T-044 review F1: a guarded or unknown attribute passed to fill()/create() must fail loudly in dev and tests.
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
+
+        RateLimiter::for('field-login', fn (Request $request) => Limit::perMinute(10)->by($request->ip().'|'.mb_strtolower(trim((string) $request->input('username')))));
 
         Sanctum::authenticateAccessTokensUsing(TokenValidity::check(...));
 
