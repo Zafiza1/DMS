@@ -2,7 +2,9 @@
 
 namespace App\Domain\Planning\Constraints;
 
+use App\Domain\Fleet\Enums\VehicleStatus;
 use App\Domain\Fleet\Models\CrewMember;
+use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Services\VehicleAvailability;
 use App\Domain\Planning\Enums\RuleSeverity;
 use App\Domain\Planning\Enums\ShipmentStatus;
@@ -189,6 +191,17 @@ class PlanConstraintChecker
         }
     }
 
+    /** Why the vehicle cannot take the trip: `retired`, or the type of the block overlapping the trip date. */
+    private function unavailableReason(Vehicle $vehicle, Trip $trip): string
+    {
+        if ($vehicle->status === VehicleStatus::Retired) {
+            return $vehicle->status->value;
+        }
+        $block = $this->availability->blocksOn($vehicle, $trip->trip_date->toDateString())->orderBy('starts_at')->first();
+
+        return $block?->block_type->value ?? $vehicle->status->value;
+    }
+
     /** @param  string[]  $ownTripIds */
     private function checkVehicle(Trip $trip, array $ownTripIds, Collection $violations): void
     {
@@ -199,7 +212,7 @@ class PlanConstraintChecker
 
         if (! $this->availability->statusAllowsAssignment($vehicle, $trip->trip_date->toDateString())) {
             $violations->push($this->tripError($trip, ViolationCode::VEHICLE_UNAVAILABLE,
-                "uses {$vehicle->plate_no}, which is {$vehicle->status->value}", ['vehicle_id' => $vehicle->id]));
+                "uses {$vehicle->plate_no}, which is ".$this->unavailableReason($vehicle, $trip), ['vehicle_id' => $vehicle->id]));
         }
 
         foreach ($this->availability->conflicts($vehicle, $trip->trip_date->toDateString(), $trip->shift, $ownTripIds) as $other) {

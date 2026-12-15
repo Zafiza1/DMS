@@ -4,6 +4,7 @@ namespace Tests\Feature\Fleet;
 
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Locations\Models\Location;
+use App\Domain\Planning\Models\Trip;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /** T-064: vehicle detail fields and the API-side versions of the PostgreSQL-only CHECKs (T-040 QA review F4). */
@@ -58,6 +59,23 @@ class VehicleApiTest extends VehicleTestCase
 
         $this->as('supervisor')->patchJson("/api/v1/vehicles/{$vehicle->id}", ['contract_to' => '2026-05-01'])->assertUnprocessable();
         $this->as('supervisor')->patchJson("/api/v1/vehicles/{$vehicle->id}", ['contract_to' => '2027-01-31'])->assertOk()->assertJsonPath('data.contractTo', '2027-01-31');
+    }
+
+    public function test_patch_to_rental_requires_contract_dates(): void
+    {
+        $vehicle = Vehicle::factory()->create();
+
+        $this->as('supervisor')->patchJson("/api/v1/vehicles/{$vehicle->id}", ['ownership' => 'rental'])->assertUnprocessable()->assertJsonPath('error.details.0.field', 'contract_from');
+        $this->as('supervisor')->patchJson("/api/v1/vehicles/{$vehicle->id}", ['ownership' => 'rental', 'contract_from' => '2026-01-01', 'contract_to' => '2026-12-31'])->assertOk();
+    }
+
+    public function test_history_trips_are_redacted_for_non_plan_builders(): void
+    {
+        $vehicle = Vehicle::factory()->create();
+        Trip::factory()->create(['vehicle_id' => $vehicle->id, 'code' => 'TRIP-HIST']);
+
+        $this->assertSame('TRIP-HIST', $this->as('supervisor')->getJson("/api/v1/vehicles/{$vehicle->id}")->json('data.history.trips.0.code'));
+        $this->assertNull($this->as('distadmin')->getJson("/api/v1/vehicles/{$vehicle->id}")->json('data.history.trips.0.code'));
     }
 
     public function test_depot_must_be_an_active_warehouse_and_exist(): void

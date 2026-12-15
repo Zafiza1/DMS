@@ -27,7 +27,7 @@ class DowntimeTest extends VehicleTestCase
         $this->assertSame('downtime', $block->block_type->value);
         $this->assertSame('manual', $block->origin->value);
         $this->assertNull($block->ends_at);
-        $this->assertDatabaseHas('audit_logs', ['action' => 'vehicle.block_created', 'entity_id' => $vehicle->id]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'vehicle.downtime_created', 'entity_id' => $vehicle->id]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'vehicle.status_changed', 'entity_id' => $vehicle->id]);
     }
 
@@ -112,6 +112,15 @@ class DowntimeTest extends VehicleTestCase
 
         $this->as('supervisor')->postJson($this->url($vehicle), ['status' => 'available'])->assertStatus(409)->assertJsonPath('error.code', 'DOWNTIME_ACTIVE');
         $this->as('superadmin')->postJson($this->url($vehicle), ['status' => 'available'])->assertForbidden();
+    }
+
+    public function test_maintenance_on_top_of_active_downtime_is_refused(): void
+    {
+        $vehicle = Vehicle::factory()->downtime()->create();
+
+        $this->as('supervisor')->postJson($this->url($vehicle), ['status' => 'maintenance'])->assertStatus(409)->assertJsonPath('error.code', 'DOWNTIME_ACTIVE');
+        $this->assertSame('downtime', $vehicle->fresh()->status->value);
+        $this->assertSame(1, VehicleBlock::where('vehicle_id', $vehicle->id)->active()->count());
     }
 
     public function test_available_clears_maintenance_blocks(): void

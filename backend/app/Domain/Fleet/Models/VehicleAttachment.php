@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /** Photo or document of a vehicle (DATABASE-SCHEMA 5.3). Private disk, served through an authorised route. */
@@ -39,7 +40,7 @@ class VehicleAttachment extends Model
 
     protected static function booted(): void
     {
-        static::deleted(fn (VehicleAttachment $a) => Storage::disk(self::DISK)->delete($a->file_path));
+        static::deleted(fn (VehicleAttachment $a) => DB::afterCommit(fn () => Storage::disk(self::DISK)->delete($a->file_path)));
     }
 
     protected static function newFactory(): VehicleAttachmentFactory

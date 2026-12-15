@@ -91,9 +91,10 @@ class VehicleRequest extends FormRequest
             if ($from !== null && $to !== null && $to->lt($from)) {
                 $validator->errors()->add('contract_to', 'contract_to must be on or after contract_from.');
             }
-            if ($stored === null && $ownership !== null && $ownership !== VehicleOwnership::Own->value) {
+            $becomesLeased = $ownership !== null && $ownership !== VehicleOwnership::Own->value && ($stored === null || $this->has('ownership'));
+            if ($becomesLeased) {
                 foreach (['contract_from', 'contract_to'] as $key) {
-                    if ($this->input($key) === null) {
+                    if ($value($key) === null) {
                         $validator->errors()->add($key, "{$key} is required for rental and vendor vehicles.");
                     }
                 }

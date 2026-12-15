@@ -34,19 +34,31 @@ class VehicleDocumentController extends Controller
         ]);
         $file = $request->file('file');
         $extension = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension());
-        $path = $file->storeAs("vehicles/{$vehicle->id}", Str::uuid()->toString().'.'.$extension, VehicleAttachment::DISK);
+        $path = "vehicles/{$vehicle->id}/".Str::uuid()->toString().'.'.$extension;
 
-        $attachment = DB::transaction(function () use ($request, $vehicle, $data, $file, $path) {
+        try {
+            $attachment = $this->persist($request, $vehicle, $data, $file, $path);
+        } catch (\Throwable $e) {
+            Storage::disk(VehicleAttachment::DISK)->delete($path); // no orphan file when the transaction fails
+            throw $e;
+        }
+
+        return response()->json(['data' => $this->present($attachment)], 201);
+    }
+
+    private function persist(Request $request, Vehicle $vehicle, array $data, $file, string $path): VehicleAttachment
+    {
+        return DB::transaction(function () use ($request, $vehicle, $data, $file, $path) {
             $attachment = VehicleAttachment::create([
                 'vehicle_id' => $vehicle->id, 'kind' => $data['type'], 'file_path' => $path, 'mime' => $file->getMimeType(),
                 'size_bytes' => $file->getSize(), 'original_name' => Str::limit(basename($file->getClientOriginalName()), 250, ''), 'uploaded_by' => $request->user()->id,
             ]);
             AuditLogger::record('vehicle.document_attached', $vehicle, null, ['attachment_id' => $attachment->id, 'kind' => $data['type'], 'name' => $attachment->original_name]);
+            // File last: a failed write rolls the row back; a failed commit removes the file below.
+            Storage::disk(VehicleAttachment::DISK)->putFileAs(dirname($path), $file, basename($path));
 
             return $attachment;
         });
-
-        return response()->json(['data' => $this->present($attachment)], 201);
     }
 
     public function download(Vehicle $vehicle, string $attachmentId): StreamedResponse

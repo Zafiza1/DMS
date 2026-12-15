@@ -47,6 +47,16 @@ class VehicleAttachmentTest extends VehicleTestCase
         $this->assertSame(0, VehicleAttachment::count());
     }
 
+    public function test_no_orphan_file_when_the_row_cannot_be_written(): void
+    {
+        $vehicle = Vehicle::factory()->create();
+        VehicleAttachment::creating(fn () => throw new \RuntimeException('db down'));
+
+        $this->upload($vehicle, UploadedFile::fake()->create('x.pdf', 10, 'application/pdf'))->assertStatus(500);
+
+        $this->assertSame([], Storage::disk(VehicleAttachment::DISK)->allFiles());
+    }
+
     public function test_deleting_an_attachment_removes_its_file(): void
     {
         $vehicle = Vehicle::factory()->create();

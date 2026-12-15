@@ -288,7 +288,7 @@ Every task also follows the common evidence rule: PHPUnit test names, CI job, mi
 
 **T-064** — Trace: CR-07, CR-03, FR-020, FR-020a; DB §5.1–5.3; SOD-09, SOD-16; SEC-04; API §5.4.
 - Vehicle fields (brand, model, year, chassis, engine, STNK/KIR with expiry, depot location) validated; document expiry edit is audited with old and new values and notifies the Manager when within 7 days of a trip using the vehicle. Tests: `VehicleApiTest::{create_with_documents, expiry_validation}`, `ExpiryEditAuditTest::{audited_with_old_and_new, notifies_manager_within_7_days, no_notification_when_far}`.
-- Only a Supervisor creates (manual) or clears `downtime`; clearing needs a note ≥ 10 chars and notifies the Manager; Manager, Super Admin, Admin refused. Tests: `DowntimeClearTest::{supervisor_ok, manager_refused, super_admin_refused, note_required, manager_notified, audited}`, `DowntimeCreateTest::{supervisor_ok, super_admin_refused, manager_refused, audited}`.
+- Only a Supervisor creates (manual) or clears `downtime`; clearing needs a note ≥ 10 chars and notifies the Manager; Manager, Super Admin, Admin refused. Tests: `DowntimeTest::{test_clear_*, test_note_required_*}`, `DowntimeTest::{test_create_*}`.
 - Availability redacts other plans' codes for roles that may not see them (SEC-04): `AvailabilityRedactionTest`. Attachments obey the upload rules; matrix rows added.
 - Added 2026-12-11 (T-040 QA review, `docs/audits/T-040-QA-REVIEW.md`): validate in the API, and test on SQLite, the rules that are PostgreSQL-only CHECKs (year, odometer, contract dates, block `ends_at > starts_at`, clear note required); expiry-edit audit; delete attachment files with their rows; SEC-04 redaction.
 

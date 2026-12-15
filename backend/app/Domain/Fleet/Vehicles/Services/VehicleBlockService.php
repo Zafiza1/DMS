@@ -40,7 +40,7 @@ class VehicleBlockService
             $block->origin = VehicleBlockOrigin::Manual;
             $block->save();
             $vehicle->update(['status' => $type === VehicleBlockType::Downtime ? VehicleStatus::Downtime : VehicleStatus::Maintenance, 'updated_by' => $actor->id]);
-            AuditLogger::record('vehicle.block_created', $vehicle, null, [
+            AuditLogger::record($type === VehicleBlockType::Downtime ? 'vehicle.downtime_created' : 'vehicle.maintenance_created', $vehicle, null, [
                 'block_id' => $block->id, 'type' => $type->value, 'from' => $from->toIso8601String(), 'to' => $to?->toIso8601String(), 'reason' => $reason,
             ]);
 

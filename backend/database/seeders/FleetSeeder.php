@@ -2,8 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Domain\Fleet\Enums\VehicleBlockOrigin;
+use App\Domain\Fleet\Enums\VehicleStatus;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Fleet\Models\VehicleBlock;
 use Illuminate\Database\Seeder;
 
 /** Synthetic fleet for development (APR-0005 D-06) — real data is entered via the Fleet screens. */
@@ -25,7 +28,13 @@ class FleetSeeder extends Seeder
         ];
 
         foreach ($vehicles as $vehicle) {
-            Vehicle::firstOrCreate(['plate_no' => $vehicle['plate_no']], $vehicle);
+            $model = Vehicle::firstOrCreate(['plate_no' => $vehicle['plate_no']], $vehicle);
+            // Planning eligibility reads `vehicle_blocks`, not the status (T-064): a maintenance vehicle needs its open block.
+            if ($model->status === VehicleStatus::Maintenance && ! $model->blocks()->active()->exists()) {
+                $block = new VehicleBlock(['vehicle_id' => $model->id, 'block_type' => 'maintenance', 'starts_at' => now()->subDay()->startOfDay(), 'reason' => 'Seeded maintenance']);
+                $block->origin = VehicleBlockOrigin::Manual;
+                $block->save();
+            }
         }
 
         $crew = [

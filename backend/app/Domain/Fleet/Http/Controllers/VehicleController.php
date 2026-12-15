@@ -147,6 +147,10 @@ class VehicleController extends Controller
             }
         } elseif ($hasDowntime) {
             $this->authorize('clearDowntime', $vehicle);
+            // Maintenance on top of an active downtime would leave status and blocks out of sync: clear downtime first.
+            if ($target === VehicleStatus::Maintenance && $this->blocks->activeDowntime($vehicle)->exists()) {
+                throw VehicleProblem::downtimeActive();
+            }
         }
 
         DB::transaction(function () use ($request, $vehicle, $data, $target, $from, $to) {
