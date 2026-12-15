@@ -10,7 +10,7 @@ import {
   roleName, warningNotices,
 } from './AdminModel'
 
-const PENDING_TEXT = 'Menunggu konfirmasi Super Admin lain.'
+const PENDING_TEXT = 'Menunggu konfirmasi Super Admin lain atau Manager.'
 
 /** SCR-17 detail: roles, profile and status of one user. Role and status changes of privileged accounts go through SCR-18. */
 export default function AdminUserDetail() {
@@ -65,6 +65,7 @@ function RolesCard({ user, me, canWrite, onDone }) {
   const isSelf = me?.id === user.id
   const [selected, setSelected] = useState(user.roles)
   const [asking, setAsking] = useState(false)
+  const [awaiting, setAwaiting] = useState(false)
   const diff = diffRoles(user.roles, selected)
   const changed = diff.add.length + diff.remove.length > 0
   const locked = !canWrite || isSelf
@@ -86,13 +87,15 @@ function RolesCard({ user, me, canWrite, onDone }) {
         {!canWrite && !isSelf && <p className="mt-3 text-sm text-slate-600">Hanya Super Admin yang dapat mengubah peran.</p>}
         {user.roles.length === 0 && <p className="mt-3 text-sm text-amber-700">Tanpa peran. Pertimbangkan menonaktifkan akun ini.</p>}
         <div className="mt-4">
-          <button type="submit" className="btn btn-primary" disabled={locked || !changed}>Simpan perubahan peran</button>
+          <button type="submit" className="btn btn-primary" disabled={locked || !changed || awaiting}>Simpan perubahan peran</button>
+          {awaiting && <p className="mt-2 text-sm text-slate-600">{PENDING_TEXT}</p>}
         </div>
       </form>
       {asking && (
         <RoleChangeDialog user={user} diff={diff} onClose={() => setAsking(false)}
           onDone={(res) => {
             setAsking(false)
+            if (isPendingConfirmation(res)) { setSelected(user.roles); setAwaiting(true) }
             onDone(res, `Peran ${user.name} diubah. ${describeRoleDiff(diff)}.`)
           }} />
       )}
@@ -144,7 +147,7 @@ function RoleChangeDialog({ user, diff, onClose, onDone }) {
   }
 
   return (
-    <Dialog title={fourEyes ? 'Minta konfirmasi perubahan peran' : `Ubah peran ${user.name}?`} onClose={onClose} busy={busy} initialFocus={input}>
+    <Dialog title={fourEyes ? 'Minta konfirmasi perubahan peran' : `Ubah peran ${user.name}?`} onClose={onClose} busy={busy} dirty={reason.trim() !== ''} initialFocus={input}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <ApiError error={error} focus />
         <p><strong>Pengguna:</strong> {user.name}. <strong>Perubahan:</strong> {describeRoleDiff(diff)}.</p>

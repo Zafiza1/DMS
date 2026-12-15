@@ -26,7 +26,7 @@ export default function AdminUsers() {
   const managers = useQuery({ queryKey: ['admin-users', 'count', 'manager'], queryFn: () => listUsers({ role: 'manager', active: true, limit: 100 }) })
   const superAdmins = useQuery({ queryKey: ['admin-users', 'count', 'super_admin'], queryFn: () => listUsers({ role: 'super_admin', active: true, limit: 100 }) })
 
-  const pendingByUser = new Map((pending.data?.data || []).map((c) => [c.targetUserId, c]))
+  const pendingByUser = new Map((pending.data?.data || []).filter((c) => !c.isExpired).map((c) => [c.targetUserId, c]))
   const shortfalls = managers.data && superAdmins.data
     ? goLiveShortfalls({ managers: managers.data.data.length, superAdmins: superAdmins.data.data.length })
     : []
@@ -81,7 +81,7 @@ export default function AdminUsers() {
                         <span className="flex flex-wrap items-center gap-1">
                           {u.roles.length === 0 && <Badge tone="orange">Tanpa peran{u.isActive ? ' (nonaktifkan?)' : ''}</Badge>}
                           {u.roles.map((r) => <Badge key={r} tone={r === 'manager' || r === 'super_admin' ? 'indigo' : 'slate'}>{roleName(r)}</Badge>)}
-                          {change && <Badge tone="amber" title="Perubahan menunggu konfirmasi Super Admin lain">Menunggu konfirmasi</Badge>}
+                          {change && <Badge tone="amber" title="Perubahan menunggu konfirmasi Super Admin lain atau Manager">Menunggu konfirmasi</Badge>}
                         </span>
                       </td>
                       <td>{u.isActive ? 'Aktif' : 'Nonaktif'}</td>
@@ -120,7 +120,8 @@ function CreateUserDialog({ onClose, onCreated }) {
     try {
       const body = { name: form.name.trim(), email: form.email.trim(), password: form.password }
       if (form.phone.trim()) body.phone = form.phone.trim()
-      onCreated(await createUser(body))
+      const res = await createUser(body)
+      onCreated(res?.data ?? res)
     } catch (err) {
       setError(err)
       setBusy(false)
@@ -129,7 +130,7 @@ function CreateUserDialog({ onClose, onCreated }) {
   const fe = error?.errors
 
   return (
-    <Dialog title="Tambah pengguna" onClose={onClose} busy={busy}>
+    <Dialog title="Tambah pengguna" onClose={onClose} busy={busy} dirty={Object.values(form).some((v) => v !== '')}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <ApiError error={error} focus />
         <Field label="Nama" required error={firstError(fe, 'name')}>{(p) => <input {...p} value={form.name} onChange={set('name')} maxLength={120} className="input" autoComplete="off" />}</Field>

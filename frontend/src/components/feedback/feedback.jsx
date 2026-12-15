@@ -131,8 +131,9 @@ const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:
 /**
  * Modal dialog: focus moves in, Tab stays inside, Escape closes (unless busy) and focus returns to the opener.
  * `initialFocus` may be a ref to the element that should receive focus first.
+ * `dirty` (typed input) makes a backdrop click inert so input is only discarded through Escape or the cancel button.
  */
-export function Dialog({ title, onClose, busy = false, initialFocus, footer, children }) {
+export function Dialog({ title, onClose, busy = false, dirty = false, initialFocus, footer, children }) {
   const titleId = useId()
   const panel = useRef(null)
   useEffect(() => {
@@ -156,7 +157,7 @@ export function Dialog({ title, onClose, busy = false, initialFocus, footer, chi
   }
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" onKeyDown={onKeyDown}>
-      <div className="absolute inset-0 bg-slate-900/40" aria-hidden="true" onClick={() => { if (!busy) onClose() }} />
+      <div className="absolute inset-0 bg-slate-900/40" aria-hidden="true" onMouseDown={(e) => e.preventDefault()} onClick={() => { if (!busy && !dirty) onClose() }} />
       <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
         className="relative w-full max-w-lg rounded-t-xl bg-white p-6 shadow-xl sm:rounded-xl">
         <h2 id={titleId} className="text-lg font-semibold text-slate-900">{title}</h2>

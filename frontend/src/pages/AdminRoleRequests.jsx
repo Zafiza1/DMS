@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cancelChange, confirmChange, listRoleChanges, rejectChange } from '../api/admin'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError, Banner, Dialog, EmptyView, QueryState } from '../components/feedback'
@@ -36,13 +36,16 @@ export default function AdminRoleRequests() {
   const [cursor, setCursor] = useState(undefined)
   const [acting, setActing] = useState(null) // { action, change }
   const [notice, setNotice] = useState(null)
+  const noticeRef = useRef(null)
+  // The acted-on item leaves the list, so its opener is gone: park focus on the outcome message instead of <body>.
+  useEffect(() => { if (notice) noticeRef.current?.focus() }, [notice])
   const query = useQuery({ queryKey: ['admin-role-changes', status, cursor], queryFn: () => listRoleChanges({ status, cursor, limit: 25 }) })
   const rows = query.data?.data || []
 
   return (
     <div>
       <PageHeader title="Permintaan perubahan peran" description="Perubahan peran, kredensial, dan status akun Manager atau Super Admin berlaku setelah orang kedua mengonfirmasi." />
-      {notice && <Banner tone={notice.tone} onDismiss={() => setNotice(null)} className="mb-4">{notice.text}</Banner>}
+      {notice && <div ref={noticeRef} tabIndex={-1} className="mb-4 outline-none"><Banner tone={notice.tone} onDismiss={() => setNotice(null)}>{notice.text}</Banner></div>}
       <Card bodyClassName="p-0">
         <div className="flex items-end gap-3 border-b border-slate-100 p-4">
           <div>
