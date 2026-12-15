@@ -31,6 +31,8 @@ class ErpDocumentProcessor
 
     private const TERMINAL = [RequestStatus::Closed, RequestStatus::Rejected, RequestStatus::Cancelled];
 
+    public const ANOMALY = 'ERP_ANOMALY';
+
     private const PENDING_CODES = ['ERP_REVISION_AVAILABLE', 'ERP_REVISION_AFTER_VALIDATION'];
 
     public function __construct(
@@ -38,6 +40,8 @@ class ErpDocumentProcessor
         private readonly RequestService $requests,
         private readonly IntakeService $intake,
         private readonly RequestWarnings $warnings,
+        private readonly ErpAnomalyDetector $anomalies,
+        private readonly ErpNotifier $notifier,
     ) {}
 
     public function process(ErpSyncRun $run, ErpDocument $doc): ErpOutcome
@@ -94,6 +98,8 @@ class ErpDocumentProcessor
             $this->raise($request, 'ERP_NEEDS_COMPLETION', ['fields' => $draft->missing], $run);
         }
 
+        $this->flagAnomalies($request, $doc, $run);
+
         AuditLogger::record('request.created', $request, null, [
             'code' => $request->code, 'source' => 'erp', 'status' => $request->status->value, 'erpRevision' => $doc->revision,
         ]);
@@ -108,8 +114,10 @@ class ErpDocumentProcessor
         }
 
         if ($doc->isCancelled) {
-            if ($this->activeWarning($existing, 'ERP_DOCUMENT_CANCELLED') !== null) {
-                return ErpOutcome::skipped('STALE_REVISION', $existing->id); // already raised, nothing new
+            // T-070 review F4: an older replay, or a revision already warned about (even after an Admin resolved it),
+            // raises nothing again.
+            if ($doc->revision < $this->storedRevision($existing) || $this->warnedRevision($existing, 'ERP_DOCUMENT_CANCELLED') >= $doc->revision) {
+                return ErpOutcome::skipped('STALE_REVISION', $existing->id);
             }
             $this->raise($existing, 'ERP_DOCUMENT_CANCELLED', ['revision' => $doc->revision], $run);
 
@@ -128,7 +136,11 @@ class ErpDocumentProcessor
 
         if ($existing->last_human_edit_at !== null) {
             // Keep the human's edits; the new revision waits in the warning (UF-16 step 5, Q-5).
-            $this->raise($existing, 'ERP_REVISION_AVAILABLE', ['revision' => $doc->revision, 'snapshot' => $doc->snapshot()], $run);
+            $isNew = $this->raise($existing, 'ERP_REVISION_AVAILABLE', ['revision' => $doc->revision, 'snapshot' => $doc->snapshot()], $run);
+            if ($isNew) {
+                // T-070 review F5: tell the Admin in-app (codes and ids only).
+                $this->notifyRevision($existing, $doc);
+            }
 
             return ErpOutcome::warning('ERP_REVISION_AVAILABLE', $existing->id);
         }
@@ -155,6 +167,7 @@ class ErpDocumentProcessor
         } else {
             $this->raise($existing, 'ERP_NEEDS_COMPLETION', ['fields' => $draft->missing], $run);
         }
+        $this->flagAnomalies($existing, $doc, $run);
         $this->intake->bump($existing, $previous);
 
         AuditLogger::record('request.erp_updated', $existing, null, ['erpRevision' => $doc->revision, 'status' => $existing->status->value]);
@@ -201,17 +214,49 @@ class ErpDocumentProcessor
     }
 
     /** One open row per request and code (`uq_rw_open`): a repeat updates the data instead of raising again. */
-    private function raise(DistributionRequest $request, string $code, array $data, ErpSyncRun $run): void
+    private function raise(DistributionRequest $request, string $code, array $data, ErpSyncRun $run): bool
     {
         $open = RequestWarning::query()->where('distribution_request_id', $request->id)->where('code', $code)->where('status', 'open')->first();
         if ($open !== null) {
+            $newRevision = ($data['revision'] ?? null) !== ($open->data['revision'] ?? null);
             $open->update(['data' => $data]);
 
-            return;
+            return $newRevision;
         }
         $request->warnings()->create([
             'code' => $code, 'severity' => 'warning', 'status' => 'open', 'data' => $data,
             'raised_by_run_id' => $run->id, 'raised_at' => now(),
+        ]);
+
+        return true;
+    }
+
+    /** Highest revision any warning of this code (open, acknowledged or resolved) already reported. */
+    private function warnedRevision(DistributionRequest $request, string $code): int
+    {
+        return (int) RequestWarning::query()->where('distribution_request_id', $request->id)->where('code', $code)->get()
+            ->map(fn (RequestWarning $w) => (int) ($w->data['revision'] ?? 0))->max();
+    }
+
+    /**
+     * PC-07: a hint, never a block. The warning carries reason codes and the revision; the request keeps its status.
+     * Re-evaluated on every ERP update; resolved when the document no longer looks unusual.
+     */
+    private function flagAnomalies(DistributionRequest $request, ErpDocument $doc, ErpSyncRun $run): void
+    {
+        $reasons = $this->anomalies->detect($doc);
+        if ($reasons === []) {
+            $this->resolve($request, self::ANOMALY);
+
+            return;
+        }
+        $this->raise($request, self::ANOMALY, ['reasons' => $reasons, 'revision' => $doc->revision], $run);
+    }
+
+    private function notifyRevision(DistributionRequest $request, ErpDocument $doc): void
+    {
+        $this->notifier->notifyAdmins(ErpNotifier::REVISION_AVAILABLE, [
+            'requestId' => $request->id, 'code' => $request->code, 'docType' => $doc->docType, 'docNo' => $doc->docNo, 'revision' => $doc->revision,
         ]);
     }
 

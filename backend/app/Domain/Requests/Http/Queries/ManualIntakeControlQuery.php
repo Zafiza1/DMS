@@ -5,6 +5,7 @@ namespace App\Domain\Requests\Http\Queries;
 use App\Domain\Requests\Enums\RequestPriority;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
+use App\Domain\Requests\Models\RequestWarning;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -58,6 +59,24 @@ class ManualIntakeControlQuery
             'urgentShare' => round((int) $r->urgent / max(1, (int) $r->total), 4),
             'withoutEvidence' => (int) $r->without_evidence,
         ])->sortByDesc('urgentShare')->values()->all();
+    }
+
+    /**
+     * PC-07: open ERP anomaly hints (weight or quantity over the threshold, new partner, partner not in the location
+     * master), newest first. A hint, not a block: the request is where it was; the Manager looks before validation.
+     *
+     * @return list<array{requestId: string, code: string, docType: ?string, docNo: ?string, reasons: list<string>, raisedAt: ?string}>
+     */
+    public function erpAnomalies(int $limit = 50): array
+    {
+        return RequestWarning::query()->where('code', 'ERP_ANOMALY')->where('status', 'open')
+            ->with('request:id,code,erp_doc_type,erp_doc_no_display')
+            ->orderByDesc('raised_at')->orderByDesc('id')->limit($limit)->get()
+            ->map(fn (RequestWarning $w) => [
+                'requestId' => $w->distribution_request_id, 'code' => (string) $w->request?->code,
+                'docType' => $w->request?->erp_doc_type, 'docNo' => $w->request?->erp_doc_no_display,
+                'reasons' => array_values((array) ($w->data['reasons'] ?? [])), 'raisedAt' => $w->raised_at?->toIso8601String(),
+            ])->all();
     }
 
     /** @return array<string, mixed> */

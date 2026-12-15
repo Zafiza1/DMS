@@ -55,7 +55,7 @@ class DistributionRequestController extends Controller
         $this->authorize('viewControl', DistributionRequest::class);
 
         return DistributionRequestResource::collection($control->paginate($request))
-            ->additional(['enterers' => $control->enterers($request)]);
+            ->additional(['enterers' => $control->enterers($request), 'erpAnomalies' => $control->erpAnomalies()]);
     }
 
     /** Manual request as `draft`, entered by Admin Distribusi (FR-001, FR-003, FR-004). */

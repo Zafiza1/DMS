@@ -124,21 +124,21 @@ final class ErrorCatalogue
         $add('ATTACHMENT_TOO_LARGE', self::ISSUE, 422); // addition (T-056): intake attachment rules
         $add('ATTACHMENT_TYPE_NOT_ALLOWED', self::ISSUE, 422); // addition (T-056)
         $add('ATTACHMENT_LIMIT_REACHED', self::ISSUE, 422); // addition (T-056)
-        $add('SYNC_IN_PROGRESS', self::HTTP, 409, 'T-072');
-        $add('ERP_NOT_CONFIGURED', self::HTTP, 422, 'T-072');
+        $add('SYNC_IN_PROGRESS', self::HTTP, 409);
+        $add('ERP_NOT_CONFIGURED', self::HTTP, 422);
         $add('ERP_UNREACHABLE', self::HTTP, 502, 'T-070');
         $add('ERP_TIMEOUT', self::HTTP, 504, 'T-070');
         $add('ERP_AUTH_FAILED', self::HTTP, 502, 'T-070');
         $add('ENDPOINT_RETIRED', self::HTTP, 410);
-        foreach (['ERP_NEEDS_COMPLETION', 'ERP_REVISION_AVAILABLE', 'ERP_REVISION_AFTER_VALIDATION', 'ERP_DOCUMENT_CANCELLED'] as $code) {
+        foreach (['ERP_NEEDS_COMPLETION', 'ERP_REVISION_AVAILABLE', 'ERP_REVISION_AFTER_VALIDATION', 'ERP_DOCUMENT_CANCELLED', 'ERP_ANOMALY'] as $code) {
             $add($code, self::WARNING, null, 'T-070');
         }
-        $add('ERP_SYNC_FAILED', self::WARNING, null, 'T-072');
+        $add('ERP_SYNC_FAILED', self::WARNING, null);
         $add('WEIGHT_MISSING_ENTRY', self::WARNING, null);
         foreach (['UNMAPPED_DOC_TYPE', 'STALE_REVISION', 'CANCELLED_BEFORE_IMPORT', 'REQUEST_TERMINAL', 'PAYLOAD_INVALID', 'RUN_ABANDONED', 'CHANGED_AT_IN_FUTURE', 'ERP_ORDER_VIOLATION', 'RUN_CAP_REACHED', 'QUARANTINED'] as $code) {
             $add($code, self::RUN_ITEM, null, 'T-070');
         }
-        $add('QUARANTINE_NOT_FOUND', self::HTTP, 404, 'T-072');
+        $add('QUARANTINE_NOT_FOUND', self::HTTP, 404);
         $add('ERP_MOCK_IN_PRODUCTION', self::HTTP, 403);
         $add('SECRET_REQUIRED_FOR_NEW_HOST', self::HTTP, 422); // addition (T-071)
         $add('HOST_NOT_ALLOWED', self::ISSUE, 422); // addition (T-071)

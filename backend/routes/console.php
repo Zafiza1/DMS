@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 // Four-eyes role changes expire after 24 h (T-053, T-045 review F5).
 Schedule::command('dms:expire-role-changes')->hourly();
+
+// ERP pull (T-072). Every minute; the command decides if a run is due (connection interval) and refuses the mock in production.
+Schedule::command('dms:erp-sync')->everyMinute()->withoutOverlapping(15);

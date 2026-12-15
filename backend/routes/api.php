@@ -9,6 +9,7 @@ use App\Domain\Identity\Admin\Http\Controllers\UserAdminController;
 use App\Domain\Identity\Auth\EnforcePasswordChange;
 use App\Domain\Identity\Http\Controllers\AuthController;
 use App\Domain\Integrations\Erp\Http\ConnectionController;
+use App\Domain\Integrations\Erp\Http\SyncController;
 use App\Domain\Locations\Http\Controllers\LocationController;
 use App\Domain\Locations\Http\Controllers\LocationMigrationController;
 use App\Domain\Locations\Http\Controllers\RequestLocationController;
@@ -71,6 +72,13 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/integrations/erp/connection', [ConnectionController::class, 'show']);
         Route::put('/integrations/erp/connection', [ConnectionController::class, 'update'])->middleware('throttle:20,1,erp-connection');
         Route::post('/integrations/erp/connection/test', [ConnectionController::class, 'test'])->middleware('throttle:6,1,erp-connection-test');
+        // ERP sync (T-072, API-SPEC 5.8). Run ids are read as plain strings and looked up after authorization (no binding before `abilities:web`).
+        Route::post('/integrations/erp/sync', [SyncController::class, 'store'])->middleware('throttle:6,1,erp-sync');
+        Route::get('/integrations/erp/sync-runs', [SyncController::class, 'runs']);
+        Route::get('/integrations/erp/sync-runs/{run}', [SyncController::class, 'run'])->whereUuid('run');
+        Route::get('/integrations/erp/status', [SyncController::class, 'status']);
+        Route::get('/integrations/erp/quarantine', [SyncController::class, 'quarantine']);
+        Route::post('/integrations/erp/quarantine/{id}/retry', [SyncController::class, 'retry'])->whereUuid('id')->middleware('throttle:30,1,erp-quarantine-retry');
 
         Route::get('/crew', [CrewMemberController::class, 'index']);
         Route::post('/crew', [CrewMemberController::class, 'store']);

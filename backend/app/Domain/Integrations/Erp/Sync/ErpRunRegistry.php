@@ -82,6 +82,66 @@ class ErpRunRegistry
         return $run->refresh();
     }
 
+    /**
+     * Sync now (T-072): insert the `queued` run in the same serialised section as `start()`, so "queued or running" is
+     * decided by the cursor row lock and, as a backstop, by `uq_erp_run_active`. A queued run nobody picked up within
+     * the stale window (no queue worker) is abandoned like a dead running one, so it cannot wedge the endpoint.
+     *
+     * @throws ErpSyncInProgress
+     */
+    public function enqueue(string $system, string $userId): ErpSyncRun
+    {
+        try {
+            return DB::transaction(function () use ($system, $userId) {
+                DB::table('erp_sync_cursors')->insertOrIgnore(['system' => $system, 'updated_at' => now()]);
+                DB::table('erp_sync_cursors')->where('system', $system)->lockForUpdate()->first();
+
+                foreach (ErpSyncRun::active()->where('system', $system)->lockForUpdate()->get() as $active) {
+                    if (! $this->isStale($active)) {
+                        throw new ErpSyncInProgress;
+                    }
+                    $this->abandon($active);
+                }
+
+                return ErpSyncRun::forceCreate([
+                    'system' => $system, 'trigger' => 'manual', 'triggered_by' => $userId,
+                    'status' => ErpSyncRun::STATUS_QUEUED, 'queued_at' => now(),
+                ])->refresh();
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw new ErpSyncInProgress;
+        }
+    }
+
+    /** The queue gave up on a run that never started: close it so the endpoint is free again. */
+    public function failQueued(string $runId, string $errorCode = 'ERP_SYNC_FAILED'): void
+    {
+        DB::table('erp_sync_runs')->where('id', $runId)->where('status', ErpSyncRun::STATUS_QUEUED)->update([
+            'status' => 'failed', 'finished_at' => now(),
+            'error_code' => $errorCode, 'error_message' => self::MESSAGES[$errorCode] ?? self::MESSAGES['ERP_SYNC_FAILED'],
+        ]);
+    }
+
+    /**
+     * Move the cursor back to `$to` (quarantine retry), only while no run owns it. Never forwards. Returns false when a
+     * run is active (the caller answers 409): a rewind under a running worker would break the fence.
+     */
+    public function rewind(string $system, ?CarbonImmutable $to): bool
+    {
+        DB::table('erp_sync_cursors')->insertOrIgnore(['system' => $system, 'updated_at' => now()]);
+        $cursor = DB::table('erp_sync_cursors')->where('system', $system)->lockForUpdate()->first();
+        if ($cursor->owner_run_id !== null || ErpSyncRun::active()->where('system', $system)->exists()) {
+            return false;
+        }
+        if ($cursor->last_changed_at !== null && ($to === null || $to->lessThan(CarbonImmutable::parse($cursor->last_changed_at, config('app.timezone'))))) {
+            DB::table('erp_sync_cursors')->where('system', $system)->update([
+                'last_changed_at' => $to, 'last_doc_key' => null, 'updated_at' => now(),
+            ]);
+        }
+
+        return true;
+    }
+
     private function isStale(ErpSyncRun $run): bool
     {
         $last = $run->heartbeat_at ?? $run->started_at ?? $run->queued_at;

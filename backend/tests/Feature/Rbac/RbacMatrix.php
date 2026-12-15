@@ -111,8 +111,6 @@ final class RbacMatrix
             'GET /field/trips/{id}' => ['task' => 'T-0xx field API', 'perm' => 'trip:field-read', 'roles' => [self::DR, self::HP], 'denied' => 404, 'note' => 'own assigned trip only; any other trip is 404 TRIP_NOT_FOUND'],
             'GET /field/session' => ['task' => 'T-0xx field API', 'perm' => 'trip:field-read', 'roles' => [self::DR, self::HP], 'denied' => 403, 'note' => 'field token only'],
             'POST /field/uploads' => ['task' => 'T-0xx field API', 'perm' => 'field:stop-events', 'roles' => [self::DR, self::HP], 'denied' => 404, 'note' => 'own trip only'],
-            'POST /integrations/erp/sync' => ['task' => 'T-0xx ERP adapter', 'perm' => 'erp:sync', 'roles' => [self::MG, self::DA], 'denied' => 403, 'note' => 'abilities:web'],
-            'GET /integrations/erp/sync-runs' => ['task' => 'T-0xx ERP adapter', 'perm' => 'erp:log-view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web'],
             // ST-01 routes (SECURITY-PLAN ST-01): enforced the moment each route exists (pending rows are promoted, see the coverage test).
             'GET /trips' => ['task' => 'T-0xx trips', 'perm' => 'trip:view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web'],
             'GET /trips/{id}' => ['task' => 'T-0xx trips', 'perm' => 'trip:view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web; drivers use GET /field/trips/{id}'],
@@ -221,6 +219,13 @@ final class RbacMatrix
             'GET /integrations/erp/connection' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
             'PUT /integrations/erp/connection' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 422]]),
             'POST /integrations/erp/connection/test' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
+            // T-072 ERP sync. The matrix has no active connection, so Sync now answers 422 ERP_NOT_CONFIGURED once authorised.
+            'POST /integrations/erp/sync' => self::row('office', 'erp:sync', 'office', [['roles' => [self::MG, self::DA], 'ok' => 422]]),
+            'GET /integrations/erp/sync-runs' => self::row('office', 'erp:log-view', 'office', [['roles' => self::WEB4, 'ok' => 200]]),
+            'GET /integrations/erp/sync-runs/{run}' => self::row('office', 'erp:log-view', 'office', [['label' => 'unknown run', 'roles' => self::WEB4, 'ok' => 404]]),
+            'GET /integrations/erp/status' => self::row('office', 'erp:log-view', 'office', [['roles' => self::WEB4, 'ok' => 200]]),
+            'GET /integrations/erp/quarantine' => self::row('office', 'erp:log-view', 'office', [['roles' => self::WEB4, 'ok' => 200]]),
+            'POST /integrations/erp/quarantine/{id}/retry' => self::row('office', 'erp:quarantine-retry', 'office', [['label' => 'unknown document', 'roles' => [self::SA, self::MG], 'ok' => 404]]),
             'GET /crew' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
             'GET /crew/{crewMember}' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
             'POST /crew' => self::row('office', 'fleet:manage', 'planning', [['roles' => $SS, 'ok' => 201, 'payload' => 'crew_create']]),

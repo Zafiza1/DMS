@@ -46,6 +46,15 @@ return [
     'overlap_minutes' => 5,
     'future_tolerance_minutes' => 10,
 
+    /**
+     * PC-07 anomaly hints (a warning and a provenance flag, never a block): a request from the ERP whose total weight or
+     * a line quantity is above these values, or whose partner is new or not in the location master, is listed for the Manager.
+     */
+    'anomaly' => [
+        'max_total_weight_kg' => (float) env('ERP_ANOMALY_MAX_WEIGHT_KG', 30000),
+        'max_line_qty' => (float) env('ERP_ANOMALY_MAX_LINE_QTY', 10000),
+    ],
+
     /** A run with no heartbeat for this long is abandoned and may be taken over (ADR-0005 D3). */
     'stale_run_seconds' => 900,
 ];
