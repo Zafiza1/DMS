@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Domain\Fleet\Http\Requests;
+namespace App\Domain\Fleet\Crew\Http\Requests;
 
+use App\Domain\Fleet\Crew\Support\LicenseClass;
 use App\Domain\Fleet\Enums\CrewRole;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Identity\Models\Role;
@@ -11,7 +12,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
-/** Create (POST) or update (PATCH) a driver/helper/crew record; deactivate instead of deleting. */
+/** Create (POST) or update (PATCH) a driver/helper record; deactivate instead of deleting. */
 class CrewMemberRequest extends FormRequest
 {
     public function authorize(): bool
@@ -41,24 +42,32 @@ class CrewMemberRequest extends FormRequest
                 },
             ],
             'name' => [$required, 'string', 'max:120'],
-            'role' => [$required, Rule::enum(CrewRole::class)],
+            // `crew` is retired for new records (CR-0001); legacy rows keep it until a Supervisor reclassifies them.
+            'role' => [$required, Rule::in([CrewRole::Driver->value, CrewRole::Helper->value])],
             'phone' => ['nullable', 'string', 'max:30'],
             'license_no' => ['nullable', 'string', 'max:40'],
+            'license_class' => ['nullable', 'string', Rule::in(LicenseClass::ALL)],
+            'license_expires_on' => ['nullable', 'date_format:Y-m-d'],
+            'id_number' => ['nullable', 'string', 'regex:/^\d{16}$/'], // KTP (NIK): 16 digits
             'is_active' => ['sometimes', 'boolean'],
         ];
     }
 
-    /** A driver always needs a licence number — on create and when a PATCH makes someone a driver. */
+    /** A driver needs SIM number and class (new, or when a PATCH makes someone a driver); a helper needs no licence. */
     public function after(): array
     {
         return [
             function (Validator $validator): void {
                 $crew = $this->crewMember();
                 $role = $this->input('role', $crew?->role?->value);
-                $licence = $this->has('license_no') ? $this->input('license_no') : $crew?->license_no;
-
-                if ($role === CrewRole::Driver->value && blank($licence)) {
-                    $validator->errors()->add('license_no', 'A driver needs a licence number.');
+                if ($role !== CrewRole::Driver->value) {
+                    return;
+                }
+                foreach (['license_no', 'license_class'] as $field) {
+                    $value = $this->has($field) ? $this->input($field) : $crew?->{$field};
+                    if (blank($value)) {
+                        $validator->errors()->add($field, $field === 'license_no' ? 'A driver needs a licence number.' : 'A driver needs a SIM class.');
+                    }
                 }
             },
         ];

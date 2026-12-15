@@ -206,6 +206,7 @@ final class ErrorCatalogue
         $add('SOD_LOADING_CHECK', self::HTTP, 403, 'T-067');
         $add('NOTE_REQUIRED', self::HTTP, 422);
         $add('NOT_IN_DOWNTIME', self::HTTP, 409);
+        $add('CREW_LEAVE_OVERLAP', self::HTTP, 409);
         $add('DOWNTIME_ACTIVE', self::HTTP, 409);
         $add('CRITICAL_CHANGE_NEEDS_MANAGER', self::HTTP, 409, 'T-067');
         $add('ACCOUNT_CHANGE_CONFIRMATION_REQUIRED', self::REMOVED, null); // four-eyes answers 202 (§5.9), T-053

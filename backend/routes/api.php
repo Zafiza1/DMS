@@ -1,6 +1,8 @@
 <?php
 
-use App\Domain\Fleet\Http\Controllers\CrewMemberController;
+use App\Domain\Fleet\Crew\Http\Controllers\CrewLeaveController;
+use App\Domain\Fleet\Crew\Http\Controllers\CrewMemberController;
+use App\Domain\Fleet\Crew\Http\Controllers\CrewPiiController;
 use App\Domain\Fleet\Http\Controllers\VehicleController;
 use App\Domain\Fleet\Vehicles\Http\Controllers\VehicleDocumentController;
 use App\Domain\Identity\Admin\Http\Controllers\RoleAdminController;
@@ -70,6 +72,11 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::post('/crew', [CrewMemberController::class, 'store']);
         Route::get('/crew/{crewMember}', [CrewMemberController::class, 'show']);
         Route::patch('/crew/{crewMember}', [CrewMemberController::class, 'update']);
+        // Crew PII reveal (T-065, PC-03): one field of one record, audited, 30 per hour per user. POST so the value never rides in a URL.
+        Route::post('/crew/{crewMember}/reveal', [CrewPiiController::class, 'reveal'])->whereUuid('crewMember');
+        Route::get('/crew/{crewMember}/leaves', [CrewLeaveController::class, 'index'])->whereUuid('crewMember');
+        Route::post('/crew/{crewMember}/leaves', [CrewLeaveController::class, 'store'])->whereUuid('crewMember');
+        Route::delete('/crew/{crewMember}/leaves/{leave}', [CrewLeaveController::class, 'destroy'])->whereUuid(['crewMember', 'leave']);
 
         // Plans: builder (T-026) and lifecycle (T-027).
         Route::get('/plans', [PlanController::class, 'index']);
