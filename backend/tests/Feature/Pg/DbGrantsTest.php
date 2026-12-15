@@ -92,7 +92,7 @@ class DbGrantsTest extends PgTestCase
     public function test_app_role_cannot_modify_append_only(): void
     {
         foreach (['audit_logs', 'plan_versions', 'field_events', 'field_event_discards', 'erp_sync_run_items', 'request_approvals',
-            'user_role_snapshots', 'user_status_snapshots', 'role_permission_snapshots', 'trip_checklists', 'trip_checklist_results', 'trip_check_ins'] as $table) {
+            'user_role_snapshots', 'user_status_snapshots', 'role_permission_snapshots', 'trip_checklists', 'trip_checklist_results', 'trip_check_ins', 'setup_mode_closures'] as $table) {
             $column = str_ends_with($table, '_snapshots') ? 'batch_id' : 'id';
             $this->appDenied("UPDATE {$table} SET {$column} = {$column} WHERE false", "UPDATE {$table}");
             $this->appDenied("DELETE FROM {$table} WHERE false", "DELETE {$table}");
@@ -247,6 +247,14 @@ class DbGrantsTest extends PgTestCase
         $this->assertTrue($has('personal_access_tokens', 'DELETE') && $has('sessions', 'DELETE'), 'T-038 F6: logout and prune');
         $this->assertTrue($has('audit_logs', 'INSERT'));
         $this->assertTrue($has('crew_members', 'UPDATE'), 'T-047: crew PII is written by the application');
+        // T-053: secrets are consumed by DELETE, never updated; setup mode closure is insert-only; dms_readonly reads neither
+        $this->assertTrue($has('pending_credentials', 'SELECT') && $has('pending_credentials', 'INSERT') && $has('pending_credentials', 'DELETE'), 'pending_credentials: consumed by DELETE');
+        $this->assertFalse($has('pending_credentials', 'UPDATE'), 'pending_credentials: no UPDATE');
+        $this->assertTrue($has('setup_mode_closures', 'SELECT') && $has('setup_mode_closures', 'INSERT'));
+        $this->assertFalse($has('setup_mode_closures', 'UPDATE') || $has('setup_mode_closures', 'DELETE'), 'setup_mode_closures: insert-only');
+        foreach (['pending_credentials', 'setup_mode_closures'] as $table) {
+            $this->assertFalse((bool) $owner->selectOne('select has_table_privilege(?, ?, ?) p', ['dms_readonly', $table, 'SELECT'])->p, "dms_readonly {$table}");
+        }
     }
 
     public function test_readonly_readable_columns_are_exactly_the_pinned_allowlist(): void

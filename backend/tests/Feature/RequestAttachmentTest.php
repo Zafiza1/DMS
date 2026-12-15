@@ -184,10 +184,12 @@ class RequestAttachmentTest extends TestCase
     public function test_a_small_file_with_huge_dimensions_is_refused_before_decoding(): void
     {
         $draft = $this->createDraft();
-        $image = imagecreatetruecolor(5000, 5000); // 25 MP: tiny as a flat JPEG, above the 16 MP budget
-        ob_start();
-        imagejpeg($image, null, 50);
-        $bytes = ob_get_clean();
+        // Header-only JPEG declaring 5000x5000 (25 MP, above the 16 MP budget). Building it with GD would itself
+        // allocate ~100 MB and kill the default 128M test process; the point is that the service refuses on the header.
+        $bytes = "\xFF\xD8"
+            ."\xFF\xE0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
+            ."\xFF\xC0\x00\x11\x08".pack('nn', 5000, 5000)."\x03\x01\x22\x00\x02\x11\x01\x03\x11\x01"
+            ."\xFF\xD9";
         $this->assertLessThan(1024 * 1024, strlen($bytes));
 
         $this->upload($draft->id, UploadedFile::fake()->createWithContent('raksasa.jpg', $bytes))
