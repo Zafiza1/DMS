@@ -126,6 +126,8 @@ The plan services used generic 409/403 HTTP exceptions with English texts that s
 | 409 | PLAN_CHANGE_LIMIT_REACHED | Rencana ini sudah punya {n} permintaan perubahan yang menunggu. Putuskan atau tarik sebagian dulu | pending changes per plan are capped |
 | 409 | PLAN_CHANGE_ALREADY_DECIDED | Permintaan perubahan ini sudah diputuskan ({status}) | race on a change that was approved, rejected or withdrawn meanwhile |
 | 409 | PLAN_TRIPS_UNDER_WAY | Rencana ini punya perjalanan yang sudah berjalan ({trips}). Gunakan perubahan terkontrol | cancel of an active plan with started trips |
+| 409 | TRIP_STARTED | Perjalanan {trip} sudah berangkat dan tidak dapat dibatalkan | `POST /trips/{id}/cancel` of a trip past `ready` (T-063, R-2) |
+| 409 | TRIP_STATE_INVALID | Status perjalanan tidak mengizinkan aksi ini ({status}) | assign or cancel of a trip that is already cancelled (T-063) |
 | 409 | REQUESTS_CHANGED | Request berubah sejak perencanaan. Periksa ulang rencana ini | a request of the plan was cancelled, changed or taken by another plan before submit/approve |
 | 403 | PLAN_CHANGE_ONLY_REQUESTER | Hanya pengaju yang dapat menarik permintaan perubahan ini | withdraw by someone else |
 | 403 | SOD_OWN_CHANGE_REQUEST | Anda tidak dapat memutuskan permintaan perubahan yang Anda ajukan sendiri. Minta Manager lain | requester decides own change |

@@ -19,6 +19,7 @@ use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\PlanChangeRequest;
 use App\Domain\Planning\Services\PlanSnapshot;
 use App\Domain\Requests\Models\DistributionRequest;
+use App\Domain\Shared\Services\AppSettings;
 use App\Models\User;
 use App\Support\Errors\ApiProblem;
 use Illuminate\Support\Collection;
@@ -251,12 +252,22 @@ class PlanChangeService
     private function assertIndependentDecider(PlanChangeRequest $change, User $actor): void
     {
         $current = $actor->fresh();
-        if ($current === null || ! $current->is_active || ! $current->hasRole(Role::MANAGER)) {
+        if ($current === null || ! $current->is_active || ! $current->hasPermission('plan_change:approve')) {
             throw ApiProblem::of('FORBIDDEN');
         }
         if ($change->requested_by === $actor->id) {
             throw ApiProblem::of('SOD_OWN_CHANGE_REQUEST');
         }
+        // Q-S7-6 (SEC-08), default off: the decider is also not the plan's creator or submitter.
+        if (AppSettings::bool('strict_plan_change_sod') && $this->builtOrSubmitted($change->plan_id, $actor->id)) {
+            throw ApiProblem::of('SOD_OWN_PLAN');
+        }
+    }
+
+    private function builtOrSubmitted(string $planId, string $userId): bool
+    {
+        return DistributionPlan::query()->whereKey($planId)
+            ->where(fn ($q) => $q->where('created_by', $userId)->orWhere('submitted_by', $userId))->exists();
     }
 
     /** Serialises with request transitions while the plan's structure changes. */
