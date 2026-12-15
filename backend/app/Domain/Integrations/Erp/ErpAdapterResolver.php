@@ -18,7 +18,7 @@ class ErpAdapterResolver
         }
 
         $adapter = new MockErpAdapter($system);
-        $file = rtrim((string) config('erp.mock_path'), '/\').DIRECTORY_SEPARATOR.$system.'.json';
+        $file = rtrim((string) config('erp.mock_path'), '/'.chr(92)).DIRECTORY_SEPARATOR.$system.'.json';
         if (is_file($file)) {
             $adapter->load($file);
         }

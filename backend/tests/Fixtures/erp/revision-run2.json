@@ -1,0 +1,50 @@
+{
+  "fail": null,
+  "documents": [
+    {
+      "doc_type": "SO",
+      "doc_no": "SO-1004",
+      "revision": 2,
+      "changed_at": "2026-12-15T09:00:00+00:00",
+      "cancelled": false,
+      "needed_by": "2026-12-20T09:00:00+00:00",
+      "partner": {
+        "code": "CUST-001",
+        "name": "Partner CUST-001"
+      },
+      "lines": [
+        {
+          "description": "Semen 50kg",
+          "qty": 20,
+          "uom": "bag",
+          "weight_kg": 1000
+        }
+      ],
+      "remarks": "catatan",
+      "internal_secret_field": "must be ignored"
+    },
+    {
+      "doc_type": "SO",
+      "doc_no": "SO-1001",
+      "revision": 2,
+      "changed_at": "2026-12-15T09:30:00+00:00",
+      "cancelled": true,
+      "needed_by": "2026-12-20T09:00:00+00:00",
+      "partner": {
+        "code": "CUST-001",
+        "name": "Partner CUST-001"
+      },
+      "lines": [
+        {
+          "item_code": "A1",
+          "description": "Semen 50kg",
+          "qty": 10,
+          "uom": "bag",
+          "weight_kg": 500
+        }
+      ],
+      "remarks": "catatan",
+      "internal_secret_field": "must be ignored"
+    }
+  ]
+}
