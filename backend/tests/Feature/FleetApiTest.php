@@ -306,7 +306,7 @@ class FleetApiTest extends TestCase
     public function test_availability_by_vehicle_status(): void
     {
         foreach (['retired' => false, 'downtime' => false, 'assigned' => true, 'available' => true] as $status => $expected) {
-            $vehicle = Vehicle::factory()->create(['status' => $status]);
+            $vehicle = $status === 'downtime' ? Vehicle::factory()->downtime()->create() : Vehicle::factory()->create(['status' => $status]);
 
             $this->actingAs($this->planner)->getJson("/api/v1/vehicles/{$vehicle->id}/availability?date=2026-12-10")
                 ->assertOk()
