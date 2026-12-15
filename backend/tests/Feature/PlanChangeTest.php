@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Fleet\Models\VehicleBlock;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Planning\Changes\Events\PlanChangeDecided;
 use App\Domain\Planning\Changes\Events\PlanChangeRequested;
@@ -247,6 +248,7 @@ class PlanChangeTest extends TestCase
         $id = $this->change($active['plan'], 'vehicle', ['trips' => [['trip_id' => $active['trip']->id, 'vehicle_id' => $replacement->id]]])->json('data.id');
 
         $replacement->update(['status' => 'maintenance']);
+        VehicleBlock::factory()->create(['vehicle_id' => $replacement->id, 'starts_at' => now()->subYear()]);
 
         $this->actingAs($this->manager)->postJson("/api/v1/plan-changes/{$id}/approve")
             ->assertUnprocessable()
