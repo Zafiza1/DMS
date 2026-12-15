@@ -174,7 +174,7 @@ class ChangePasswordTest extends AdminTestCase
     public function test_every_authenticated_route_carries_enforce_password_change_except_the_three_exemptions(): void
     {
         $router = app('router');
-        $exempt = ['api/v1/auth/logout', 'api/v1/auth/me', 'api/v1/auth/change-password'];
+        $exempt = ['api/v1/auth/logout', 'api/v1/auth/me', 'api/v1/auth/change-password', 'api/v1/field/change-password'];
         $missing = [];
         $leaking = [];
         $seen = 0;

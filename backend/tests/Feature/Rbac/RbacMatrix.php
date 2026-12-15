@@ -259,6 +259,7 @@ final class RbacMatrix
             'GET /admin/role-changes' => self::row('office', 'admin:users-view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
             'POST /admin/role-changes/{change}/confirm' => self::row('office', 'admin:role-confirm', 'office', [['roles' => [self::SA, self::MG], 'ok' => 409, 'with' => ['role_change' => ['by' => 'other']]]]),
             'POST /admin/role-changes/{change}/reject' => self::row('office', 'admin:role-confirm', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200, 'with' => ['role_change' => ['by' => 'other']]]]),
+            'GET /admin/field-devices' => self::row('office', 'admin:field-devices', 'office', [['roles' => $SS, 'ok' => 200]]),
             'POST /admin/field-devices/{fieldDevice}/revoke' => self::row('office', 'admin:field-devices', 'office', [['roles' => $SS, 'ok' => 200, 'with' => ['field_device' => true]]]),
             'POST /admin/field-devices/{fieldDevice}/reenable' => self::row('office', 'admin:field-devices', 'office', [['roles' => $SS, 'ok' => 200, 'with' => ['field_device' => true]]]),
             'POST /admin/role-changes/{change}/cancel' => self::row('office', 'admin:roles (requester only)', 'office', [['label' => 'raised by the super admin', 'roles' => [self::SA], 'ok' => 200, 'with' => ['role_change' => ['by' => self::SA]]]]),
@@ -276,6 +277,7 @@ final class RbacMatrix
     {
         return [
             'GET /field/session' => ['perm' => 'trip:field-read', 'roles' => [self::DR, self::HP]],
+            'POST /field/change-password' => ['perm' => '-', 'roles' => [self::DR, self::HP]],
         ];
     }
 

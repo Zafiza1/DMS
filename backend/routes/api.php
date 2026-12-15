@@ -33,6 +33,7 @@ Route::post('/auth/field-login', [FieldAuthController::class, 'login'])->middlew
 // An expired, revoked or mismatched session is 401 SESSION_EXPIRED (FieldAuthenticate, EnforceDeviceBinding).
 Route::middleware([ClientVersionGate::class, FieldAuthenticate::class.':sanctum', EnforcePasswordChange::class, 'abilities:field', EnforceDeviceBinding::class])->prefix('field')->group(function () {
     Route::get('/session', [FieldAuthController::class, 'session']);
+    Route::post('/change-password', [FieldAuthController::class, 'changePassword'])->middleware('throttle:10,1')->withoutMiddleware(EnforcePasswordChange::class);
 });
 
 // `EnforcePasswordChange` guards every authenticated route; only logout, me and change-password skip it (APR-0012).
@@ -125,6 +126,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::post('/admin/role-changes/{change}/confirm', [RoleChangeController::class, 'confirm'])->whereUuid('change')->middleware('throttle:30,1,admin-write');
         Route::post('/admin/role-changes/{change}/reject', [RoleChangeController::class, 'reject'])->whereUuid('change')->middleware('throttle:30,1,admin-write');
         // Field device control (T-073, ADR-0006 D12): `{fieldDevice}` is a `field_devices` row; the device id is revoked for every user.
+        Route::get('/admin/field-devices', [FieldDeviceAdminController::class, 'index']);
         Route::post('/admin/field-devices/{fieldDevice}/revoke', [FieldDeviceAdminController::class, 'revoke'])->whereUuid('fieldDevice')->middleware('throttle:30,1,admin-write');
         Route::post('/admin/field-devices/{fieldDevice}/reenable', [FieldDeviceAdminController::class, 'reenable'])->whereUuid('fieldDevice')->middleware('throttle:30,1,admin-write');
         Route::post('/admin/role-changes/{change}/cancel', [RoleChangeController::class, 'cancel'])->whereUuid('change')->middleware('throttle:30,1,admin-write');

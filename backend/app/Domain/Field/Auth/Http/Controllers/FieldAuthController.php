@@ -11,10 +11,12 @@ use App\Domain\Identity\Auth\PasswordPolicy;
 use App\Domain\Identity\Models\Role;
 use App\Models\User;
 use App\Support\Errors\ApiProblem;
+use App\Support\Errors\ErrorCatalogue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class FieldAuthController extends Controller
@@ -55,7 +57,8 @@ class FieldAuthController extends Controller
                 throw LoginThrottle::tooMany(LoginThrottle::LOCK_SECONDS);
             }
 
-            throw ApiProblem::of('UNAUTHENTICATED');
+            // Code per API-SPEC (401 UNAUTHENTICATED), text for a login form (the catalogue text says the session ended).
+            throw new ApiProblem(401, 'UNAUTHENTICATED', ErrorCatalogue::message('INVALID_CREDENTIALS'));
         }
 
         // The password is proven: the lockout has done its job. Cleared here, outside any transaction (review F4).
@@ -103,6 +106,42 @@ class FieldAuthController extends Controller
             'expiresAt' => $token instanceof PersonalAccessToken ? $token->expires_at?->toIso8601String() : null,
             'serverTime' => now()->toIso8601String(),
         ]);
+    }
+
+    /**
+     * `POST /field/change-password` (APR-0015): the field twin of `POST /auth/change-password`, reachable while
+     * `must_change_password` is set. Same `PasswordPolicy` and password-change lockout (scope `password-change`);
+     * keeps the current token, revokes every other token of the user, clears the flag, audits `user.password_changed`.
+     */
+    public function changePassword(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $data = $request->validate([
+            'current_password' => ['required', 'string', 'max:'.PasswordPolicy::MAX_LENGTH],
+            'password' => ['required', 'string', 'different:current_password', ...PasswordPolicy::rules((string) $user->email)],
+        ]);
+
+        $throttle = LoginThrottle::for(LoginThrottle::SCOPE_PASSWORD_CHANGE, (string) $user->id, $request->ip());
+        $throttle->ensureAvailable();
+        if (! $user->is_active || ! Hash::check($data['current_password'], $user->password)) {
+            if ($throttle->recordFailure()) {
+                AuditLogger::record('auth.locked', $user, null, ['lockSeconds' => LoginThrottle::LOCK_SECONDS, 'scope' => LoginThrottle::SCOPE_PASSWORD_CHANGE]);
+
+                throw LoginThrottle::tooMany(LoginThrottle::LOCK_SECONDS);
+            }
+
+            throw ValidationException::withMessages(['current_password' => ['CURRENT_PASSWORD_WRONG: '.ErrorCatalogue::message('CURRENT_PASSWORD_WRONG')]]);
+        }
+        $throttle->clear();
+
+        $forced = (bool) $user->must_change_password;
+        $user->forceFill(['password' => $data['password'], 'must_change_password' => false])->save();
+        $current = $user->currentAccessToken();
+        $currentId = $current instanceof PersonalAccessToken ? $current->id : null;
+        $user->tokens()->when($currentId, fn ($q, $id) => $q->where('id', '<>', $id))->delete();
+        AuditLogger::record('user.password_changed', $user, null, ['self' => true, 'field' => true, 'forced' => $forced]);
+
+        return response()->json(['message' => 'Password changed', 'mustChangePassword' => false]);
     }
 
     /** @return string|null audit reason: account_inactive, role_not_allowed or device_revoked */
