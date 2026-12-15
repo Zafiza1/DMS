@@ -24,15 +24,9 @@ Conditions before the window opens:
 
 ## 1. Sequence at a glance
 
-1. Pre-migration backup, verified.
-2. User mapping report, sign-off by two people.
-3. `php artisan down` (stays down until step 11).
-4. Migrate 010..019 (+ pre-migrate check), migrate 021..027, `grants.sql`.
-5. Sign-off command, then `dms:role-cutover`.
-6. Post-checks, then `php artisan up`.
-7. Rollback paths (section 8) are decided BEFORE the window, not during it.
+Section 2 backup (verified), section 3 mapping report and sign-off, section 4 `php artisan down`, section 5 migrate and `grants.sql`, section 6 sign-off command and `dms:role-cutover`, section 7 post-checks then `php artisan up`. Rollback paths (section 8) are decided BEFORE the window.
 
-Maintenance mode covers everything between step 3 and 6: 013, 015, the cutover and every rollback command refuse (or must not run) with the application up.
+Maintenance mode (section 4) covers everything from section 4 to section 7: 013, 015, the cutover and every rollback command refuse (or must not run) with the application up.
 
 ## 2. Pre-migration backup (SECURITY-PLAN T-73)
 
@@ -77,9 +71,10 @@ Verify the public URL answers 503 before continuing.
 
 `roles.sql` ran once earlier (first deployment of T-046); if the database has never run `deploy/db/roles.sql`, run it first as superuser.
 
-1. `php artisan migrate --force` for 010..019. (The rehearsal split it in two to take the 021 pre-check; with a plain `php artisan migrate --force` run the pre-check query first only if 018b is already present, otherwise rely on the clean rollback: 021 fails cleanly and its transaction rolls back.)
+1. Migrate 010..019 with explicit paths (a plain `migrate --force` would run everything pending, so the 021 check could not be taken in between):
+   `php artisan migrate --force --path=database/migrations/<file>.php` once per file 010, 011, 012, 013, 014, 015, 016, 017, 018b, 019 (exact list: `STAGE_A` in `deploy/cutover/rehearse.sh`).
 2. **Pre-migrate check for 021**: the query in `deploy/db/README.md` ("Pre-migrate check") must return 0 rows. Fix or null orphan `field_event_id` first.
-3. `php artisan migrate --force` for 021..027.
+3. `php artisan migrate --force` (now only 021..027 are pending; confirm with `php artisan migrate:status` that nothing else is).
 4. `psql -v ON_ERROR_STOP=1 -U dms_owner -d <db> -f deploy/db/grants.sql` (after **every** migrate; aborts on a table without an entry).
 
 What the data migrations do (all inside maintenance mode):
@@ -117,12 +112,13 @@ Also compare counts of 013/015 against `data_migration_log` (section 9) and conf
 ## 8. Rollback (decide before the window; all in maintenance mode, owner credentials)
 
 Order, reverse of the application:
-1. **Cutover**: `php artisan dms:role-cutover --batch=cr-0001-cutover --rollback --reason="<why>"`. Refuses unless the batch is `applied`. Removes every post-cutover `super_admin`/`dist_admin`/`supervisor`/`helper` grant, restores the snapshot, revokes tokens again, cancels pending role changes. Users created after the cutover end with no role, no token and deactivated. Leavers deactivated since stay inactive (the report lists them: review before `up`). A rolled back batch is never reused: the next attempt needs a **new batch label** and a new sign-off.
+1. **Cutover**: `php artisan dms:role-cutover --batch=cr-0001-cutover --rollback --reason="<why>"`. Refuses unless the batch is `applied`. Removes every post-cutover `super_admin`/`dist_admin`/`supervisor`/`helper` grant, restores the snapshot, revokes tokens again, cancels pending role changes. Users created after the cutover end with no role, no token and deactivated. Leavers deactivated since stay inactive (the report lists them: review before `up`). **Operator step for post-cutover users (before `up`)**: the report prints `post_cutover_users` (created after the cutover, for example a user given `dist_admin`; this loss of rights is intended). For each one decide, with the Super Admin, either leave inactive or re-onboard through the four-eyes role administration with an explicit role from the OLD model; never edit `user_role` by hand, never `up` with a locked-out admin. Record the decision per user. A rolled back batch is never reused: the next attempt needs a **new batch label** and a new sign-off.
 2. **022 (only if going back to the old code)**: `php artisan dms:crew-pii --decrypt --approved=APR-nnnn --reason="..."` (approval record required). **Decrypting needs the pre-022 model: deploy the pre-022 application code, or never serve traffic in between; maintenance mode stays on for the whole time** (T-047 QA). It was not rehearsed here (see rehearsal file).
 3. **015**: `php artisan dms:migration-015-rollback --reason="..."` restores status/priority/urgent_reason of still-unchanged requests, lists the rest.
 4. **013**: `php artisan dms:migration-013-rollback --reason="..."` (the command refuses outside maintenance mode); deletes unreferenced migrated locations, keeps and lists referenced ones.
 5. **Schema**: `migrate:rollback` in the order **015, 014, 013**. `--path` alone only sees the LAST batch; the rehearsal needs `--batch=<batch of that migration>` for each (read it from the `migrations` table):
    `php artisan migrate:rollback --force --batch=<n> --path=database/migrations/<file>.php`
+**Forward-only schema**: 010-012, 016-019 and 021-027 (including role tables, grants and PII encryption) are NOT reversed by this procedure; they are additive and stay. Compatibility of the old application code with them was not verified (the rehearsal never ran old code). Verify on staging before relying on a return to old code.
 6. After any rollback run `grants.sql` again before `php artisan up`.
 - `code_sequences` keeps its `LOC-M` counter: a re-run issues `LOC-M-000251...`, not `000001...` (T-041 F8). Expect it; it is not a defect.
 - Disaster path: restore the pre-migration dump (section 2) into a new database, point the application at it, and re-run `grants.sql`. This loses everything written after the backup; use only if 1..5 fail.

@@ -19,8 +19,9 @@ MIN_FREE_MB=${MIN_FREE_MB:-500}
 FREE_PATH=${FREE_CHECK_PATH:-/c}
 SU=${PG_SUPER_USER:-postgres}
 case "$DB" in *_pgtest) ;; *) echo "Refusing: database '$DB' must end in _pgtest" >&2; exit 1 ;; esac
-case "$OUT" in "$ROOT"*) echo "Refusing: OUT_DIR must be outside the repository" >&2; exit 1 ;; esac
 mkdir -p "$OUT"
+OUT=$(realpath "$OUT"); REAL_ROOT=$(realpath "$ROOT")
+case "$OUT/" in "$REAL_ROOT"/*) echo "Refusing: OUT_DIR must be outside the repository" >&2; exit 1 ;; esac
 LOG="$OUT/rehearsal.log"; : > "$LOG"
 PGBIN=${PGBIN:-/c/Program Files/PostgreSQL/17/bin}
 PSQL="$PGBIN/psql.exe"; DUMP="$PGBIN/pg_dump.exe"; RESTORE="$PGBIN/pg_restore.exe"
