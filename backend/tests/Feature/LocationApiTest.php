@@ -166,8 +166,10 @@ class LocationApiTest extends TestCase
             ->assertOk()->assertJsonPath('data.city', 'Karawang');
         $audit = DB::table('audit_logs')->where('action', 'location.updated')->first();
         $this->assertNotNull($audit);
-        $this->assertStringNotContainsString('0899', (string) json_encode($audit), 'contact PII must not enter the audit log');
-        $this->assertStringNotContainsString('0812', (string) json_encode($audit));
+        // Check the payload columns only: the row's random uuids may contain these digits by chance.
+        $payload = $audit->before.$audit->after;
+        $this->assertStringNotContainsString('0899', $payload, 'contact PII must not enter the audit log');
+        $this->assertStringNotContainsString('0812', $payload);
         $this->assertStringContainsString('contact_changed', (string) $audit->after);
 
         $this->as('super_admin')->patchJson("/api/v1/locations/{$id}", ['is_active' => false])->assertOk()->assertJsonPath('data.isActive', false);
@@ -443,14 +445,15 @@ class LocationApiTest extends TestCase
     public function test_patch_keeps_own_erp_partner_code_and_access_notes_stay_out_of_audit(): void
     {
         $location = Location::factory()->erpMapped('ERP-OWN')->create();
-        $this->as('supervisor')->patchJson("/api/v1/locations/{$location->id}", ['erp_partner_code' => 'ERP-OWN', 'access_notes' => 'gerbang kode 4711', 'city' => 'Bogor'])->assertOk();
+        $this->as('supervisor')->patchJson("/api/v1/locations/{$location->id}", ['erp_partner_code' => 'ERP-OWN', 'access_notes' => 'gerbang kode QZX-4711', 'city' => 'Bogor'])->assertOk();
         $other = Location::factory()->erpMapped('ERP-OTHER')->create();
         $this->as('supervisor')->patchJson("/api/v1/locations/{$other->id}", ['erp_partner_code' => 'ERP-OWN'])->assertUnprocessable();
         $audit = DB::table('audit_logs')->where('action', 'location.updated')->first();
-        $this->assertStringNotContainsString('4711', json_encode($audit));
+        // Non-hex marker: a random uuid or timestamp in the row can never contain it.
+        $this->assertStringNotContainsString('QZX-4711', json_encode($audit));
         $this->assertStringContainsString('access_notes_changed', (string) $audit->after);
-        $this->as('supervisor')->postJson('/api/v1/locations', $this->payload(['code' => 'N-1', 'access_notes' => 'rahasia 9999']))->assertCreated();
-        $this->assertStringNotContainsString('9999', json_encode(DB::table('audit_logs')->where('action', 'location.created')->get()));
+        $this->as('supervisor')->postJson('/api/v1/locations', $this->payload(['code' => 'N-1', 'access_notes' => 'rahasia QZX-9999']))->assertCreated();
+        $this->assertStringNotContainsString('QZX-9999', json_encode(DB::table('audit_logs')->where('action', 'location.created')->get()));
     }
 
     public function test_boundaries_and_unauthenticated(): void
