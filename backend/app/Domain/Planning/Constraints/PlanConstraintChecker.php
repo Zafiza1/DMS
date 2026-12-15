@@ -306,7 +306,9 @@ class PlanConstraintChecker
 
     /**
      * Share of the request's cargo dimensions a shipment carries (pro rata to the quantity share, CR-0002 FR-014b):
-     * the mean over the request lines of carried qty / requested qty (a line without a quantity counts 1 when carried).
+     * the largest carried / requested ratio over the request lines (a line without a quantity counts 1 when carried).
+     * Request-level values cannot say which line weighs what, so the max never undercounts the load (conservative, may
+     * over-block an uneven split). Nothing is rounded, so the "remainder to the last allocation" rule has nothing to fix.
      *
      * @param  array<string, array{item: RequestItem, qty: float}>  $lines  valid lines of the shipment
      */
@@ -316,13 +318,13 @@ class PlanConstraintChecker
         if ($items->isEmpty()) {
             return 0.0;
         }
-        $sum = 0.0;
+        $share = 0.0;
         foreach ($items as $item) {
             $carried = $lines[$item->id]['qty'] ?? 0.0;
-            $sum += ($item->qty !== null && (float) $item->qty > 0) ? min(1.0, $carried / (float) $item->qty) : ($carried > 0 ? 1.0 : 0.0);
+            $share = max($share, ($item->qty !== null && (float) $item->qty > 0) ? min(1.0, $carried / (float) $item->qty) : ($carried > 0 ? 1.0 : 0.0));
         }
 
-        return $sum / $items->count();
+        return $share;
     }
 
     /** @param  string[]  $classes */
