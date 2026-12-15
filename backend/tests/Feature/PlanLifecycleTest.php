@@ -83,11 +83,26 @@ class PlanLifecycleTest extends TestCase
         $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/validate")
             ->assertOk()
             ->assertJsonPath('data.errors', 1)
-            ->assertJsonPath('data.violations.0.code', 'CAPACITY_WEIGHT');
+            ->assertJsonPath('data.violations.0.code', 'CAPACITY_EXCEEDED');
 
         foreach (['superadmin@dms.local', 'distadmin@dms.local', 'driver@dms.local'] as $email) {
             $this->actingAs($this->user($email))->postJson("/api/v1/plans/{$id}/validate")->assertForbidden();
         }
+    }
+
+    public function test_capacity_is_blocked_on_volume_area_and_a_missing_vehicle_value(): void
+    {
+        $over = $this->draft(500);
+        $over['request']->update(['cargo_volume_m3' => 13, 'cargo_area_m2' => 21]);
+        $response = $this->actingAs($this->planner)->postJson("/api/v1/plans/{$over['plan']['id']}/validate")
+            ->assertOk()->assertJsonPath('data.violations.0.code', 'CAPACITY_EXCEEDED');
+        $this->assertSame(['volume', 'area'], array_column($response->json('data.violations.0.context.details'), 'dimension'));
+
+        $missing = $this->draft(500, Vehicle::factory()->create(['capacity_deck_area_m2' => null]));
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$missing['plan']['id']}/validate")
+            ->assertOk()->assertJsonPath('data.violations.0.code', 'VEHICLE_CAPACITY_MISSING')->assertJsonPath('data.violations.0.context.dimensions', ['area']);
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$missing['plan']['id']}/submit")
+            ->assertUnprocessable()->assertJsonPath('validation.violations.0.code', 'VEHICLE_CAPACITY_MISSING');
     }
 
     public function test_submit_is_blocked_by_errors_and_needs_acknowledged_warnings(): void
@@ -95,7 +110,7 @@ class PlanLifecycleTest extends TestCase
         $blocked = $this->draft(3000)['plan']['id'];
         $this->actingAs($this->planner)->postJson("/api/v1/plans/{$blocked}/submit")
             ->assertUnprocessable()
-            ->assertJsonPath('validation.violations.0.code', 'CAPACITY_WEIGHT');
+            ->assertJsonPath('validation.violations.0.code', 'CAPACITY_EXCEEDED');
         $this->assertSame('draft', DistributionPlan::find($blocked)->status->value);
 
         $late = $this->draft(500, null, ['planned_arrival_at' => '2026-12-10 18:00:00']);

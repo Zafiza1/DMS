@@ -20,6 +20,7 @@ class VehicleResource extends JsonResource
             'ownership' => $this->ownership->value,
             'capacityWeightKg' => $this->capacity_weight_kg,
             'capacityVolumeM3' => $this->capacity_volume_m3,
+            'capacityDeckAreaM2' => $this->capacity_deck_area_m2,
             'capacityDims' => $this->capacity_dims,
             'equipment' => $this->equipment ?? [],
             'eligibleCargo' => $this->eligible_cargo ?? [],
