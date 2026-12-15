@@ -174,7 +174,7 @@ class T060GrantsPgTest extends PgTestCase
             ['crew_members', 'license_no'], ['crew_members', 'id_number'], ['crew_members', 'name'], ['crew_members', 'phone'],
             ['users', 'password'], ['users', 'email'], ['users', 'name'],
             ['personal_access_tokens', 'token'], ['sessions', 'payload'], ['password_reset_tokens', 'token'],
-            ['pending_credentials', 'password_hash'], ['audit_logs', 'before'], ['audit_logs', 'after'], ['audit_logs', 'ip_address'],
+            ['pending_credentials', 'password_hash'], ['audit_logs', 'before'], ['audit_logs', 'after'], ['audit_logs', 'ip'], ['audit_logs', 'user_agent'],
         ];
 
         return array_combine(array_map(fn ($p) => $p[0].'.'.$p[1], $pairs), $pairs);
