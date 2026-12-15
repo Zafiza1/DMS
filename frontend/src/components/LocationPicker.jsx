@@ -65,7 +65,7 @@ export default function LocationPicker({ value, onChange, requestId, label = 'Lo
   const onKeyDown = (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive((i) => Math.min(rows.length - 1, i + 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(0, i - 1)) }
-    else if (e.key === 'Enter' && open && active >= 0 && rows[active]) { e.preventDefault(); pick(rows[active]) }
+    else if (e.key === 'Enter' && open && active >= 0 && rows[active] && !result.isPlaceholderData) { e.preventDefault(); pick(rows[active]) }
     else if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false) }
   }
   const status = !open || value ? '' : result.isLoading ? 'Memuat lokasi' : result.error ? 'Lokasi tidak dapat dimuat' : `${rows.length} lokasi ditemukan`
@@ -80,11 +80,11 @@ export default function LocationPicker({ value, onChange, requestId, label = 'Lo
       {value ? (
         <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm" data-testid="picked-location">
           <div className="min-w-0">
-            <p className="font-medium text-slate-900"><span id={base}>{value.name}</span> <span className="font-mono text-xs text-slate-500">{value.code}</span></p>
+            <p className="font-medium text-slate-900"><span>{value.name}</span> <span className="font-mono text-xs text-slate-500">{value.code}</span></p>
             <p className="text-slate-600">{[value.address, value.city].filter(Boolean).join(', ')}</p>
             <p className="text-xs text-slate-500">{typeLabel(value.type)} · Jendela waktu {formatWindow(value)}</p>
           </div>
-          <button type="button" className="btn btn-secondary btn-sm" disabled={disabled} onClick={() => { onChange(null); setTimeout(() => input.current?.focus(), 0) }}
+          <button type="button" id={base} className="btn btn-secondary btn-sm" disabled={disabled} onClick={() => { onChange(null); setTimeout(() => input.current?.focus(), 0) }}
             aria-label={`Ganti lokasi ${locationLabel(value)}`}>Ganti</button>
         </div>
       ) : (
@@ -92,7 +92,7 @@ export default function LocationPicker({ value, onChange, requestId, label = 'Lo
           <div className="relative">
             <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
             <input ref={input} id={base} type="text" role="combobox" autoComplete="off" className="input pl-9" placeholder="Cari kode, nama, alamat atau kota"
-              aria-expanded={open} aria-controls={listId} aria-autocomplete="list" aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
+              aria-expanded={open} aria-controls={open ? listId : undefined} aria-autocomplete="list" aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
               aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined} aria-required={required || undefined}
               value={text} disabled={disabled} maxLength={100}
               onChange={(e) => { setText(e.target.value); setActive(-1); setOpen(true) }} onFocus={() => setOpen(true)}
