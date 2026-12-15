@@ -16,7 +16,7 @@ class ErpIpGuard
     ];
 
     /** @var list<string> CIDR blocks refused for IPv6 (fc00::/7 covers every unique-local address). */
-    private const V6_BLOCKED = ['::/128', '::1/128', 'fc00::/7', 'fe80::/10', 'fec0::/10', 'ff00::/8', '2001:db8::/32', '100::/64'];
+    private const V6_BLOCKED = ['::/128', '::1/128', 'fc00::/7', 'fe80::/10', 'fec0::/10', 'ff00::/8', '2001:db8::/32', '100::/64', '2001::/32', '64:ff9b:1::/48'];
 
     public function isForbidden(string $ip): bool
     {

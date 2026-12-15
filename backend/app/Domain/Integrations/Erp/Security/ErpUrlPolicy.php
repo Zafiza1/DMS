@@ -70,6 +70,12 @@ class ErpUrlPolicy
             return null;
         }
         $host = rtrim($host, '.');
+        // curl reads a host whose last label is numeric (0177.0.0.1, 2130706433, 0x7f.1) as an IPv4 literal and would skip the
+        // pinned lookup: only a canonical dotted quad may look like that.
+        $last = substr($host, (int) strrpos('.'.$host, '.'));
+        if ($a[1] === '' && preg_match('/\A(?:\d+|0x[0-9a-f]*)\z/', $last) === 1 && filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
+            return null;
+        }
         if ($host === '' || str_contains($host, '..') || strlen($host) > 253) {
             return null;
         }
