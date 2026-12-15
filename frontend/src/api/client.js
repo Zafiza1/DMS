@@ -48,6 +48,12 @@ export async function api(path, { method = 'GET', body, formData } = {}) {
     err.status = res.status;
     err.errors = fieldErrors(data);
     err.body = data; // e.g. `validation` on a 422 constraint refusal
+    err.code = data?.error?.code; // T-058 envelope: the UI branches on the code and shows `message`
+    err.issue = Array.isArray(data?.error?.details) ? data.error.details[0]?.issue : undefined;
+    err.correlationId = data?.error?.correlationId;
+    if (err.code === 'PASSWORD_CHANGE_REQUIRED' && typeof window !== 'undefined' && window.location.pathname !== '/change-password') {
+      window.location.href = '/change-password'; // T-053 forced change: every other route answers 403 until it is done
+    }
     throw err;
   }
 

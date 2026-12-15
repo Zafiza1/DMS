@@ -2,6 +2,10 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
 import { Layout } from './components/Layout'
 import { Loading } from './components/ui'
+import AdminRoleRequests from './pages/AdminRoleRequests'
+import AdminUserDetail from './pages/AdminUserDetail'
+import AdminUsers from './pages/AdminUsers'
+import ChangePassword from './pages/ChangePassword'
 import FleetCrew from './pages/FleetCrew'
 import FleetCrewForm from './pages/FleetCrewForm'
 import FleetVehicleForm from './pages/FleetVehicleForm'
@@ -15,10 +19,19 @@ import RequestDetail from './pages/RequestDetail'
 import RequestForm from './pages/RequestForm'
 import Requests from './pages/Requests'
 
-function Protected({ children }) {
+function Protected({ children, passwordScreen = false }) {
   const { user, loading } = useAuth()
   if (loading) return <div className="flex min-h-screen items-center justify-center"><Loading /></div>
   if (!user) return <Navigate to="/login" replace />
+  // APR-0012: a user with a temporary password may only change it; the server answers 403 PASSWORD_CHANGE_REQUIRED elsewhere.
+  if (user.mustChangePassword && !passwordScreen) return <Navigate to="/change-password" replace />
+  return children
+}
+
+/** The admin screens are for Super Admin and Manager (the server decides; this only avoids dead-end pages). */
+function AdminOnly({ children }) {
+  const { hasRole } = useAuth()
+  if (!hasRole('super_admin', 'manager')) return <Navigate to="/" replace />
   return children
 }
 
@@ -30,6 +43,7 @@ function Home() {
   if (hasRole('approver')) return <Navigate to="/queue?status=submitted" replace />
   if (hasRole('fleet_coordinator')) return <Navigate to="/fleet/vehicles" replace />
   if (hasRole('warehouse', 'auditor')) return <Navigate to="/plans" replace />
+  if (hasRole('super_admin')) return <Navigate to="/admin/users" replace />
   return <Navigate to="/requests" replace />
 }
 
@@ -37,7 +51,12 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/change-password" element={<Protected passwordScreen><ChangePassword /></Protected>} />
       <Route element={<Protected><Layout /></Protected>}>
+        <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
+        <Route path="/admin/users" element={<AdminOnly><AdminUsers /></AdminOnly>} />
+        <Route path="/admin/users/:id" element={<AdminOnly><AdminUserDetail /></AdminOnly>} />
+        <Route path="/admin/role-requests" element={<AdminOnly><AdminRoleRequests /></AdminOnly>} />
         <Route path="/" element={<Home />} />
         <Route path="/requests" element={<Requests />} />
         <Route path="/queue" element={<Queue />} />
