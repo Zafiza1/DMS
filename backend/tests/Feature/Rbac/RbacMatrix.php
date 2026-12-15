@@ -86,6 +86,20 @@ final class RbacMatrix
     ];
 
     /**
+     * R-1 (SECURITY-PLAN 5.1 `recon:manage`, deny by absence): reconciliation, POD, shipment and Surat Jalan routes are NOT
+     * registered until the warehouse module is built. RouteRbacMatrixTest asserts that no registered URI matches this
+     * pattern. When the module lands, that test fails on purpose: remove the pattern, promote WAREHOUSE_PENDING into
+     * routes() and enforce it. Voiding a Surat Jalan is Manager only (recon:manage holders are manager and dist_admin;
+     * void is narrowed to manager), every other role 403.
+     */
+    public const ABSENT_URI_PATTERN = '/surat-?jalan|delivery-order|reconcil|\bvoid|shipments|\bpod\b/i';
+
+    /** Documented rows for the later warehouse module (absent today, see ABSENT_URI_PATTERN). Not enforced. */
+    public const WAREHOUSE_PENDING = [
+        'POST /surat-jalan/{id}/void' => ['perm' => 'recon:manage (void: manager only)', 'roles' => [Role::MANAGER], 'denied' => 403],
+    ];
+
+    /**
      * Routes the plan documents but no branch has merged yet (T-052 auth, T-054 cutover, T-056 intake, field API ...).
      * While unregistered they are skipped. The moment the route exists the coverage test fails until the row moves
      * into `routes()` as an enforced row. The field rows document the object scope: another user's trip is 404.
@@ -104,8 +118,19 @@ final class RbacMatrix
             'GET /integrations/erp/sync-runs' => ['task' => 'T-0xx ERP adapter', 'perm' => 'erp:log-view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web'],
             'GET /requests/control-view' => ['task' => 'T-056', 'perm' => 'request:control-view', 'roles' => [self::SA, self::MG], 'denied' => 403, 'note' => 'abilities:web'],
             'GET /requests/{id}/warnings' => ['task' => 'T-056', 'perm' => 'request:warnings', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web; dismiss is MG, SV, DA only'],
+            // ST-01 routes (SECURITY-PLAN ST-01): enforced the moment each route exists (pending rows are promoted, see the coverage test).
             'GET /trips' => ['task' => 'T-0xx trips', 'perm' => 'trip:view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web'],
+            'GET /trips/{id}' => ['task' => 'T-0xx trips', 'perm' => 'trip:view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web; drivers use GET /field/trips/{id}'],
+            'POST /trips/{id}/assign' => ['task' => 'T-0xx trips', 'perm' => 'plan:build', 'roles' => [self::MG, self::SV], 'denied' => 403, 'note' => 'abilities:web'],
+            'POST /trips/{id}/dispatch-check' => ['task' => 'T-0xx trips', 'perm' => 'plan:loading-check', 'roles' => [self::MG, self::SV], 'denied' => 403, 'note' => 'abilities:web'],
+            'POST /trips/{id}/depart' => ['task' => 'T-0xx trips', 'perm' => 'trip correction', 'roles' => [self::SV], 'denied' => 403, 'note' => 'web correction by supervisor only; the driver departs through the field trip.start event'],
+            'POST /trips/{id}/return' => ['task' => 'T-0xx trips', 'perm' => 'trip correction', 'roles' => [self::SV], 'denied' => 403, 'note' => 'web correction by supervisor only; the driver returns through the field trip.finish event'],
+            'POST /trips/{id}/cancel' => ['task' => 'T-0xx trips', 'perm' => 'plan:build / plan:approve', 'roles' => [self::MG, self::SV], 'denied' => 403, 'note' => 'API-SPEC 5.5: supervisor only for a trip of a draft or pending plan, manager for any; super_admin and dist_admin 403; started trip 409'],
+            'GET /trips/{id}/events' => ['task' => 'T-0xx trips', 'perm' => 'trip:events', 'roles' => [self::SA, self::MG, self::SV], 'denied' => 403, 'note' => 'dist_admin 403'],
+            'PUT /readiness/checklist-template' => ['task' => 'T-0xx readiness', 'perm' => 'readiness:checklist-edit', 'roles' => [self::SV], 'denied' => 403, 'note' => 'supervisor only; confirm of critical items is manager only'],
+            'POST /vehicles/{id}/downtime/clear' => ['task' => 'T-0xx fleet', 'perm' => 'fleet:clear-downtime', 'roles' => [self::SV], 'denied' => 403, 'note' => 'SOD-09: supervisor only, note of 10 chars or more. Manual downtime CREATION is already enforced (POST /vehicles/{vehicle}/status, downtime case)'],
             'GET /audit-logs' => ['task' => 'T-0xx audit', 'perm' => 'audit:view', 'roles' => [self::SA, self::MG], 'denied' => 403, 'note' => 'abilities:web'],
+            'GET /reports/kpis/definitions' => ['task' => 'T-0xx reports', 'perm' => 'kpi:definitions', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'R-4: the four web roles (not "all"); field roles 403, anonymous 401'],
             'GET /reports/kpis' => ['task' => 'T-0xx reports', 'perm' => 'kpi:view', 'roles' => [self::SA, self::MG], 'denied' => 403, 'note' => 'abilities:web'],
         ];
     }
@@ -129,36 +154,36 @@ final class RbacMatrix
             'POST /auth/change-password' => self::row('office_any', '-', 'office', [['roles' => [self::ACTIVE]]]),
 
             // ----- request-types lookup (G-02) -----
-            'GET /request-types' => self::row('office', 'settings:request-types-read', 'office', [['roles' => [self::SA, self::DA], 'gap' => 'G-02']]),
+            'GET /request-types' => self::row('office', 'settings:request-types-read', 'office', [['roles' => [self::SA, self::DA], 'ok' => 200, 'gap' => 'G-02']]),
 
             // ----- requests (request:*) -----
             'GET /requests' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),
-            'POST /requests' => self::row('office', 'request:enter', 'office', [['roles' => [self::DA]]]),
+            'POST /requests' => self::row('office', 'request:enter', 'office', [['roles' => [self::DA], 'ok' => 422]]),
             'GET /requests/{distributionRequest}' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),
             'PATCH /requests/{distributionRequest}' => self::row('office', 'request:enter', 'office', [
-                ['label' => 'own revision request', 'roles' => [self::DA], 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]]],
+                ['label' => 'own revision request', 'roles' => [self::DA], 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]], 'ok' => 200],
             ]),
             'PUT /requests/{distributionRequest}' => self::row('office', 'request:enter', 'office', [
-                ['label' => 'own revision request', 'roles' => [self::DA], 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]]],
+                ['label' => 'own revision request', 'roles' => [self::DA], 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]], 'ok' => 200],
             ]),
             'POST /requests/{distributionRequest}/submit' => self::row('office', 'request:enter', 'office', [
-                ['label' => 'own revision request', 'roles' => [self::DA], 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]]],
+                ['label' => 'own revision request', 'roles' => [self::DA], 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]], 'ok' => 200],
             ]),
             'POST /requests/{distributionRequest}/decide' => self::row('office', 'retired (410 ENDPOINT_RETIRED)', 'office', [
                 ['label' => 'retired for every role', 'roles' => [], 'denied' => 410, 'with' => ['request' => ['status' => 'submitted']], 'gap' => 'G-01'],
             ]),
             'POST /requests/{distributionRequest}/validate' => self::row('office', 'request:validate', 'office', [
-                ['label' => 'in review, other requester', 'roles' => $MS, 'with' => ['request' => ['status' => 'in_review']]],
+                ['label' => 'in review, other requester', 'roles' => $MS, 'with' => ['request' => ['status' => 'in_review']], 'ok' => 422],
             ]),
             'POST /requests/{distributionRequest}/emergency-approve' => self::row('office', 'retired (410 ENDPOINT_RETIRED)', 'office', [
                 ['label' => 'retired for every role', 'roles' => [], 'denied' => 410, 'with' => ['request' => ['status' => 'submitted', 'emergency' => true]], 'gap' => 'G-01'],
             ]),
             'POST /requests/{distributionRequest}/cancel' => self::row('office', 'request:cancel', 'office', [
-                ['label' => 'validated request of someone else', 'roles' => $MS, 'with' => ['request' => ['status' => 'validated']]],
-                ['label' => 'dist_admin on own non-draft request (own DRAFT only)', 'roles' => $MS, 'with' => ['request' => ['status' => 'validated', 'owner' => self::DA]], 'gap' => 'G-03'],
+                ['label' => 'validated request of someone else', 'roles' => $MS, 'ok' => 200, 'with' => ['request' => ['status' => 'validated']]],
+                ['label' => 'dist_admin on own non-draft request (own DRAFT only)', 'roles' => $MS, 'ok' => 200, 'with' => ['request' => ['status' => 'validated', 'owner' => self::DA]], 'gap' => 'G-03'],
             ]),
             'POST /requests/{distributionRequest}/locations' => self::row('office', 'request:enter', 'office', [
-                ['label' => 'own revision request', 'roles' => [self::DA], 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]], 'payload' => 'location_create'],
+                ['label' => 'own revision request', 'roles' => [self::DA], 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]], 'ok' => 422, 'payload' => 'location_create'],
             ]),
             'GET /requests/attachments/{attachment}/download' => self::row('office', 'request:view', 'office', [
                 ['roles' => $W4, 'ok' => 200, 'with' => ['attachment' => true], 'gap' => 'G-07'],
@@ -167,9 +192,9 @@ final class RbacMatrix
             // ----- locations (location:*) -----
             'GET /locations' => self::row('office', 'location:view', 'office', [['roles' => $W4, 'ok' => 200]]),
             'GET /locations/{location}' => self::row('office', 'location:view', 'office', [['roles' => $W4, 'ok' => 200]]),
-            'POST /locations' => self::row('office', 'location:manage', 'office', [['roles' => $SS, 'payload' => 'location_create']]),
-            'PATCH /locations/{location}' => self::row('office', 'location:manage', 'office', [['roles' => $SS, 'payload' => 'location_patch']]),
-            'POST /locations/migrate-from-requests' => self::row('office', 'location:manage (super_admin only)', 'office', [['roles' => [self::SA]]]),
+            'POST /locations' => self::row('office', 'location:manage', 'office', [['roles' => $SS, 'ok' => 422, 'payload' => 'location_create']]),
+            'PATCH /locations/{location}' => self::row('office', 'location:manage', 'office', [['roles' => $SS, 'ok' => 200, 'payload' => 'location_patch']]),
+            'POST /locations/migrate-from-requests' => self::row('office', 'location:manage (super_admin only)', 'office', [['roles' => [self::SA], 'ok' => 200]]),
 
             // ----- fleet (fleet:*), planning group: exact statuses -----
             'GET /vehicles' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
@@ -216,14 +241,14 @@ final class RbacMatrix
             // ----- role administration (admin:*) -----
             'GET /admin/users' => self::row('office', 'admin:users-view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
             'GET /admin/users/{user}' => self::row('office', 'admin:users-view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
-            'POST /admin/users' => self::row('office', 'admin:users', 'office', [['roles' => [self::SA]]]),
-            'PATCH /admin/users/{user}' => self::row('office', 'admin:users', 'office', [['roles' => [self::SA]]]),
-            'POST /admin/users/{user}/roles' => self::row('office', 'admin:roles', 'office', [['roles' => [self::SA]]]),
+            'POST /admin/users' => self::row('office', 'admin:users', 'office', [['roles' => [self::SA], 'ok' => 422]]),
+            'PATCH /admin/users/{user}' => self::row('office', 'admin:users', 'office', [['roles' => [self::SA], 'ok' => 200]]),
+            'POST /admin/users/{user}/roles' => self::row('office', 'admin:roles', 'office', [['roles' => [self::SA], 'ok' => 422]]),
             'GET /admin/roles' => self::row('office', 'admin:users-view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
             'GET /admin/role-changes' => self::row('office', 'admin:users-view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
-            'POST /admin/role-changes/{change}/confirm' => self::row('office', 'admin:role-confirm', 'office', [['roles' => [self::SA, self::MG], 'with' => ['role_change' => ['by' => 'other']]]]),
-            'POST /admin/role-changes/{change}/reject' => self::row('office', 'admin:role-confirm', 'office', [['roles' => [self::SA, self::MG], 'with' => ['role_change' => ['by' => 'other']]]]),
-            'POST /admin/role-changes/{change}/cancel' => self::row('office', 'admin:roles (requester only)', 'office', [['label' => 'raised by the super admin', 'roles' => [self::SA], 'with' => ['role_change' => ['by' => self::SA]]]]),
+            'POST /admin/role-changes/{change}/confirm' => self::row('office', 'admin:role-confirm', 'office', [['roles' => [self::SA, self::MG], 'ok' => 409, 'with' => ['role_change' => ['by' => 'other']]]]),
+            'POST /admin/role-changes/{change}/reject' => self::row('office', 'admin:role-confirm', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200, 'with' => ['role_change' => ['by' => 'other']]]]),
+            'POST /admin/role-changes/{change}/cancel' => self::row('office', 'admin:roles (requester only)', 'office', [['label' => 'raised by the super admin', 'roles' => [self::SA], 'ok' => 200, 'with' => ['role_change' => ['by' => self::SA]]]]),
         ];
     }
 

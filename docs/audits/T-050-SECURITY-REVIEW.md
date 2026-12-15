@@ -35,3 +35,12 @@ The harness is sound and fail-closed. Two spec items (R-1 absence, R-4 definitio
 
 ## Required before merge
 F1 and F2 (add the rows and the absence test, or record in the backlog that T-090 owns them). F3 to F6 are recommended.
+
+## Review response (builder, 2026-12-15)
+- F1 closed: `RouteRbacMatrixTest::test_warehouse_and_void_routes_are_absent` fails if any registered URI matches `RbacMatrix::ABSENT_URI_PATTERN` (surat-jalan, delivery-order, reconcil, void, shipments, pod). The Manager-only void is documented as `RbacMatrix::WAREHOUSE_PENDING` and must be promoted when the warehouse module lands.
+- F2 closed: pending row `GET /reports/kpis/definitions` (four web roles, others 403).
+- F3 closed: pending rows for `GET /trips/{id}`, assign, dispatch-check, depart, return, cancel, `GET /trips/{id}/events`, `PUT /readiness/checklist-template`, `POST /vehicles/{id}/downtime/clear`. Manual downtime creation and plan-change cancel are already enforced rows. Pending matching now ignores parameter names, so `{id}` matches `{trip}`.
+- F4 closed for non-planning office rows: `ok` is the measured exact status (200, or 422/409 where the empty payload passes authorization and fails validation or state).
+- F5 closed: `test_must_change_password_blocks_every_office_route_except_the_exempt_routes`.
+- F6 OPEN: G-06 stays open, owner security follow-up of T-051 (middleware priority); tracked in the backlog progress log.
+- F7, F8: unchanged, tracked for T-056 and the T-054 cutover checklist.
