@@ -104,4 +104,28 @@ class PasswordPolicyTest extends LoginTestCase
         $this->assertSame($entries, array_map('mb_strtolower', array_map('trim', $entries)));
         $this->assertSame($entries, array_values(array_unique($entries)));
     }
+
+    /** Review F6 and F7: a maximum length, a leading-digit strip, repeated characters, sequences and organisation terms. */
+    public function test_length_cap_trivial_patterns_and_leading_digits_are_refused(): void
+    {
+        $rule = new PasswordNotDenylisted;
+        foreach (['aaaaaaaaaaaa', 'abcdefghijkl', '123456789012', 'zyxwvutsrqpo', '123password', '99Password!!', 'qwertyuiopas', 'DMS2026', 'ebpportal12'] as $weak) {
+            $this->assertTrue($rule->denied($weak), $weak);
+        }
+        foreach ([self::GOOD_A, 'ab1ab2ab3ab4', 'kopi-susu-9'] as $fine) {
+            $this->assertFalse($rule->denied($fine), $fine);
+        }
+
+        $validator = fn (string $p) => validator(['password' => $p], ['password' => ['required', 'string', ...PasswordPolicy::rules('x@example.test')]]);
+        $this->assertTrue($validator(str_repeat('xK3', 43))->fails(), '129 characters refused');
+        $this->assertFalse($validator('rotate-'.str_repeat('xK3', 40))->fails(), '127 characters accepted');
+    }
+
+    public function test_login_and_change_password_refuse_an_oversized_password_before_any_hashing(): void
+    {
+        $user = $this->account();
+        $long = str_repeat('x', PasswordPolicy::MAX_LENGTH + 1);
+        $this->attempt($user->email, $long)->assertStatus(422);
+        $this->actingAs($user)->postJson('/api/v1/auth/change-password', ['current_password' => $long, 'password' => self::GOOD_A])->assertStatus(422);
+    }
 }

@@ -3,6 +3,7 @@
 namespace App\Domain\Identity\Auth;
 
 use App\Support\Errors\ApiProblem;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
@@ -23,6 +24,18 @@ use Illuminate\Support\Facades\RateLimiter;
  * key is locked (ST-85). Field login (T-073, `POST /auth/field-login`) must use scope `field`: a lock on the web
  * login of the same user and IP then does not stop the field login, and the reverse. Counters live in the Laravel
  * cache (the `array` store in tests, the configured store in production); no table.
+ *
+ * Atomicity (T-052 review F2): `ensureAvailable()` is check AND reserve. Under a short cache lock it checks the
+ * lock/backoff, then counts the attempt before the (slow) password check; the lock or backoff that attempt earns is
+ * written in the same critical section. N parallel requests therefore cannot all pass the check: at most one gets
+ * through per backoff step and no more than MAX_FAILURES reach the password check per window. `clear()` on success
+ * removes the reservation. `recordFailure()` only reports what the reservation already decided.
+ *
+ * Never call this class inside `DB::transaction` (review F4): the `database` cache store inserts then catches, and a
+ * failed insert aborts an open PostgreSQL transaction (25P02). `php artisan cache:clear` unlocks everyone.
+ *
+ * Per-account ceiling (review F3): failures per username across ALL IPs are counted for ACCOUNT_WINDOW_SECONDS; when
+ * they reach ACCOUNT_SUSPECT_FAILURES, `suspectedAttack()` is true exactly once per window. Nothing is locked.
  */
 final class LoginThrottle
 {
@@ -38,25 +51,68 @@ final class LoginThrottle
 
     public const LOCK_SECONDS = 900;
 
+    public const ACCOUNT_SUSPECT_FAILURES = 100;
+
+    public const ACCOUNT_WINDOW_SECONDS = 3600;
+
     /** Seconds to wait after the Nth failure (index = failures - 3); the last value repeats. */
     private const BACKOFF = [1, 2, 4, 8];
 
-    private function __construct(private readonly string $key) {}
+    private int $reserved = 0;
+
+    private bool $suspected = false;
+
+    private function __construct(private readonly string $key, private readonly string $accountKey) {}
 
     public static function for(string $scope, string $username, ?string $ip): self
     {
         $name = mb_strtolower(trim($username));
 
-        return new self('login-throttle:'.$scope.':'.hash_hmac('sha256', $name."\0".($ip ?? ''), (string) config('app.key')));
+        $appKey = (string) config('app.key');
+
+        return new self(
+            'login-throttle:'.$scope.':'.hash_hmac('sha256', $name."\0".($ip ?? ''), $appKey),
+            'login-throttle-account:'.$scope.':'.hash_hmac('sha256', $name, $appKey),
+        );
     }
 
-    /** @throws ApiProblem 429 while locked or inside the backoff delay */
+    /**
+     * Check and reserve one attempt atomically (see class docblock).
+     *
+     * @throws ApiProblem 429 while locked or inside the backoff delay (also when the critical section is busy: fail closed)
+     */
     public function ensureAvailable(): void
     {
-        $wait = $this->secondsUntilAllowed();
+        try {
+            $wait = Cache::lock($this->key.':mutex', 5)->block(3, fn () => $this->checkAndReserve());
+        } catch (LockTimeoutException) {
+            throw self::tooMany(1);
+        }
         if ($wait > 0) {
             throw self::tooMany($wait);
         }
+    }
+
+    /** @return int seconds to wait; 0 when this attempt was reserved */
+    private function checkAndReserve(): int
+    {
+        $wait = $this->secondsUntilAllowed();
+        if ($wait > 0) {
+            return $wait;
+        }
+
+        $this->reserved = RateLimiter::hit($this->key.':fail', self::WINDOW_SECONDS);
+        $now = Carbon::now()->getTimestamp();
+        if ($this->reserved >= self::MAX_FAILURES) {
+            Cache::put($this->key.':lock', $now + self::LOCK_SECONDS, self::LOCK_SECONDS);
+            RateLimiter::clear($this->key.':fail');
+            Cache::forget($this->key.':next');
+        } elseif ($this->reserved >= 3) {
+            $delay = self::BACKOFF[min($this->reserved - 3, count(self::BACKOFF) - 1)];
+            Cache::put($this->key.':next', $now + $delay, $delay);
+        }
+
+        return 0;
     }
 
     public function secondsUntilAllowed(): int
@@ -72,25 +128,18 @@ final class LoginThrottle
         return RateLimiter::attempts($this->key.':fail');
     }
 
-    /** Count a failure; returns `true` when this failure engaged the lock. */
+    /** The reserved attempt failed; returns `true` when it was the one that engaged the lock. */
     public function recordFailure(): bool
     {
-        $failures = RateLimiter::hit($this->key.':fail', self::WINDOW_SECONDS);
-        $now = Carbon::now()->getTimestamp();
+        $this->suspected = RateLimiter::hit($this->accountKey, self::ACCOUNT_WINDOW_SECONDS) === self::ACCOUNT_SUSPECT_FAILURES;
 
-        if ($failures >= self::MAX_FAILURES) {
-            Cache::put($this->key.':lock', $now + self::LOCK_SECONDS, self::LOCK_SECONDS);
-            RateLimiter::clear($this->key.':fail');
-            Cache::forget($this->key.':next');
+        return $this->reserved >= self::MAX_FAILURES;
+    }
 
-            return true;
-        }
-        if ($failures >= 3) {
-            $delay = self::BACKOFF[min($failures - 3, count(self::BACKOFF) - 1)];
-            Cache::put($this->key.':next', $now + $delay, $delay);
-        }
-
-        return false;
+    /** `true` when the last recorded failure took this account over the all-IP ceiling (once per window). */
+    public function suspectedAttack(): bool
+    {
+        return $this->suspected;
     }
 
     public function clear(): void

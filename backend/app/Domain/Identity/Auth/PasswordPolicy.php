@@ -13,11 +13,14 @@ final class PasswordPolicy
 {
     public const MIN_LENGTH = 12;
 
+    /** Upper bound (review F6). bcrypt only uses the first 72 bytes; 128 keeps passphrases and stops huge-input hashing. */
+    public const MAX_LENGTH = 128;
+
     /** @return list<mixed> rules to append to `required|string` */
     public static function rules(string $email): array
     {
         return [
-            Password::min(self::MIN_LENGTH),
+            Password::min(self::MIN_LENGTH)->max(self::MAX_LENGTH),
             new PasswordNotDenylisted,
             new PasswordNotContainingEmail($email),
         ];

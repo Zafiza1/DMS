@@ -32,7 +32,7 @@ class AuthController extends Controller
     {
         $data = $request->validate([
             'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
+            'password' => ['required', 'string', 'max:'.PasswordPolicy::MAX_LENGTH],
             'device_name' => ['nullable', 'string', 'max:100'],
         ]);
 
@@ -45,6 +45,9 @@ class AuthController extends Controller
         if (! $user || ! $passwordOk || ! $user->is_active) {
             $locked = $throttle->recordFailure();
             AuditLogger::record('auth.login_failed', $user ?? new User, null, ['failures' => $throttle->failures()] + ($user ? [] : ['usernameRef' => self::usernameRef($data['email'])]));
+            if ($throttle->suspectedAttack()) {
+                AuditLogger::record('auth.suspected_attack', $user ?? new User, null, ['failuresPerHour' => LoginThrottle::ACCOUNT_SUSPECT_FAILURES] + ($user ? [] : ['usernameRef' => self::usernameRef($data['email'])]));
+            }
             if ($locked) {
                 AuditLogger::record('auth.locked', $user ?? new User, null, ['lockSeconds' => LoginThrottle::LOCK_SECONDS] + ($user ? [] : ['usernameRef' => self::usernameRef($data['email'])]));
 
@@ -103,7 +106,7 @@ class AuthController extends Controller
     {
         $user = $request->user();
         $data = $request->validate([
-            'current_password' => ['required', 'string'],
+            'current_password' => ['required', 'string', 'max:'.PasswordPolicy::MAX_LENGTH],
             'password' => ['required', 'string', 'different:current_password', ...PasswordPolicy::rules((string) $user->email)],
         ]);
 

@@ -55,3 +55,13 @@ The single-use reset link replacing typed passwords for privileged targets is no
 
 ## Required before T-061
 F1 and F2 fixed (or owner-accepted in writing); F3, F4 and F6 fixed or recorded as follow-ups; F8 decision recorded.
+
+## Fix response (2026-12-15)
+
+- F1 fixed: `TRUSTED_PROXIES` env (default none; `*`, `0.0.0.0/0`, `::/0` dropped) via `App\Support\Http\TrustedProxies` in `bootstrap/app.php`; documented in `deploy/README.md` and `.env.example`; `TrustedProxiesTest` (spoofed `X-Forwarded-For` from an untrusted peer cannot rotate the key; header used only from a trusted proxy).
+- F2 fixed: `ensureAvailable()` now checks and reserves the attempt under a cache lock (fail closed on lock timeout); lock and backoff are decided at reservation. `LoginAtomicThrottleTest` (burst on the array store) and PG-group `LoginThrottleDatabaseCachePgTest` (database cache store; `pgsql` group 219/219 passed). True multi-process concurrency is not exercised (single-process PHPUnit); the lock is the cache store's own.
+- F3 done: per-account counter across all IPs, 100 per hour, audits `auth.suspected_attack` once per window. Oversight notification NOT done: follow-up.
+- F4 partly: docblock note "never inside DB::transaction" and PG test added.
+- F6 fixed: `max:128` on login `password`, `change-password` fields and `PasswordPolicy` (`MAX_LENGTH`).
+- F7 fixed: leading digits/symbols stripped, repeated-character and sequence refusal, keyboard rows and DMS/EBP terms added. Account name/department as a denial term: follow-up.
+- Follow-ups (backlog): F3 oversight notification; F5 Super Admin audited unlock command/endpoint; F8 SEC-T053-14 (single-use reset link) remains open for the reset-link task; F6 note: bcrypt 72-byte truncation remains (cap 128, not 72).

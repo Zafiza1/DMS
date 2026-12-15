@@ -10,7 +10,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
  * SECURITY-PLAN 4.1 (PC-01): a password on the local denylist is refused. The list is a file in the repo
  * (`resources/security/password-denylist.txt`); no external breach API is called (zero-cost, nothing leaves the
  * network). Matching is case-insensitive and also catches an entry followed only by digits and symbols
- * (`Password!2026`), the usual way a common word is "strengthened".
+ * (`Password!2026`) or preceded by them (`123password`), one repeated character and a pure sequence.
  */
 final class PasswordNotDenylisted implements ValidationRule
 {
@@ -35,9 +35,34 @@ final class PasswordNotDenylisted implements ValidationRule
     {
         $entries = $this->entries();
         $lower = mb_strtolower(trim($password));
-        $base = preg_replace('/[\d\W_]+$/u', '', $lower) ?? $lower;
+        // Strip digits and symbols on BOTH ends (`123password`, `Password!2026`): the usual way a common word is "strengthened".
+        $base = preg_replace('/^[\d\W_]+|[\d\W_]+$/u', '', $lower) ?? $lower;
 
-        return isset($entries[$lower]) || ($base !== '' && isset($entries[$base]));
+        return isset($entries[$lower]) || ($base !== '' && isset($entries[$base])) || self::trivialPattern($lower);
+    }
+
+    /** One repeated character or a pure ascending/descending run (`aaaaaaaaaaaa`, `abcdefghijkl`, `123456789012`): review F7. */
+    private static function trivialPattern(string $value): bool
+    {
+        $chars = mb_str_split($value);
+        if (count($chars) < 2) {
+            return false;
+        }
+        if (count(array_unique($chars)) === 1) {
+            return true;
+        }
+        $codes = array_map('mb_ord', $chars);
+        $step = $codes[1] - $codes[0];
+        if (abs($step) !== 1) {
+            return false;
+        }
+        for ($i = 2; $i < count($codes); $i++) {
+            if ($step !== $codes[$i] - $codes[$i - 1]) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** @return array<string, true> */

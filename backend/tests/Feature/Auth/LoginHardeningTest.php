@@ -208,6 +208,8 @@ class LoginHardeningTest extends LoginTestCase
         $web = LoginThrottle::for(LoginThrottle::SCOPE_WEB, 'a@example.test', '10.0.0.1');
         $field = LoginThrottle::for(LoginThrottle::SCOPE_FIELD, 'a@example.test', '10.0.0.1');
         for ($i = 0; $i < 10; $i++) {
+            $this->travel(9)->seconds();
+            $web->ensureAvailable(); // reserves the attempt (review F2), then the password check fails
             $web->recordFailure();
         }
         $this->assertGreaterThan(0, $web->secondsUntilAllowed());
