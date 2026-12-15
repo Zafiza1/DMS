@@ -40,7 +40,7 @@ class VehicleFactory extends Factory
     public function maintenance(): static
     {
         return $this->state(fn () => ['status' => 'maintenance'])->afterCreating(
-            fn (Vehicle $v) => VehicleBlock::factory()->create(['vehicle_id' => $v->id, 'starts_at' => now()->subDay()]),
+            fn (Vehicle $v) => VehicleBlock::factory()->create(['vehicle_id' => $v->id, 'starts_at' => now()->subYears(10)]),
         );
     }
 
@@ -48,7 +48,7 @@ class VehicleFactory extends Factory
     public function downtime(): static
     {
         return $this->state(fn () => ['status' => 'downtime'])->afterCreating(
-            fn (Vehicle $v) => VehicleBlock::factory()->downtime()->create(['vehicle_id' => $v->id, 'starts_at' => now()->subDay()]),
+            fn (Vehicle $v) => VehicleBlock::factory()->downtime()->create(['vehicle_id' => $v->id, 'starts_at' => now()->subYears(10)]),
         );
     }
 }

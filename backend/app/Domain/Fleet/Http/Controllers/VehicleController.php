@@ -61,6 +61,7 @@ class VehicleController extends Controller
         $today = now()->toDateString();
         $expiryColumns = array_column(array_values(VehicleResource::DOCUMENTS), 1);
         $hasExpired = fn ($q) => $q->where(fn ($w) => collect($expiryColumns)->each(fn ($c) => $w->orWhere($c, '<', $today)));
+        $notBlocked = fn ($q) => $q->where('status', '!=', VehicleStatus::Retired->value)->whereDoesntHave('blocks', fn ($b) => $b->active());
         $isBlocked = fn ($q) => $q->where(fn ($w) => $w->where('status', VehicleStatus::Retired->value)->orWhereHas('blocks', fn ($b) => $b->active()));
 
         $vehicles = Vehicle::query()
@@ -74,10 +75,10 @@ class VehicleController extends Controller
                 $q->where(fn ($w) => collect($expiryColumns)->each(fn ($c) => $w->orWhere(fn ($x) => $x->where($c, '>=', $today)->where($c, '<=', $to))));
             })
             ->when(($filters['readiness'] ?? null) === 'blocked', $isBlocked)
-            ->when(($filters['readiness'] ?? null) === 'ready', fn ($q) => $q->whereNot($isBlocked)->whereNot($hasExpired))
-            ->when(($filters['readiness'] ?? null) === 'not_ready', fn ($q) => $q->whereNot($isBlocked)->where($hasExpired))
+            ->when(($filters['readiness'] ?? null) === 'ready', fn ($q) => $notBlocked($q)->where(fn ($w) => collect($expiryColumns)->each(fn ($c) => $w->where(fn ($x) => $x->whereNull($c)->orWhere($c, '>=', $today)))))
+            ->when(($filters['readiness'] ?? null) === 'not_ready', fn ($q) => $notBlocked($q)->where($hasExpired))
             ->when(isset($filters['q']), function ($q) use ($filters) {
-                $term = '%'.mb_strtolower(preg_replace('/[%_\\]/', '', $filters['q'])).'%';
+                $term = '%'.mb_strtolower(str_replace(['%', '_', '\\'], '', $filters['q'])).'%';
                 $q->where(fn ($w) => $w->whereRaw('lower(plate_no) like ?', [$term])->orWhereRaw('lower(brand) like ?', [$term])->orWhereRaw('lower(model) like ?', [$term]));
             })
             ->orderBy('plate_no')
