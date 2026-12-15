@@ -48,7 +48,7 @@ class ErpRequestMapper
             'business_ref_no' => $document->docNo,
             'requester_name' => (string) config('erp.requester_name', 'ERP'),
             'channel' => 'other',
-            'channel_ref' => $document->system.' '.$document->docType.' '.$document->docNo,
+            'channel_ref' => mb_substr($document->system.' '.$document->docType.' '.$document->docNo, 0, 120),
             'needed_by' => $document->neededBy,
             'description' => $document->remarks,
         ];

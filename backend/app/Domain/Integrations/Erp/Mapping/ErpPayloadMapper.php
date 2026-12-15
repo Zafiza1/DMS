@@ -21,7 +21,7 @@ class ErpPayloadMapper
     /** @var array<string, string> */
     private const RULES = [
         'doc_type' => 'required|string|max:20',
-        'doc_no' => 'required|string|max:100',
+        'doc_no' => 'required|string|max:60', // business_ref_no is varchar(60)
         'revision' => 'required|integer|min:0|max:2147483647',
         'changed_at' => 'required|string|date|after:2000-01-01',
         'cancelled' => 'nullable|boolean',
@@ -141,7 +141,8 @@ class ErpPayloadMapper
     private function stripControlCharacters(mixed $value): mixed
     {
         if (is_string($value)) {
-            return (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $value);
+            // Control characters plus bidi overrides and zero-width characters (invisible look-alike doc numbers, review F7).
+            return (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{2069}\x{FEFF}]/u', '', $value);
         }
         if (is_array($value)) {
             return array_map(fn ($v) => $this->stripControlCharacters($v), $value);

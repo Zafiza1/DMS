@@ -13,7 +13,8 @@ class ErpAdapterResolver
 {
     public function make(string $system): ErpSourceAdapter
     {
-        if (config('erp.driver') !== 'mock') {
+        // The system name becomes part of a file path: whitelist it (review F6).
+        if (config('erp.driver') !== 'mock' || preg_match('/\A[A-Za-z0-9._-]{1,40}\z/', $system) !== 1 || str_contains($system, '..')) {
             throw ErpAdapterException::because(ErpAdapterException::UNREACHABLE);
         }
 

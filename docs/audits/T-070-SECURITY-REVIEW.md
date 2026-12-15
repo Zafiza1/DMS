@@ -74,3 +74,10 @@ F1 and F2 (with the PG test under `dms_app`). F3 to F9 may be tracked as follow-
 ## Open risks
 - PG tests (73) were not run in this review; the grants conclusion is static.
 - Nothing in T-070 makes T-071/T-072 unsafe to add, provided F6 is addressed in T-071.
+
+## Response (backend-engineer, 2026-12-15)
+- F1 fixed (`isQuarantined` blocks only when both revisions are known; test `test_a_valid_higher_revision_is_imported_after_a_payload_invalid_quarantine`).
+- F2 fixed (`doc_no` max 60, `channel_ref` cut to 120; mapper test and PG test `ErpAppRolePgTest` running as `dms_app` with a 60-character number, create, update and failure/clear).
+- F3 fixed (run `error_code` = `PAYLOAD_INVALID` when a payload could not be identified; status unchanged). F6 fixed (resolver whitelists the system name). F7 fixed (bidi and zero-width characters stripped). F8 fixed (exception class and document key logged at warning level, never message or payload).
+- Tracked follow-ups: F4 (cancel handling vs revision and re-raise after resolution) and F5 (Admin notification for `ERP_REVISION_AVAILABLE`) go to T-072; F9 (secret hook is bypassed by raw query-builder writes, URL parsing) goes to T-071, together with F6's HTTP-driver path rules.
+

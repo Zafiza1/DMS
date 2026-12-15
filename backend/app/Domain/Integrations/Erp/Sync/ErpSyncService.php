@@ -13,6 +13,7 @@ use App\Domain\Integrations\Erp\Exceptions\ErpOwnershipLost;
 use App\Domain\Integrations\Models\ErpSyncRun;
 use App\Domain\Integrations\Models\ErpSyncRunItem;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -37,7 +38,7 @@ class ErpSyncService
     public function run(string $system, string $trigger = 'schedule', ?string $userId = null, ?string $queuedRunId = null, ?ErpSourceAdapter $adapter = null): ErpSyncRun
     {
         $run = $this->registry->start($system, $trigger, $userId, $queuedRunId);
-        $counts = ['read' => 0, 'created' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0, 'warned' => 0];
+        $counts = ['read' => 0, 'created' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0, 'warned' => 0, 'unidentified' => 0];
         $errorCode = null;
 
         try {
@@ -49,7 +50,8 @@ class ErpSyncService
         } catch (ErpAdapterException $e) {
             $errorCode = $e->reason;
             $aborted = true;
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('ERP run aborted', ['system' => $system, 'exception' => $e::class]); // class only: no message, no payload (SR-33)
             $errorCode = 'ERP_SYNC_FAILED';
             $aborted = true;
         }
@@ -61,6 +63,8 @@ class ErpSyncService
             $errorCode === 'RUN_CAP_REACHED' => 'partial',
             default => 'succeeded',
         };
+        // Payloads that could not even be identified are not silent: the run says so (review F3).
+        $errorCode ??= $counts['unidentified'] > 0 ? 'PAYLOAD_INVALID' : null;
         $this->registry->finish($run, $status, $counts, $errorCode);
 
         return $run->refresh();
@@ -152,7 +156,9 @@ class ErpSyncService
             });
         } catch (ErpOwnershipLost $e) {
             throw $e;
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('ERP document failed', ['system' => $run->system, 'doc' => $entry->key(), 'exception' => $e::class]);
+
             return $this->fail($run, $entry->docType, $key, $entry->revision, 'ERP_SYNC_FAILED', null, $counts, true);
         }
 
@@ -170,6 +176,9 @@ class ErpSyncService
     private function fail(ErpSyncRun $run, string $docType, string $docNo, ?int $revision, string $reason, ?array $fieldNames, array &$counts, bool $identifiable): bool
     {
         $holds = false;
+        if (! $identifiable) {
+            $counts['unidentified']++;
+        }
         DB::transaction(function () use ($run, $docType, $docNo, $revision, $reason, $fieldNames, $identifiable, &$holds, &$counts) {
             $this->registry->fence($run);
             $outcome = ErpOutcome::failed($reason, $fieldNames);

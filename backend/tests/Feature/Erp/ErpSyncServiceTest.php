@@ -4,8 +4,11 @@ namespace Tests\Feature\Erp;
 
 use App\Domain\Integrations\Erp\Dto\ErpCursor;
 use App\Domain\Integrations\Erp\Dto\ErpPage;
+use App\Domain\Integrations\Erp\ErpAdapterResolver;
 use App\Domain\Integrations\Erp\ErpSourceAdapter;
+use App\Domain\Integrations\Erp\Exceptions\ErpAdapterException;
 use App\Domain\Integrations\Erp\Exceptions\ErpSyncInProgress;
+use App\Domain\Integrations\Erp\Mapping\ErpPayloadMapper;
 use App\Domain\Integrations\Erp\Mock\MockErpAdapter;
 use App\Domain\Integrations\Erp\Sync\ErpRunRegistry;
 use App\Domain\Integrations\Erp\Sync\ErpSyncService;
@@ -100,7 +103,7 @@ class ErpSyncServiceTest extends TestCase
         $this->assertSame(5, $run->docs_created);
         $this->assertSame(2, $run->docs_skipped); // duplicate key, unmapped type
         $this->assertSame(1, $run->docs_failed);
-        $this->assertNull($run->error_code);
+        $this->assertSame('PAYLOAD_INVALID', $run->error_code); // the unidentifiable payload is surfaced on the run (review F3)
         $this->assertSame('2026-12-15 08:00:00', DB::table('erp_sync_cursors')->where('system', 'ERP-A')->value('last_changed_at'));
         $this->assertNull(DB::table('erp_sync_cursors')->where('system', 'ERP-A')->value('owner_run_id'));
         $this->assertSame('2026-12-15 08:00:00', $run->cursor_after->format('Y-m-d H:i:s'));
@@ -329,7 +332,7 @@ class ErpSyncServiceTest extends TestCase
         config(['erp.max_pages' => 20]);
         $second = $this->sync($adapter);
         $this->assertSame(5, DistributionRequest::count());
-        $this->assertNull($second->error_code);
+        $this->assertSame('PAYLOAD_INVALID', $second->error_code);
     }
 
     public function test_cancelled_before_import_is_skipped(): void
@@ -447,5 +450,57 @@ class ErpSyncServiceTest extends TestCase
         $stranger->forceFill(['id' => (string) Str::uuid(), 'system' => 'ERP-A']);
         $this->assertFalse($registry->advance($stranger, new ErpCursor($at->addHour(), 'SO:D')), 'not the owner');
         $this->assertSame('2026-12-15 05:00:00', DB::table('erp_sync_cursors')->value('last_changed_at'));
+    }
+
+    // ---- security review T-070 ----------------------------------------------------------------------------------
+
+    public function test_a_valid_higher_revision_is_imported_after_a_payload_invalid_quarantine(): void
+    {
+        $adapter = $this->erpMock('mixed-page'); // SO-3002 is invalid and carries no usable revision
+        for ($n = 1; $n <= 5; $n++) {
+            $this->sync($adapter);
+        }
+        $this->assertNotNull(ErpSyncFailure::firstOrFail()->quarantined_at);
+
+        $run = $this->sync($this->setOf($adapter, $this->erpDoc('SO', 'SO-3002', 1, '2026-12-15T04:00:00+00:00')));
+
+        $this->assertSame('created', $this->item($run, 'SO-3002')->outcome);
+        $this->assertNotNull(ErpSyncFailure::firstOrFail()->retried_at);
+    }
+
+    public function test_doc_no_longer_than_the_request_column_is_a_clear_per_document_failure(): void
+    {
+        $run = $this->sync($this->setOf(
+            new MockErpAdapter('ERP-A'),
+            $this->erpDoc('SO', str_repeat('9', 61), 1, '2026-12-15T04:00:00+00:00'),
+            $this->erpDoc('SO', str_repeat('8', 60), 1, '2026-12-15T04:01:00+00:00'),
+        ));
+
+        $failed = ErpSyncRunItem::where('run_id', $run->id)->where('outcome', 'failed')->firstOrFail();
+        $this->assertSame('PAYLOAD_INVALID', $failed->reason_code);
+        $this->assertSame(['doc_no'], $failed->field_names);
+        $this->assertSame(1, DistributionRequest::count());
+        $this->assertSame(60, mb_strlen(DistributionRequest::first()->business_ref_no));
+    }
+
+    public function test_unknown_or_hostile_system_name_never_reaches_a_file_path(): void
+    {
+        $resolver = app(ErpAdapterResolver::class);
+        foreach (['../x', 'a/b', "a\b", '', str_repeat('a', 41), 'x..y'] as $system) {
+            try {
+                $resolver->make($system);
+                $this->fail("accepted: $system");
+            } catch (ErpAdapterException) {
+                $this->assertTrue(true);
+            }
+        }
+        $this->assertInstanceOf(MockErpAdapter::class, $resolver->make('ERP-A'));
+    }
+
+    public function test_invisible_characters_are_stripped_from_the_document_number(): void
+    {
+        $doc = (new ErpPayloadMapper)->map('ERP-A', $this->erpDoc('SO', "SO\u{200B}-10\u{202E}01", 1, '2026-12-15T04:00:00+00:00'));
+
+        $this->assertSame('SO-1001', $doc->docNo);
     }
 }

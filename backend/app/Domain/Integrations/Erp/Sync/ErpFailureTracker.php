@@ -28,7 +28,8 @@ class ErpFailureTracker
             return false;
         }
 
-        return $revision === null || $failure->last_revision === null || $revision <= $failure->last_revision;
+        // An unknown stored revision (a payload that never validated) cannot block a document that carries one (review F1).
+        return $revision === null || ($failure->last_revision !== null && $revision <= $failure->last_revision);
     }
 
     /**
