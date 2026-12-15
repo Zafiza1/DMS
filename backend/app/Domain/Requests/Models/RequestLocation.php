@@ -13,7 +13,7 @@ class RequestLocation extends Model
     protected $fillable = [
         'distribution_request_id', 'seq', 'role', 'location_name',
         'address', 'contact_name', 'contact_phone', 'time_window_start',
-        'time_window_end', 'lat', 'lng',
+        'time_window_end', 'lat', 'lng', 'location_id',
     ];
 
     protected function casts(): array

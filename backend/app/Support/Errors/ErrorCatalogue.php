@@ -108,30 +108,33 @@ final class ErrorCatalogue
         $add('NETWORK_ERROR', self::CLIENT, null);
 
         // A. Request, intake and ERP
-        $add('URGENT_REASON_REQUIRED', self::HTTP, 422, 'T-056');
-        $add('URGENT_REASON_TOO_LONG', self::HTTP, 422, 'T-056');
-        $add('EVIDENCE_REQUIRED', self::HTTP, 422, 'T-056');
-        $add('REQUEST_INCOMPLETE', self::HTTP, 422, 'T-056');
-        $add('SOD_OWN_ENTRY', self::HTTP, 403, 'T-056');
-        $add('SOD_OWN_COMPLETION', self::HTTP, 403, 'T-056');
-        $add('REQUEST_STATE_INVALID', self::HTTP, 409, 'T-056');
+        $add('URGENT_REASON_REQUIRED', self::HTTP, 422);
+        $add('URGENT_REASON_TOO_LONG', self::HTTP, 422);
+        $add('EVIDENCE_REQUIRED', self::HTTP, 422);
+        $add('REQUEST_INCOMPLETE', self::HTTP, 422);
+        $add('SOD_OWN_ENTRY', self::HTTP, 403);
+        $add('SOD_OWN_COMPLETION', self::HTTP, 403);
+        $add('REQUEST_STATE_INVALID', self::HTTP, 409);
         $add('LOCATION_INACTIVE', self::ISSUE, 422);
         $add('LOCATION_NOT_FOUND', self::ISSUE, 422); // addition: SelectableLocation (T-055)
         $add('LOCATION_IN_USE', self::REMOVED, null);
         $add('LOCATION_CODE_TAKEN', self::HTTP, 422);
         $add('ERP_PARTNER_CODE_TAKEN', self::ISSUE, 422); // addition (T-055)
         $add('POSSIBLE_DUPLICATE', self::ISSUE, 422); // addition (T-055)
+        $add('ATTACHMENT_TOO_LARGE', self::ISSUE, 422); // addition (T-056): intake attachment rules
+        $add('ATTACHMENT_TYPE_NOT_ALLOWED', self::ISSUE, 422); // addition (T-056)
+        $add('ATTACHMENT_LIMIT_REACHED', self::ISSUE, 422); // addition (T-056)
         $add('SYNC_IN_PROGRESS', self::HTTP, 409, 'T-072');
         $add('ERP_NOT_CONFIGURED', self::HTTP, 422, 'T-072');
         $add('ERP_UNREACHABLE', self::HTTP, 502, 'T-070');
         $add('ERP_TIMEOUT', self::HTTP, 504, 'T-070');
         $add('ERP_AUTH_FAILED', self::HTTP, 502, 'T-070');
-        $add('ENDPOINT_RETIRED', self::HTTP, 410, 'T-056');
+        $add('ENDPOINT_RETIRED', self::HTTP, 410);
         foreach (['ERP_NEEDS_COMPLETION', 'ERP_REVISION_AVAILABLE', 'ERP_REVISION_AFTER_VALIDATION', 'ERP_DOCUMENT_CANCELLED'] as $code) {
             $add($code, self::WARNING, null, 'T-070');
         }
         $add('ERP_SYNC_FAILED', self::WARNING, null, 'T-072');
-        $add('WEIGHT_MISSING_ENTRY', self::WARNING, null, 'T-056');
+        $add('WEIGHT_MISSING_ENTRY', self::WARNING, null);
         foreach (['UNMAPPED_DOC_TYPE', 'STALE_REVISION', 'CANCELLED_BEFORE_IMPORT', 'REQUEST_TERMINAL', 'PAYLOAD_INVALID', 'RUN_ABANDONED', 'CHANGED_AT_IN_FUTURE', 'ERP_ORDER_VIOLATION', 'RUN_CAP_REACHED', 'QUARANTINED'] as $code) {
             $add($code, self::RUN_ITEM, null, 'T-070');
         }
