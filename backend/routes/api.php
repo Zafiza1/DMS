@@ -39,10 +39,13 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/requests/{distributionRequest}', [DistributionRequestController::class, 'show']);
         Route::match(['patch', 'put'], '/requests/{distributionRequest}', [DistributionRequestController::class, 'update']);
         Route::post('/requests/{distributionRequest}/submit', [DistributionRequestController::class, 'submit']);
-        Route::post('/requests/{distributionRequest}/decide', [DistributionRequestController::class, 'decide']);
+        // Retired by CR-0001 (department approval, emergency path): 410 ENDPOINT_RETIRED for one release.
+        Route::post('/requests/{distributionRequest}/decide', [DistributionRequestController::class, 'retired']);
         Route::post('/requests/{distributionRequest}/validate', [DistributionRequestController::class, 'validateRequest']);
-        Route::post('/requests/{distributionRequest}/emergency-approve', [DistributionRequestController::class, 'emergencyApprove']);
+        Route::post('/requests/{distributionRequest}/emergency-approve', [DistributionRequestController::class, 'retired']);
         Route::post('/requests/{distributionRequest}/cancel', [DistributionRequestController::class, 'cancel']);
+        Route::get('/requests/{distributionRequest}/warnings', [DistributionRequestController::class, 'warnings'])->whereUuid('distributionRequest');
+        Route::post('/requests/{distributionRequest}/attachments', [DistributionRequestController::class, 'storeAttachment'])->whereUuid('distributionRequest')->middleware('throttle:30,1');
         // Locations master data (T-055, API-SPEC 5.4a). No DELETE route by design (405); uuid params 404 on other input.
         Route::get('/locations', [LocationController::class, 'index']);
         Route::post('/locations', [LocationController::class, 'store'])->middleware('throttle:60,1,locations-write');
