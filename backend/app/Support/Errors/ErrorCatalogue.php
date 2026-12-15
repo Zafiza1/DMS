@@ -179,6 +179,8 @@ final class ErrorCatalogue
         $add('PLAN_CHANGE_LIMIT_REACHED', self::HTTP, 409);
         $add('PLAN_CHANGE_ALREADY_DECIDED', self::HTTP, 409);
         $add('PLAN_TRIPS_UNDER_WAY', self::HTTP, 409);
+        $add('TRIP_STARTED', self::HTTP, 409); // T-063: cancel of a trip that already departed
+        $add('TRIP_STATE_INVALID', self::HTTP, 409); // T-063: assign or cancel of a trip that is already cancelled
         $add('REQUESTS_CHANGED', self::HTTP, 409);
         $add('PLAN_CHANGE_ONLY_REQUESTER', self::HTTP, 403);
         $add('SOD_OWN_CHANGE_REQUEST', self::HTTP, 403);

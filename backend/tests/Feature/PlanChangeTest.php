@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Support\Errors\ApiProblem;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
@@ -161,6 +162,57 @@ class PlanChangeTest extends TestCase
         $byManager = $this->change($active['plan'], 'vehicle', $body, $this->manager)->assertCreated()->json('data.id');
         $this->actingAs($this->manager)->postJson("/api/v1/plan-changes/{$byManager}/approve")->assertForbidden();
         $this->actingAs($this->secondManager())->postJson("/api/v1/plan-changes/{$byManager}/approve")->assertOk();
+    }
+
+    /**
+     * SOD-04 pair (Q-S7-6): a Supervisor plus Manager builds and submits the plan, a Supervisor requests a change.
+     * Whether the builder may decide it depends on `strict_plan_change_sod` (default off).
+     *
+     * @return array{plan: DistributionPlan, builder: User, change: string}
+     */
+    private function changeOnPlanBuiltByDecider(): array
+    {
+        $builder = User::factory()->create(['is_active' => true]);
+        $builder->roles()->attach(Role::whereIn('code', [Role::SUPERVISOR, Role::MANAGER])->pluck('id'));
+        $requester = $this->planner;
+
+        $this->planner = $builder->fresh();
+        $active = $this->activePlan();
+        $this->planner = $requester;
+
+        $change = $this->change($active['plan'], 'vehicle', ['trips' => [['trip_id' => $active['trip']->id, 'vehicle_id' => Vehicle::factory()->create(['capacity_weight_kg' => 3000])->id]]])
+            ->assertCreated()->json('data.id');
+
+        return ['plan' => $active['plan'], 'builder' => $builder->fresh(), 'change' => $change];
+    }
+
+    public function test_plan_builder_can_decide_change_when_strict_sod_is_off(): void
+    {
+        $x = $this->changeOnPlanBuiltByDecider();
+
+        $this->assertDatabaseMissing('app_settings', ['key' => 'strict_plan_change_sod']);
+        $this->actingAs($x['builder'])->postJson("/api/v1/plan-changes/{$x['change']}/approve")->assertOk()->assertJsonPath('data.status', 'approved');
+    }
+
+    public function test_plan_builder_cannot_decide_change_when_strict_sod_is_on(): void
+    {
+        $x = $this->changeOnPlanBuiltByDecider();
+        DB::table('app_settings')->updateOrInsert(['key' => 'strict_plan_change_sod'], ['value' => json_encode(true), 'updated_at' => now()]);
+
+        $this->actingAs($x['builder'])->postJson("/api/v1/plan-changes/{$x['change']}/approve")->assertForbidden();
+        $this->actingAs($x['builder'])->postJson("/api/v1/plan-changes/{$x['change']}/reject", ['note' => 'Tidak perlu'])->assertForbidden();
+        $this->assertTrue($this->secondManager()->can('decide', PlanChangeRequest::findOrFail($x['change'])), 'a Manager who did not build or submit still decides');
+        $this->actingAs($this->secondManager())->postJson("/api/v1/plan-changes/{$x['change']}/approve")->assertOk();
+
+        // The service re-checks on the locked row even when the policy is bypassed.
+        $second = $this->changeOnPlanBuiltByDecider();
+        $this->actingAs($second['builder']);
+        try {
+            app(PlanChangeService::class)->approve(PlanChangeRequest::findOrFail($second['change']), $second['builder'], null);
+            $this->fail('strict SoD must refuse the plan builder');
+        } catch (ApiProblem $e) {
+            $this->assertSame('SOD_OWN_PLAN', $e->errorCode);
+        }
     }
 
     public function test_change_requests_only_on_active_plans_by_builders(): void

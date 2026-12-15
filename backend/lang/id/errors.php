@@ -78,6 +78,8 @@ return [
     'PLAN_CHANGE_STALE' => 'Rencana sudah berubah sejak permintaan perubahan ini diajukan. Tolak permintaan ini dan minta permintaan baru',
     'PLAN_CHANGE_LIMIT_REACHED' => 'Rencana ini sudah punya :n permintaan perubahan yang menunggu. Putuskan atau tarik sebagian dulu',
     'PLAN_CHANGE_ALREADY_DECIDED' => 'Permintaan perubahan ini sudah diputuskan (:status)',
+    'TRIP_STARTED' => 'Perjalanan :trip sudah berangkat dan tidak dapat dibatalkan',
+    'TRIP_STATE_INVALID' => 'Status perjalanan tidak mengizinkan aksi ini (:status)',
     'PLAN_TRIPS_UNDER_WAY' => 'Rencana ini punya perjalanan yang sudah berjalan (:trips). Gunakan perubahan terkontrol',
     'REQUESTS_CHANGED' => 'Request berubah sejak perencanaan. Periksa ulang rencana ini',
     'PLAN_CHANGE_ONLY_REQUESTER' => 'Hanya pengaju yang dapat menarik permintaan perubahan ini',

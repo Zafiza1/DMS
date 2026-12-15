@@ -2,12 +2,15 @@
 
 namespace Tests\Feature\Rbac;
 
+use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Planning\Models\DistributionPlan;
+use App\Domain\Planning\Models\Trip;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\PlanFixtures;
 use Tests\TestCase;
 
 /**
@@ -17,7 +20,7 @@ use Tests\TestCase;
  */
 class MultiRoleSodTest extends TestCase
 {
-    use RefreshDatabase;
+    use PlanFixtures, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -68,6 +71,36 @@ class MultiRoleSodTest extends TestCase
         $this->assertTrue($user->can('approve', $theirs), 'per record, not per role combination');
     }
 
+    public function test_supervisor_plus_manager_who_assigned_a_trip_cannot_approve_that_plan(): void
+    {
+        $user = $this->userWith([Role::SUPERVISOR, Role::MANAGER]);
+        $builder = User::where('email', 'supervisor@dms.local')->firstOrFail();
+        $plan = $this->draftPlan($builder);
+        $trip = Trip::where('plan_id', $plan['id'])->firstOrFail();
+
+        $this->actingAs($user)->postJson("/api/v1/trips/{$trip->id}/assign", $this->reviewedToken($plan['id']) + ['shift' => 'siang'])->assertOk();
+        $this->actingAs($builder)->postJson("/api/v1/plans/{$plan['id']}/submit")->assertOk();
+
+        $this->actingAs($user)->postJson("/api/v1/plans/{$plan['id']}/approve", $this->reviewedToken($plan['id']))
+            ->assertForbidden()->assertJsonPath('error.code', 'SOD_OWN_PLAN');
+        $this->assertSame('pending_approval', DistributionPlan::findOrFail($plan['id'])->status->value);
+    }
+
+    public function test_supervisor_plus_manager_cannot_decide_a_plan_change_they_requested(): void
+    {
+        $user = $this->userWith([Role::SUPERVISOR, Role::MANAGER]);
+        $planId = $this->activePlanId();
+        $trip = Trip::where('plan_id', $planId)->firstOrFail();
+
+        $change = $this->actingAs($user)->postJson("/api/v1/plans/{$planId}/changes", [
+            'kind' => 'vehicle', 'reason' => 'Truk masuk bengkel', 'base_version' => 1,
+            'trips' => [['trip_id' => $trip->id, 'vehicle_id' => Vehicle::factory()->create(['capacity_weight_kg' => 3000])->id]],
+        ])->assertCreated()->json('data.id');
+
+        $this->actingAs($user)->postJson("/api/v1/plan-changes/{$change}/approve")->assertForbidden();
+        $this->actingAs($this->extraManager())->postJson("/api/v1/plan-changes/{$change}/approve")->assertOk();
+    }
+
     // PLACEHOLDERS: each row of the SECURITY-PLAN §5.3 table gets a multi-role case in the task that implements it.
 
     /** SOD-01 and SOD-02 (T-056): through the API, per record, with the specific refusal codes. */
@@ -100,11 +133,11 @@ class MultiRoleSodTest extends TestCase
 
     public function test_placeholder_sod_rows_for_dist_admin_plus_supervisor(): void
     {
-        $this->markTestIncomplete('T-063 (SOD-03 plan editor), T-067 (SOD-05 loading check), T-064 (SOD-09 downtime), T-067 (SOD-18 critical flag) add the multi-role cases here.');
+        $this->markTestIncomplete('T-067 (SOD-05 loading check), T-064 (SOD-09 downtime), T-067 (SOD-18 critical flag) add the multi-role cases here.');
     }
 
     public function test_placeholder_sod_rows_for_supervisor_plus_manager(): void
     {
-        $this->markTestIncomplete('T-063 (SOD-03/04: approve and plan change by a Supervisor+Manager), T-067 (SOD-05, SOD-18) add the multi-role cases here.');
+        $this->markTestIncomplete('T-067 (SOD-05, SOD-18) add the multi-role cases here.');
     }
 }
