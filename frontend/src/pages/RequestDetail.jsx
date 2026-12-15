@@ -1,155 +1,247 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api } from '../api/client'
+import { cancelRequest, dismissWarning, getRequest, openAttachment, submitRequest, validateRequest } from '../api/requests'
 import { useAuth } from '../auth/AuthContext'
+import { ApiError, Banner, ErrorState, Field, LoadingState } from '../components/feedback'
 import Icon from '../components/Icon'
-import { Alert, Card, Details, Loading, PageHeader, PriorityBadge, StatusBadge, Steps } from '../components/ui'
+import { Badge, Card, Details, PageHeader, PriorityBadge, StatusBadge, Steps } from '../components/ui'
 import { CARGO_CLASSES } from '../constants'
 import { formatDateTime } from '../format'
-import { APPROVAL_ACTIONS, DIRECTIONS, LOCATION_ROLES, PRIORITY, REQUEST_NEXT, pick, priority as priorityInfo } from '../labels'
+import { APPROVAL_ACTIONS, DIRECTIONS, LOCATION_ROLES, REQUEST_NEXT, pick, priority as priorityInfo } from '../labels'
+import {
+  CARGO_FIELDS, CARGO_RESOURCE_KEYS, EDITABLE_STATUSES, ENTRY_ROLES, VALIDATE_ROLES, apiFieldErrors, cargoGap, channelLabel, missingCargo, originInfo,
+} from './RequestModel'
 
 const STEPS = [
-  { key: 'submitted', label: 'Submitted' },
-  { key: 'dept', label: 'Department approval' },
-  { key: 'review', label: 'Distribution review' },
-  { key: 'planning', label: 'Planning' },
-  { key: 'delivery', label: 'Delivery' },
-  { key: 'closing', label: 'Closed' },
+  { key: 'draft', label: 'Draf' },
+  { key: 'review', label: 'Ditinjau Supervisor' },
+  { key: 'planning', label: 'Perencanaan' },
+  { key: 'delivery', label: 'Pengiriman' },
+  { key: 'closing', label: 'Selesai' },
 ]
 
-/** Where the request stands in the flow, for the progress tracker. */
+/** Where the request stands in the CR-0001 flow (no department approval step). */
 function progressOf(r) {
-  const deptApproved = (r.approvals || []).some((a) => ['approve', 'emergency_approve', 'validate'].includes(a.action))
-  const stoppedAt = deptApproved ? 'review' : 'dept'
   switch (r.status) {
-    case 'draft': return { current: 'submitted' }
-    case 'submitted': return { current: 'dept' }
+    case 'draft': return { current: 'draft' }
     case 'in_review': return { current: 'review' }
     case 'validated': return { current: 'planning' }
     case 'planned':
     case 'in_progress': return { current: 'delivery' }
     case 'reconciliation': return { current: 'closing' }
     case 'closed': return { complete: true }
-    case 'revision': return { current: stoppedAt, stopped: 'Needs revision' }
-    case 'rejected': return { current: stoppedAt, stopped: 'Rejected' }
-    case 'cancelled': return { current: stoppedAt, stopped: 'Cancelled' }
-    default: return { current: 'submitted' }
+    case 'revision': return { current: 'draft', stopped: 'Perlu revisi' }
+    case 'rejected': return { current: 'review', stopped: 'Ditolak' }
+    case 'cancelled': return { current: 'draft', stopped: 'Dibatalkan' }
+    default: return { current: 'draft' }
   }
+}
+
+const PRIORITIES = [['low', 'Rendah'], ['normal', 'Normal'], ['high', 'Tinggi'], ['urgent', 'Urgent']]
+
+/** Supervisor / Manager validation, with the CR-0002 correction of the three cargo dimensions. */
+function ValidateForm({ r, onDone }) {
+  const [decision, setDecision] = useState('validate')
+  const [priority, setPriority] = useState(r.requestedPriority || r.priority)
+  const [urgentReason, setUrgentReason] = useState(r.urgentReason || '')
+  const [note, setNote] = useState('')
+  const [cargo, setCargo] = useState(() => Object.fromEntries(CARGO_FIELDS.map((f) => [f.key, r[CARGO_RESOURCE_KEYS[f.key]] != null ? String(Number(r[CARGO_RESOURCE_KEYS[f.key]])) : ''])))
+  const [local, setLocal] = useState({})
+  const validating = decision === 'validate'
+
+  const mutation = useMutation({
+    mutationFn: (body) => validateRequest(r.id, body),
+    onSuccess: onDone,
+  })
+  const serverErrors = mutation.error ? apiFieldErrors(mutation.error) : {}
+
+  const submit = (e) => {
+    e.preventDefault()
+    const found = {}
+    if (validating) {
+      for (const f of missingCargo(cargo)) found[f.key] = `${f.label} wajib diisi, lebih dari 0.`
+      if (priority === 'urgent' && urgentReason.trim().length < 10) found.urgent_reason = 'Alasan urgent wajib diisi, 10-500 karakter.'
+    } else if (note.trim().length < 5) {
+      found.note = 'Alasan wajib diisi, minimal 5 karakter.'
+    }
+    setLocal(found)
+    if (Object.keys(found).length) return
+    const body = { decision, note: note.trim() || null }
+    if (validating) {
+      body.priority = priority
+      if (priority === 'urgent') body.urgent_reason = urgentReason.trim()
+      for (const f of CARGO_FIELDS) body[f.key] = Number(cargo[f.key])
+    }
+    mutation.mutate(body)
+  }
+  const err = (k) => local[k] || serverErrors[k]
+
+  return (
+    <form className="space-y-3" onSubmit={submit} noValidate aria-label="Validasi request">
+      <p className="text-sm text-slate-600">Pemohon meminta prioritas <b>{priorityInfo(r.requestedPriority || r.priority).label}</b>.</p>
+      <Field label="Keputusan" id="validate-decision">
+        {(p) => (
+          <select {...p} className="input" value={decision} onChange={(e) => setDecision(e.target.value)}>
+            <option value="validate">Validasi, siap direncanakan</option>
+            <option value="revision">Kembalikan untuk revisi</option>
+            <option value="reject">Tolak</option>
+          </select>
+        )}
+      </Field>
+      {validating && (
+        <>
+          <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3">
+            <legend className="px-1 text-sm font-medium text-slate-800">Dimensi muatan</legend>
+            <p className="text-xs text-slate-500">Koreksi bila perlu. Ketiganya harus lebih dari 0; setiap perubahan dicatat di audit.</p>
+            {CARGO_FIELDS.map((f) => (
+              <Field key={f.key} label={`${f.label} (${f.unit})`} required error={err(f.key)} id={`validate-${f.key}`}>
+                {(p) => <input {...p} type="number" inputMode="decimal" min="0" step="any" className="input" value={cargo[f.key]} onChange={(e) => setCargo((c) => ({ ...c, [f.key]: e.target.value }))} />}
+              </Field>
+            ))}
+          </fieldset>
+          <Field label="Prioritas operasional" id="validate-priority" hint="Menentukan urutan di antrean perencanaan.">
+            {(p) => (
+              <select {...p} className="input" value={priority} onChange={(e) => setPriority(e.target.value)}>
+                {PRIORITIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            )}
+          </Field>
+          {priority === 'urgent' && (
+            <Field label="Alasan urgent" required error={err('urgent_reason')} id="validate-urgent-reason">
+              {(p) => <textarea {...p} className="input" rows={2} value={urgentReason} onChange={(e) => setUrgentReason(e.target.value)} />}
+            </Field>
+          )}
+        </>
+      )}
+      <Field label={validating ? 'Catatan (opsional)' : 'Alasan'} required={!validating} error={err('note')} id="validate-note">
+        {(p) => <textarea {...p} className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />}
+      </Field>
+      <ApiError error={mutation.error} title={mutation.error?.message ? undefined : 'Validasi gagal'} />
+      <button type="submit" disabled={mutation.isPending} className={`btn w-full ${validating ? 'btn-success' : decision === 'reject' ? 'btn-danger' : 'btn-primary'}`}>
+        {mutation.isPending ? 'Menyimpan…' : 'Konfirmasi'}
+      </button>
+    </form>
+  )
 }
 
 export default function RequestDetail() {
   const { id } = useParams()
-  const { hasRole, user } = useAuth()
+  const { hasRole } = useAuth()
   const qc = useQueryClient()
-  const [note, setNote] = useState('')
-  const [action, setAction] = useState('approve')
-  const [validation, setValidation] = useState({ decision: 'validate', priority: '' })
+  const [cancelNote, setCancelNote] = useState('')
+  const [askCancel, setAskCancel] = useState(false)
+  const [fileError, setFileError] = useState(null)
 
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['request', id],
-    queryFn: () => api(`/requests/${id}`),
-  })
-
-  const invalidate = () => {
-    setNote('')
+  const query = useQuery({ queryKey: ['request', id], queryFn: () => getRequest(id) })
+  const refresh = () => {
     qc.invalidateQueries({ queryKey: ['request', id] })
     qc.invalidateQueries({ queryKey: ['requests'] })
   }
+  const submit = useMutation({ mutationFn: () => submitRequest(id), onSuccess: refresh })
+  const cancel = useMutation({ mutationFn: () => cancelRequest(id, cancelNote.trim()), onSuccess: () => { setAskCancel(false); refresh() } })
+  const dismiss = useMutation({ mutationFn: (code) => dismissWarning(id, code), onSuccess: refresh })
 
-  const decide = useMutation({
-    mutationFn: () => api(`/requests/${id}/decide`, { method: 'POST', body: { action, note } }),
-    onSuccess: invalidate,
-  })
-  const validate = useMutation({
-    mutationFn: () => api(`/requests/${id}/validate`, {
-      method: 'POST',
-      body: { decision: validation.decision, priority: validation.priority || data.data.requestedPriority || data.data.priority, note },
-    }),
-    onSuccess: invalidate,
-  })
-  const emergencyApprove = useMutation({
-    mutationFn: () => api(`/requests/${id}/emergency-approve`, { method: 'POST', body: { note } }),
-    onSuccess: invalidate,
-  })
-  const submit = useMutation({
-    mutationFn: () => api(`/requests/${id}/submit`, { method: 'POST' }),
-    onSuccess: invalidate,
-  })
-  const cancel = useMutation({
-    mutationFn: () => api(`/requests/${id}/cancel`, { method: 'POST', body: { note } }),
-    onSuccess: invalidate,
-  })
-
-  if (isLoading) return <Loading />
-  if (error) {
-    return <Alert tone="error" title={error.status === 404 ? 'Request not found' : 'Could not load the request'}>{error.status === 404 ? 'It may have been removed, or the link is wrong.' : error.message}</Alert>
+  if (query.isLoading) return <LoadingState label="Memuat request…" />
+  if (query.error) {
+    return <ErrorState error={query.error} onRetry={() => query.refetch()} title={query.error.status === 404 ? 'Request tidak ditemukan' : 'Request tidak dapat dimuat'} />
   }
-  if (!data?.data) return <Alert tone="error">Request not found.</Alert>
+  const r = query.data?.data
+  if (!r) return <ErrorState title="Request tidak ditemukan" />
 
-  const r = data.data
-  const isOwn = r.requester?.id === user?.id
-  // Dept approval (FR-003) → Distribution validation (FR-007); nobody decides on their own request.
-  const canDecide = hasRole('approver', 'admin') && r.status === 'submitted' && !isOwn
-  const canValidate = hasRole('planner', 'manager', 'admin') && r.status === 'in_review' && !isOwn
-  const canEmergencyApprove = hasRole('manager') && r.isEmergency && ['submitted', 'in_review'].includes(r.status) && !isOwn
+  const isEntry = hasRole(...ENTRY_ROLES)
+  const canValidate = hasRole(...VALIDATE_ROLES) && r.status === 'in_review'
+  const canEdit = isEntry && (EDITABLE_STATUSES.includes(r.status) || (r.source === 'erp' && r.status === 'draft'))
+  const canSubmit = isEntry && EDITABLE_STATUSES.includes(r.status)
+  const canCancel = (isEntry && r.status === 'draft') || (hasRole(...VALIDATE_ROLES) && !['closed', 'cancelled', 'rejected', 'reconciliation', 'planned'].includes(r.status))
+  const hasActions = canEdit || canSubmit || canValidate || canCancel
+  const origin = originInfo(r.source)
+  const gaps = cargoGap(r)
   const cargoLabel = Object.fromEntries(CARGO_CLASSES)
-  const mutationError = decide.error || validate.error || emergencyApprove.error || submit.error || cancel.error
-  // Backend allows editing only while revision is requested; a rejected request can only be resubmitted as-is.
-  const canEdit = isOwn && r.status === 'revision'
-  const canResubmit = isOwn && ['revision', 'rejected'].includes(r.status)
-  const canCancel = (isOwn || hasRole('planner', 'manager', 'admin')) && !['closed', 'cancelled', 'rejected', 'reconciliation'].includes(r.status)
-  const hasActions = canEdit || canResubmit || canDecide || canValidate || canEmergencyApprove || canCancel
-  const progress = progressOf(r)
-  const next = nextStep(r, { isOwn, canDecide, canValidate, canEdit })
+  const mutationError = submit.error || cancel.error || dismiss.error
+  const openWarnings = (r.warnings || []).filter((w) => w.status !== 'acknowledged')
+  const nextText = canValidate ? 'tinjau request, koreksi dimensi muatan bila perlu, lalu validasi di panel Tindakan.'
+    : canEdit && r.status === 'revision' ? 'Supervisor meminta perubahan. Ubah request lalu ajukan kembali.'
+    : canSubmit ? 'lengkapi request, lalu ajukan ke Supervisor.' : REQUEST_NEXT[r.status]
 
   return (
     <div>
       <PageHeader
-        back={{ to: isOwn ? '/requests' : '/queue', label: isOwn ? 'My requests' : 'Request queue' }}
+        back={{ to: isEntry ? '/requests' : '/queue', label: isEntry ? 'Daftar request' : 'Antrean request' }}
         title={<span className="font-mono">{r.code}</span>}
-        meta={<><StatusBadge status={r.status} /><PriorityBadge priority={r.priority} emergency={r.isEmergency} emergencyReason={r.emergencyReason} /></>}
-        description={`${r.type?.name || r.type?.code || 'Request'} · requested by ${r.requester?.name || '—'} (${r.department || '—'})`}
+        meta={<><StatusBadge status={r.status} /><PriorityBadge priority={r.priority} /><Badge tone={origin.tone} title={origin.hint}>{origin.label}</Badge></>}
+        description={`${r.type?.name || r.type?.code || 'Request'} · pemohon ${r.requesterName || r.requester?.name || '—'} (${r.department || '—'}) · via ${channelLabel(r.channel)}`}
       />
 
+      {openWarnings.length > 0 && (
+        <div className="mb-5 space-y-2" aria-label="Peringatan">
+          {openWarnings.map((w) => (
+            <Banner key={w.code} tone={w.severity === 'error' ? 'error' : 'warning'} title={w.code === 'ERP_NEEDS_COMPLETION' ? 'Draf ERP perlu dilengkapi' : 'Perhatian'}>
+              <p>{w.message}</p>
+              {(isEntry || hasRole(...VALIDATE_ROLES)) && (
+                <button type="button" className="btn btn-secondary btn-sm mt-2" disabled={dismiss.isPending} onClick={() => dismiss.mutate(w.code)}>Tandai sudah dibaca</button>
+              )}
+            </Banner>
+          ))}
+        </div>
+      )}
+      {r.source === 'erp' && r.status === 'draft' && gaps.length > 0 && (
+        <Banner tone="warning" title="Belum lengkap" className="mb-5">Admin Distribusi perlu melengkapi: {gaps.join(', ')} muatan.</Banner>
+      )}
+
       <Card className="mb-6" bodyClassName="px-4 py-5 sm:px-6">
-        <Steps steps={STEPS} {...progress} label="Request progress" />
-        {next && (
-          <div className={`mt-5 flex gap-3 rounded-lg px-4 py-3 text-sm ${next.you ? 'bg-blue-50 text-blue-900' : 'bg-slate-50 text-slate-700'}`}>
-            <Icon name={next.you ? 'arrowRight' : 'clock'} className={`mt-0.5 size-4 ${next.you ? 'text-blue-600' : 'text-slate-400'}`} />
-            <p><span className="font-semibold">{next.you ? 'Your turn: ' : 'Next step: '}</span>{next.text}</p>
-          </div>
+        <Steps steps={STEPS} {...progressOf(r)} label="Progres request" />
+        {nextText && (
+          <p className="mt-5 flex gap-3 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-700">
+            <Icon name="arrowRight" className="mt-0.5 size-4 text-slate-400" />
+            <span><span className="font-semibold">{canValidate || canEdit ? 'Giliran Anda: ' : 'Langkah berikutnya: '}</span>{nextText}</span>
+          </p>
         )}
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
-          <Card title="Request details">
+          <Card title="Rincian request">
             <Details items={[
-              ['Needed by', formatDateTime(r.neededBy)],
-              ['Submitted', formatDateTime(r.submittedAt)],
-              ['Requested priority', priorityInfo(r.requestedPriority || r.priority).label],
-              ['Operational priority', r.validatedAt ? `${priorityInfo(r.priority).label} — set by ${r.validatedBy || 'Distribution'}` : 'Set by Distribution during review'],
-              ['Reference', r.businessRef?.type || r.businessRef?.no ? `${r.businessRef?.type || ''} ${r.businessRef?.no || ''}`.trim() : '—'],
-              r.description && ['Description', r.description, true],
-              r.specialRequirements && ['Special requirements', r.specialRequirements, true],
-            ]} />
-            {r.isEmergency && r.emergencyReason && <Alert tone="error" role="note" title="Emergency reason" className="mt-5">{r.emergencyReason}</Alert>}
-            {r.decisionNote && <Alert tone="warning" title="Note from the reviewer" className="mt-5">{r.decisionNote}</Alert>}
+              ['Dibutuhkan pada', formatDateTime(r.neededBy)],
+              ['Diajukan', formatDateTime(r.submittedAt)],
+              ['Prioritas diminta', priorityInfo(r.requestedPriority || r.priority).label],
+              ['Prioritas operasional', r.validatedAt ? `${priorityInfo(r.priority).label}, ditetapkan ${r.validatedBy || 'Supervisor'}` : 'Ditetapkan Supervisor saat validasi'],
+              ['Saluran', `${channelLabel(r.channel)}${r.channelRef ? ` · ${r.channelRef}` : ''}`],
+              ['Kontak pemohon', r.requesterContact || '—'],
+              ['Diinput oleh', r.enteredBy?.name || (r.source === 'erp' ? 'ERP' : '—')],
+              ['Referensi', r.businessRef?.type || r.businessRef?.no ? `${r.businessRef?.type || ''} ${r.businessRef?.no || ''}`.trim() : '—'],
+              r.description && ['Deskripsi', r.description, true],
+              r.specialRequirements && ['Persyaratan khusus', r.specialRequirements, true],
+            ].filter(Boolean)} />
+            {r.urgentReason && <Banner tone="error" title="Alasan urgent" className="mt-5">{r.urgentReason}</Banner>}
+            {r.decisionNote && <Banner tone="warning" title="Catatan Supervisor" className="mt-5">{r.decisionNote}</Banner>}
           </Card>
 
-          <Card title="Cargo" bodyClassName="">
+          <Card title="Muatan" bodyClassName="">
+            <dl className="grid gap-4 border-b border-slate-100 p-5 sm:grid-cols-3" aria-label="Dimensi muatan">
+              {CARGO_FIELDS.map((f) => {
+                const v = r[CARGO_RESOURCE_KEYS[f.key]]
+                const filled = Number(v) > 0
+                return (
+                  <div key={f.key}>
+                    <dt className="text-xs font-medium text-slate-500">{f.label}</dt>
+                    <dd className={`text-lg font-semibold ${filled ? 'text-slate-900' : 'text-amber-700'}`}>{filled ? `${Number(v)} ${f.unit}` : 'Belum diisi'}</dd>
+                  </div>
+                )
+              })}
+            </dl>
             <div className="relative overflow-x-auto">
               <table className="table">
-                <caption className="sr-only">Cargo lines</caption>
-                <thead><tr><th scope="col">#</th><th scope="col">Description</th><th scope="col" className="text-right">Quantity</th><th scope="col" className="text-right">Weight</th><th scope="col">Direction</th><th scope="col">Cargo class</th></tr></thead>
+                <caption className="sr-only">Item muatan</caption>
+                <thead><tr><th scope="col">#</th><th scope="col">Deskripsi</th><th scope="col" className="text-right">Jumlah</th><th scope="col" className="text-right">Berat</th><th scope="col">Arah</th><th scope="col">Kelas</th></tr></thead>
                 <tbody>
                   {(r.items || []).map((i) => (
                     <tr key={i.id}>
                       <td className="text-slate-400">{i.lineNo}</td>
                       <td className="font-medium text-slate-800">{i.description}</td>
                       <td className="text-right whitespace-nowrap">{i.qty ?? '—'} <span className="text-slate-500">{i.uom}</span></td>
-                      <td className="text-right whitespace-nowrap">{i.weightKg != null ? `${Number(i.weightKg)} kg` : <span className="text-amber-700" title="The planner needs the weight to choose a vehicle">not given</span>}</td>
+                      <td className="text-right whitespace-nowrap">{i.weightKg != null ? `${Number(i.weightKg)} kg` : '—'}</td>
                       <td className="text-slate-600">{pick(DIRECTIONS, i.direction)}</td>
                       <td className="text-slate-600">{cargoLabel[i.cargoClass] || i.cargoClass}</td>
                     </tr>
@@ -159,17 +251,17 @@ export default function RequestDetail() {
             </div>
           </Card>
 
-          <Card title="Route">
+          <Card title="Rute">
             <ol className="relative space-y-5 border-l-2 border-dashed border-slate-200 pl-6">
               {(r.locations || []).map((l, i) => (
                 <li key={l.id} className="relative">
-                  <span className="absolute top-0 -left-[33px] flex size-6 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold text-white">{i + 1}</span>
+                  <span aria-hidden="true" className="absolute top-0 -left-[33px] flex size-6 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold text-white">{i + 1}</span>
                   <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{pick(LOCATION_ROLES, l.role)}</p>
                   <p className="font-medium text-slate-900">{l.locationName}</p>
                   {l.address && <p className="text-sm text-slate-600">{l.address}</p>}
                   <p className="mt-0.5 flex flex-wrap gap-x-4 text-xs text-slate-500">
-                    {l.contactName && <span><Icon name="user" className="mr-1 inline size-3.5" />{l.contactName}{l.contactPhone && ` · ${l.contactPhone}`}</span>}
-                    {l.timeWindowStart && <span><Icon name="clock" className="mr-1 inline size-3.5" />Open {l.timeWindowStart}–{l.timeWindowEnd || '?'}</span>}
+                    {l.contactName && <span>{l.contactName}{l.contactPhone && ` · ${l.contactPhone}`}</span>}
+                    {l.timeWindowStart && <span>Buka {l.timeWindowStart}-{l.timeWindowEnd || '?'}</span>}
                   </p>
                 </li>
               ))}
@@ -179,98 +271,56 @@ export default function RequestDetail() {
 
         <div className="space-y-6">
           {hasActions && (
-            <Card title="Actions" description={canDecide ? 'You approve on behalf of the department.' : canValidate ? 'Check the request and set the operational priority.' : undefined}>
+            <Card title="Tindakan">
               <div className="space-y-4">
-                {canEdit && (
-                  <Link to={`/requests/${r.id}/edit`} className="btn btn-primary w-full"><Icon name="pencil" />Edit and resubmit</Link>
-                )}
-                {canResubmit && (
+                {canEdit && <Link to={`/requests/${r.id}/edit`} className="btn btn-primary w-full"><Icon name="pencil" />{r.status === 'revision' ? 'Ubah dan ajukan ulang' : 'Ubah request'}</Link>}
+                {canSubmit && (
                   <button type="button" onClick={() => submit.mutate()} disabled={submit.isPending} className="btn btn-secondary w-full">
-                    <Icon name="send" />{submit.isPending ? 'Resubmitting…' : 'Resubmit without changes'}
+                    <Icon name="send" />{submit.isPending ? 'Mengajukan…' : 'Ajukan ke Supervisor'}
                   </button>
                 )}
-                {canDecide && (
-                  <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); decide.mutate() }}>
-                    <fieldset>
-                      <legend className="field-label">Your decision</legend>
-                      <div className="space-y-2">
-                        {[['approve', 'Approve', 'Send to Distribution for review.'], ['revision', 'Request revision', 'Send back to the requester to correct.'], ['reject', 'Reject', 'This request will not go ahead.']].map(([v, l, h]) => (
-                          <label key={v} className={`flex items-start gap-2 rounded-lg border p-2.5 text-sm ${action === v ? 'border-blue-500 bg-blue-50' : 'border-slate-200'}`}>
-                            <input type="radio" name="decision" value={v} checked={action === v} onChange={() => setAction(v)} className="mt-0.5" />
-                            <span><span className="font-medium">{l}</span><span className="block text-xs text-slate-500">{h}</span></span>
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
-                    <div>
-                      <label htmlFor="decide-note" className="field-label">Note {action === 'approve' ? '(optional)' : '(tell the requester why)'}</label>
-                      <textarea id="decide-note" className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+                {canValidate && <ValidateForm r={r} onDone={refresh} />}
+                <ApiError error={mutationError} />
+                {fileError && <Banner tone="error">{fileError}</Banner>}
+                {canCancel && !askCancel && (
+                  <button type="button" onClick={() => setAskCancel(true)} className="btn btn-ghost w-full text-red-600 hover:bg-red-50 hover:text-red-700">Batalkan request</button>
+                )}
+                {canCancel && askCancel && (
+                  <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); cancel.mutate() }}>
+                    <Field label="Alasan pembatalan" required id="cancel-note">
+                      {(p) => <textarea {...p} className="input" rows={2} required minLength={5} value={cancelNote} onChange={(e) => setCancelNote(e.target.value)} />}
+                    </Field>
+                    <div className="flex gap-2">
+                      <button type="button" className="btn btn-secondary flex-1" onClick={() => setAskCancel(false)}>Kembali</button>
+                      <button type="submit" disabled={cancel.isPending} className="btn btn-danger flex-1">{cancel.isPending ? 'Membatalkan…' : 'Batalkan request'}</button>
                     </div>
-                    <button type="submit" disabled={decide.isPending} className={`btn w-full ${action === 'approve' ? 'btn-success' : action === 'reject' ? 'btn-danger' : 'btn-primary'}`}>
-                      {decide.isPending ? 'Saving…' : 'Confirm decision'}
-                    </button>
                   </form>
-                )}
-                {canValidate && (
-                  <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); validate.mutate() }}>
-                    <p className="text-sm text-slate-600">The requester asked for <b>{priorityInfo(r.requestedPriority).label}</b> priority.</p>
-                    <div>
-                      <label htmlFor="validation-decision" className="field-label">Decision</label>
-                      <select id="validation-decision" aria-label="Validation decision" className="input" value={validation.decision}
-                        onChange={(e) => setValidation((v) => ({ ...v, decision: e.target.value }))}>
-                        <option value="validate">Validate — ready to plan</option>
-                        <option value="revision">Request revision</option>
-                        <option value="reject">Reject</option>
-                      </select>
-                    </div>
-                    {validation.decision === 'validate' && (
-                      <div>
-                        <label htmlFor="operational-priority" className="field-label">Operational priority</label>
-                        <select id="operational-priority" aria-label="Operational priority" className="input"
-                          value={validation.priority || r.requestedPriority || r.priority}
-                          onChange={(e) => setValidation((v) => ({ ...v, priority: e.target.value }))}>
-                          {['low', 'normal', 'high', 'urgent'].map((p) => <option key={p} value={p}>{PRIORITY[p].label}</option>)}
-                        </select>
-                        <p className="field-hint">Decides the order in the planning queue.</p>
-                      </div>
-                    )}
-                    <div>
-                      <label htmlFor="validate-note" className="field-label">{validation.decision === 'validate' ? 'Note (optional)' : 'Reason (required)'}</label>
-                      <textarea id="validate-note" className="input" rows={2} required={validation.decision !== 'validate'} minLength={validation.decision !== 'validate' ? 5 : undefined} value={note} onChange={(e) => setNote(e.target.value)} />
-                    </div>
-                    <button type="submit" disabled={validate.isPending} className={`btn w-full ${validation.decision === 'validate' ? 'btn-success' : validation.decision === 'reject' ? 'btn-danger' : 'btn-primary'}`}>
-                      {validate.isPending ? 'Saving…' : 'Confirm'}
-                    </button>
-                  </form>
-                )}
-                {canEmergencyApprove && (
-                  <div className="rounded-lg border border-red-200 bg-red-50 p-3">
-                    <p className="mb-2 text-sm text-red-900">As Distribution Manager you can approve this emergency directly, skipping the normal steps.</p>
-                    <button type="button" onClick={() => { if (confirm('Emergency-approve this request? It skips the normal approval steps.')) emergencyApprove.mutate() }}
-                      disabled={emergencyApprove.isPending} className="btn btn-danger w-full">
-                      <Icon name="zap" />Emergency approve
-                    </button>
-                  </div>
-                )}
-                {mutationError && <Alert tone="error">{mutationError.message}</Alert>}
-                {canCancel && (
-                  <button type="button" onClick={() => { if (confirm('Cancel this request? This cannot be undone.')) cancel.mutate() }}
-                    className="btn btn-ghost w-full text-red-600 hover:bg-red-50 hover:text-red-700">
-                    Cancel request
-                  </button>
                 )}
               </div>
             </Card>
           )}
 
-          <Card title="History">
-            {(r.approvals || []).length === 0 ? <p className="text-sm text-slate-500">No decisions yet.</p> : (
+          <Card title="Lampiran">
+            {(r.attachments || []).length === 0 ? <p className="text-sm text-slate-500">Belum ada lampiran.</p> : (
+              <ul className="space-y-2 text-sm">
+                {r.attachments.map((a) => (
+                  <li key={a.id} className="flex items-center justify-between gap-2">
+                    <span className="truncate">{a.fileName}</span>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => openAttachment(a).catch((e) => setFileError(e.message))}>Buka</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card title="Riwayat">
+            {(r.approvals || []).length === 0 ? <p className="text-sm text-slate-500">Belum ada keputusan.</p> : (
               <ol className="space-y-4">
-                {(r.approvals || []).map((a) => (
+                {r.approvals.map((a) => (
                   <li key={a.id} className="flex gap-3">
                     <span className="mt-1.5 size-2 shrink-0 rounded-full bg-blue-500" aria-hidden="true" />
                     <div className="text-sm">
-                      <p><span className="font-medium text-slate-900">{APPROVAL_ACTIONS[a.action] || a.action}</span> <span className="text-slate-500">by {a.approver?.name}</span></p>
+                      <p><span className="font-medium text-slate-900">{APPROVAL_ACTIONS[a.action] || a.action}</span> <span className="text-slate-500">oleh {a.approver?.name}</span></p>
                       <p className="text-xs text-slate-400">{formatDateTime(a.decidedAt)}</p>
                       {a.note && <p className="mt-1 rounded-md bg-slate-50 px-2 py-1 text-slate-600">“{a.note}”</p>}
                     </div>
@@ -283,14 +333,4 @@ export default function RequestDetail() {
       </div>
     </div>
   )
-}
-
-/** One sentence on what happens next, phrased for the person looking at it. */
-function nextStep(r, { isOwn, canDecide, canValidate, canEdit }) {
-  if (canDecide) return { you: true, text: 'approve, send back or reject this request in the Actions panel.' }
-  if (canValidate) return { you: true, text: 'review the request and set its operational priority in the Actions panel.' }
-  if (canEdit) return { you: true, text: 'the reviewer asked for changes — edit the request and resubmit it.' }
-  if (isOwn && r.status === 'rejected') return { you: true, text: 'the request was rejected. You can resubmit it as it is, or create a new one.' }
-  const text = REQUEST_NEXT[r.status]
-  return text ? { you: false, text } : null
 }
