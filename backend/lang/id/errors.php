@@ -47,6 +47,9 @@ return [
     'ERP_DOCUMENT_CANCELLED' => 'Dokumen ERP dibatalkan di ERP, putuskan batalkan atau pertahankan request',
     'ERP_SYNC_FAILED' => 'Sinkronisasi ERP gagal: :reason',
     'WEIGHT_MISSING_ENTRY' => 'Berat belum diisi, wajib sebelum perencanaan',
+    'ATTACHMENT_TOO_LARGE' => 'Berkas terlalu besar (maks. :n MB)',
+    'ATTACHMENT_TYPE_NOT_ALLOWED' => 'Jenis berkas tidak diizinkan (hanya PDF, JPEG, PNG, WebP)',
+    'ATTACHMENT_LIMIT_REACHED' => 'Jumlah lampiran sudah penuh (maks. :n per request)',
     'QUARANTINE_NOT_FOUND' => 'Dokumen karantina tidak ditemukan',
     'ERP_MOCK_IN_PRODUCTION' => 'Mode contoh (mock) tidak diizinkan di produksi',
 

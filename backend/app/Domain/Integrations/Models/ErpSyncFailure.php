@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Consecutive-failure counter and quarantine per ERP document (DATABASE-SCHEMA 7.5, ADR-0005 D3). Quarantine after 5
  * consecutive failed runs; a new revision or an audited retry clears the row. Counters and attribution are set by the
- * sync service (forceFill), so nothing is mass-assignable. No created_at/updated_at (first/last failed are the times).
+ * sync service (forceFill), so nothing is mass-assignable (T-043 review F4: every column here needs forceFill/forceCreate). No created_at/updated_at (first/last failed are the times).
  */
 class ErpSyncFailure extends Model
 {
@@ -32,6 +32,11 @@ class ErpSyncFailure extends Model
             'quarantined_at' => 'datetime',
             'retried_at' => 'datetime',
         ];
+    }
+
+    public function erpConnection(): BelongsTo
+    {
+        return $this->belongsTo(ErpConnection::class, 'system', 'system');
     }
 
     public function lastRun(): BelongsTo
