@@ -157,6 +157,7 @@ Four web roles and two field roles replace the nine roles of v0.1. The authorita
 
 ## 9. Deployment View
 - Single VPS/internal server: nginx + PHP-FPM + PostgreSQL + queue worker; or containerized (Docker Compose) matching Asset_Tracker infra conventions.
+- Request attachments (T-056): PHP-FPM needs `upload_max_filesize` and `post_max_size` of at least 12M (10 MB file plus form overhead), nginx `client_max_body_size 12m` on `/api/`, and `memory_limit` of at least 256M: images are decoded with GD (4 bytes per pixel, budget 16 megapixels, about 100 MB with the encoder copy). The service refuses an image whose header does not fit the remaining `memory_limit` with 422 `ATTACHMENT_TOO_LARGE` instead of a PHP fatal error.
 - Environments: `dev` (local), `staging`, `prod` — config via `.env`, secrets never committed.
 - CI: `scripts/validate_workspace.py` for workspace; product repo CI = lint + tests + security scans (`templates/ci/security-pipeline.yml`).
 - Backups: daily pg_dump to separate storage; attachments backed up with file storage.
