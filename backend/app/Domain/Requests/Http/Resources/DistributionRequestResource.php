@@ -24,6 +24,7 @@ class DistributionRequestResource extends JsonResource
             ] : null),
             // Provenance and intake data (CR-0001): who keyed the request in, and for whom.
             'source' => $this->source,
+            'sourceLabel' => $this->source === 'erp' ? 'ERP' : 'Manual',
             'enteredBy' => $this->whenLoaded('enteredBy', fn () => $this->enteredBy ? ['id' => $this->enteredBy->id, 'name' => $this->enteredBy->name] : null),
             'requesterName' => $this->requester_name,
             'requesterContact' => $this->requester_contact,
