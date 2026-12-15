@@ -56,7 +56,7 @@ class ErpSsrfTest extends TestCase
             'unique local fc' => ['fc00::1'], 'unique local fd' => ['fd12:3456::1'], 'link local v6' => ['fe80::1'],
             'multicast v6' => ['ff02::1'], 'mapped loopback' => ['::ffff:127.0.0.1'], 'mapped metadata' => ['::ffff:169.254.169.254'],
             'mapped hex' => ['::ffff:7f00:1'], 'compat loopback' => ['::127.0.0.1'], 'nat64 metadata' => ['64:ff9b::a9fe:a9fe'],
-            '6to4 loopback' => ['2002:7f00:1::1'], 'garbage' => ['not-an-ip'],
+            '6to4 loopback' => ['2002:7f00:1::1'], 'teredo' => ['2001:0:4136:e378:8000:63bf:3fff:fdd2'], 'nat64 local' => ['64:ff9b:1::1'], 'garbage' => ['not-an-ip'],
         ];
     }
 
@@ -106,6 +106,9 @@ class ErpSsrfTest extends TestCase
             'query' => ['https://erp.example.test/api?x=1', ErpUrlRejected::INSECURE],
             'fragment' => ['https://erp.example.test/api#x', ErpUrlRejected::INSECURE],
             'dot dot' => ['https://erp.example.test/a/../b', ErpUrlRejected::INSECURE],
+            'octal ip' => ['https://0177.0.0.1', ErpUrlRejected::INSECURE],
+            'decimal ip' => ['https://2130706433', ErpUrlRejected::INSECURE],
+            'hex ip' => ['https://0x7f.1', ErpUrlRejected::INSECURE],
             'huge port' => ['https://erp.example.test:99999', ErpUrlRejected::INSECURE],
             'host not listed' => ['https://other.example.test', ErpUrlRejected::HOST_NOT_ALLOWED],
             'suffix trick' => ['https://erp.example.test.evil.test', ErpUrlRejected::HOST_NOT_ALLOWED],

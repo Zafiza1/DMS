@@ -2,6 +2,7 @@
 
 namespace App\Domain\Integrations\Erp\Http;
 
+use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Integrations\Erp\ErpAdapterResolver;
 use App\Domain\Integrations\Erp\Exceptions\ErpAdapterException;
 use App\Domain\Integrations\Erp\Security\ErpConnectionSettings;
@@ -45,8 +46,12 @@ class ConnectionController extends Controller
         try {
             $adapters->make((string) config('erp.system'))->ping();
         } catch (ErpAdapterException $e) {
+            AuditLogger::record('erp.connection.tested', $this->settings->current() ?? new ErpConnection, null, ['ok' => false, 'error' => $e->reason]);
+
             return response()->json(['data' => ['ok' => false, 'error' => $e->reason]]);
         }
+
+        AuditLogger::record('erp.connection.tested', $this->settings->current() ?? new ErpConnection, null, ['ok' => true]);
 
         return response()->json(['data' => ['ok' => true]]);
     }

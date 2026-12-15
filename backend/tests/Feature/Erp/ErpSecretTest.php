@@ -150,6 +150,7 @@ class ErpSecretTest extends TestCase
     {
         $this->as(Role::SUPER_ADMIN)->getJson(self::URL)->assertOk()->assertJsonPath('data.hasSecret', false)->assertJsonPath('data.baseUrl', null)->assertJsonPath('data.isActive', false);
         $this->as(Role::SUPER_ADMIN)->postJson(self::URL.'/test')->assertOk()->assertJsonPath('data.ok', true);
+        $this->assertSame(1, AuditLog::where('action', 'erp.connection.tested')->count());
     }
 
     public function test_exceptions_carry_codes_only(): void

@@ -18,6 +18,8 @@ use Throwable;
  */
 class GuardedErpHttp
 {
+    private bool $overflowed = false;
+
     public function __construct(private readonly ErpTargetGuard $guard, private readonly BoundedPayload $payload) {}
 
     /**
@@ -44,8 +46,15 @@ class GuardedErpHttp
         } catch (ErpAdapterException $e) {
             throw $e;
         } catch (ConnectionException $e) {
+            if ($this->overflowed) {
+                throw ErpAdapterException::because(ErpAdapterException::PAYLOAD_INVALID);
+            }
             throw ErpAdapterException::because(str_contains($e->getMessage(), 'cURL error 28') ? ErpAdapterException::TIMEOUT : ErpAdapterException::UNREACHABLE);
         } catch (Throwable) {
+            if ($this->overflowed) {
+                throw ErpAdapterException::because(ErpAdapterException::PAYLOAD_INVALID);
+            }
+
             throw ErpAdapterException::because(ErpAdapterException::UNREACHABLE);
         }
 
@@ -73,20 +82,26 @@ class GuardedErpHttp
             throw ErpAdapterException::because(ErpAdapterException::AUTH_FAILED);
         }
 
-        $protocols = $pinned->target->scheme === 'https' ? CURLPROTO_HTTPS : (CURLPROTO_HTTPS | CURLPROTO_HTTP);
+        $max = (int) config('erp.http.max_body_bytes', 6 * 1024 * 1024);
+        // Abort the transfer as soon as more than the cap has been received (works without a Content-Length).
+        $this->overflowed = false;
+        $progress = function ($total, $now) use ($max): void {
+            if ($now > $max) {
+                $this->overflowed = true;
+
+                throw new \RuntimeException('limit');
+            }
+        };
         $request = Http::withOptions([
             'verify' => true,
             'allow_redirects' => false,
-            'stream' => true,
             'decode_content' => false,
             'proxy' => '', // an environment proxy would route around the pinned address
             'connect_timeout' => (int) config('erp.http.connect_timeout', 10),
             'timeout' => (int) config('erp.http.timeout', 30),
-            'curl' => [
-                CURLOPT_RESOLVE => [$pinned->curlResolve()],
-                CURLOPT_PROTOCOLS => $protocols,
-                CURLOPT_FOLLOWLOCATION => false,
-            ],
+            'protocols' => $pinned->target->scheme === 'https' ? ['https'] : ['http', 'https'],
+            'progress' => $progress,
+            'curl' => [CURLOPT_RESOLVE => [$pinned->curlResolve()]],
         ])->withHeaders(['Accept' => 'application/json', 'Accept-Encoding' => 'gzip'])
             ->withoutRedirecting();
 
