@@ -1652,9 +1652,9 @@
     "semantic_hash": ""
   },
   "docs/plans/SPRINT-BACKLOG-S3.md": {
-    "mtime": 1797302566.7287867,
-    "seen": 1797302592.9999337,
-    "ast_hash": "d6885d26cfc59a850e3e4e437c44d9f2",
+    "mtime": 1797303769.3776011,
+    "seen": 1797303794.7188196,
+    "ast_hash": "ef7728afd09738efe7df4dae533621d6",
     "semantic_hash": ""
   },
   "backend/app/Console/Commands/RevokeAllTokens.php": {
@@ -3110,9 +3110,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/T060GrantsPgTest.php": {
-    "mtime": 1797302269.6328468,
-    "seen": 1797302592.9994135,
-    "ast_hash": "997144995c50816aa2f907ac21e94d85",
+    "mtime": 1797303239.8993225,
+    "seen": 1797303794.6714728,
+    "ast_hash": "36f827a23b7120d4cdba9c114bca7e9e",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/T060MigrationRoundTripPgTest.php": {
@@ -3140,15 +3140,21 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/T060TriggersPgTest.php": {
-    "mtime": 1797302195.0273066,
-    "seen": 1797302592.999426,
-    "ast_hash": "22593da742edb74f2c5dd5fcc3af5b6f",
+    "mtime": 1797303674.7623625,
+    "seen": 1797303794.67259,
+    "ast_hash": "63551959b8c57a95b25ecb018d4e143e",
     "semantic_hash": ""
   },
   "docs/testing/S3-PG-EVIDENCE.md": {
-    "mtime": 1797302566.0588253,
-    "seen": 1797302592.9999478,
-    "ast_hash": "9aaf1eaedcd97cea397a71cb165b639c",
+    "mtime": 1797303769.6516972,
+    "seen": 1797303794.7197156,
+    "ast_hash": "cac8ca8081f5a3485938680e27db0db5",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-060-AUDIT-REVIEW.md": {
+    "mtime": 1797303104.0976467,
+    "seen": 1797303794.7173817,
+    "ast_hash": "1de73ea31edb7dff8ffb6a9e95a7094a",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
