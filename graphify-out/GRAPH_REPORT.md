@@ -1,7 +1,7 @@
 # Graph Report - dms-t062  (2026-12-15)
 
 ## Corpus Check
-- 410 files · ~404,596 words
+- 410 files · ~406,142 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 25 file(s) not represented in the graph (top: (none) 22, .example 1, .xml 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1830f112`
+- Built from commit: `9ecddf5f`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -221,8 +221,8 @@
   backend/tests/Feature/FieldTablesSchemaTest.php → backend/app/Domain/Field/Models/FieldEventReview.php
 - `{closure#41}()` --calls--> `FieldDevice`  [INFERRED]
   backend/tests/Feature/FieldTablesSchemaTest.php → backend/app/Domain/Field/Models/FieldDevice.php
-- `{closure#1}()` --calls--> `RbacSeeder`  [INFERRED]
-  backend/app/Domain/Identity/Cutover/RoleCutover.php → backend/database/seeders/RbacSeeder.php
+- `{closure#4}()` --references--> `DistributionRequest`  [EXTRACTED]
+  backend/app/Domain/Planning/Http/Requests/PlanRequest.php → backend/app/Domain/Requests/Models/DistributionRequest.php
 
 ## Import Cycles
 - None detected.
@@ -666,16 +666,16 @@ Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `User` connect `User` to `RoleChangeRequest`, `PlanBuilderApiTest`, `RoleChangeService.php`, `PlanLifecycle.php`, `RequestStatus`, `Location`, `Illuminate\Database\Eloquent\Model`, `RequestListQuery.php`, `TripStatus`, `Tests\TestCase`, `Illuminate\Http\JsonResponse`, `PlanBuilder.php`, `RoleCutoverPgTest.php`, `AdminProblem`, `LocationsSchemaPgTest`, `CrewMember`, `RequestIntakePgTest.php`, `ConfirmRevalidationTest`, `.as`, `DistributionValidationTest`, `Illuminate\Foundation\Testing\DatabaseTransactions`, `FieldEventFactory.php`, `Trip`, `Vehicle`, `Illuminate\Database\Eloquent\Relations\HasMany`, `RoleTablesSchemaTest.php`, `FleetApiTest`, `PlanChangeTest`, `RequestQueueTest`, `PlanVersion`, `Illuminate\Support\Facades\Route`, `LocationApiTest`, `DbGrantsTest.php`, `DistributionRequestTest`, `RoleAdminPgTest`, `MultiRoleSodTest`, `Tests\TestCase`, `RoleCutoverRollbackTest.php`, `PlanSnapshot`, `Illuminate\Foundation\Testing\RefreshDatabase`, `AdminTestCase`, `FieldEventDiscard`, `PlanChangeApplier.php`, `AdminChangeNotification`, `RoleChangeRequestFactory.php`, `PlanChangeQaTest`, `Illuminate\Support\Facades\DB`, `PlanGherkinGapsTest`, `VehicleBlock`, `RoleChangeService`, `TokenLifetimeTest.php`, `Illuminate\Http\JsonResponse`, `FleetDetailSchemaPgTest.php`, `RequestIntakeSchemaTest.php`, `LocationApiPgTest.php`, `ErrorCatalogueTest.php`, `PlanChangeRequest`, `TokenUuidMorphTest.php`, `PlanStateTransitionMatrixTest`, `Illuminate\Database\Eloquent\Factories\Factory`, `.userWith`, `ErrorFormatTest.php`, `.record`, `FieldDevice`, `App\Domain\Identity\Models\Role`, `ChangePasswordTest`?**
-  _High betweenness centrality (0.177) - this node is a cross-community bridge._
+  _High betweenness centrality (0.164) - this node is a cross-community bridge._
 - **What connects `DB_CONNECTION`, `DB_HOST`, `DB_PORT` to the rest of the system?**
   _129 weakly-connected nodes found - possible missing edges._
 - **Should `PlanBuilder.jsx` be split into smaller, more focused modules?**
   _Cohesion score 0.1038961038961039 - nodes in this community are weakly interconnected._
 - **Why does `DistributionPlan` connect `DistributionPlan` to `PlanRequest.php`, `PlanLifecycle.php`, `Illuminate\Database\Eloquent\Model`, `TripStatus`, `Illuminate\Http\JsonResponse`, `PlanBuilder.php`, `User`, `Trip`, `Vehicle`, `ConstraintEngineTest`, `PlanningSchemaTest`, `PlanChangeTest`, `PlanSnapshot`, `Illuminate\Foundation\Testing\RefreshDatabase`, `App\Models\User`, `PlanChangeApplier.php`, `PlanChangeQaTest`, `App\Domain\Planning\Models\Trip`, `PlanChangeApplier`, `PlanChangeRequest`, `Illuminate\Database\Eloquent\Factories\Factory`?**
-  _High betweenness centrality (0.044) - this node is a cross-community bridge._
+  _High betweenness centrality (0.047) - this node is a cross-community bridge._
 - **Should `Illuminate\Support\Facades\Schema` be split into smaller, more focused modules?**
   _Cohesion score 0.06951871657754011 - nodes in this community are weakly interconnected._
-- **Why does `TestCase` connect `Illuminate\Foundation\Testing\RefreshDatabase` to `PlanBuilderApiTest`, `CrewRoleReportTest`, `PgTestCase`, `Location`, `DowntimePermissionTest`, `DistributionValidationTest`, `ConstraintEngineTest`, `FleetApiTest`, `PlanningSchemaTest`, `ErrorFormatTest`, `PlanChangeTest`, `RequestQueueTest`, `LocationApiTest`, `MultiRoleSodTest`, `DistributionRequestTest`, `LocationMigrationTest`, `PlanChangeQaTest`, `PlanGherkinGapsTest`, `LocationsSchemaTest`, `RequestIntakeSchemaTest.php`, `TokenMigrationGuardTest`, `CrewPiiMigrationTest`, `ErrorCatalogueTest.php`, `RequestDataMigrationTest`, `PlanStateTransitionMatrixTest`, `ErrorFormatTest.php`, `CrewPiiMigrationTest.php`, `VehicleBlockMigrationTest.php`?**
-  _High betweenness centrality (0.032) - this node is a cross-community bridge._
+- **Why does `RbacCatalogueTest` connect `RbacCatalogueTest` to `App\Domain\Identity\Models\Role`, `FleetMasterDataTest`, `App\Models\User`, `Illuminate\Foundation\Testing\RefreshDatabase`?**
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._
 - **Should `frontend/package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.1368421052631579 - nodes in this community are weakly interconnected._

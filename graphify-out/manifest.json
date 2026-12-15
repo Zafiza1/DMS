@@ -3110,9 +3110,9 @@
     "semantic_hash": ""
   },
   "deploy/cutover/rehearse.sh": {
-    "mtime": 1797302354.8310244,
-    "seen": 1797302576.9780943,
-    "ast_hash": "a444450ae2e105d3a4e4476de4c60048",
+    "mtime": 1797303909.3431177,
+    "seen": 1797303934.572117,
+    "ast_hash": "1f248af41749350f2b001a21313b81b4",
     "semantic_hash": ""
   },
   "deploy/cutover/user-mapping-report.php": {
@@ -3122,15 +3122,21 @@
     "semantic_hash": ""
   },
   "docs/runbooks/cutover-cr-0001.md": {
-    "mtime": 1797302507.4942942,
-    "seen": 1797302576.978447,
-    "ast_hash": "7595039505900c474bcd1fbb38a4dbde",
+    "mtime": 1797303909.3274934,
+    "seen": 1797303934.6014013,
+    "ast_hash": "a9d21f3023cc912fb9411d62df373fa2",
     "semantic_hash": ""
   },
   "docs/testing/T-062-REHEARSAL.md": {
-    "mtime": 1797302535.1470802,
-    "seen": 1797302576.9784558,
-    "ast_hash": "869f88c02b09a15063758a9592bc77b6",
+    "mtime": 1797303909.3431177,
+    "seen": 1797303934.6019034,
+    "ast_hash": "8386a59e0248eba72517f3f7e3f0601d",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-062-QA-REVIEW.md": {
+    "mtime": 1797303447.328418,
+    "seen": 1797303934.5995686,
+    "ast_hash": "f31b8d6118d2061b9ce3eec6251a960d",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
