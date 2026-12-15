@@ -6,9 +6,14 @@ use App\Domain\Fleet\Enums\VehicleOwnership;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Requests\Enums\CargoClass;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
-/** Create (POST) or update (PATCH) a vehicle. Status is changed only through the status endpoint. */
+/**
+ * Create (POST) or update (PATCH) a vehicle. Status is changed only through the status endpoint.
+ * The PostgreSQL-only CHECKs of migration 011 (year, odometer, contract dates) are validated here so both engines agree.
+ */
 class VehicleRequest extends FormRequest
 {
     public function authorize(): bool
@@ -38,6 +43,62 @@ class VehicleRequest extends FormRequest
             // Hard-constraint input (FR-013): only known cargo classes, at least one.
             'eligible_cargo' => [$required, 'array', 'min:1'],
             'eligible_cargo.*' => [Rule::enum(CargoClass::class), 'distinct'],
+
+            // CR-0001 detail (FR-020).
+            'brand' => ['nullable', 'string', 'max:60'],
+            'model' => ['nullable', 'string', 'max:60'],
+            'year' => ['nullable', 'integer', 'between:1980,2100'],
+            'colour' => ['nullable', 'string', 'max:30'],
+            'chassis_no' => ['nullable', 'string', 'max:40'],
+            'engine_no' => ['nullable', 'string', 'max:40'],
+            'stnk_no' => ['nullable', 'string', 'max:60'],
+            'kir_no' => ['nullable', 'string', 'max:60'],
+            'insurance_policy_no' => ['nullable', 'string', 'max:60'],
+            'stnk_expires_on' => ['nullable', 'date_format:Y-m-d'],
+            'kir_expires_on' => ['nullable', 'date_format:Y-m-d'],
+            'insurance_expires_on' => ['nullable', 'date_format:Y-m-d'],
+            'tax_due_on' => ['nullable', 'date_format:Y-m-d'],
+            'fuel_type' => ['nullable', 'string', 'max:20'],
+            'odometer_km' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
+            'odometer_read_on' => ['nullable', 'date_format:Y-m-d'],
+            'required_license_class' => ['nullable', 'string', 'max:10'],
+            // Depot must be an active warehouse location (application rule; the FK only proves it exists).
+            'home_depot_id' => ['nullable', 'uuid', Rule::exists('locations', 'id')->where(fn ($q) => $q->where('type', 'warehouse')->where('is_active', true))],
+            'gps_device_id' => ['nullable', 'string', 'max:60'],
+            'vendor_name' => ['nullable', 'string', 'max:120'],
+            'contract_no' => ['nullable', 'string', 'max:60'],
+            'contract_from' => ['nullable', 'date_format:Y-m-d'],
+            'contract_to' => ['nullable', 'date_format:Y-m-d'],
         ];
+    }
+
+    /** Cross-field rules: contract order (also against stored values on PATCH) and contract dates for rental/vendor. */
+    public function after(): array
+    {
+        return [function (Validator $validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+            $vehicle = $this->route('vehicle');
+            $stored = $vehicle instanceof Vehicle ? $vehicle : null;
+            $value = fn (string $key) => $this->has($key) ? $this->input($key) : $stored?->{$key};
+            $ownership = $this->has('ownership') ? $this->input('ownership') : $stored?->ownership?->value;
+            $from = $value('contract_from');
+            $to = $value('contract_to');
+            $from = $from === null ? null : Carbon::parse($from)->startOfDay();
+            $to = $to === null ? null : Carbon::parse($to)->startOfDay();
+
+            if ($from !== null && $to !== null && $to->lt($from)) {
+                $validator->errors()->add('contract_to', 'contract_to must be on or after contract_from.');
+            }
+            $becomesLeased = $ownership !== null && $ownership !== VehicleOwnership::Own->value && ($stored === null || $this->has('ownership'));
+            if ($becomesLeased) {
+                foreach (['contract_from', 'contract_to'] as $key) {
+                    if ($value($key) === null) {
+                        $validator->errors()->add($key, "{$key} is required for rental and vendor vehicles.");
+                    }
+                }
+            }
+        }];
     }
 }

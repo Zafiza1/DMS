@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class Vehicle extends Model
 {
@@ -74,6 +76,15 @@ class Vehicle extends Model
     public function attachments(): HasMany
     {
         return $this->hasMany(VehicleAttachment::class);
+    }
+
+    protected static function booted(): void
+    {
+        // The DB cascade only removes attachment rows; the files on the private disk go here (T-040 QA review).
+        static::deleting(function (Vehicle $vehicle) {
+            $paths = $vehicle->attachments()->pluck('file_path');
+            DB::afterCommit(fn () => $paths->each(fn ($path) => Storage::disk(VehicleAttachment::DISK)->delete($path)));
+        });
     }
 
     protected static function newFactory(): VehicleFactory
