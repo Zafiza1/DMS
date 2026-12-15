@@ -128,7 +128,6 @@ final class RbacMatrix
             'POST /trips/{id}/cancel' => ['task' => 'T-0xx trips', 'perm' => 'plan:build / plan:approve', 'roles' => [self::MG, self::SV], 'denied' => 403, 'note' => 'API-SPEC 5.5: supervisor only for a trip of a draft or pending plan, manager for any; super_admin and dist_admin 403; started trip 409'],
             'GET /trips/{id}/events' => ['task' => 'T-0xx trips', 'perm' => 'trip:events', 'roles' => [self::SA, self::MG, self::SV], 'denied' => 403, 'note' => 'dist_admin 403'],
             'PUT /readiness/checklist-template' => ['task' => 'T-0xx readiness', 'perm' => 'readiness:checklist-edit', 'roles' => [self::SV], 'denied' => 403, 'note' => 'supervisor only; confirm of critical items is manager only'],
-            'POST /vehicles/{id}/downtime/clear' => ['task' => 'T-0xx fleet', 'perm' => 'fleet:clear-downtime', 'roles' => [self::SV], 'denied' => 403, 'note' => 'SOD-09: supervisor only, note of 10 chars or more. Manual downtime CREATION is already enforced (POST /vehicles/{vehicle}/status, downtime case)'],
             'GET /audit-logs' => ['task' => 'T-0xx audit', 'perm' => 'audit:view', 'roles' => [self::SA, self::MG], 'denied' => 403, 'note' => 'abilities:web'],
             'GET /reports/kpis/definitions' => ['task' => 'T-0xx reports', 'perm' => 'kpi:definitions', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'R-4: the four web roles (not "all"); field roles 403, anonymous 401'],
             'GET /reports/kpis' => ['task' => 'T-0xx reports', 'perm' => 'kpi:view', 'roles' => [self::SA, self::MG], 'denied' => 403, 'note' => 'abilities:web'],
@@ -206,6 +205,12 @@ final class RbacMatrix
                 ['label' => 'maintenance', 'roles' => $SS, 'ok' => 200, 'payload' => 'vehicle_status'],
                 ['label' => 'downtime (supervisor only, §5.1a)', 'roles' => [self::SV], 'ok' => 200, 'payload' => 'vehicle_downtime'],
             ]),
+            // T-064 vehicle backend. Documents follow FleetPolicy: view = fleet:view, upload and delete = fleet:manage.
+            // The empty upload fails validation (422) AFTER authorization, so 422 proves the role passed.
+            'POST /vehicles/{vehicle}/documents' => self::row('office', 'fleet:manage', 'office', [['roles' => $SS, 'ok' => 422]]),
+            'GET /vehicles/{vehicle}/documents/{attachmentId}' => self::row('office', 'fleet:view', 'office', [['roles' => $W4, 'ok' => 200, 'with' => ['vehicle_attachment' => true]]]),
+            'DELETE /vehicles/{vehicle}/documents/{attachmentId}' => self::row('office', 'fleet:manage', 'office', [['roles' => $SS, 'ok' => 204, 'with' => ['vehicle_attachment' => true]]]),
+            'POST /vehicles/{vehicle}/downtime/clear' => self::row('office', 'fleet:clear-downtime (SOD-09: supervisor only)', 'office', [['roles' => [self::SV], 'ok' => 422]]),
             'GET /crew' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
             'GET /crew/{crewMember}' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
             'POST /crew' => self::row('office', 'fleet:manage', 'planning', [['roles' => $SS, 'ok' => 201, 'payload' => 'crew_create']]),

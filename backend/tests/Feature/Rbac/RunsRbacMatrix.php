@@ -4,6 +4,7 @@ namespace Tests\Feature\Rbac;
 
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Fleet\Models\VehicleAttachment;
 use App\Domain\Identity\Auth\TokenIssuer;
 use App\Domain\Identity\Models\RetiredRoles;
 use App\Domain\Identity\Models\Role;
@@ -185,6 +186,14 @@ trait RunsRbacMatrix
         }
         if (isset($need['vehicle'])) {
             $p['vehicle'] = Vehicle::factory()->create(['capacity_weight_kg' => 2000])->id;
+        }
+        if (isset($need['attachmentId'])) {
+            Storage::fake(VehicleAttachment::DISK);
+            Storage::disk(VehicleAttachment::DISK)->put('rbac-matrix/vehicle-doc.pdf', 'synthetic');
+            $p['attachmentId'] = VehicleAttachment::create([
+                'vehicle_id' => $p['vehicle'], 'kind' => 'stnk', 'file_path' => 'rbac-matrix/vehicle-doc.pdf', 'mime' => 'application/pdf',
+                'size_bytes' => 9, 'original_name' => 'stnk.pdf', 'uploaded_by' => $sv->id,
+            ])->id;
         }
         if (isset($need['crewMember'])) {
             $p['crewMember'] = CrewMember::factory()->create()->id;
