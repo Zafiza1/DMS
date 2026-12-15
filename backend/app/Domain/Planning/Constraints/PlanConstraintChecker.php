@@ -197,7 +197,7 @@ class PlanConstraintChecker
             return;
         }
 
-        if (! $this->availability->statusAllowsAssignment($vehicle)) {
+        if (! $this->availability->statusAllowsAssignment($vehicle, $trip->trip_date->toDateString())) {
             $violations->push($this->tripError($trip, ViolationCode::VEHICLE_UNAVAILABLE,
                 "uses {$vehicle->plate_no}, which is {$vehicle->status->value}", ['vehicle_id' => $vehicle->id]));
         }

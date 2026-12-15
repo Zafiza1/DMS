@@ -9,12 +9,16 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 /** Photo or document of a vehicle (DATABASE-SCHEMA 5.3). Private disk, served through an authorised route. */
 class VehicleAttachment extends Model
 {
     /** @use HasFactory<VehicleAttachmentFactory> */
     use HasFactory, HasUuids;
+
+    /** Private disk: files are served only through an authorised route. */
+    public const DISK = 'local';
 
     protected $fillable = ['vehicle_id', 'kind', 'file_path', 'mime', 'size_bytes', 'original_name', 'uploaded_by'];
 
@@ -31,6 +35,11 @@ class VehicleAttachment extends Model
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by');
+    }
+
+    protected static function booted(): void
+    {
+        static::deleted(fn (VehicleAttachment $a) => Storage::disk(self::DISK)->delete($a->file_path));
     }
 
     protected static function newFactory(): VehicleAttachmentFactory
