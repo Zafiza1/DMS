@@ -101,6 +101,6 @@ class FieldAuthPgTest extends PgTestCase
         $this->assertSame(0, $user->tokens()->count());
         $this->assertSame(1, FieldDevice::where('user_id', $user->id)->count(), 'no new row for the revoked device');
         $lock = DB::selectOne("select count(*) c from pg_locks where locktype = 'advisory'")->c;
-        $this->assertSame(0, (int) $lock, 'the transaction-scoped lock is released at commit');
+        $this->assertGreaterThan(0, (int) $lock, 'revoke and issue took the transaction-scoped advisory lock (held until the enclosing test transaction ends)');
     }
 }
