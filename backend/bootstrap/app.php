@@ -5,6 +5,7 @@ use App\Domain\Identity\Auth\RequireTokenAbility;
 use App\Support\Errors\CorrelationId;
 use App\Support\Errors\ErrorRenderer;
 use App\Support\Errors\RejectMalformedJson;
+use App\Support\Http\TrustedProxies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -22,6 +23,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // `abilities:web` on office routes: exact ability, wildcard tokens refused (T-053, T-051 review).
         $middleware->alias(['abilities' => RequireTokenAbility::class, 'password.changed' => EnforcePasswordChange::class]);
         // T-058: X-Correlation-Id on every response (also 404s) and 400 BAD_REQUEST for undecodable JSON.
+        // T-052 review F1: the client IP keys the login lockout, so forwarded headers are honoured ONLY from the proxies
+        // named in TRUSTED_PROXIES (comma-separated IPs/CIDRs). Default: none. '*' trusts every peer and lets a client
+        // pick its own lockout key by spoofing X-Forwarded-For; it is refused here.
+        $middleware->trustProxies(at: TrustedProxies::fromEnv(env('TRUSTED_PROXIES')));
         $middleware->append(CorrelationId::class);
         $middleware->api(append: [RejectMalformedJson::class]);
     })
