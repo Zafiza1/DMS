@@ -2858,9 +2858,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/ErpAdapterResolver.php": {
-    "mtime": 1797302605.223606,
-    "seen": 1797302923.8676,
-    "ast_hash": "2bf402487130b6600aad1f272b3dd836",
+    "mtime": 1797303942.769992,
+    "seen": 1797304519.171605,
+    "ast_hash": "54aa184f16fdd3549c4fc7b04e2e0594",
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/ErpSourceAdapter.php": {
@@ -2888,15 +2888,15 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Mapping/ErpPayloadMapper.php": {
-    "mtime": 1797237884.8081737,
-    "seen": 1797302923.867609,
-    "ast_hash": "5830cc0b6985b80f3fd98dbbc2b5e34f",
+    "mtime": 1797303942.601094,
+    "seen": 1797304519.1724281,
+    "ast_hash": "569323655e6544cc8ecf2db59e28021b",
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Mapping/ErpRequestMapper.php": {
-    "mtime": 1797237921.5869274,
-    "seen": 1797302923.8676107,
-    "ast_hash": "f74eed572c1a81a289c2e1e4e37fabf6",
+    "mtime": 1797303942.7084079,
+    "seen": 1797304519.172432,
+    "ast_hash": "5360455ce653fa8cb58eb8e02180ddfa",
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Mock/MockErpAdapter.php": {
@@ -2912,9 +2912,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Sync/ErpFailureTracker.php": {
-    "mtime": 1797302886.1544392,
-    "seen": 1797302923.8676162,
-    "ast_hash": "8220bb8348495d22aa1489ca97bec5fe",
+    "mtime": 1797303942.4885223,
+    "seen": 1797304519.1728554,
+    "ast_hash": "bb12736ad8091de419527b2e45c5b017",
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Sync/ErpRunRegistry.php": {
@@ -2924,9 +2924,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Sync/ErpSyncService.php": {
-    "mtime": 1797302395.4346218,
-    "seen": 1797302923.8676195,
-    "ast_hash": "bc2cb0dcf38ca3c87535c263708d2a2b",
+    "mtime": 1797303943.2982283,
+    "seen": 1797304519.173045,
+    "ast_hash": "4dc31db0871808c2ff399428fdbfb215",
     "semantic_hash": ""
   },
   "backend/config/erp.php": {
@@ -2960,9 +2960,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Erp/ErpSyncServiceTest.php": {
-    "mtime": 1797302886.1544392,
-    "seen": 1797302923.8682334,
-    "ast_hash": "15d834c5c548cb1b78d7e26df49094cb",
+    "mtime": 1797304115.071656,
+    "seen": 1797304519.2195477,
+    "ast_hash": "a6ed16ac59f69c453204810644628b5b",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Erp/MockErpAdapterTest.php": {
@@ -2972,8 +2972,8 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Pg/ErpConcurrencyPgTest.php": {
-    "mtime": 1797302796.724558,
-    "seen": 1797302923.868269,
+    "mtime": 1797304308.7966514,
+    "seen": 1797304519.222436,
     "ast_hash": "f23e50b756102ef3fd575059922cc18f",
     "semantic_hash": ""
   },
@@ -3005,6 +3005,18 @@
     "mtime": 1797302733.9069223,
     "seen": 1797302923.8683584,
     "ast_hash": "7b858602c55d037df5a249adbfe6ec7a",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/Pg/ErpAppRolePgTest.php": {
+    "mtime": 1797304418.1630147,
+    "seen": 1797304519.2224302,
+    "ast_hash": "def8606ce1e9adba39d790a79cbb005c",
+    "semantic_hash": ""
+  },
+  "docs/audits/T-070-SECURITY-REVIEW.md": {
+    "mtime": 1797304504.2292674,
+    "seen": 1797304519.2586827,
+    "ast_hash": "2c263e7a5d9bb515841bbbe0f15d601a",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
