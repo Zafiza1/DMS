@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Fleet\Models\VehicleBlock;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -38,6 +39,16 @@ class VehicleFactory extends Factory
 
     public function maintenance(): static
     {
-        return $this->state(fn () => ['status' => 'maintenance']);
+        return $this->state(fn () => ['status' => 'maintenance'])->afterCreating(
+            fn (Vehicle $v) => VehicleBlock::factory()->create(['vehicle_id' => $v->id, 'starts_at' => now()->subYears(10)]),
+        );
+    }
+
+    /** Vehicle in downtime: the status plus the open `vehicle_blocks` row that planning reads. */
+    public function downtime(): static
+    {
+        return $this->state(fn () => ['status' => 'downtime'])->afterCreating(
+            fn (Vehicle $v) => VehicleBlock::factory()->downtime()->create(['vehicle_id' => $v->id, 'starts_at' => now()->subYears(10)]),
+        );
     }
 }

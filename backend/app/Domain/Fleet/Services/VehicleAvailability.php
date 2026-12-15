@@ -4,9 +4,12 @@ namespace App\Domain\Fleet\Services;
 
 use App\Domain\Fleet\Enums\VehicleStatus;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Fleet\Models\VehicleBlock;
 use App\Domain\Planning\Enums\PlanStatus;
 use App\Domain\Planning\Enums\TripStatus;
 use App\Domain\Planning\Models\Trip;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -29,9 +32,30 @@ class VehicleAvailability
 
     public const TENTATIVE_PLAN_STATUSES = [PlanStatus::Draft];
 
-    public function statusAllowsAssignment(Vehicle $vehicle): bool
+    /**
+     * Eligibility reads the active `vehicle_blocks` set, not `vehicles.status` (FR-025, DATABASE-SCHEMA 5.1):
+     * `retired` stays global, maintenance/downtime are date-scoped blocks. With a date only blocks overlapping that
+     * day count; without one every uncleared block counts (conservative).
+     */
+    public function statusAllowsAssignment(Vehicle $vehicle, ?string $date = null): bool
     {
-        return in_array($vehicle->status, [VehicleStatus::Available, VehicleStatus::Assigned], true);
+        if ($vehicle->status === VehicleStatus::Retired) {
+            return false;
+        }
+
+        return ! $this->blocksOn($vehicle, $date)->exists();
+    }
+
+    /** @return Builder<VehicleBlock> */
+    public function blocksOn(Vehicle $vehicle, ?string $date = null)
+    {
+        $query = VehicleBlock::query()->where('vehicle_id', $vehicle->id);
+        if ($date === null) {
+            return $query->active();
+        }
+        $from = Carbon::parse($date)->startOfDay();
+
+        return $query->overlapping($from, $from->copy()->addDay());
     }
 
     /**
@@ -64,7 +88,7 @@ class VehicleAvailability
 
     public function isAvailable(Vehicle $vehicle, string $date, ?string $shift = null, array $excludeTripIds = []): bool
     {
-        return $this->statusAllowsAssignment($vehicle)
+        return $this->statusAllowsAssignment($vehicle, $date)
             && $this->conflicts($vehicle, $date, $shift, $excludeTripIds)->filter(fn (Trip $t) => self::isCommitted($t))->isEmpty();
     }
 }
