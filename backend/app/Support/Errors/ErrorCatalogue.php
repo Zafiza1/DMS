@@ -196,9 +196,11 @@ final class ErrorCatalogue
         $add('UPLOAD_TYPE_NOT_ALLOWED', self::HTTP, 415, 'T-075');
         $add('UPLOAD_LIMIT_REACHED', self::HTTP, 422, 'T-075');
         $add('FIELD_ONLY_ACCOUNT', self::HTTP, 403); // web login refuses field-only users (T-052); T-073 reuses it
-        $add('ROLE_NOT_ALLOWED_ON_FIELD', self::HTTP, 403, 'T-073');
-        $add('SESSION_EXPIRED', self::HTTP, 401, 'T-073');
-        $add('ACCOUNT_INACTIVE', self::HTTP, 403, 'T-073');
+        $add('ROLE_NOT_ALLOWED_ON_FIELD', self::HTTP, 403);
+        $add('SESSION_EXPIRED', self::HTTP, 401);
+        $add('ACCOUNT_INACTIVE', self::HTTP, 403);
+        $add('DEVICE_REVOKED', self::HTTP, 403); // T-073: a Supervisor revoked this device; re-enabled by a Supervisor or Super Admin
+        $add('CLIENT_TOO_OLD', self::HTTP, 426); // T-073, PC-09: minimum PWA version raised
         $add('EVENTS_UNSYNCED', self::CLIENT, null, 'T-083');
         $add('CLOCK_SKEW', self::WARNING, null, 'T-074');
 

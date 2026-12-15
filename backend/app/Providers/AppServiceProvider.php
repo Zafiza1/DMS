@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Domain\Field\Auth\Policies\FieldDevicePolicy;
+use App\Domain\Field\Models\FieldDevice;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Policies\FleetPolicy;
@@ -60,6 +62,7 @@ class AppServiceProvider extends ServiceProvider
         // Global for `User`: owned by the admin feature (see the UserAdminPolicy docblock, SEC-T053-09).
         Gate::policy(User::class, UserAdminPolicy::class);
         Gate::policy(RoleChangeRequest::class, RoleChangePolicy::class);
+        Gate::policy(FieldDevice::class, FieldDevicePolicy::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([CloseSetupMode::class, ExpireRoleChanges::class]);
