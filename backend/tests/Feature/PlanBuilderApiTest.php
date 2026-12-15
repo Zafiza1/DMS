@@ -386,7 +386,7 @@ class PlanBuilderApiTest extends TestCase
         ])->assertCreated();
 
         $codes = collect($response->json('data.validation.violations'))->pluck('code');
-        $this->assertContains('VEHICLE_UNAVAILABLE', $codes);
+        $this->assertContains('VEHICLE_BLOCKED', $codes);
         $this->assertContains('CREW_INACTIVE', $codes);
     }
 

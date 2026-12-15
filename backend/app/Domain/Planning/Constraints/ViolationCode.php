@@ -15,7 +15,14 @@ final class ViolationCode
 
     public const CARGO_INCOMPATIBLE = 'CARGO_INCOMPATIBLE';
 
-    public const VEHICLE_UNAVAILABLE = 'VEHICLE_UNAVAILABLE';
+    // FR-025 eligibility (T-066); VEHICLE_BLOCKED replaces the legacy VEHICLE_UNAVAILABLE
+    public const VEHICLE_BLOCKED = 'VEHICLE_BLOCKED';
+
+    public const VEHICLE_DOCUMENT_EXPIRED = 'VEHICLE_DOCUMENT_EXPIRED';
+
+    public const CREW_DOCUMENT_EXPIRED = 'CREW_DOCUMENT_EXPIRED';
+
+    public const CREW_ON_LEAVE = 'CREW_ON_LEAVE';
 
     public const VEHICLE_DOUBLE_BOOKED = 'VEHICLE_DOUBLE_BOOKED';
 
@@ -50,6 +57,8 @@ final class ViolationCode
     public const TIME_WINDOW_MISSED = 'TIME_WINDOW_MISSED';
 
     public const DEADLINE_MISSED = 'DEADLINE_MISSED';
+
+    public const DOCUMENT_EXPIRING = 'DOCUMENT_EXPIRING';
 
     // Another draft plan uses the same vehicle/crew (APR-0007); first approved wins
     public const VEHICLE_TENTATIVELY_BOOKED = 'VEHICLE_TENTATIVELY_BOOKED';
