@@ -65,16 +65,17 @@ final class RbacMatrix
      */
     public const GAPS = [
         'G-02' => 'GET /request-types has no permission check (any web token, any role). SECURITY-PLAN §5.1a: the settings read is super_admin and dist_admin only (manager none); the documented route is /settings/request-types. Owner: T-056 (settings routes).',
-        'G-05' => 'A field-assist token reaches GET /auth/me; SECURITY-PLAN 4.3 limits it to POST /field/assist/upload-queue and /wipe-confirmation (no assist route exists yet). Asserted in TokenAbilityMatrixTest. Owner: the assist task.',
         'G-06' => 'Route-model binding runs before abilities:web: a field, field-assist or wildcard token gets 404 for an unknown id and 403 for an existing one on every bound office route, so such a token can probe whether an id exists. Plan: 403 FORBIDDEN before any lookup (API-SPEC 3). Asserted in TokenAbilityMatrixTest. Owner: security follow-up of T-051 (middleware priority).',
     ];
 
     /** Gap ids that are asserted outside the route rows (the rows check only the gaps they carry). */
-    public const GAPS_OUTSIDE_ROWS = ['G-05', 'G-06'];
+    public const GAPS_OUTSIDE_ROWS = ['G-06'];
 
     /** Routes that are not part of the API surface under test, with the reason. */
     public const IGNORED_ROUTES = [
         'GET /' => 'web welcome page',
+        'POST /field/assist/upload-queue' => 'field-assist token only (T-076, tests/Feature/Field/Assist/FieldAssistTest: wrong token kinds, wrong device, expired, ended session)',
+        'POST /field/assist/wipe-confirmation' => 'field-assist token only (T-076, tests/Feature/Field/Assist/FieldAssistTest)',
         'GET /up' => 'framework health probe',
         'GET /storage/{path}' => 'framework local-disk file server (dev only, signed)',
         'PUT /storage/{path}' => 'framework local-disk file server (dev only, signed)',
@@ -114,7 +115,6 @@ final class RbacMatrix
             'POST /trips/{id}/dispatch-check' => ['task' => 'T-0xx trips', 'perm' => 'plan:loading-check', 'roles' => [self::MG, self::SV], 'denied' => 403, 'note' => 'abilities:web'],
             'POST /trips/{id}/depart' => ['task' => 'T-0xx trips', 'perm' => 'trip correction', 'roles' => [self::SV], 'denied' => 403, 'note' => 'web correction by supervisor only; the driver departs through the field trip.start event'],
             'POST /trips/{id}/return' => ['task' => 'T-0xx trips', 'perm' => 'trip correction', 'roles' => [self::SV], 'denied' => 403, 'note' => 'web correction by supervisor only; the driver returns through the field trip.finish event'],
-            'GET /trips/{id}/events' => ['task' => 'T-0xx trips', 'perm' => 'trip:events', 'roles' => [self::SA, self::MG, self::SV], 'denied' => 403, 'note' => 'dist_admin 403'],
             'GET /audit-logs' => ['task' => 'T-0xx audit', 'perm' => 'audit:view', 'roles' => [self::SA, self::MG], 'denied' => 403, 'note' => 'abilities:web'],
             'GET /reports/kpis/definitions' => ['task' => 'T-0xx reports', 'perm' => 'kpi:definitions', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'R-4: the four web roles (not "all"); field roles 403, anonymous 401'],
             'GET /reports/kpis' => ['task' => 'T-0xx reports', 'perm' => 'kpi:view', 'roles' => [self::SA, self::MG], 'denied' => 403, 'note' => 'abilities:web'],
@@ -143,6 +143,10 @@ final class RbacMatrix
             // ----- schedule board (T-069) -----
             'GET /schedule-board' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200, 'payload' => 'schedule-board']]),
 
+            // ----- T-076: supervisor assist and event reviews -----
+            'POST /auth/field-assist' => self::row('public', 'field:assist', 'office', [['label' => 'anonymous', 'roles' => []]]),
+            'GET /trips/{trip}/events' => self::row('office', 'trip:events', 'office', [['roles' => [self::SA, self::MG, self::SV], 'ok' => 200]]),
+            'POST /trips/{trip}/events/{clientEventId}/review' => self::row('office', 'trip:events (decide: supervisor, manager; Super Admin reads only, 403 on a real event)', 'office', [['roles' => [self::SA, self::MG, self::SV], 'ok' => 404]]),
             // ----- trip evidence (T-075, SR-47): role first, then the lookup; an unknown upload is 404 -----
             'GET /trips/{trip}/evidence/{upload}' => self::row('office', 'trip:evidence-view', 'office', [['roles' => [self::SA, self::MG, self::SV], 'ok' => 404]]),
 
@@ -313,6 +317,10 @@ final class RbacMatrix
             'GET /field/trips/{id}' => ['perm' => 'trip:field-read', 'roles' => [self::DR, self::HP], 'reach' => [404]],
             'POST /field/events/batch' => ['perm' => 'field:stop-events', 'roles' => [self::DR, self::HP]],
             'POST /field/events/discards' => ['perm' => 'field:stop-events', 'roles' => [self::DR, self::HP]],
+            // T-076: the caller's own assist reviews; an unknown id is 404 NOT_FOUND, `dispute` is also 422 without a reason.
+            'GET /field/event-reviews' => ['perm' => 'trip:field-read', 'roles' => [self::DR, self::HP]],
+            'POST /field/event-reviews/{review}/confirm' => ['perm' => 'field:stop-events', 'roles' => [self::DR, self::HP], 'reach' => [404]],
+            'POST /field/event-reviews/{review}/dispute' => ['perm' => 'field:stop-events', 'roles' => [self::DR, self::HP], 'reach' => [404, 422]],
             'GET /field/events/{clientEventId}' => ['perm' => 'trip:field-read', 'roles' => [self::DR, self::HP], 'reach' => [404]],
         ];
     }

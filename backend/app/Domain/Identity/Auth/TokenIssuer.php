@@ -25,4 +25,10 @@ class TokenIssuer
     {
         return $user->createToken($name, [self::FIELD], now()->addMinutes((int) config('sanctum.field_lifetime_minutes')));
     }
+
+    /** Supervisor assist token (T-076): ability and absolute expiry are decided by the assist session, not by config. */
+    public static function issueWithAbilities(User $user, string $name, array $abilities, \DateTimeInterface $expiresAt): NewAccessToken
+    {
+        return $user->createToken($name, $abilities, $expiresAt);
+    }
 }

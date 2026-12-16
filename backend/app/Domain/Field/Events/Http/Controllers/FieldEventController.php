@@ -2,19 +2,15 @@
 
 namespace App\Domain\Field\Events\Http\Controllers;
 
-use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Field\Events\Services\FieldEventProcessor;
 use App\Domain\Field\Models\FieldEvent;
 use App\Domain\Field\Models\FieldEventDiscard;
-use App\Domain\Planning\Enums\TripStatus;
 use App\Domain\Planning\Models\Trip;
-use App\Domain\Planning\Models\TripCrew;
 use App\Http\Controllers\Controller;
 use App\Support\Errors\ApiProblem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -73,43 +69,7 @@ class FieldEventController extends Controller
         ]);
         $user = $request->user();
 
-        $results = DB::transaction(function () use ($data, $user) {
-            $results = [];
-            foreach ($data['discards'] as $d) {
-                $cid = strtolower($d['client_event_id']);
-                $trip = Trip::query()->find(strtolower($d['trip_id']));
-                $assigned = $trip !== null && ($trip->driver_id === $user->id
-                    || TripCrew::query()->where('trip_id', $trip->id)->whereHas('member', fn ($m) => $m->where('user_id', $user->id))->exists());
-                if (! $assigned) {
-                    throw ApiProblem::of('TRIP_NOT_FOUND');
-                }
-                $stored = FieldEvent::query()->where('user_id', $user->id)->where('client_event_id', $cid)->first();
-                if ($stored?->status === FieldEvent::STATUS_ACCEPTED) {
-                    throw ApiProblem::of('CONFLICT', details: [['field' => 'client_event_id', 'issue' => 'EVENT_ACCEPTED', 'message' => 'Kejadian sudah diterima server dan tidak dapat dibuang.']]);
-                }
-                if ($d['type'] === 'trip.start' && $stored === null && $trip->actual_depart_at === null && $trip->status !== TripStatus::Cancelled) {
-                    throw ApiProblem::of('CONFLICT', details: [['field' => 'type', 'issue' => 'START_STILL_VALID', 'message' => 'Mulai perjalanan masih berlaku dan harus dikirim, bukan dibuang.']]);
-                }
-                $existing = FieldEventDiscard::query()->where('user_id', $user->id)->where('client_event_id', $cid)->first();
-                if ($existing !== null) {
-                    $results[] = ['client_event_id' => $cid, 'status' => 'duplicate', 'receivedAt' => $existing->received_at->toIso8601String()];
-
-                    continue;
-                }
-                $row = new FieldEventDiscard([
-                    'client_event_id' => $cid, 'trip_id' => $trip->id, 'event_type' => $d['type'],
-                    'client_at' => Carbon::parse($d['client_at'])->setTimezone((string) config('app.timezone')),
-                    'reason_code' => $d['reason'], 'reason_text' => $d['reason_text'] ?? null, 'summary' => $d['summary'],
-                ]);
-                $row->forceFill(['user_id' => $user->id, 'received_at' => now()])->save();
-                AuditLogger::record('field.event_discarded', $row, null, [
-                    'trip' => $trip->code, 'type' => $d['type'], 'reason' => $d['reason'], 'client_event_id' => $cid,
-                ], $user->id);
-                $results[] = ['client_event_id' => $cid, 'status' => 'recorded', 'receivedAt' => $row->received_at->toIso8601String()];
-            }
-
-            return $results;
-        });
+        $results = $this->processor->recordDiscards($user, array_values($data['discards']));
 
         return response()->json(['results' => $results]);
     }

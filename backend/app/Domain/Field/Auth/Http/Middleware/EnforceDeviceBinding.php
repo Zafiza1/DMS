@@ -37,6 +37,9 @@ class EnforceDeviceBinding
         $token = $user?->currentAccessToken();
         $onlyField = in_array('ifField', $options, true);
 
+        if ($onlyField && $token instanceof PersonalAccessToken && in_array('field-assist', (array) $token->abilities, true)) {
+            throw ApiProblem::of('FORBIDDEN'); // T-076 (SP 4.6 c5): the assist token reaches only the two assist routes, not /auth/me
+        }
         if ($onlyField && (! $token instanceof PersonalAccessToken || ! in_array(TokenIssuer::FIELD, (array) $token->abilities, true))) { // explicit: a wildcard token is not a field token
             return $next($request);
         }
