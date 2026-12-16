@@ -237,7 +237,9 @@ class DbGrantsTest extends PgTestCase
         $owner = DB::connection('pgsql_owner');
         $has = fn (string $table, string $privilege) => (bool) $owner->selectOne('select has_table_privilege(?, ?, ?) p', ['dms_app', $table, $privilege])->p;
 
-        foreach (['field_devices', 'trip_assignment_history', 'users', 'request_warnings', 'erp_sync_runs', 'erp_sync_failures'] as $table) {
+        // field_devices: T-073 review F6 caps device rows per user by deleting the oldest NOT revoked rows; revoked rows stay.
+        $this->assertTrue($has('field_devices', 'DELETE'), 'field_devices DELETE (device cap, T-073 F6)');
+        foreach (['trip_assignment_history', 'users', 'request_warnings', 'erp_sync_runs', 'erp_sync_failures'] as $table) {
             $this->assertFalse($has($table, 'DELETE'), "{$table} DELETE");
         }
         foreach (['SELECT', 'UPDATE', 'DELETE'] as $privilege) {
