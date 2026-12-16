@@ -818,9 +818,21 @@ Grants (`deploy/db/grants.sql`, single source; `DbGrantsTest::test_every_table_h
 ## 20. Handoff
 To backend-engineer (schema ready after review): §3 to §10 are the column-level contract; §13 is the migration order and the rollback tests to write (one per step, plus the cutover rollback test of CR §3b); §13.5 lists what must be proven on PostgreSQL. To devops-engineer: maintenance window for 015 and 020, APP_KEY backup, nightly prune job, `dms_readonly` grants. To security-engineer (S7): the PII register §14, the encrypted columns §18.2, the immutability triggers and roles §18.1, the roles and four-eyes tables §10, retention §15. SECURITY-PLAN.md is not touched by this document.
 
+## 20a. CR-0002 addendum (T-091, migration 028)
+| Table | Column | Type | Notes |
+|---|---|---|---|
+| `distribution_requests` | `cargo_weight_kg` | numeric(12,2) null | request cargo weight; CHECK `chk_dr_cargo_weight_pos` (null or > 0), PostgreSQL only |
+| `distribution_requests` | `cargo_volume_m3` | numeric(12,3) null | request cargo volume; CHECK `chk_dr_cargo_volume_pos` |
+| `distribution_requests` | `cargo_area_m2` | numeric(12,2) null | floor footprint; CHECK `chk_dr_cargo_area_pos` |
+| `vehicles` | `capacity_deck_area_m2` | numeric(10,2) null | deck floor area; CHECK `chk_vehicles_capacity_deck_area_pos` |
+
+All additive and nullable (existing rows unchanged); the three request columns are required (> 0) only to validate a request, enforced by the API. `capacity_volume_m3` is no longer deprecated. `request_items.weight_kg` / `volume_m3` stay informational. SQLite (tests) has no CHECK for these: `Feature/Pg/CargoDimensionsPgTest` covers them on PostgreSQL. `down()` drops the checks and columns.
+
+
 ## 21. Change Log
 | Version | Date | Change | By |
 |---|---|---|---|
+| 0.5 | 2026-12-15 | T-091 (CR-0002, migration 028): request cargo weight, volume, area and vehicle deck area (§20a) | backend-engineer |
 | 0.4 | 2026-12-12 | T-046 (migration 021 written): attribution and role FKs RESTRICT, `erp_sync_run_items` FKs RESTRICT, two `field_event_id` FKs, append-only/immutability/retirement triggers, owner retention path, `deploy/db/roles.sql` and `grants.sql`; §13 021 row, §18.1a matrix | database-engineer |
 | 0.4 | 2026-12-12 | T-043 (PO decision 2026-12-12, OQ-S6-6 closed): seed is eight items, `fire_extinguisher` merged into one critical `apar` | database-engineer |
 | 0.4 | 2026-12-12 | T-043 (migrations 016 and 017 written): ERP tables, `request_warnings.raised_by_run_id` FK (`SET NULL`), readiness tables, checklist seed (nine items, flags provisional, OQ-S6-6), `vehicle_blocks.trip_checklist_id` FK (`SET NULL`); `checklist_critical_default = false` seeded by 017 (T-043, PO decision 2026-12-12, OQ-S6-9 closed); `field_event_id` FKs of `trip_checklists` and `trip_check_ins` deferred to migration 021 (file order 017 before 018b); no separate `trip_check_ins (trip_id)` index (covered by the unique key); `down()` guards in §13 | database-engineer |

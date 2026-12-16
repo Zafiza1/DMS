@@ -140,7 +140,7 @@ class PlanBuilderApiTest extends TestCase
             ->assertJson(fn ($json) => $json->where('data.validation.errors', fn ($n) => $n >= 3)->etc());
 
         $codes = app(PlanConstraintChecker::class)->check(DistributionPlan::firstOrFail())->pluck('code');
-        foreach (['QTY_MISMATCH', 'CAPACITY_WEIGHT', 'CARGO_NOT_ELIGIBLE'] as $code) {
+        foreach (['QTY_MISMATCH', 'CAPACITY_EXCEEDED', 'CARGO_NOT_ELIGIBLE'] as $code) {
             $this->assertContains($code, $codes);
         }
     }

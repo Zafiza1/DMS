@@ -21,6 +21,7 @@ class VehicleFactory extends Factory
             'ownership' => 'own',
             'capacity_weight_kg' => 2000,
             'capacity_volume_m3' => 12,
+            'capacity_deck_area_m2' => 20,
             'equipment' => ['strap'],
             'eligible_cargo' => ['general', 'fragile'],
             'status' => 'available',

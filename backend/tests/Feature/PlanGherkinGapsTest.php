@@ -86,7 +86,7 @@ class PlanGherkinGapsTest extends TestCase
     public static function unsafeAssignments(): array
     {
         return [
-            'Truk-01 (cap 1000 kg) with 1200 kg general' => ['overweight', 'CAPACITY_WEIGHT'],
+            'Truk-01 (cap 1000 kg) with 1200 kg general' => ['overweight', 'CAPACITY_EXCEEDED'],
             'Pickup (eligible: general) with pressurized_gas' => ['pickup_gas', 'CARGO_NOT_ELIGIBLE'],
             'Truk-01 (eligible: all) with pressurized_gas + liquid_gas on one trip' => ['mixed_gases', 'CARGO_INCOMPATIBLE'],
             'Truk-01 already on TRIP-002 same date/shift' => ['vehicle_booked', 'VEHICLE_DOUBLE_BOOKED'],
