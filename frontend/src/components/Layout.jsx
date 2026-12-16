@@ -37,15 +37,14 @@ export function Layout() {
     {
       title: 'Requests',
       links: [
-        { to: '/requests/new', label: 'New request', icon: 'filePlus', show: hasRole('requester', 'approver', 'planner', 'admin', 'manager') },
-        { to: '/requests', label: hasRole('planner', 'manager', 'admin', 'auditor') ? 'Requests' : 'My requests', icon: 'inbox', end: true,
-          show: hasRole('requester', 'approver', 'planner', 'warehouse', 'admin', 'manager', 'auditor') },
+        { to: '/requests/new', label: 'Input request', icon: 'filePlus', show: hasRole('dist_admin') },
+        { to: '/requests', label: 'Request', icon: 'inbox', end: true, show: hasRole('dist_admin', 'supervisor', 'manager', 'super_admin') },
       ],
     },
     {
       title: 'Distribution',
       links: [
-        { to: '/queue', label: 'Request queue', icon: 'queue', show: hasRole('approver', 'planner', 'admin', 'manager') },
+        { to: '/queue', label: 'Antrean request', icon: 'queue', show: hasRole('supervisor', 'manager', 'super_admin') },
         { to: '/plans', label: 'Distribution plans', icon: 'clipboard', show: hasRole('planner', 'manager', 'admin', 'auditor', 'fleet_coordinator', 'warehouse') },
       ],
     },
