@@ -42,6 +42,12 @@ class ErpLockRacePgTest extends PgTestCase
 
     protected function tearDown(): void
     {
+        // PgTestCase skips in setUp off PostgreSQL; PHPUnit still runs tearDown, so do not touch the owner connection.
+        if (DB::connection()->getDriverName() !== 'pgsql') {
+            parent::tearDown();
+
+            return;
+        }
         $owner = DB::connection('pgsql_owner');
         if ($owner->transactionLevel() > 0) {
             $owner->rollBack();
