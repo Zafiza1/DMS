@@ -171,8 +171,8 @@ final class ErrorCatalogue
         foreach (['TRIP_NO_VEHICLE', 'TRIP_NO_DRIVER', 'TRIP_MULTIPLE_DRIVERS', 'TRIP_NO_SCHEDULE', 'TRIP_NO_JOBS', 'SHIPMENT_NOT_ON_TRIP', 'SHIPMENT_ON_MULTIPLE_TRIPS', 'INVALID_SHIPMENT_LINE'] as $code) {
             $add($code, self::VIOLATION, 422);
         }
-        $add('CYLINDER_MOVE_TOO_MANY', self::HTTP, 422, 'T-068');
-        $add('CYLINDER_MOVE_INVALID', self::HTTP, 422, 'T-068');
+        $add('CYLINDER_MOVE_TOO_MANY', self::HTTP, 422);
+        $add('CYLINDER_MOVE_INVALID', self::HTTP, 422);
         // T-091 (CR-0002): the engine no longer emits these; capacity is CAPACITY_EXCEEDED, a missing request value CARGO_DIMENSIONS_REQUIRED.
         foreach (['CAPACITY_VOLUME', 'VOLUME_UNKNOWN', 'CAPACITY_WEIGHT', 'WEIGHT_UNKNOWN'] as $code) {
             $add($code, self::REMOVED, null);
@@ -195,10 +195,10 @@ final class ErrorCatalogue
 
         // C. Field app and day of trip (AD-03)
         foreach (['PLAN_CHANGED', 'VEHICLE_DOWNTIME', 'CHECKLIST_INCOMPLETE', 'CREW_NOT_CHECKED_IN', 'LOADING_CHECK_MISSING', 'ONLY_DRIVER_CAN_START', 'CHECKIN_TOO_EARLY', 'TRIP_ALREADY_STARTED', 'STOP_ALREADY_COMPLETED', 'TRIP_NOT_STARTED', 'TRIP_CANCELLED', 'TRIP_NOT_ASSIGNED', 'DEPENDS_ON_REJECTED_EVENT'] as $code) {
-            $add($code, self::EVENT, null, 'T-074');
+            $add($code, self::EVENT, null); // T-074 emits them (FieldEventProcessor)
         }
-        $add('TRIP_NOT_FOUND', self::HTTP, 404, 'T-074');
-        $add('EVENT_ID_REUSED', self::HTTP, 409, 'T-074');
+        $add('TRIP_NOT_FOUND', self::HTTP, 404);
+        $add('EVENT_ID_REUSED', self::HTTP, 409);
         $add('UPLOAD_TOO_LARGE', self::HTTP, 413);
         $add('UPLOAD_TYPE_NOT_ALLOWED', self::HTTP, 415);
         $add('UPLOAD_LIMIT_REACHED', self::HTTP, 422);
@@ -209,7 +209,7 @@ final class ErrorCatalogue
         $add('DEVICE_REVOKED', self::HTTP, 403); // T-073: a Supervisor revoked this device; re-enabled by a Supervisor or Super Admin
         $add('CLIENT_TOO_OLD', self::HTTP, 426); // T-073, PC-09: minimum PWA version raised
         $add('EVENTS_UNSYNCED', self::CLIENT, null, 'T-083');
-        $add('CLOCK_SKEW', self::WARNING, null, 'T-074');
+        $add('CLOCK_SKEW', self::WARNING, null);
 
         // D. Readiness, master data, roles
         $add('SOD_LOADING_CHECK', self::HTTP, 403);
@@ -220,13 +220,13 @@ final class ErrorCatalogue
         $add('RANGE_TOO_LARGE', self::HTTP, 422); // addition (T-069): schedule board range over 14 days
         $add('CRITICAL_CHANGE_NEEDS_MANAGER', self::HTTP, 409);
         $add('ACCOUNT_CHANGE_CONFIRMATION_REQUIRED', self::REMOVED, null); // four-eyes answers 202 (§5.9), T-053
-        $add('ON_BEHALF_NOT_ALLOWED', self::HTTP, 403, 'T-074');
+        $add('ON_BEHALF_NOT_ALLOWED', self::HTTP, 403);
         $add('LOCATION_CREATE_RESTRICTED', self::HTTP, 403);
         $add('CHECKLIST_ALREADY_SUBMITTED', self::HTTP, 409);
         $add('SOD_OWN_ROLE', self::HTTP, 403);
-        $add('SOD_ASSIST_OWN_PLAN', self::HTTP, 403, 'T-076');
-        $add('ASSIST_LIMIT_REACHED', self::HTTP, 409, 'T-076');
-        $add('CLIENT_AT_AFTER_ASSIST', self::EVENT, null, 'T-076');
+        $add('SOD_ASSIST_OWN_PLAN', self::HTTP, 403);
+        $add('ASSIST_LIMIT_REACHED', self::HTTP, 409);
+        $add('CLIENT_AT_AFTER_ASSIST', self::EVENT, null);
         $add('CONFIRMATION_REQUIRED', self::REMOVED, null); // four-eyes answers 202 (§5.9), T-053
         $add('CONFIRMATION_SAME_USER', self::HTTP, 403);
         $add('LAST_PRIVILEGED_ROLE', self::HTTP, 409); // also a warning in `warnings[]` during setup mode

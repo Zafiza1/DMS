@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Field\Assist\Http\Middleware\EnforceAssistToken;
 use App\Domain\Identity\Auth\EnforcePasswordChange;
 use App\Domain\Identity\Auth\TokenIssuer;
 use App\Domain\Identity\Models\Role;
@@ -181,6 +182,18 @@ class ChangePasswordTest extends AdminTestCase
         foreach (Route::getRoutes() as $route) {
             $uri = $route->uri();
             if (! str_starts_with($uri, 'api/v1/') || in_array($uri, ['api/v1/auth/login', 'api/v1/auth/field-login'], true)) {
+                continue;
+            }
+            // SECURITY-PLAN 4.6: `auth/field-assist` is public (Supervisor credentials checked fresh in the body); the two
+            // `field/assist/*` routes carry EnforceAssistToken, which itself refuses (and deletes the token of) a user with must_change_password.
+            if ($uri === 'api/v1/auth/field-assist') {
+                continue;
+            }
+            if (str_starts_with($uri, 'api/v1/field/assist/')) {
+                if (! in_array(EnforceAssistToken::class, $route->gatherMiddleware(), true)) {
+                    $missing[] = $route->methods()[0].' '.$uri;
+                }
+
                 continue;
             }
             $seen++;

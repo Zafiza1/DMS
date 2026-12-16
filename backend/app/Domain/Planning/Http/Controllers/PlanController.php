@@ -4,11 +4,14 @@ namespace App\Domain\Planning\Http\Controllers;
 
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Planning\Constraints\PlanConstraintChecker;
-use App\Domain\Planning\Enums\PlanStatus;
+use App\Domain\Planning\Http\Queries\PlanListFilters;
+use App\Domain\Planning\Http\Queries\PlanPoolQuery;
+use App\Domain\Planning\Http\Requests\AllocationRequest;
 use App\Domain\Planning\Http\Requests\PlanRequest;
 use App\Domain\Planning\Http\Resources\PlanResource;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\PlanVersion;
+use App\Domain\Planning\Services\CylinderAllocator;
 use App\Domain\Planning\Services\PlanBuilder;
 use App\Domain\Planning\Services\PlanLifecycle;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -16,7 +19,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Routing\Controller;
-use Illuminate\Validation\Rule;
 
 /** Plan API (API-SPEC §5.2): list, detail, create/edit drafts (T-026) and lifecycle actions (T-027). */
 class PlanController extends Controller
@@ -33,25 +35,29 @@ class PlanController extends Controller
         private readonly PlanBuilder $builder,
         private readonly PlanConstraintChecker $checker,
         private readonly PlanLifecycle $lifecycle,
+        private readonly CylinderAllocator $allocator,
     ) {}
 
     public function index(Request $request): AnonymousResourceCollection
     {
         $this->authorize('viewAny', DistributionPlan::class);
 
-        $filters = $request->validate([
-            'status' => ['nullable', Rule::enum(PlanStatus::class)],
-            'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
-        ]);
+        $filters = PlanListFilters::validated($request);
 
-        $plans = DistributionPlan::query()
-            ->with('creator:id,name')
-            ->when(isset($filters['status']), fn ($q) => $q->where('status', $filters['status']))
+        $plans = PlanListFilters::apply(DistributionPlan::query()->with('creator:id,name'), $filters)
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->cursorPaginate($filters['limit'] ?? 20);
 
         return PlanResource::collection($plans);
+    }
+
+    /** Orders still to plan, filterable (FR-012a). Registered before `/plans/{plan}`. */
+    public function pool(Request $request, PlanPoolQuery $pool): JsonResponse
+    {
+        $this->authorize('create', DistributionPlan::class);
+
+        return response()->json($pool->run($request));
     }
 
     public function show(DistributionPlan $plan): PlanResource
@@ -71,6 +77,12 @@ class PlanController extends Controller
     public function update(PlanRequest $request, DistributionPlan $plan): PlanResource
     {
         return $this->detail($this->builder->update($plan, $request->validated()));
+    }
+
+    /** Cylinder unit moves between trips of a draft plan (FR-016a/c); the plan comes back with its validation. */
+    public function allocate(AllocationRequest $request, DistributionPlan $plan): PlanResource
+    {
+        return $this->detail($this->allocator->apply($plan, $request->validated()));
     }
 
     public function validatePlan(Request $request, DistributionPlan $plan): JsonResponse

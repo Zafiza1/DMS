@@ -127,11 +127,8 @@ class TokenAbilityMatrixTest extends TestCase
     {
         $assist = $this->principals[Role::SUPERVISOR]->createToken('assist', ['field-assist'], now()->addMinutes(15))->plainTextToken;
 
-        // SECURITY-PLAN 4.3: a field-assist token reaches only the two assist routes (none exists yet).
+        // SECURITY-PLAN 4.3: a field-assist token reaches only the two assist routes (T-076 closes G-05).
         $status = $this->bearer($assist, 'GET', '/auth/me');
-        if ($status !== 403) {
-            $this->markTestIncomplete("G-05 ({$status}): ".RbacMatrix::GAPS['G-05']);
-        }
         $this->assertSame(403, $status);
     }
 

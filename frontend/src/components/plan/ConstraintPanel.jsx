@@ -1,4 +1,5 @@
 import { violationTitle } from '../../labels'
+import { capacityLines } from './cylinderModel'
 import Icon from '../Icon'
 import { Badge } from '../ui'
 
@@ -36,7 +37,7 @@ export default function ConstraintPanel({ validation, dirty, saved, checking, on
 
       {previews?.length > 0 && (
         <div className="mt-4 border-t border-slate-100 pt-3">
-          <h3 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Estimated load</h3>
+          <h3 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Perkiraan muatan (berat)</h3>
           <ul className="space-y-2.5">
             {previews.map((p) => {
               const pct = p.capacityKg ? Math.round((p.kg / p.capacityKg) * 100) : null
@@ -59,7 +60,7 @@ export default function ConstraintPanel({ validation, dirty, saved, checking, on
               )
             })}
           </ul>
-          <p className="mt-2 text-xs text-slate-400">Estimate from the request lines; the saved check decides.</p>
+          <p className="mt-2 text-xs text-slate-400">Perkiraan dari baris request. Berat, volume, dan luas dek dicek server; hasil pengecekan tersimpan yang berlaku.</p>
         </div>
       )}
     </section>
@@ -89,6 +90,7 @@ export function ViolationList({ violations, compact = false }) {
               <span className="font-semibold">{violationTitle(v.code)}</span>
               {!compact && v.entity?.code && <span className="font-mono text-slate-500"> · {v.entity.code}</span>}
               <span className="block opacity-90">{v.message}</span>
+              {capacityLines(v).length > 0 && <span className="block font-medium">{capacityLines(v).join(' · ')}</span>}
             </span>
           </li>
         )

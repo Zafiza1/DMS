@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Domain\Field\Assist\Http\Middleware\EnforceAssistToken;
 use App\Domain\Identity\Auth\TokenIssuer;
 use App\Domain\Identity\Models\Role;
 use Illuminate\Support\Facades\Route;
@@ -55,6 +56,18 @@ class RoleRemovedTokenTest extends AdminTestCase
             }
             if ($uri === 'api/v1/auth/field-login') {
                 continue; // public (T-073)
+            }
+            if ($uri === 'api/v1/auth/field-assist') {
+                continue; // public: the Supervisor's own credentials are in the body (T-076, SECURITY-PLAN 4.6)
+            }
+            if (str_starts_with($uri, 'api/v1/field/assist/')) {
+                // SECURITY-PLAN 4.2/4.6: `field-assist` reaches only its two routes, so these take exactly that ability (not `field`).
+                $mw = $route->gatherMiddleware();
+                if (! in_array('abilities:field-assist', $mw, true) || ! in_array(EnforceAssistToken::class, $mw, true)) {
+                    $missing[] = $route->methods()[0].' '.$uri;
+                }
+
+                continue;
             }
             $required = str_starts_with($uri, 'api/v1/field/') ? 'abilities:field' : 'abilities:web'; // T-073: field routes take exactly `field`
             if (! in_array($required, $route->gatherMiddleware(), true)) {

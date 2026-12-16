@@ -1,38 +1,48 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { fetchPlans } from '../api/plans'
 import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
-import { Alert, Card, EmptyState, Loading, PageHeader, Pagination, Segmented, StatusBadge } from '../components/ui'
+import { Alert, Card, EmptyState, Loading, PageHeader, Pagination, StatusBadge } from '../components/ui'
 import { planStatus } from '../labels'
-import { PLAN_STATUSES, VIEWERS, formatWib } from './PlanModel'
+import { PLAN_STATUSES, BUILDERS, VIEWERS, formatWib } from './PlanModel'
+import { planChips, planQuery } from './PlanListModel'
 
-/** Distribution plans (T-033): newest first, filter by status, cursor pages; managers start on "awaiting approval". */
+/** Daftar rencana (SCR-09; T-033, T-080): filters in the URL, newest first, cursor pages; managers start on "menunggu persetujuan". */
 export default function PlanList() {
   const [params, setParams] = useSearchParams()
   const { hasRole } = useAuth()
   const allowed = hasRole(...VIEWERS)
-  const status = params.has('status') ? params.get('status') : (hasRole('manager') ? 'pending_approval' : '')
-
-  const query = new URLSearchParams({ limit: '25' })
-  if (status) query.set('status', status)
-  if (params.get('cursor')) query.set('cursor', params.get('cursor'))
+  const effective = new URLSearchParams(params)
+  if (!params.has('status') && hasRole('manager')) effective.set('status', 'pending_approval') // default is a visible, removable chip
+  const query = planQuery(effective)
 
   const { data, isLoading, isFetching, error } = useQuery({
-    queryKey: ['plans', query.toString()],
-    queryFn: () => api(`/plans?${query}`),
+    queryKey: ['plans', query],
+    queryFn: () => fetchPlans(query),
     enabled: allowed,
     placeholderData: (previous) => previous,
     retry: (count, err) => !err?.status && count < 2,
   })
+  const vehicles = useQuery({ queryKey: ['vehicles', 'all-100'], queryFn: () => api('/vehicles?limit=100'), enabled: allowed, staleTime: 300000 })
+  const crew = useQuery({ queryKey: ['crew', 'driver-100'], queryFn: () => api('/crew?limit=100'), enabled: allowed, staleTime: 300000 })
   const rows = data?.data || []
+  const names = {
+    ...Object.fromEntries((vehicles.data?.data || []).map((v) => [v.id, v.plateNo])),
+    ...Object.fromEntries((crew.data?.data || []).map((c) => [c.id, c.name])),
+  }
+  const chips = planChips(effective, { statusLabel: (s) => planStatus(s).label, names })
 
-  const setStatus = (value) => setParams((prev) => {
+  const setFilter = (key, value) => setParams((prev) => {
     const p = new URLSearchParams(prev)
     p.delete('cursor')
-    p.set('status', value)
+    if (value || key === 'status') p.set(key, value) // status "" is kept: it switches the manager default off
+    else p.delete(key)
     return p
-  })
+  }, { replace: true })
+  const clearAll = () => setParams(new URLSearchParams({ status: '' }), { replace: true })
+
   const goTo = (cursor) => setParams((prev) => {
     const p = new URLSearchParams(prev)
     if (cursor) p.set('cursor', cursor)
@@ -40,46 +50,76 @@ export default function PlanList() {
     return p
   })
 
-  if (!allowed) return <Alert tone="error">You do not have access to distribution plans.</Alert>
-  const builder = hasRole('planner', 'manager')
+  if (!allowed) return <Alert tone="error">Anda tidak memiliki akses ke rencana distribusi.</Alert>
+  const builder = hasRole(...BUILDERS)
 
   return (
     <div>
       <PageHeader
-        title="Distribution plans"
-        description={hasRole('manager')
-          ? 'A plan groups requests into trips with a vehicle and crew. Plans awaiting approval need a Distribution Manager who did not build them.'
-          : 'A plan groups requests into trips with a vehicle and crew. Planners build them from the request queue; a Distribution Manager approves them.'}
-        actions={builder && <Link to="/queue?status=validated&inPlan=0" className="btn btn-primary"><Icon name="plus" />New plan from queue</Link>}
+        title="Rencana distribusi"
+        description="Rencana mengelompokkan order menjadi perjalanan dengan kendaraan dan kru. Rencana yang menunggu persetujuan perlu Manager Distribusi yang bukan penyusunnya."
+        actions={builder && <Link to="/plans/new" className="btn btn-primary"><Icon name="plus" />Rencana baru</Link>}
       />
 
-      <div className="mb-4">
-        <Segmented label="Plan status" value={status} onChange={setStatus}
-          options={[['', 'All'], ...PLAN_STATUSES.map((s) => [s, planStatus(s).label])]} />
+      <form role="search" aria-label="Filter rencana" onSubmit={(e) => e.preventDefault()} className="card mb-4 grid gap-3 p-4 text-sm sm:grid-cols-2 xl:grid-cols-3">
+        <label className="block"><span className="field-label">Status</span>
+          <select value={effective.get('status') || ''} onChange={(e) => setFilter('status', e.target.value)} className="input">
+            <option value="">Semua</option>
+            {PLAN_STATUSES.map((s) => <option key={s} value={s}>{planStatus(s).label}</option>)}
+          </select>
+        </label>
+        <label className="block"><span className="field-label">Tanggal perjalanan dari</span>
+          <input type="date" value={params.get('from') || ''} onChange={(e) => setFilter('from', e.target.value)} className="input" /></label>
+        <label className="block"><span className="field-label">Tanggal perjalanan sampai</span>
+          <input type="date" value={params.get('to') || ''} onChange={(e) => setFilter('to', e.target.value)} className="input" /></label>
+        <label className="block"><span className="field-label">Kendaraan</span>
+          <select value={params.get('vehicle') || ''} onChange={(e) => setFilter('vehicle', e.target.value)} className="input">
+            <option value="">Semua</option>
+            {(vehicles.data?.data || []).map((v) => <option key={v.id} value={v.id}>{v.plateNo}</option>)}
+          </select>
+        </label>
+        <label className="block"><span className="field-label">Supir</span>
+          <select value={params.get('driver') || ''} onChange={(e) => setFilter('driver', e.target.value)} className="input">
+            <option value="">Semua</option>
+            {(crew.data?.data || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+        <label className="block"><span className="field-label">Kode request</span>
+          <input type="search" value={params.get('request') || ''} onChange={(e) => setFilter('request', e.target.value)} placeholder="DR-…" className="input" /></label>
+      </form>
+
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {chips.length > 0 && <span className="text-sm text-slate-700">Filter aktif:</span>}
+        {chips.map((c) => (
+          <button key={c.key} type="button" onClick={() => setFilter(c.key, '')} aria-label={`Hapus filter ${c.label}`}
+            className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-3 py-1 text-xs text-slate-800">
+            {c.label}<Icon name="x" className="size-3" />
+          </button>
+        ))}
+        {chips.length > 0 && <button type="button" onClick={clearAll} className="btn btn-ghost btn-sm">Hapus filter</button>}
       </div>
 
-      {error && <Alert tone="error" className="mb-4">Could not load plans: {error.message}</Alert>}
-      <p aria-live="polite" className="sr-only">{isLoading ? 'Loading plans' : `${rows.length} plan(s) shown`}</p>
+      {error && <Alert tone="error" className="mb-4">Rencana tidak dapat dimuat: {error.message}</Alert>}
+      <p aria-live="polite" className="sr-only">{isLoading ? 'Memuat rencana' : `Menampilkan ${rows.length} rencana`}</p>
 
       <Card bodyClassName="">
-        {isLoading ? <div className="px-5"><Loading label="Loading plans…" /></div> : rows.length === 0 ? (
-          <EmptyState icon="clipboard" title={status ? `No plans ${planStatus(status).label.toLowerCase()}` : 'No plans yet'}
-            action={builder && <Link to="/queue?status=validated&inPlan=0" className="btn btn-secondary">Go to the request queue</Link>}>
-            {status === 'pending_approval' ? 'Nothing is waiting for approval right now.' : 'Plans appear here once a planner saves one.'}
+        {isLoading ? <div className="px-5"><Loading label="Memuat rencana…" /></div> : rows.length === 0 ? (
+          <EmptyState icon="clipboard" title={chips.length ? 'Tidak ada rencana yang cocok' : 'Belum ada rencana'}
+            action={builder && <Link to="/plans/new" className="btn btn-secondary">Buat rencana</Link>}>
+            {chips.length ? 'Ubah atau hapus filter.' : 'Rencana muncul di sini setelah disimpan.'}
           </EmptyState>
         ) : (
           <div className="relative overflow-x-auto">
             <table className="table">
-              <caption className="sr-only">Distribution plans</caption>
+              <caption className="sr-only">Rencana distribusi</caption>
               <thead>
                 <tr>
-                  <th scope="col">Plan</th>
+                  <th scope="col">Kode</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Version</th>
-                  <th scope="col">Built by</th>
-                  <th scope="col">Submitted</th>
-                  <th scope="col">Approved</th>
-                  <th scope="col"><span className="sr-only">Open</span></th>
+                  <th scope="col">Versi</th>
+                  <th scope="col">Penyusun</th>
+                  <th scope="col">Diajukan</th>
+                  <th scope="col">Disetujui</th>
                 </tr>
               </thead>
               <tbody className={isFetching && !isLoading ? 'opacity-60' : ''}>
@@ -91,11 +131,6 @@ export default function PlanList() {
                     <td className="text-slate-700">{p.createdBy || '—'}</td>
                     <td className="text-slate-600">{formatWib(p.submittedAt)}</td>
                     <td className="text-slate-600">{formatWib(p.approvedAt)}</td>
-                    <td className="text-right">
-                      <Link to={`/plans/${p.id}`} className="btn btn-ghost btn-sm" aria-label={`Open ${p.code}`}>
-                        {p.status === 'pending_approval' && hasRole('manager') ? 'Review' : 'Open'}<Icon name="chevronRight" className="size-3.5" />
-                      </Link>
-                    </td>
                   </tr>
                 ))}
               </tbody>

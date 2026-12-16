@@ -28,3 +28,8 @@ Schedule::call(fn () => app()->call([new RecheckTripReadiness, 'handle']))
         return is_string($time) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time) ? $time : '01:00';
     })())
     ->withoutOverlapping();
+
+// Retention (T-085, PC-05): expired Sanctum tokens 7 days after expires_at; the rest only deletes once its
+// `retention.*` policy values are set in app_settings (APR-0009), as the table owner (see RetentionCommand).
+Schedule::command('sanctum:prune-expired', ['--hours' => (int) config('retention.token_grace_hours', 168)])->dailyAt('02:10')->withoutOverlapping();
+Schedule::command('dms:retention-prune')->dailyAt('02:30')->withoutOverlapping();
