@@ -8,12 +8,23 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /** T-085 (PC-05): retention commands delete only past the horizon, and only when the policy is set. */
+#[Group('pg-owner')]
 class RetentionTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // On PostgreSQL the jobs default to the pgsql_owner connection, a second connection that cannot see this test's
+        // uncommitted rows and whose audit rows would outlive it. This class runs in the owner pass (group pg-owner),
+        // so the default connection is already the owner and stays inside the rolled-back transaction.
+        config(['retention.connection' => config('database.default')]);
+    }
 
     private function policy(string $key, int $days): void
     {
