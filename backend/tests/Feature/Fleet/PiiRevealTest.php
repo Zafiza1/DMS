@@ -78,7 +78,8 @@ class PiiRevealTest extends CrewTestCase
         $this->as('supervisor')->postJson("/api/v1/crew/{$crew->id}/reveal", ['field' => 'id_number'])
             ->assertStatus(429)->assertJsonPath('error.code', 'RATE_LIMITED')->assertHeader('Retry-After');
         $this->assertSame(30, AuditLog::where('action', 'crew.pii_revealed')->count());
-        $this->assertSame(1, AuditLog::where('action', 'crew.pii_reveal_refused')->count());
+        $this->as('supervisor')->postJson("/api/v1/crew/{$crew->id}/reveal", ['field' => 'id_number'])->assertStatus(429);
+        $this->assertSame(1, AuditLog::where('action', 'crew.pii_reveal_refused')->count(), 'refusals are audited once per window');
 
         // The budget is per user: another Supervisor-level user is not affected.
         $this->as('superadmin')->postJson("/api/v1/crew/{$crew->id}/reveal", ['field' => 'id_number'])->assertOk();

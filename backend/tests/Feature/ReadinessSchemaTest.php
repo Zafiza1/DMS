@@ -15,12 +15,14 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\Support\ReadinessFixtures;
 use Tests\Support\SuspendsHardening;
 use Tests\TestCase;
 
 /** T-043: migration 017, readiness tables, checklist seed and the vehicle_blocks FK (DATABASE-SCHEMA section 9), both engines. */
+#[Group('pg-owner')]
 class ReadinessSchemaTest extends TestCase
 {
     use ReadinessFixtures, RefreshDatabase, SuspendsHardening;

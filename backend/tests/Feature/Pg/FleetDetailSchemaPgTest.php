@@ -19,6 +19,7 @@ use Tests\Support\PgTestCase;
 
 /** T-040: PostgreSQL-only parts of migrations 011 and 012 (row CHECKs, column types, partial indexes, planner, data steps). */
 #[Group('pgsql')]
+#[Group('pg-owner')]
 class FleetDetailSchemaPgTest extends PgTestCase
 {
     use DatabaseTransactions;

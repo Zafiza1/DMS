@@ -147,6 +147,8 @@ final class RbacMatrix
 
             // ----- schedule board (T-069) -----
             'GET /schedule-board' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200, 'payload' => 'schedule-board']]),
+            // ----- departments lookup (T-078 follow-up) -----
+            'GET /departments' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),
             // ----- request-types lookup (G-02) -----
             'GET /request-types' => self::row('office', 'settings:request-types-read', 'office', [['roles' => [self::SA, self::DA], 'ok' => 200, 'gap' => 'G-02']]),
 

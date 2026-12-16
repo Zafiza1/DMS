@@ -21,6 +21,7 @@ use Tests\Support\PgTestCase;
  * are written here. Each run is nested in the test transaction (a savepoint): a failure must restore it exactly.
  */
 #[Group('pgsql')]
+#[Group('pg-owner')]
 class T060CutoverPgTest extends PgTestCase
 {
     use CutoverScenario, DatabaseTransactions;

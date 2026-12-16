@@ -13,10 +13,12 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\TestCase;
 
 /** T-041: migration 013 (free-text stops to locations) and its rollback procedure, both engines. */
+#[Group('pg-owner')]
 class LocationMigrationTest extends TestCase
 {
     use RefreshDatabase;

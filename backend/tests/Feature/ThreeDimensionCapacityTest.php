@@ -148,6 +148,17 @@ class ThreeDimensionCapacityTest extends TestCase
         $this->assertSame(['area'], $violation->context['dimensions']);
     }
 
+    public function test_uneven_multi_line_request_is_not_undercounted(): void
+    {
+        $request = $this->request(1000, 6, 4, 10);
+        $request->items()->create(['line_no' => 2, 'direction' => 'outbound', 'description' => 'Ringan', 'qty' => 10, 'uom' => 'unit', 'cargo_class' => 'general']);
+        $request = $request->fresh(['items', 'locations']);
+        // Only line 1 (the heavy one, 100% of it) is carried: a plain mean would count 50% = 500 kg.
+        $this->trip($this->vehicle(['capacity_weight_kg' => 600]), [$this->shipment($request, 10)]);
+
+        $this->assertSame(['weight'], $this->exceeded());
+    }
+
     public function test_split_shares_sum(): void
     {
         $request = $this->request(1000, 6, 4, 10);

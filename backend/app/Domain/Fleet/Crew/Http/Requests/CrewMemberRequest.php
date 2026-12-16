@@ -60,7 +60,8 @@ class CrewMemberRequest extends FormRequest
             function (Validator $validator): void {
                 $crew = $this->crewMember();
                 $role = $this->input('role', $crew?->role?->value);
-                if ($role !== CrewRole::Driver->value) {
+                // Only a write that touches role or licence fields re-checks them (a bare deactivation of a legacy driver passes).
+                if ($role !== CrewRole::Driver->value || ! $this->hasAny(['role', 'license_no', 'license_class'])) {
                     return;
                 }
                 foreach (['license_no', 'license_class'] as $field) {

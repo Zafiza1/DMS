@@ -82,7 +82,8 @@ class PgHarnessTest extends PgTestCase
         $root = base_path('tests');
         $found = 0;
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root)) as $file) {
-            if ($file->getExtension() !== 'php') {
+            // Only class files: `class_exists()` autoloads, which would run scripts such as tests/Support/confirm_child.php.
+            if ($file->getExtension() !== 'php' || ! preg_match('/^[A-Z][A-Za-z0-9]*$/', $file->getBasename('.php'))) {
                 continue;
             }
             $relative = substr($file->getPathname(), strlen($root) + 1, -4);

@@ -22,9 +22,11 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use LogicException;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /** T-022: planning tables (DATABASE-SCHEMA v0.3) and the strict default cargo rules (APR-0005 D-05). */
+#[Group('pg-owner')]
 class PlanningSchemaTest extends TestCase
 {
     use RefreshDatabase;

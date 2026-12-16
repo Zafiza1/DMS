@@ -11,6 +11,7 @@ use App\Domain\Identity\Admin\Http\Controllers\RoleChangeController;
 use App\Domain\Identity\Admin\Http\Controllers\UserAdminController;
 use App\Domain\Identity\Auth\EnforcePasswordChange;
 use App\Domain\Identity\Http\Controllers\AuthController;
+use App\Domain\Identity\Http\Controllers\DepartmentController;
 use App\Domain\Locations\Http\Controllers\LocationController;
 use App\Domain\Locations\Http\Controllers\LocationMigrationController;
 use App\Domain\Locations\Http\Controllers\RequestLocationController;
@@ -36,6 +37,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
     Route::middleware('abilities:web')->group(function () {
 
         Route::get('/schedule-board', [ScheduleBoardController::class, 'index'])->middleware('throttle:60,1');
+        Route::get('/departments', [DepartmentController::class, 'index']);
 
         Route::get('/request-types', function (Request $request) {
             return RequestType::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name', 'requires_business_ref']);
