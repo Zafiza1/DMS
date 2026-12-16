@@ -5,6 +5,7 @@ namespace Tests\Feature\Pg;
 use App\Domain\Field\Models\FieldUpload;
 use App\Domain\Fleet\Models\AppSetting;
 use App\Domain\Planning\Models\Trip;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -12,11 +13,17 @@ use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\PgTestCase;
 
-/** T-085: the owner retention path on PostgreSQL (migration 021 triggers, grants). Data is committed (two connections). */
+/**
+ * T-085: the owner retention path on PostgreSQL (migration 021 triggers). Runs in the owner pass (default connection =
+ * dms_owner) inside a rolled-back transaction, so the command uses the default connection; the dms_app refusal is proven
+ * by a second connection that cannot even see the uncommitted rows, so its DELETE grant check is what fails.
+ */
 #[Group('pgsql')]
 #[Group('pg-owner')]
 class RetentionPgTest extends PgTestCase
 {
+    use DatabaseTransactions;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -38,7 +45,7 @@ class RetentionPgTest extends PgTestCase
 
     public function test_past_horizon_deleted_as_owner(): void
     {
-        config(['retention.connection' => 'pgsql_owner']);
+        config(['retention.connection' => config('database.default')]);
         $photoOld = $this->upload(400, 'photo');
         $photoNew = $this->upload(100, 'photo');
         $sigMid = $this->upload(400, 'signature'); // 24 months for signatures: kept at 400 days
@@ -59,7 +66,7 @@ class RetentionPgTest extends PgTestCase
 
     public function test_erp_items_past_horizon_deleted_as_owner(): void
     {
-        config(['retention.connection' => 'pgsql_owner']);
+        config(['retention.connection' => config('database.default')]);
         DB::table('erp_connections')->insertOrIgnore(['id' => (string) Str::uuid(), 'system' => 'ERP-RP', 'base_url' => 'https://erp.example.test', 'auth_type' => 'bearer']);
         DB::table('erp_sync_runs')->insert(['id' => $run = (string) Str::uuid(), 'system' => 'ERP-RP', 'trigger' => 'schedule', 'status' => 'succeeded']);
         foreach ([200 => 'old', 10 => 'new'] as $days => $doc) {
