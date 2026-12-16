@@ -25,8 +25,9 @@ use Tests\Support\PgTestCase;
  * T-074 on PostgreSQL (ADR-0006 D8): events of one trip serialise under the trip row lock, a rejection is stored after its
  * savepoint rolled back (a failed effect must not poison the transaction), and uuid keys flow through every query.
  *
- * The lock is proven through the row's `xmax`: a plain SELECT leaves it 0, `FOR UPDATE` stamps the locker. Two devices
- * are two callers (users) of one trip; the second sees the first one's effects and is refused for it.
+ * The lock is proven by the SQL order (FOR UPDATE on the trip before the first write; a real parallel race needs two
+ * processes and committed data, which the append-only event log forbids cleaning up). Two devices are two callers of one
+ * trip; the second sees the first one's effects and is refused for it.
  */
 #[Group('pgsql')]
 class FieldConcurrencyPgTest extends PgTestCase
@@ -82,18 +83,29 @@ class FieldConcurrencyPgTest extends PgTestCase
         return app(FieldEventProcessor::class)->processBatch($user, null, Carbon::now(), [$event])[0];
     }
 
-    private function xmax(): string
+    /** @return list<string> the SQL run while `$fn` runs */
+    private function sqlOf(callable $fn): array
     {
-        return (string) DB::selectOne('select xmax::text as x from trips where id = ?', [$this->trip->id])->x;
+        $log = [];
+        DB::listen(function ($query) use (&$log) {
+            $log[] = strtolower($query->sql);
+        });
+        $fn();
+
+        return $log;
     }
 
     public function test_two_devices_same_trip(): void
     {
-        $this->assertSame('0', $this->xmax(), 'nobody holds the row yet');
-
-        $first = $this->send($this->driver, $this->ev('checkin'));
+        $first = null;
+        $sql = $this->sqlOf(function () use (&$first) {
+            $first = $this->send($this->driver, $this->ev('checkin'));
+        });
         $this->assertSame('accepted', $first['status']);
-        $this->assertNotSame('0', $this->xmax(), 'the event ran under FOR UPDATE on the trip row');
+        $lock = array_key_first(array_filter($sql, fn ($q) => str_contains($q, 'from "trips"') && str_contains($q, 'for update')));
+        $insert = array_key_first(array_filter($sql, fn ($q) => str_contains($q, 'insert into "field_events"')));
+        $this->assertNotNull($lock, 'the event takes FOR UPDATE on the trip row');
+        $this->assertLessThan($insert, $lock, 'and takes it before anything is written');
 
         $second = $this->send($this->helper, $this->ev('checkin'));
         $this->assertSame('accepted', $second['status']);
