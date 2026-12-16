@@ -144,6 +144,8 @@ final class RbacMatrix
             'GET /auth/me' => self::row('auth_any', '-', 'office', [['roles' => [self::ACTIVE]]]),
             'POST /auth/change-password' => self::row('office_any', '-', 'office', [['roles' => [self::ACTIVE]]]),
 
+            // ----- departments lookup (T-078 follow-up) -----
+            'GET /departments' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),
             // ----- request-types lookup (G-02) -----
             'GET /request-types' => self::row('office', 'settings:request-types-read', 'office', [['roles' => [self::SA, self::DA], 'ok' => 200, 'gap' => 'G-02']]),
 
@@ -226,6 +228,7 @@ final class RbacMatrix
             'GET /vehicles/{vehicle}/documents/{attachmentId}' => self::row('office', 'fleet:view', 'office', [['roles' => $W4, 'ok' => 200, 'with' => ['vehicle_attachment' => true]]]),
             'DELETE /vehicles/{vehicle}/documents/{attachmentId}' => self::row('office', 'fleet:manage', 'office', [['roles' => $SS, 'ok' => 204, 'with' => ['vehicle_attachment' => true]]]),
             'POST /vehicles/{vehicle}/downtime/clear' => self::row('office', 'fleet:clear-downtime (SOD-09: supervisor only)', 'office', [['roles' => [self::SV], 'ok' => 422]]),
+            'GET /readiness/warnings' => self::row('office', 'readiness:view (supervisor, manager)', 'planning', [['roles' => $MS, 'ok' => 200]]),
             'GET /crew' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
             'GET /crew/{crewMember}' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
             'POST /crew' => self::row('office', 'fleet:manage', 'planning', [['roles' => $SS, 'ok' => 201, 'payload' => 'crew_create']]),

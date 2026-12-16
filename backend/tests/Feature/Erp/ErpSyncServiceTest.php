@@ -120,6 +120,27 @@ class ErpSyncServiceTest extends TestCase
         $this->assertSame('UNMAPPED_DOC_TYPE', $skipped['ZZ-1']);
     }
 
+    public function test_erp_never_sets_cargo_dimensions_and_a_revision_keeps_them(): void
+    {
+        $adapter = $this->erpMock('run1');
+        $this->sync($adapter);
+        $so = $this->request('SO-1004');
+        $this->assertNull($so->cargo_weight_kg);
+        $this->assertNull($so->cargo_volume_m3);
+        $this->assertNull($so->cargo_area_m2);
+
+        // T-091 (CR-0002): Distribution fills them; a later ERP revision must not wipe them.
+        $so->update(['cargo_weight_kg' => 700, 'cargo_volume_m3' => 3, 'cargo_area_m2' => 2]);
+        $adapter->load(base_path('tests/Fixtures/erp/revision-run2.json'));
+        $this->sync($adapter);
+
+        $updated = $this->request('SO-1004');
+        $this->assertSame(2, $updated->erp_revision);
+        $this->assertSame('700.00', $updated->cargo_weight_kg);
+        $this->assertSame('3.000', $updated->cargo_volume_m3);
+        $this->assertSame('2.00', $updated->cargo_area_m2);
+    }
+
     public function test_revision_rules(): void
     {
         $adapter = $this->erpMock('run1');

@@ -23,7 +23,7 @@ class VehicleDetailResource extends VehicleResource
                 'plateNo' => $this->plate_no, 'type' => $this->type, 'brand' => $this->brand, 'model' => $this->model, 'year' => $this->year,
                 'colour' => $this->colour, 'chassisNo' => $this->chassis_no, 'engineNo' => $this->engine_no, 'fuelType' => $this->fuel_type,
             ],
-            'capacity' => ['weightKg' => $this->capacity_weight_kg, 'dims' => $this->capacity_dims],
+            'capacity' => ['weightKg' => $this->capacity_weight_kg, 'volumeM3' => $this->capacity_volume_m3, 'deckAreaM2' => $this->capacity_deck_area_m2, 'dims' => $this->capacity_dims],
             'activeBlocks' => $this->blocks()->active()->orderBy('starts_at')->orderBy('id')->get()->map(fn ($b) => [
                 'id' => $b->id, 'type' => $b->block_type->value, 'startsAt' => $b->starts_at?->toIso8601String(), 'endsAt' => $b->ends_at?->toIso8601String(), 'reason' => $b->reason,
             ])->all(),

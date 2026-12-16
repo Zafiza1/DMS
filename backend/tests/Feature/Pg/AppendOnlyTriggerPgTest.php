@@ -11,6 +11,7 @@ use Tests\Support\ProtectedRows;
 
 /** T-046: TRUNCATE guards (PostgreSQL only: SQLite has no TRUNCATE statement) and the plpgsql behaviour of the SQLSTATE. */
 #[Group('pgsql')]
+#[Group('pg-owner')]
 class AppendOnlyTriggerPgTest extends PgTestCase
 {
     use DatabaseTransactions, ProtectedRows;

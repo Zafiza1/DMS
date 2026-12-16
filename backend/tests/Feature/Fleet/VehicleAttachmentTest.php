@@ -6,6 +6,7 @@ use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Models\VehicleAttachment;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\Group;
 
 /** T-064: vehicle attachments obey the upload rules and their files are deleted with them (T-040 QA review). */
 class VehicleAttachmentTest extends VehicleTestCase
@@ -70,6 +71,8 @@ class VehicleAttachmentTest extends VehicleTestCase
         $this->as('supervisor')->deleteJson("/api/v1/vehicles/{$vehicle->id}/documents/{$id}")->assertNotFound();
     }
 
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_deleting_a_vehicle_removes_attachment_files(): void
     {
         $vehicle = Vehicle::factory()->create();

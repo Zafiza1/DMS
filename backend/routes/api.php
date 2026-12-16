@@ -10,6 +10,7 @@ use App\Domain\Identity\Admin\Http\Controllers\RoleChangeController;
 use App\Domain\Identity\Admin\Http\Controllers\UserAdminController;
 use App\Domain\Identity\Auth\EnforcePasswordChange;
 use App\Domain\Identity\Http\Controllers\AuthController;
+use App\Domain\Identity\Http\Controllers\DepartmentController;
 use App\Domain\Locations\Http\Controllers\LocationController;
 use App\Domain\Locations\Http\Controllers\LocationMigrationController;
 use App\Domain\Locations\Http\Controllers\RequestLocationController;
@@ -19,6 +20,7 @@ use App\Domain\Planning\Http\Controllers\PlanController;
 use App\Domain\Planning\Http\Controllers\TripController;
 use App\Domain\Readiness\Http\Controllers\LoadingCheckController;
 use App\Domain\Readiness\Http\Controllers\ReadinessController;
+use App\Domain\Readiness\Http\Controllers\ReadinessWarningController;
 use App\Domain\Requests\Http\Controllers\DistributionRequestController;
 use App\Domain\Requests\Models\RequestType;
 use Illuminate\Http\Request;
@@ -34,6 +36,8 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
 
     // Every office route needs a token with exactly the ability `web`: `field` and `*` tokens get 403 (T-053, T-051 review).
     Route::middleware('abilities:web')->group(function () {
+
+        Route::get('/departments', [DepartmentController::class, 'index']);
 
         Route::get('/request-types', function (Request $request) {
             return RequestType::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name', 'requires_business_ref']);
@@ -70,6 +74,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::post('/vehicles/{vehicle}/documents', [VehicleDocumentController::class, 'store'])->whereUuid('vehicle');
         Route::get('/vehicles/{vehicle}/documents/{attachmentId}', [VehicleDocumentController::class, 'download'])->whereUuid(['vehicle', 'attachmentId']);
         Route::delete('/vehicles/{vehicle}/documents/{attachmentId}', [VehicleDocumentController::class, 'destroy'])->whereUuid(['vehicle', 'attachmentId']);
+        Route::get('/readiness/warnings', [ReadinessWarningController::class, 'index']);
         Route::get('/crew', [CrewMemberController::class, 'index']);
         Route::post('/crew', [CrewMemberController::class, 'store']);
         Route::get('/crew/{crewMember}', [CrewMemberController::class, 'show']);

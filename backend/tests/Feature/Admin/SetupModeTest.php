@@ -8,6 +8,7 @@ use App\Domain\Identity\Models\Role;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\Group;
 
 /** T-053: setup mode (SOD-08, SECURITY-PLAN 4.5). */
 class SetupModeTest extends AdminTestCase
@@ -95,6 +96,8 @@ class SetupModeTest extends AdminTestCase
     }
 
     // SEC-T053-16: a missing flag table is a loud failure, not "already closed".
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_close_fails_loudly_when_migration_023_is_not_applied(): void
     {
         ['sa' => $sas, 'mg' => $mgs] = $this->withTwoOfEach();

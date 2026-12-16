@@ -17,11 +17,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\Support\SuspendsHardening;
 use Tests\TestCase;
 
 /** T-045: migration 019, role model tables (DATABASE-SCHEMA section 10), both engines. */
+#[Group('pg-owner')]
 class RoleTablesSchemaTest extends TestCase
 {
     use RefreshDatabase, SuspendsHardening;
