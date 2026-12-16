@@ -89,8 +89,8 @@ class EventReviewTest extends FieldAssistTestCase
         $this->assertNotNull($review->driver_disputed_at);
         $this->assertTrue($review->needs_review, 'a dispute keeps the event in the office queue');
         $this->assertNotNull(FieldAssistSession::query()->firstOrFail()->driver_disputed_at);
-        $this->assertSame(1, $this->manager->notifications()->where('data->event', 'field.event_disputed')->count());
-        $this->assertSame(1, $this->supervisor->notifications()->where('data->event', 'field.event_disputed')->count());
+        $this->assertSame(1, $this->manager->notifications()->get()->filter(fn ($n) => ($n->data['event'] ?? null) === 'field.event_disputed')->count());
+        $this->assertSame(1, $this->supervisor->notifications()->get()->filter(fn ($n) => ($n->data['event'] ?? null) === 'field.event_disputed')->count());
         $log = AuditLog::query()->where('action', 'field.event_disputed')->firstOrFail();
         $this->assertSame($this->driver->id, $log->actor_user_id);
     }

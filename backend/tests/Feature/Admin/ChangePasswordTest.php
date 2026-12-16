@@ -183,6 +183,11 @@ class ChangePasswordTest extends AdminTestCase
             if (! str_starts_with($uri, 'api/v1/') || in_array($uri, ['api/v1/auth/login', 'api/v1/auth/field-login'], true)) {
                 continue;
             }
+            // SECURITY-PLAN 4.6: `auth/field-assist` is public (Supervisor credentials checked fresh in the body); the two
+            // `field/assist/*` routes carry EnforceAssistToken, which itself refuses (and deletes the token of) a user with must_change_password.
+            if (in_array($uri, ['api/v1/auth/field-assist', 'api/v1/field/assist/upload-queue', 'api/v1/field/assist/wipe-confirmation'], true)) {
+                continue;
+            }
             $seen++;
             $middleware = $router->resolveMiddleware($route->gatherMiddleware(), $route->excludedMiddleware());
             $has = in_array(EnforcePasswordChange::class, $middleware, true);

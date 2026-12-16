@@ -9,6 +9,7 @@ use App\Domain\Field\Models\FieldDevice;
 use App\Domain\Field\Models\FieldEvent;
 use App\Domain\Field\Models\FieldEventDiscard;
 use App\Domain\Field\Reviews\Services\FieldReviewNotifier;
+use App\Domain\Identity\Auth\TokenIssuer;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Planning\Audit\PlanEditorTrail;
 use App\Domain\Planning\Enums\TripStatus;
@@ -85,7 +86,7 @@ class FieldAssistService
             ])->save();
             PersonalAccessToken::query()->where('tokenable_type', $supervisor->getMorphClass())->where('tokenable_id', $supervisor->getKey())
                 ->where('device_id', $deviceId)->delete(); // one token per user and device (unique index): a new assist replaces the Supervisor's earlier one on this phone
-            $token = $supervisor->createToken(self::TOKEN_PREFIX.$session->id, [self::ABILITY], $session->expires_at);
+            $token = TokenIssuer::issueWithAbilities($supervisor, self::TOKEN_PREFIX.$session->id, [self::ABILITY], $session->expires_at);
             $token->accessToken->forceFill(['device_id' => $deviceId])->save();
             AuditLogger::record('field.assist_issued', $session, null, [
                 'deviceId' => $deviceId, 'previousUserId' => $driver->id, 'supervisorId' => $supervisor->id, 'expiresAt' => $session->expires_at->toIso8601String(),

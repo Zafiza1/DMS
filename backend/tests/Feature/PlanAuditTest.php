@@ -38,6 +38,7 @@ class PlanAuditTest extends TestCase
         'POST api/v1/plan-changes/{planChange}/reject',
         'POST api/v1/plan-changes/{planChange}/cancel',
         'PUT api/v1/plans/{plan}/loading-check', // T-067: audits `loading_check.recorded` on the trip's check (LoadingCheckSodTest::test_other_supervisor_ok)
+        'POST api/v1/trips/{trip}/events/{clientEventId}/review', // T-076: audits `field.event_reviewed` on the review row (EventReviewTest::test_office_decision_writes_the_review_row_only_and_is_one_way)
     ];
 
     public function test_every_mutating_route_audits(): void

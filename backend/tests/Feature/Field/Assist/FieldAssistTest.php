@@ -190,6 +190,6 @@ class FieldAssistTest extends FieldAssistTestCase
             'device_id' => self::DEVICE, 'previous_user_id' => $this->driver->id, 'event_count' => 1, 'client_event_ids' => [$rejected['client_event_id']],
         ])->assertOk();
 
-        $this->assertSame(1, $manager->notifications()->where('data->event', 'field.queue_wiped_with_exceptions')->count());
+        $this->assertSame(1, $manager->notifications()->get()->filter(fn ($n) => ($n->data['event'] ?? null) === 'field.queue_wiped_with_exceptions')->count());
     }
 }
