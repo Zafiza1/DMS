@@ -8,10 +8,12 @@ use App\Domain\Identity\Cutover\RoleCutoverSignoff;
 use App\Domain\Identity\Cutover\SignedList;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\CutoverScenario;
 use Tests\TestCase;
 
 /** T-054 F2: `dms:role-cutover-signoff` creates the batch, records both sign-offs and binds the signed list by SHA-256. */
+#[Group('pg-owner')]
 class RoleCutoverSignoffTest extends TestCase
 {
     use CutoverScenario, RefreshDatabase;

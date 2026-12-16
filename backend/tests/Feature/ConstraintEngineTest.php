@@ -19,6 +19,7 @@ use App\Models\User;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /** T-025: hard-constraint engine and cargo rule matrix API (FR-011/013/014/016, APR-0005 D-02/D-05). */
@@ -211,6 +212,8 @@ class ConstraintEngineTest extends TestCase
         $this->assertNotContains(ViolationCode::CARGO_INCOMPATIBLE, $this->errors());
     }
 
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_missing_pair_row_fails_closed(): void
     {
         CargoCompatibilityRule::forPair(CargoClass::General, CargoClass::Fragile)->delete();

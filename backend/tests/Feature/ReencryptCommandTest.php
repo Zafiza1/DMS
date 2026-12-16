@@ -13,6 +13,7 @@ use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /** T-048: behaviour of `dms:reencrypt` (guards, atomicity, no secret in output, logs or audit). */
@@ -78,6 +79,8 @@ class ReencryptCommandTest extends TestCase
         $rewrite->invoke($this->app->make(Reencrypt::class), ['table' => 'crew_members', 'key' => 'id', 'column' => 'license_no'], $ids['crew'], $stale);
     }
 
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_a_failure_after_the_writes_rolls_everything_back_and_hides_the_message(): void
     {
         $ids = $this->seedUnderOldKey('SIM-ROLLBACK', '3171234567890055', 'erp-secret-rb');

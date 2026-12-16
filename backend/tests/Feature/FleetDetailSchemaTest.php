@@ -20,10 +20,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\SuspendsHardening;
 use Tests\TestCase;
 
 /** T-040: migration 011 tables and columns (DATABASE-SCHEMA sections 5 and 6), both engines. */
+#[Group('pg-owner')]
 class FleetDetailSchemaTest extends TestCase
 {
     use RefreshDatabase, SuspendsHardening;

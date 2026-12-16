@@ -15,6 +15,7 @@ use Tests\Support\PgTestCase;
  * indexes, constraints, triggers, functions. ACLs are excluded on purpose (grants.sql is applied after migrate).
  */
 #[Group('pgsql')]
+#[Group('pg-owner')]
 class T060MigrationRoundTripPgTest extends PgTestCase
 {
     use DatabaseTransactions;

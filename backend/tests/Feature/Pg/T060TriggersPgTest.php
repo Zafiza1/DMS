@@ -25,6 +25,7 @@ use Tests\Support\ProtectedRows;
  * privilege, must be what refuses it. Row fixtures come from ProtectedRows (data only, no assertions from there).
  */
 #[Group('pgsql')]
+#[Group('pg-owner')]
 class T060TriggersPgTest extends PgTestCase
 {
     use DatabaseTransactions, ProtectedRows;

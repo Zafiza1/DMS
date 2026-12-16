@@ -12,10 +12,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\TestCase;
 
 /** T-042: migration 014 (request intake columns, ERP partial unique index, request_warnings), both engines. */
+#[Group('pg-owner')]
 class RequestIntakeSchemaTest extends TestCase
 {
     use RefreshDatabase;
