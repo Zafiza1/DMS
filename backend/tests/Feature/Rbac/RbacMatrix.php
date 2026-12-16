@@ -106,8 +106,6 @@ final class RbacMatrix
     public static function pending(): array
     {
         return [
-            'GET /field/trips' => ['task' => 'T-0xx field API', 'perm' => 'trip:field-read', 'roles' => [self::DR, self::HP], 'denied' => 403, 'note' => 'field token only; web roles 403'],
-            'GET /field/trips/{id}' => ['task' => 'T-0xx field API', 'perm' => 'trip:field-read', 'roles' => [self::DR, self::HP], 'denied' => 404, 'note' => 'own assigned trip only; any other trip is 404 TRIP_NOT_FOUND'],
             'POST /integrations/erp/sync' => ['task' => 'T-0xx ERP adapter', 'perm' => 'erp:sync', 'roles' => [self::MG, self::DA], 'denied' => 403, 'note' => 'abilities:web'],
             'GET /integrations/erp/sync-runs' => ['task' => 'T-0xx ERP adapter', 'perm' => 'erp:log-view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web'],
             // ST-01 routes (SECURITY-PLAN ST-01): enforced the moment each route exists (pending rows are promoted, see the coverage test).
@@ -294,7 +292,7 @@ final class RbacMatrix
      * the listed field roles reach the action (200), every web role and every web token is 403 (`abilities:field`),
      * anonymous and a wrong or missing device id are 401 (`SESSION_EXPIRED`).
      *
-     * @return array<string, array{perm: string, roles: list<string>}>
+     * @return array<string, array{perm: string, roles: list<string>, reach?: list<int>}>
      */
     public static function fieldRoutes(): array
     {
@@ -303,6 +301,12 @@ final class RbacMatrix
             // T-075: reaches the action (422 on the empty body); another user's trip or stop is 404 (FieldUploadTest).
             'POST /field/uploads' => ['perm' => 'field:stop-events', 'roles' => [self::DR, self::HP]],
             'POST /field/change-password' => ['perm' => '-', 'roles' => [self::DR, self::HP]],
+            // T-074: own assigned trips only; an unknown or foreign id is 404 TRIP_NOT_FOUND / NOT_FOUND (`reach` lists the extra statuses that still prove the action was reached).
+            'GET /field/trips' => ['perm' => 'trip:field-read', 'roles' => [self::DR, self::HP]],
+            'GET /field/trips/{id}' => ['perm' => 'trip:field-read', 'roles' => [self::DR, self::HP], 'reach' => [404]],
+            'POST /field/events/batch' => ['perm' => 'field:stop-events', 'roles' => [self::DR, self::HP]],
+            'POST /field/events/discards' => ['perm' => 'field:stop-events', 'roles' => [self::DR, self::HP]],
+            'GET /field/events/{clientEventId}' => ['perm' => 'trip:field-read', 'roles' => [self::DR, self::HP], 'reach' => [404]],
         ];
     }
 

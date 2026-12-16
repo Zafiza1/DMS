@@ -5,6 +5,8 @@ use App\Domain\Field\Auth\Http\Controllers\FieldDeviceAdminController;
 use App\Domain\Field\Auth\Http\Middleware\ClientVersionGate;
 use App\Domain\Field\Auth\Http\Middleware\EnforceDeviceBinding;
 use App\Domain\Field\Auth\Http\Middleware\FieldAuthenticate;
+use App\Domain\Field\Events\Http\Controllers\FieldEventController;
+use App\Domain\Field\Trips\Http\Controllers\FieldTripController;
 use App\Domain\Field\Uploads\Http\Controllers\FieldUploadController;
 use App\Domain\Field\Uploads\Http\Controllers\TripEvidenceController;
 use App\Domain\Fleet\Crew\Http\Controllers\CrewLeaveController;
@@ -42,6 +44,12 @@ Route::post('/auth/field-login', [FieldAuthController::class, 'login'])->middlew
 // An expired, revoked or mismatched session is 401 SESSION_EXPIRED (FieldAuthenticate, EnforceDeviceBinding).
 Route::middleware([ClientVersionGate::class, FieldAuthenticate::class.':sanctum', EnforcePasswordChange::class, 'abilities:field', EnforceDeviceBinding::class])->prefix('field')->group(function () {
     Route::get('/session', [FieldAuthController::class, 'session']);
+    // Own trips and the ordered, idempotent event replay (T-074, ADR-0006 D6/D8/D9).
+    Route::get('/trips', [FieldTripController::class, 'index']);
+    Route::get('/trips/{id}', [FieldTripController::class, 'show'])->whereUuid('id');
+    Route::post('/events/batch', [FieldEventController::class, 'batch'])->middleware('throttle:60,1');
+    Route::post('/events/discards', [FieldEventController::class, 'discards'])->middleware('throttle:60,1');
+    Route::get('/events/{clientEventId}', [FieldEventController::class, 'show'])->whereUuid('clientEventId');
     // Photos and signatures (T-075, SR-47): type and size judged by content, idempotent by client_upload_id.
     Route::post('/uploads', [FieldUploadController::class, 'store'])->middleware('throttle:120,1');
     Route::post('/change-password', [FieldAuthController::class, 'changePassword'])->middleware('throttle:10,1')->withoutMiddleware(EnforcePasswordChange::class);

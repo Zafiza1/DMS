@@ -51,7 +51,7 @@ class FieldRouteRbacMatrixTest extends TestCase
             $field->accessToken->forceFill(['device_id' => self::DEVICE])->save();
             $status = $this->hit($method, $uri, $field->plainTextToken, self::DEVICE)->getStatusCode();
             if (in_array($role, $allowedRoles, true)) {
-                $this->assertContains($status, [200, 201, 204, 422], "{$key}: field token of {$role} must reach the action, got {$status}");
+                $this->assertContains($status, [200, 201, 204, 422, ...(RbacMatrix::fieldRoutes()[$key]['reach'] ?? [])], "{$key}: field token of {$role} must reach the action, got {$status}");
             } else {
                 // A user who is not a Driver or Helper with an active crew record has no field session (T-073 review F2).
                 $this->assertSame(401, $status, "{$key}: {$role} is not eligible for the field app, got {$status}");
