@@ -11,6 +11,7 @@ use App\Domain\Field\Uploads\Policies\TripEvidencePolicy;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Policies\FleetPolicy;
+use App\Domain\Identity\Admin\Console\BootstrapAdmins;
 use App\Domain\Identity\Admin\Console\CloseSetupMode;
 use App\Domain\Identity\Admin\Console\ExpireRoleChanges;
 use App\Domain\Identity\Admin\Policies\RoleChangePolicy;
@@ -103,7 +104,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(PlanChangeDecided::class, fn (PlanChangeDecided $e) => $this->app->make(WorkflowNotifier::class)->changeDecided($e->change));
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CloseSetupMode::class, ExpireRoleChanges::class, RunErpSync::class]);
+            $this->commands([BootstrapAdmins::class, CloseSetupMode::class, ExpireRoleChanges::class, RunErpSync::class]);
         }
     }
 
