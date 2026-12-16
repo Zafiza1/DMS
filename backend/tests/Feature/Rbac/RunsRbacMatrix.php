@@ -338,6 +338,7 @@ trait RunsRbacMatrix
             'note' => ['note' => 'Catatan uji matriks RBAC'],
             'approve' => ['expected_updated_at' => $b['plan']->updated_at->toIso8601String()],
             'availability' => ['date' => '2026-12-10'],
+            'schedule-board' => ['from' => '2026-12-14', 'to' => '2026-12-20'],
             'request_patch' => ['expected_updated_at' => DistributionRequest::findOrFail($fixture['distributionRequest'])->updated_at->toIso8601String(), 'description' => 'Catatan uji matriks RBAC'],
             'upload' => ['file' => UploadedFile::fake()->createWithContent('bukti.pdf', '%PDF-1.4
 1 0 obj<<>>endobj

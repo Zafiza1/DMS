@@ -122,6 +122,7 @@ return [
     'NOTE_REQUIRED' => 'Catatan wajib diisi',
     'NOT_IN_DOWNTIME' => 'Kendaraan tidak sedang downtime',
     'CREW_LEAVE_OVERLAP' => 'Periode cuti bertumpuk dengan cuti lain',
+    'RANGE_TOO_LARGE' => 'Rentang tanggal maksimal :max hari',
     'DOWNTIME_ACTIVE' => 'Kendaraan sedang downtime, gunakan "Hapus downtime" dengan catatan',
     'CRITICAL_CHANGE_NEEDS_MANAGER' => 'Perubahan item kritis perlu konfirmasi Manager',
     'ON_BEHALF_NOT_ALLOWED' => 'Anggota kru ini harus check-in sendiri',

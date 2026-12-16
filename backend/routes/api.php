@@ -11,6 +11,7 @@ use App\Domain\Fleet\Crew\Http\Controllers\CrewLeaveController;
 use App\Domain\Fleet\Crew\Http\Controllers\CrewMemberController;
 use App\Domain\Fleet\Crew\Http\Controllers\CrewPiiController;
 use App\Domain\Fleet\Http\Controllers\VehicleController;
+use App\Domain\Fleet\Schedule\ScheduleBoardController;
 use App\Domain\Fleet\Vehicles\Http\Controllers\VehicleDocumentController;
 use App\Domain\Identity\Admin\Http\Controllers\RoleAdminController;
 use App\Domain\Identity\Admin\Http\Controllers\RoleChangeController;
@@ -56,6 +57,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
     // Every office route needs a token with exactly the ability `web`: `field` and `*` tokens get 403 (T-053, T-051 review).
     Route::middleware('abilities:web')->group(function () {
 
+        Route::get('/schedule-board', [ScheduleBoardController::class, 'index'])->middleware('throttle:60,1');
         Route::get('/departments', [DepartmentController::class, 'index']);
 
         Route::get('/request-types', function (Request $request) {
