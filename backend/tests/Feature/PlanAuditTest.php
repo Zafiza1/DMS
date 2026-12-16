@@ -37,6 +37,7 @@ class PlanAuditTest extends TestCase
         'POST api/v1/plans/{plan}/changes', // raises a plan_change request; the plan changes only when it is approved
         'POST api/v1/plan-changes/{planChange}/reject',
         'POST api/v1/plan-changes/{planChange}/cancel',
+        'PUT api/v1/plans/{plan}/loading-check', // T-067: audits `loading_check.recorded` on the trip's check (LoadingCheckSodTest::test_other_supervisor_ok)
     ];
 
     public function test_every_mutating_route_audits(): void

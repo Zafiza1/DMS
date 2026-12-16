@@ -6,11 +6,13 @@ use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Trip;
+use App\Domain\Readiness\Models\ChecklistItem;
 use App\Domain\Requests\Models\DistributionRequest;
+use App\Domain\Requests\Models\RequestItem;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Support\PlanFixtures;
+use Tests\Support\ReadinessScenario;
 use Tests\TestCase;
 
 /**
@@ -20,7 +22,7 @@ use Tests\TestCase;
  */
 class MultiRoleSodTest extends TestCase
 {
-    use PlanFixtures, RefreshDatabase;
+    use ReadinessScenario, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -131,13 +133,61 @@ class MultiRoleSodTest extends TestCase
         $this->assertNotSame('low', $own->fresh()->priority->value);
     }
 
-    public function test_placeholder_sod_rows_for_dist_admin_plus_supervisor(): void
+    /** SOD-05 and SOD-18 (T-067): per user and per record, whatever the role mix. */
+    public function test_dist_admin_plus_supervisor_cannot_record_the_loading_check_of_a_plan_they_built(): void
     {
-        $this->markTestIncomplete('T-067 (SOD-05 loading check), T-064 (SOD-09 downtime), T-067 (SOD-18 critical flag) add the multi-role cases here.');
+        $user = $this->userWith([Role::DIST_ADMIN, Role::SUPERVISOR]);
+        $s = $this->activeScenario();
+        $s['plan']->forceFill(['created_by' => $user->id])->save();
+
+        $this->actingAs($user)->putJson("/api/v1/plans/{$s['plan']->id}/loading-check", ['trip_id' => $s['trip']->id, 'result' => 'ok'])
+            ->assertForbidden()->assertJsonPath('error.code', 'SOD_LOADING_CHECK');
+
+        $theirs = $this->activeScenario();
+        $this->actingAs($user)->putJson("/api/v1/plans/{$theirs['plan']->id}/loading-check", ['trip_id' => $theirs['trip']->id, 'result' => 'ok'])->assertOk();
     }
 
-    public function test_placeholder_sod_rows_for_supervisor_plus_manager(): void
+    public function test_dist_admin_plus_supervisor_proposes_a_critical_flag_but_cannot_confirm_it(): void
     {
-        $this->markTestIncomplete('T-067 (SOD-05, SOD-18) add the multi-role cases here.');
+        $user = $this->userWith([Role::DIST_ADMIN, Role::SUPERVISOR]);
+        $changeId = $this->actingAs($user)->putJson('/api/v1/readiness/checklist-template', ['items' => [['key' => 'p3k', 'critical' => true]]])
+            ->assertStatus(202)->json('changeId');
+
+        $this->actingAs($user)->postJson("/api/v1/readiness/checklist-template/changes/{$changeId}/confirm")->assertForbidden();
+        $this->actingAs($this->extraManager())->postJson("/api/v1/readiness/checklist-template/changes/{$changeId}/confirm")->assertOk();
+    }
+
+    public function test_placeholder_sod_rows_for_dist_admin_plus_supervisor(): void
+    {
+        $this->markTestIncomplete('T-064 (SOD-09 downtime) adds its multi-role case here; SOD-05 and SOD-18 are covered above (T-067).');
+    }
+
+    public function test_supervisor_plus_manager_who_approved_a_plan_cannot_record_its_loading_check(): void
+    {
+        $user = $this->userWith([Role::SUPERVISOR, Role::MANAGER]);
+        $plan = $this->submittedPlan();
+        $this->actingAs($user)->postJson("/api/v1/plans/{$plan['id']}/approve", $this->reviewedToken($plan['id']))->assertOk();
+        $trip = Trip::where('plan_id', $plan['id'])->firstOrFail();
+        RequestItem::query()->whereIn('distribution_request_id', DistributionPlan::findOrFail($plan['id'])->shipments()->pluck('distribution_request_id'))->update(['cargo_class' => 'pressurized_gas']);
+
+        $this->actingAs($user)->putJson("/api/v1/plans/{$plan['id']}/loading-check", ['trip_id' => $trip->id, 'result' => 'ok'])
+            ->assertForbidden()->assertJsonPath('error.code', 'SOD_LOADING_CHECK');
+        $this->actingAs($this->userWith([Role::SUPERVISOR]))->putJson("/api/v1/plans/{$plan['id']}/loading-check", ['trip_id' => $trip->id, 'result' => 'ok'])->assertOk();
+    }
+
+    public function test_supervisor_plus_manager_cannot_confirm_their_own_critical_flag_but_can_confirm_another_persons(): void
+    {
+        $user = $this->userWith([Role::SUPERVISOR, Role::MANAGER]);
+        $own = $this->actingAs($user)->putJson('/api/v1/readiness/checklist-template', ['items' => [['key' => 'p3k', 'critical' => true]]])
+            ->assertStatus(202)->json('changeId');
+
+        $this->actingAs($user)->postJson("/api/v1/readiness/checklist-template/changes/{$own}/confirm")
+            ->assertForbidden()->assertJsonPath('error.code', 'SOD_OWN_CHANGE_REQUEST');
+        $this->assertFalse((bool) ChecklistItem::where('item_key', 'p3k')->value('critical'));
+
+        $other = $this->actingAs($this->userWith([Role::SUPERVISOR]))->putJson('/api/v1/readiness/checklist-template', ['items' => [['key' => 'oil_coolant', 'critical' => true]]])
+            ->assertStatus(202)->json('changeId');
+        $this->actingAs($user)->postJson("/api/v1/readiness/checklist-template/changes/{$other}/confirm")->assertOk();
+        $this->assertTrue((bool) ChecklistItem::where('item_key', 'oil_coolant')->value('critical'), 'per record, not per role combination');
     }
 }
