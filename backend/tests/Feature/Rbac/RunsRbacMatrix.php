@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Rbac;
 
+use App\Domain\Field\Models\FieldDevice;
 use App\Domain\Fleet\Models\CrewLeave;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
@@ -218,6 +219,9 @@ trait RunsRbacMatrix
         if (isset($need['change'])) {
             $by = ($with['role_change']['by'] ?? 'other') === 'other' ? $other : $this->principals[$with['role_change']['by']];
             $p['change'] = RoleChangeRequest::factory()->create(['requested_by' => $by->id, 'target_user_id' => User::factory()->create()->id])->id;
+        }
+        if (isset($need['fieldDevice'])) {
+            $p['fieldDevice'] = FieldDevice::factory()->create()->id;
         }
         if (isset($need['trip'])) {
             $built = $this->buildPlan($with['plan'] ?? 'draft', false, $with['trips'] ?? 1);
