@@ -276,7 +276,7 @@ class ConstraintEngineTest extends TestCase
     {
         $this->trip(Vehicle::factory()->maintenance()->create(), [$this->shipment($this->request(), 100)]);
 
-        $this->assertContains(ViolationCode::VEHICLE_UNAVAILABLE, $this->errors());
+        $this->assertContains(ViolationCode::VEHICLE_BLOCKED, $this->errors());
     }
 
     public function test_crew_double_booked_or_inactive(): void

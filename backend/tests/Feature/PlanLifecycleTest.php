@@ -194,7 +194,7 @@ class PlanLifecycleTest extends TestCase
 
         $this->actingAs($this->manager)->postJson("/api/v1/plans/{$draft['plan']['id']}/approve", $this->reviewed($draft['plan']['id']))
             ->assertUnprocessable()
-            ->assertJsonPath('validation.violations.0.code', 'VEHICLE_UNAVAILABLE');
+            ->assertJsonPath('validation.violations.0.code', 'VEHICLE_BLOCKED');
 
         $this->assertSame('pending_approval', DistributionPlan::find($draft['plan']['id'])->status->value);
         $this->assertSame('validated', $draft['request']->fresh()->status->value);

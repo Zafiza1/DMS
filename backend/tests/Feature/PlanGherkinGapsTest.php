@@ -304,10 +304,10 @@ class PlanGherkinGapsTest extends TestCase
 
         $this->actingAs($this->planner)->getJson("/api/v1/vehicles/{$vehicle->id}/availability?date=2026-12-10&shift=pagi")
             ->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.vehicleStatus', 'maintenance');
-        $this->assertContains('VEHICLE_UNAVAILABLE', $this->validated($id, 'error'));
+        $this->assertContains('VEHICLE_BLOCKED', $this->validated($id, 'error'));
         $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit")
             ->assertUnprocessable()
-            ->assertJsonPath('validation.violations.0.code', 'VEHICLE_UNAVAILABLE');
+            ->assertJsonPath('validation.violations.0.code', 'VEHICLE_BLOCKED');
 
         // The same vehicle back in service makes the plan submittable again.
         $this->actingAs($this->fleet)->postJson("/api/v1/vehicles/{$vehicle->id}/status", ['status' => 'available'])->assertOk();
