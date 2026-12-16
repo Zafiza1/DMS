@@ -30,6 +30,7 @@ use App\Domain\Integrations\Erp\Http\SyncController;
 use App\Domain\Locations\Http\Controllers\LocationController;
 use App\Domain\Locations\Http\Controllers\LocationMigrationController;
 use App\Domain\Locations\Http\Controllers\RequestLocationController;
+use App\Domain\Notifications\Http\Controllers\NotificationController;
 use App\Domain\Planning\Changes\Http\PlanChangeController;
 use App\Domain\Planning\Http\Controllers\CargoCompatibilityRuleController;
 use App\Domain\Planning\Http\Controllers\PlanController;
@@ -82,6 +83,11 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
     // Every office route needs a token with exactly the ability `web`: `field` and `*` tokens get 403 (T-053, T-051 review).
     Route::middleware('abilities:web')->group(function () {
 
+        // In-app notifications of the caller (T-010); own rows only, no permission code.
+        Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+        Route::post('/notifications/read-all', [NotificationController::class, 'readAll']);
+        Route::post('/notifications/{notification}/read', [NotificationController::class, 'read'])->whereUuid('notification');
         Route::get('/schedule-board', [ScheduleBoardController::class, 'index'])->middleware('throttle:60,1');
         Route::get('/departments', [DepartmentController::class, 'index']);
 

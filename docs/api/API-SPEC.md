@@ -466,6 +466,17 @@ Office side (roles `supervisor`, `manager`, `super_admin`; `dist_admin` 403, SEC
 
 **Office attachment limits for requests (UI-UX UQ-5, same decision):** types PDF, JPEG, PNG, WebP; max 10 MB each; max 5 per request; images re-encoded as above; PDFs stored as uploaded, served with `Content-Disposition: attachment` and `nosniff`.
 
+### 5.11 In-app notifications (`/notifications`) — T-010
+In-app only (product decision 2026-12-15: no email/SMTP for go-live). Every route returns the caller's own rows; no permission code (any authenticated web user). Unknown or another user's id -> 404 `NOT_FOUND`.
+| Method & path | Permission | Purpose |
+|---|---|---|
+| `GET /notifications?unread=1&per_page=20` | authenticated | Own notifications, newest first, paginated (`per_page` 1-100); `meta.unreadCount` is the badge number |
+| `GET /notifications/unread-count` | authenticated | `{ data: { unreadCount } }` |
+| `POST /notifications/{id}/read` | authenticated | Marks one own notification read; returns it |
+| `POST /notifications/read-all` | authenticated | Marks all own unread read; `{ data: { updated, unreadCount: 0 } }` |
+
+Events and recipients (actor never notified of their own action; inactive users and retired roles skipped): `request.submitted` -> all `supervisor`; request validated/rejected/revision -> the request's entered/completed/submitted/requester users; `plan.submitted` and `plan_change.requested` -> all `manager`; plan approved/rejected -> plan creator and submitter; plan change decided -> its requester. Item shape: `id, event, message (id), entityType, entityId, data, readAt, createdAt`.
+
 ## 6. Webhooks / Events (outbound, via outbox)
 | Event | Payload summary | Consumers |
 |---|---|---|
@@ -481,6 +492,7 @@ Office side (roles `supervisor`, `manager`, `super_admin`; `dist_admin` 403, SEC
 ## 8. Change Log
 | Version | Date | Change |
 |---|---|---|
+| 0.8-draft (T-010) | 2026-12-16 | `/notifications` in-app notifications (5.11) |
 | 0.8-draft (T-069) | 2026-12-16 | `GET /schedule-board` as implemented; `RANGE_TOO_LARGE` added to 4a |
 | 0.8-draft (T-078 follow-up) | 2026-12-16 | `GET /departments` lookup (`request:view`); request stops return `locationId` |
 | 0.8-draft (T-056) | 2026-12-14 | T-056 as implemented: `POST /requests` creates a `draft` (Admin only, `location_id` stops from the master, no transitional name+address pair), `PATCH` needs `expected_updated_at`, `submit` answers `REQUEST_INCOMPLETE`/`EVIDENCE_REQUIRED`/`URGENT_REASON_REQUIRED`, `validate` answers `SOD_OWN_ENTRY`/`SOD_OWN_COMPLETION` and `REQUEST_STATE_INVALID`, `decide` and `emergency-approve` answer 410 `ENDPOINT_RETIRED`, `cancel` needs a reason, `GET /requests/{id}/warnings`, `POST /requests/{id}/attachments`; `Idempotency-Key` is not implemented yet (needs storage, DATABASE-SCHEMA 13); Indonesian validation messages on these endpoints only |
