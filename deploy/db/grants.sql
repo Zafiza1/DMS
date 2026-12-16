@@ -31,7 +31,7 @@ DECLARE
         'request_approvals=SI', 'user_role_snapshots=SI', 'user_status_snapshots=SI', 'role_permission_snapshots=SI',
         'trip_checklists=SI', 'trip_checklist_results=SI', 'trip_check_ins=SI', 'setup_mode_closures=SI',
         -- column-guarded by trigger: no DELETE
-        'field_uploads=SIU', 'field_event_reviews=SIU', 'field_assist_sessions=SIU', 'field_devices=SIU',
+        'field_uploads=SIU', 'field_event_reviews=SIU', 'field_assist_sessions=SIU', 'field_devices=SIUD',
         'trip_assignment_history=SIU', 'role_change_requests=SIU', 'role_migration_batches=SIU', 'checklist_item_changes=SIU',
         -- secrets consumed by DELETE, never updated (T-053 pending_credentials: password hash dies with the request)
         'pending_credentials=SID',

@@ -106,11 +106,8 @@ final class RbacMatrix
     public static function pending(): array
     {
         return [
-            'POST /auth/field-login' => ['task' => 'T-052', 'perm' => '-', 'roles' => [self::ACTIVE], 'denied' => 401, 'note' => 'public, throttled; issues the field token'],
             'GET /field/trips' => ['task' => 'T-0xx field API', 'perm' => 'trip:field-read', 'roles' => [self::DR, self::HP], 'denied' => 403, 'note' => 'field token only; web roles 403'],
             'GET /field/trips/{id}' => ['task' => 'T-0xx field API', 'perm' => 'trip:field-read', 'roles' => [self::DR, self::HP], 'denied' => 404, 'note' => 'own assigned trip only; any other trip is 404 TRIP_NOT_FOUND'],
-            'GET /field/session' => ['task' => 'T-0xx field API', 'perm' => 'trip:field-read', 'roles' => [self::DR, self::HP], 'denied' => 403, 'note' => 'field token only'],
-            'POST /field/uploads' => ['task' => 'T-0xx field API', 'perm' => 'field:stop-events', 'roles' => [self::DR, self::HP], 'denied' => 404, 'note' => 'own trip only'],
             'POST /integrations/erp/sync' => ['task' => 'T-0xx ERP adapter', 'perm' => 'erp:sync', 'roles' => [self::MG, self::DA], 'denied' => 403, 'note' => 'abilities:web'],
             'GET /integrations/erp/sync-runs' => ['task' => 'T-0xx ERP adapter', 'perm' => 'erp:log-view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web'],
             // ST-01 routes (SECURITY-PLAN ST-01): enforced the moment each route exists (pending rows are promoted, see the coverage test).
@@ -141,9 +138,13 @@ final class RbacMatrix
         return [
             // ----- auth (API-SPEC §3) -----
             'POST /auth/login' => self::row('public', '-', 'office', [['label' => 'anonymous', 'roles' => []]]),
+            'POST /auth/field-login' => self::row('public', '-', 'office', [['label' => 'anonymous', 'roles' => []]]),
             'POST /auth/logout' => self::row('auth_any', '-', 'office', [['roles' => [self::ACTIVE]]]),
             'GET /auth/me' => self::row('auth_any', '-', 'office', [['roles' => [self::ACTIVE]]]),
             'POST /auth/change-password' => self::row('office_any', '-', 'office', [['roles' => [self::ACTIVE]]]),
+
+            // ----- trip evidence (T-075, SR-47): role first, then the lookup; an unknown upload is 404 -----
+            'GET /trips/{trip}/evidence/{upload}' => self::row('office', 'trip:evidence-view', 'office', [['roles' => [self::SA, self::MG, self::SV], 'ok' => 404]]),
 
             // ----- departments lookup (T-078 follow-up) -----
             'GET /departments' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),
@@ -271,7 +272,27 @@ final class RbacMatrix
             'GET /admin/role-changes' => self::row('office', 'admin:users-view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
             'POST /admin/role-changes/{change}/confirm' => self::row('office', 'admin:role-confirm', 'office', [['roles' => [self::SA, self::MG], 'ok' => 409, 'with' => ['role_change' => ['by' => 'other']]]]),
             'POST /admin/role-changes/{change}/reject' => self::row('office', 'admin:role-confirm', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200, 'with' => ['role_change' => ['by' => 'other']]]]),
+            'GET /admin/field-devices' => self::row('office', 'admin:field-devices', 'office', [['roles' => $SS, 'ok' => 200]]),
+            'POST /admin/field-devices/{fieldDevice}/revoke' => self::row('office', 'admin:field-devices', 'office', [['roles' => $SS, 'ok' => 200, 'with' => ['field_device' => true]]]),
+            'POST /admin/field-devices/{fieldDevice}/reenable' => self::row('office', 'admin:field-devices', 'office', [['roles' => $SS, 'ok' => 200, 'with' => ['field_device' => true]]]),
             'POST /admin/role-changes/{change}/cancel' => self::row('office', 'admin:roles (requester only)', 'office', [['label' => 'raised by the super admin', 'roles' => [self::SA], 'ok' => 200, 'with' => ['role_change' => ['by' => self::SA]]]]),
+        ];
+    }
+
+    /**
+     * Routes that need a `field` token plus the matching `X-Device-Id` (T-073). Run by FieldRouteRbacMatrixTest:
+     * the listed field roles reach the action (200), every web role and every web token is 403 (`abilities:field`),
+     * anonymous and a wrong or missing device id are 401 (`SESSION_EXPIRED`).
+     *
+     * @return array<string, array{perm: string, roles: list<string>}>
+     */
+    public static function fieldRoutes(): array
+    {
+        return [
+            'GET /field/session' => ['perm' => 'trip:field-read', 'roles' => [self::DR, self::HP]],
+            // T-075: reaches the action (422 on the empty body); another user's trip or stop is 404 (FieldUploadTest).
+            'POST /field/uploads' => ['perm' => 'field:stop-events', 'roles' => [self::DR, self::HP]],
+            'POST /field/change-password' => ['perm' => '-', 'roles' => [self::DR, self::HP]],
         ];
     }
 
