@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Domain\Identity\Models\Department;
+use App\Domain\Locations\Enums\LocationType;
 use App\Domain\Locations\Models\Location;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestType;
@@ -22,9 +23,9 @@ class DemoSeeder extends Seeder
         }
 
         $locations = [
-            ['code' => 'DEP-JKT', 'name' => 'Depo Jakarta (DEMO)', 'type' => 'warehouse', 'city' => 'Jakarta', 'region' => 'DKI Jakarta', 'latitude' => -6.1200, 'longitude' => 106.9000],
-            ['code' => 'DEP-BKS', 'name' => 'Depo Bekasi (DEMO)', 'type' => 'warehouse', 'city' => 'Bekasi', 'region' => 'Jawa Barat', 'latitude' => -6.2383, 'longitude' => 106.9756],
-            ['code' => 'DEP-TGR', 'name' => 'Depo Tangerang (DEMO)', 'type' => 'warehouse', 'city' => 'Tangerang', 'region' => 'Banten', 'latitude' => -6.1783, 'longitude' => 106.6319],
+            ['code' => 'DEP-JKT', 'name' => 'Depo Jakarta (DEMO)', 'type' => LocationType::Warehouse->value, 'city' => 'Jakarta', 'region' => 'DKI Jakarta', 'latitude' => -6.1200, 'longitude' => 106.9000],
+            ['code' => 'DEP-BKS', 'name' => 'Depo Bekasi (DEMO)', 'type' => LocationType::Warehouse->value, 'city' => 'Bekasi', 'region' => 'Jawa Barat', 'latitude' => -6.2383, 'longitude' => 106.9756],
+            ['code' => 'DEP-TGR', 'name' => 'Depo Tangerang (DEMO)', 'type' => LocationType::Warehouse->value, 'city' => 'Tangerang', 'region' => 'Banten', 'latitude' => -6.1783, 'longitude' => 106.6319],
             ['code' => 'CUS-DEMO-01', 'name' => 'Pelanggan Demo Satu', 'type' => 'customer', 'city' => 'Jakarta', 'region' => 'DKI Jakarta'],
             ['code' => 'CUS-DEMO-02', 'name' => 'Pelanggan Demo Dua', 'type' => 'customer', 'city' => 'Depok', 'region' => 'Jawa Barat'],
             ['code' => 'SUP-DEMO-01', 'name' => 'Pemasok Demo Satu', 'type' => 'supplier', 'city' => 'Cikarang', 'region' => 'Jawa Barat'],
