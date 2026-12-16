@@ -19,6 +19,7 @@ use App\Models\User;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /** T-025: hard-constraint engine and cargo rule matrix API (FR-011/013/014/016, APR-0005 D-02/D-05). */
@@ -127,16 +128,16 @@ class ConstraintEngineTest extends TestCase
         $request = $this->request(100, 'general', 1200);
         $this->trip(Vehicle::factory()->create(['capacity_weight_kg' => 1000]), [$this->shipment($request, 100)]);
 
-        $this->assertContains(ViolationCode::CAPACITY_WEIGHT, $this->errors());
+        $this->assertContains(ViolationCode::CAPACITY_EXCEEDED, $this->errors());
     }
 
     public function test_volume_over_capacity_is_blocked(): void
     {
         $request = $this->request(10, 'general', 100);
-        $request->items()->update(['volume_m3' => 20]);
+        $request->update(['cargo_volume_m3' => 20]);
         $this->trip(Vehicle::factory()->create(['capacity_volume_m3' => 12]), [$this->shipment($request->fresh('items'), 10)]);
 
-        $this->assertContains(ViolationCode::CAPACITY_VOLUME, $this->errors());
+        $this->assertContains(ViolationCode::CAPACITY_EXCEEDED, $this->errors());
     }
 
     public function test_gas_on_a_vehicle_not_registered_for_it_is_blocked(): void
@@ -211,6 +212,8 @@ class ConstraintEngineTest extends TestCase
         $this->assertNotContains(ViolationCode::CARGO_INCOMPATIBLE, $this->errors());
     }
 
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_missing_pair_row_fails_closed(): void
     {
         CargoCompatibilityRule::forPair(CargoClass::General, CargoClass::Fragile)->delete();
@@ -341,9 +344,11 @@ class ConstraintEngineTest extends TestCase
 
     public function test_cargo_without_weight_blocks(): void
     {
-        $this->trip(Vehicle::factory()->create(), [$this->shipment($this->request(10, 'general', null), 10)]);
+        $request = $this->request(10, 'general', null);
+        $request->update(['cargo_weight_kg' => null]);
+        $this->trip(Vehicle::factory()->create(), [$this->shipment($request->fresh('items'), 10)]);
 
-        $this->assertSame([ViolationCode::WEIGHT_UNKNOWN], $this->errors()->all(), 'APR-0006: unknown weight is an error');
+        $this->assertSame([ViolationCode::CARGO_DIMENSIONS_REQUIRED], $this->errors()->all(), 'APR-0006: unknown weight is an error');
     }
 
     public function test_summary_counts_errors_and_warnings(): void
@@ -356,19 +361,6 @@ class ConstraintEngineTest extends TestCase
         $this->assertSame(1, $summary['errors']);   // CAPACITY_WEIGHT
         $this->assertSame(1, $summary['warnings']); // DEADLINE_MISSED
         $this->assertSame(['code', 'severity', 'message', 'entity', 'context'], array_keys($summary['violations'][0]));
-    }
-
-    public function test_partial_volume_data_warns_but_absent_volume_does_not(): void
-    {
-        $withVolume = $this->request(10, 'general', 100);
-        $withVolume->items()->update(['volume_m3' => 1]);
-        $this->trip(Vehicle::factory()->create(), [$this->shipment($withVolume->fresh('items'), 10), $this->shipment($this->request(10, 'general', 100), 10)]);
-
-        $this->assertContains(ViolationCode::VOLUME_UNKNOWN, $this->codes());
-
-        $this->plan = DistributionPlan::factory()->create();
-        $this->trip(Vehicle::factory()->create(), [$this->shipment($this->request(10, 'general', 100), 10)]);
-        $this->assertSame([], $this->codes()->all());
     }
 
     public function test_cancelled_trips_and_shipments_take_no_part(): void
@@ -406,7 +398,7 @@ class ConstraintEngineTest extends TestCase
         $errors = $this->errors();
         $this->assertSame(3, $errors->filter(fn ($c) => $c === ViolationCode::INVALID_SHIPMENT_LINE)->count());
         $this->assertNotContains(ViolationCode::QTY_MISMATCH, $errors, 'only the first line counts');
-        $this->assertNotContains(ViolationCode::CAPACITY_WEIGHT, $errors, '1000 kg, not 2000');
+        $this->assertNotContains(ViolationCode::CAPACITY_EXCEEDED, $errors, '1000 kg, not 2000');
     }
 
     public function test_output_order_is_stable(): void
@@ -418,7 +410,7 @@ class ConstraintEngineTest extends TestCase
         $second = app(PlanConstraintChecker::class)->check($this->plan->fresh())->map(fn ($v) => $v->entityCode.':'.$v->code)->all();
 
         $this->assertSame($first, $second);
-        $this->assertSame('TRIP-T2:'.ViolationCode::CAPACITY_WEIGHT, $first[0], 'earlier departure first');
+        $this->assertSame('TRIP-T2:'.ViolationCode::CAPACITY_EXCEEDED, $first[0], 'earlier departure first');
     }
 
     public function test_deadline_warning_once_per_request_and_window_without_start(): void

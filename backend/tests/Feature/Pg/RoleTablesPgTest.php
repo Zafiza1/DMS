@@ -15,6 +15,7 @@ use Tests\Support\PgTestCase;
 
 /** T-045: PostgreSQL-only parts of migration 019 (column types, named CHECKs, partial unique, FK rules, down guard). */
 #[Group('pgsql')]
+#[Group('pg-owner')]
 class RoleTablesPgTest extends PgTestCase
 {
     use DatabaseTransactions;

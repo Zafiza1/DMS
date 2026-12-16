@@ -112,6 +112,15 @@ class T060GrantsPgTest extends PgTestCase
         $this->assertSame('42501', $this->appRun('truncate personal_access_tokens'));
     }
 
+    public function test_dms_app_can_delete_a_vehicle_attachment_but_not_truncate_it(): void
+    {
+        // S3 security review F1 (RC-1): the T-064 document removal route issues DELETE FROM vehicle_attachments.
+        $this->assertTrue($this->has('dms_app', 'vehicle_attachments', 'DELETE'));
+        $this->assertFalse($this->has('dms_app', 'vehicle_attachments', 'TRUNCATE'));
+        $this->assertNull($this->appRun('delete from vehicle_attachments where false'), 'DELETE is a granted statement');
+        $this->assertSame('42501', $this->appRun('truncate vehicle_attachments'));
+    }
+
     public function test_dms_app_cannot_touch_owner_only_tables_or_change_roles(): void
     {
         foreach (['select * from data_migration_log', 'select * from migrations', 'insert into migrations (migration, batch) values (\'x\', 1)'] as $sql) {

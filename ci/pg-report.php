@@ -21,28 +21,42 @@ if (($argv[1] ?? '') === '--sqlite') {
     exit(0);
 }
 
-function counts(string $file): array
+function counts(string|array $file, bool $pgOnly = false): array
 {
-    $xml = @simplexml_load_file($file);
-    if ($xml === false) {
-        fwrite(STDERR, "cannot read junit file: {$file}\n");
-        exit(2);
-    }
     $total = $skipped = $failed = 0;
-    foreach ($xml->xpath('//testcase') as $case) {
-        $total++;
-        if (isset($case->skipped)) {
-            $skipped++;
-        } elseif (isset($case->failure) || isset($case->error)) {
-            $failed++;
+    // $file may be an array: ci/pg.sh reports the dms_app pass and the dms_owner pass together.
+    foreach ((array) $file as $one) {
+        $xml = @simplexml_load_file($one);
+        if ($xml === false) {
+            fwrite(STDERR, "cannot read junit file: {$one}\n");
+            exit(2);
+        }
+        foreach ($xml->xpath('//testcase') as $case) {
+            // The owner pass also runs owner-only tests outside tests/Feature/Pg (schema, migration, cutover); they
+            // belong to the full suite, not to the `pgsql` group metrics.
+            if ($pgOnly && ! str_contains(strtr((string) $case['file'], chr(92), '/'), '/Feature/Pg/')) {
+                continue;
+            }
+            $total++;
+            if (isset($case->skipped)) {
+                $skipped++;
+            } elseif (isset($case->failure) || isset($case->error)) {
+                $failed++;
+            }
         }
     }
 
     return ['total' => $total, 'skipped' => $skipped, 'failed' => $failed, 'run' => $total - $skipped];
 }
 
-$pg = counts($argv[1] ?? '');
-$full = isset($argv[2]) && $argv[2] !== '-' ? counts($argv[2]) : null;
+// argv[3...]: extra junit files (the owner-only pass): their tests/Feature/Pg cases count for the pgsql group, all of
+// them for the full suite.
+$extra = array_slice($argv, 3);
+$pgExtra = $extra === [] ? ['total' => 0, 'skipped' => 0, 'failed' => 0, 'run' => 0] : counts($extra, pgOnly: true);
+$pgMain = counts($argv[1] ?? '');
+$pg = array_map(fn ($a, $b) => $a + $b, $pgMain, $pgExtra);
+$pg = array_combine(array_keys($pgMain), $pg);
+$full = isset($argv[2]) && $argv[2] !== '-' ? counts(array_merge([$argv[2]], $extra)) : null;
 
 echo "### PostgreSQL-only test report\n\n";
 echo "| Metric | Count |\n|---|---|\n";

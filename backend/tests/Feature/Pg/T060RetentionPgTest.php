@@ -18,6 +18,7 @@ use Tests\Support\PgTestCase;
  * "owner, inside a transaction, with dms.retention_horizon, only rows older than the horizon".
  */
 #[Group('pgsql')]
+#[Group('pg-owner')]
 class T060RetentionPgTest extends PgTestCase
 {
     use DatabaseTransactions;

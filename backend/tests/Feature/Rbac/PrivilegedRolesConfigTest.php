@@ -5,6 +5,7 @@ namespace Tests\Feature\Rbac;
 use App\Domain\Identity\Models\RetiredRoles;
 use App\Domain\Identity\Models\Role;
 use Database\Seeders\RbacSeeder;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\Feature\Auth\AuthTokenTestCase;
 use Tests\Support\LegacyGrants;
 
@@ -42,6 +43,8 @@ class PrivilegedRolesConfigTest extends AuthTokenTestCase
         $this->me($token)->assertOk();
     }
 
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_retired_code_with_null_retired_at_and_unknown_code_are_not_privileged(): void
     {
         // An unseeded old database: the retired code exists without retired_at; and an unknown code.
