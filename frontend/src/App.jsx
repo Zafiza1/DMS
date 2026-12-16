@@ -7,11 +7,16 @@ import AdminUserDetail from './pages/AdminUserDetail'
 import AdminUsers from './pages/AdminUsers'
 import ChangePassword from './pages/ChangePassword'
 import FleetCrew from './pages/FleetCrew'
+import FleetCrewDetail from './pages/FleetCrewDetail'
 import FleetCrewForm from './pages/FleetCrewForm'
+import FleetVehicleDetail from './pages/FleetVehicleDetail'
 import FleetVehicleForm from './pages/FleetVehicleForm'
 import FleetVehicles from './pages/FleetVehicles'
 import LocationDetail from './pages/LocationDetail'
 import Locations from './pages/Locations'
+import Readiness from './pages/Readiness'
+import ReadinessTrip from './pages/ReadinessTrip'
+import ScheduleBoard from './pages/ScheduleBoard'
 import Login from './pages/Login'
 import PlanBuilder from './pages/PlanBuilder'
 import PlanDetail from './pages/PlanDetail'
@@ -69,10 +74,15 @@ export default function App() {
         <Route path="/fleet" element={<Navigate to="/fleet/vehicles" replace />} />
         <Route path="/fleet/vehicles" element={<FleetVehicles />} />
         <Route path="/fleet/vehicles/new" element={<FleetVehicleForm />} />
-        <Route path="/fleet/vehicles/:id" element={<FleetVehicleForm />} />
+        <Route path="/fleet/vehicles/:id" element={<FleetVehicleDetail />} />
+        <Route path="/fleet/vehicles/:id/edit" element={<FleetVehicleForm />} />
         <Route path="/fleet/crew" element={<FleetCrew />} />
         <Route path="/fleet/crew/new" element={<FleetCrewForm />} />
-        <Route path="/fleet/crew/:id" element={<FleetCrewForm />} />
+        <Route path="/fleet/crew/:id" element={<FleetCrewDetail />} />
+        <Route path="/fleet/crew/:id/edit" element={<FleetCrewForm />} />
+        <Route path="/schedule" element={<ScheduleBoard />} />
+        <Route path="/readiness" element={<Readiness />} />
+        <Route path="/readiness/trips/:tripId" element={<ReadinessTrip />} />
         <Route path="/locations" element={<Locations />} />
         <Route path="/locations/new" element={<LocationDetail />} />
         <Route path="/locations/:id" element={<LocationDetail />} />

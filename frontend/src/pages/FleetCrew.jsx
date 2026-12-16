@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
 import { Alert, Badge, Card, EmptyState, Loading, Pagination, Segmented } from '../components/ui'
 import FleetTabs from './FleetTabs'
-import { CREW_ROLES, FLEET_MAINTAINERS, retryNetworkOnly } from './FleetModel'
+import { CREW_ROLES, FLEET_MAINTAINERS, PII_VIEWERS, documentStatus, retryNetworkOnly } from './FleetModel'
 
 /**
  * Drivers and crew (T-031, FR-021). Phone and licence are PII: the API returns them only to fleet
@@ -15,6 +15,7 @@ export default function FleetCrew() {
   const [params, setParams] = useSearchParams()
   const { hasRole } = useAuth()
   const canEdit = hasRole(...FLEET_MAINTAINERS)
+  const canSeePhone = hasRole(...PII_VIEWERS)
 
   // Active crew by default: inactive people are rarely what a planner looks for.
   const active = params.has('active') ? params.get('active') : '1'
@@ -76,8 +77,8 @@ export default function FleetCrew() {
                 <tr>
                   <th scope="col">Name</th>
                   <th scope="col">Role</th>
-                  {canEdit && <th scope="col">Phone</th>}
-                  {canEdit && <th scope="col">Licence (SIM)</th>}
+                  {canSeePhone && <th scope="col">Phone</th>}
+                  <th scope="col">SIM</th>
                   <th scope="col">Driver app</th>
                   <th scope="col">Status</th>
                 </tr>
@@ -94,8 +95,8 @@ export default function FleetCrew() {
                       </Link>
                     </td>
                     <td>{roleLabel[c.role] || c.role}</td>
-                    {canEdit && <td>{c.phone || '—'}</td>}
-                    {canEdit && <td className="font-mono text-xs">{c.licenseNo || '—'}</td>}
+                    {canSeePhone && <td>{c.phone || '—'}</td>}
+                    <td><Badge tone={documentStatus(c.licenseStatus).tone} dot>{documentStatus(c.licenseStatus).label}</Badge></td>
                     <td>{c.hasLogin ? <Badge tone="blue">Linked</Badge> : <span className="text-slate-400">Not linked</span>}</td>
                     <td>{c.isActive ? <Badge tone="emerald" dot>Active</Badge> : <Badge tone="slate" dot>Inactive</Badge>}</td>
                   </tr>
