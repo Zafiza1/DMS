@@ -60,14 +60,16 @@ class ErpEndpointsTest extends TestCase
 
     public function test_sync_now_roles(): void
     {
+        // dms_app has no DELETE on erp_sync_runs (PostgreSQL): each role's run is rolled back to a savepoint instead.
         foreach ([Role::MANAGER, Role::DIST_ADMIN] as $role) {
-            DB::table('erp_sync_runs')->delete();
+            DB::beginTransaction();
             $user = $this->signIn($role);
             $response = $this->postJson('/api/v1/integrations/erp/sync')->assertStatus(202)->assertJsonPath('data.status', 'queued');
             $run = ErpSyncRun::findOrFail($response->json('data.runId'));
             $this->assertSame('manual', $run->trigger);
             $this->assertSame($user->id, $run->triggered_by);
             $this->assertSame('queued', $run->status);
+            DB::rollBack();
         }
         Queue::assertPushed(ErpSyncJob::class, 2);
         Queue::assertPushedOn(ErpSyncJob::QUEUE, ErpSyncJob::class); // T-072 QA F2: the ERP queue of ADR-0005
@@ -104,7 +106,7 @@ class ErpEndpointsTest extends TestCase
         ErpConnection::query()->update(['is_active' => false]);
         $this->postJson('/api/v1/integrations/erp/sync')->assertStatus(422)->assertJsonPath('error.code', 'ERP_NOT_CONFIGURED');
 
-        ErpConnection::query()->delete();
+        config(['erp.system' => 'ERP-NONE']); // no connection row at all (dms_app may not delete one)
         $this->postJson('/api/v1/integrations/erp/sync')->assertStatus(422)->assertJsonPath('error.code', 'ERP_NOT_CONFIGURED');
         $this->assertSame(0, ErpSyncRun::count());
     }
@@ -122,11 +124,12 @@ class ErpEndpointsTest extends TestCase
     {
         $this->signIn(Role::MANAGER);
         Cache::flush();
+        // Each queued run is rolled back to a savepoint (no DELETE as dms_app); the limiter lives in the cache.
         for ($i = 0; $i < 6; $i++) {
-            DB::table('erp_sync_runs')->delete();
+            DB::beginTransaction();
             $this->postJson('/api/v1/integrations/erp/sync')->assertStatus(202);
+            DB::rollBack();
         }
-        DB::table('erp_sync_runs')->delete();
         $this->postJson('/api/v1/integrations/erp/sync')->assertStatus(429);
     }
 
@@ -174,6 +177,7 @@ class ErpEndpointsTest extends TestCase
     public function test_status_banner_for_quarantine_and_silence(): void
     {
         $this->signIn(Role::MANAGER);
+        DB::beginTransaction(); // the quarantine part is rolled back below (dms_app has no DELETE on these tables)
         $this->syncRun('succeeded');
         $this->quarantine();
         $this->syncRun('succeeded', ['queued_at' => now()->addSecond()]);
@@ -182,8 +186,7 @@ class ErpEndpointsTest extends TestCase
         $this->assertSame('ERP_SYNC_FAILED', $status->json('data.banner.code'));
 
         // No successful run for over two hours on an active connection (AL-09), once the connection itself is old.
-        DB::table('erp_sync_failures')->delete();
-        DB::table('erp_sync_runs')->delete();
+        DB::rollBack();
         DB::table('erp_connections')->update(['updated_at' => now()->subHours(5)]);
         $this->syncRun('succeeded', ['finished_at' => now()->subHours(3), 'queued_at' => now()->subHours(3)]);
         $this->assertSame('ERP_SYNC_FAILED', $this->getJson('/api/v1/integrations/erp/status')->json('data.banner.code'));
