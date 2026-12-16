@@ -23,7 +23,7 @@ class Vehicle extends Model
 
     protected $fillable = [
         'plate_no', 'type', 'ownership', 'capacity_weight_kg', 'capacity_volume_m3',
-        'capacity_dims', 'equipment', 'eligible_cargo', 'status',
+        'capacity_dims', 'capacity_deck_area_m2', 'equipment', 'eligible_cargo', 'status',
         'brand', 'model', 'year', 'colour', 'chassis_no', 'engine_no', 'stnk_no', 'kir_no', 'insurance_policy_no',
         'stnk_expires_on', 'kir_expires_on', 'insurance_expires_on', 'tax_due_on', 'fuel_type', 'odometer_km',
         'odometer_read_on', 'required_license_class', 'home_depot_id', 'gps_device_id', 'vendor_name', 'contract_no',
@@ -37,6 +37,7 @@ class Vehicle extends Model
             'status' => VehicleStatus::class,
             'capacity_weight_kg' => 'decimal:2',
             'capacity_volume_m3' => 'decimal:3',
+            'capacity_deck_area_m2' => 'decimal:2',
             'capacity_dims' => 'array',
             'equipment' => 'array',
             'eligible_cargo' => 'array',

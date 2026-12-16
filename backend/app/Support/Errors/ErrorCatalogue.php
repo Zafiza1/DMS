@@ -112,6 +112,7 @@ final class ErrorCatalogue
         $add('URGENT_REASON_TOO_LONG', self::HTTP, 422);
         $add('EVIDENCE_REQUIRED', self::HTTP, 422);
         $add('REQUEST_INCOMPLETE', self::HTTP, 422);
+        $add('CARGO_DIMENSIONS_REQUIRED', self::HTTP, 422); // T-091 (CR-0002): request validation and plan check
         $add('SOD_OWN_ENTRY', self::HTTP, 403);
         $add('SOD_OWN_COMPLETION', self::HTTP, 403);
         $add('REQUEST_STATE_INVALID', self::HTTP, 409);
@@ -142,7 +143,8 @@ final class ErrorCatalogue
         $add('ERP_MOCK_IN_PRODUCTION', self::HTTP, 403, 'T-071');
 
         // B. Plan, capacity, readiness (constraint engine)
-        $add('CAPACITY_EXCEEDED', self::VIOLATION, 422, 'T-068');
+        $add('CAPACITY_EXCEEDED', self::VIOLATION, 422); // T-091: weight, volume and area, `details[].dimension`
+        $add('VEHICLE_CAPACITY_MISSING', self::VIOLATION, 422); // T-091 (CR-0002)
         $add('WEIGHT_MISSING', self::VIOLATION, 422, 'T-068');
         $add('QTY_MISMATCH', self::VIOLATION, 422);
         $add('CARGO_NOT_ELIGIBLE', self::VIOLATION, 422);
@@ -166,10 +168,10 @@ final class ErrorCatalogue
         }
         $add('CYLINDER_MOVE_TOO_MANY', self::HTTP, 422, 'T-068');
         $add('CYLINDER_MOVE_INVALID', self::HTTP, 422, 'T-068');
-        $add('CAPACITY_VOLUME', self::LEGACY, null, null, 'T-068'); // spec: removed (FR-014); still emitted
-        $add('VOLUME_UNKNOWN', self::LEGACY, null, null, 'T-068'); // spec: removed (FR-014); still emitted
-        $add('CAPACITY_WEIGHT', self::LEGACY, 422, null, 'T-068'); // renamed to CAPACITY_EXCEEDED
-        $add('WEIGHT_UNKNOWN', self::LEGACY, 422, null, 'T-068'); // renamed to WEIGHT_MISSING
+        // T-091 (CR-0002): the engine no longer emits these; capacity is CAPACITY_EXCEEDED, a missing request value CARGO_DIMENSIONS_REQUIRED.
+        foreach (['CAPACITY_VOLUME', 'VOLUME_UNKNOWN', 'CAPACITY_WEIGHT', 'WEIGHT_UNKNOWN'] as $code) {
+            $add($code, self::REMOVED, null);
+        }
         $add('VEHICLE_UNAVAILABLE', self::LEGACY, 422, null, 'T-066'); // renamed to VEHICLE_BLOCKED
 
         // B2. Plan lifecycle conflicts and separation of duties (T-058, for product confirmation): the plan services

@@ -13,6 +13,7 @@ class RequestLocationResource extends JsonResource
             'id' => $this->id,
             'seq' => $this->seq,
             'role' => $this->role,
+            'locationId' => $this->location_id,
             'locationName' => $this->location_name,
             'address' => $this->address,
             'contactName' => $this->contact_name,
