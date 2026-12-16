@@ -246,6 +246,8 @@ class DbGrantsTest extends PgTestCase
         $this->assertTrue($has('request_warnings', 'SELECT') && $has('request_warnings', 'INSERT') && $has('request_warnings', 'UPDATE'));
         $this->assertTrue($has('personal_access_tokens', 'DELETE') && $has('sessions', 'DELETE'), 'T-038 F6: logout and prune');
         $this->assertTrue($has('audit_logs', 'INSERT'));
+        // S3 security review F1: T-064 document removal deletes vehicle_attachments as dms_app; nothing else on it widened
+        $this->assertTrue($has('vehicle_attachments', 'SELECT') && $has('vehicle_attachments', 'INSERT') && $has('vehicle_attachments', 'UPDATE') && $has('vehicle_attachments', 'DELETE'), 'vehicle_attachments: SIUD');
         $this->assertTrue($has('crew_members', 'UPDATE'), 'T-047: crew PII is written by the application');
         // T-053: secrets are consumed by DELETE, never updated; setup mode closure is insert-only; dms_readonly reads neither
         $this->assertTrue($has('pending_credentials', 'SELECT') && $has('pending_credentials', 'INSERT') && $has('pending_credentials', 'DELETE'), 'pending_credentials: consumed by DELETE');

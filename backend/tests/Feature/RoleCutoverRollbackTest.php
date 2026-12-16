@@ -10,11 +10,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\Support\CutoverScenario;
 use Tests\TestCase;
 
 /** T-054: `dms:role-cutover --rollback` (DATABASE-SCHEMA 13.3, SECURITY-PLAN ST-73) and the command itself, on SQLite. */
+#[Group('pg-owner')]
 class RoleCutoverRollbackTest extends TestCase
 {
     use CutoverScenario, RefreshDatabase;

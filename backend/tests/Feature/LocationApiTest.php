@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /** T-055: locations API (API-SPEC 5.4a; SECURITY-PLAN 5.1 `location:view`, `location:manage`, `request:enter`). */
@@ -348,6 +349,8 @@ class LocationApiTest extends TestCase
         $this->as('dist_admin')->postJson('/api/v1/requests/'.Str::uuid().'/locations', $this->payload())->assertNotFound();
     }
 
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_migrate_tool_idempotent(): void
     {
         $this->stop('PT Maju', 'Jl. A 1', ['contact_name' => 'Budi Rahasia', 'contact_phone' => '0811000', 'lat' => -6.2, 'lng' => 106.8]);
@@ -392,6 +395,8 @@ class LocationApiTest extends TestCase
         $this->assertSame(2, (int) DB::table('code_sequences')->where('prefix', 'LOC-T')->value('last_value'));
     }
 
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_migrate_tool_agrees_with_migration_013(): void
     {
         $migration = require database_path('migrations/2026_12_05_130000_013_locations_from_request_stops.php');

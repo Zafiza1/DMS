@@ -27,6 +27,8 @@ class DistributionRequestFactory extends Factory
             'requested_priority' => 'normal',
             'priority' => 'normal',
             'status' => 'validated',
+            // Validated requests carry their dimensions (CR-0002); tests of the missing case null them explicitly.
+            'cargo_weight_kg' => 1500, 'cargo_volume_m3' => 0.5, 'cargo_area_m2' => 1,
             'submitted_at' => now(),
             'validated_at' => now(),
         ];
@@ -36,6 +38,8 @@ class DistributionRequestFactory extends Factory
     public function withCargo(float $qty = 100, string $cargoClass = 'general', float $weightKg = 1500): static
     {
         return $this->afterCreating(function (DistributionRequest $request) use ($qty, $cargoClass, $weightKg) {
+            // Request-level dimensions drive the plan capacity check (CR-0002); small defaults fit any factory vehicle.
+            $request->forceFill(['cargo_weight_kg' => $weightKg > 0 ? $weightKg : null])->save();
             $request->items()->create([
                 'line_no' => 1, 'direction' => 'outbound', 'description' => 'Synthetic cargo',
                 'qty' => $qty, 'uom' => 'unit', 'weight_kg' => $weightKg, 'cargo_class' => $cargoClass,

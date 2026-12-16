@@ -24,6 +24,7 @@ class IntakeService
     private const SCALARS = [
         'request_type_id', 'department_id', 'business_ref_type', 'business_ref_no', 'requester_name', 'requester_contact',
         'channel', 'channel_ref', 'needed_by', 'special_requirements', 'description',
+        'cargo_weight_kg', 'cargo_volume_m3', 'cargo_area_m2',
     ];
 
     public function __construct(
@@ -31,13 +32,26 @@ class IntakeService
         private readonly RequestWarnings $warnings,
     ) {}
 
+    /** The copied columns of the body; a cargo dimension of 0 means "not entered" and is stored empty (CR-0002 FR-001b). */
+    private function scalars(array $data): array
+    {
+        $scalars = Arr::only($data, self::SCALARS);
+        foreach (['cargo_weight_kg', 'cargo_volume_m3', 'cargo_area_m2'] as $column) {
+            if (array_key_exists($column, $scalars) && (float) $scalars[$column] <= 0) {
+                $scalars[$column] = null;
+            }
+        }
+
+        return $scalars;
+    }
+
     /** @param  array<string, mixed>  $data  validated body */
     public function create(array $data, User $user): DistributionRequest
     {
         $reason = UrgentReason::resolve($data['priority'], $data['urgent_reason'] ?? null);
 
         return DB::transaction(function () use ($data, $user, $reason) {
-            $request = DistributionRequest::create(Arr::only($data, self::SCALARS) + [
+            $request = DistributionRequest::create($this->scalars($data) + [
                 'code' => $this->requests->nextCode(),
                 'status' => RequestStatus::Draft,
                 'source' => 'manual',
@@ -76,7 +90,7 @@ class IntakeService
             $previousStamp = $locked->updated_at->copy();
 
             $changed = array_keys(Arr::only($data, array_merge(self::SCALARS, ['priority', 'urgent_reason', 'items', 'locations'])));
-            $attributes = Arr::only($data, self::SCALARS);
+            $attributes = $this->scalars($data);
 
             $priority = $data['priority'] ?? $locked->requested_priority->value;
             $reasonInput = array_key_exists('urgent_reason', $data) ? $data['urgent_reason'] : $locked->urgent_reason;

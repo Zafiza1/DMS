@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\SuspendsHardening;
 
 /** T-053 security review fixes and APR-0012: SEC-T053-01, -02, -03, -04, -06, -07, -08, -09. */
@@ -80,6 +81,8 @@ class Apr0012Test extends AdminTestCase
 
     // SEC-T053-02 -----------------------------------------------------------------------------------------------
 
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_deleting_audit_rows_cannot_reopen_setup_mode(): void
     {
         ['sa' => $sas, 'mg' => $mgs] = $this->withTwoOfEach();
@@ -94,6 +97,8 @@ class Apr0012Test extends AdminTestCase
             ->assertStatus(409)->assertJsonPath('error.code', 'LAST_PRIVILEGED_ROLE');
     }
 
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_unreadable_flag_fails_closed(): void
     {
         $this->assertTrue(SetupMode::isOpen());
@@ -256,6 +261,8 @@ class Apr0012Test extends AdminTestCase
 
     // SEC-T053-08 -----------------------------------------------------------------------------------------------
 
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_missing_or_retired_role_row_is_422_not_500(): void
     {
         $sa = $this->userWith(Role::SUPER_ADMIN);

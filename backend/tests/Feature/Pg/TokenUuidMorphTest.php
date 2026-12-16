@@ -15,6 +15,7 @@ use Tests\Support\PgTestCase;
 
 /** T-038 (DATABASE-SCHEMA 8.5): the S8 token defect and its fix, on PostgreSQL only. */
 #[Group('pgsql')]
+#[Group('pg-owner')]
 class TokenUuidMorphTest extends PgTestCase
 {
     use DatabaseTransactions;
