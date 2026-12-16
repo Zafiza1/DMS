@@ -70,10 +70,14 @@ class RbacSeeder extends Seeder
             // Codes outside the catalogue (Sprint 1 and 2 names) hold no grant any more and are removed,
             // except a permission a cutover snapshot still references (FK RESTRICT): that row stays, ungranted.
             $outside = Permission::whereNotIn('code', PermissionCatalogue::codes())->pluck('id');
-            DB::table('role_permission')->whereIn('permission_id', $outside)->delete();
-            Permission::whereIn('id', $outside)
-                ->whereNotIn('id', DB::table('role_permission_snapshots')->select('permission_id'))
-                ->delete();
+            // Nothing to remove: issue no DELETE at all, so a run that changes nothing needs no write privilege on the
+            // role tables (dms_app has SELECT only there; the PostgreSQL suite seeds them once as dms_owner, ci/pg.sh).
+            if ($outside->isNotEmpty()) {
+                DB::table('role_permission')->whereIn('permission_id', $outside)->delete();
+                Permission::whereIn('id', $outside)
+                    ->whereNotIn('id', DB::table('role_permission_snapshots')->select('permission_id'))
+                    ->delete();
+            }
         });
     }
 }
