@@ -79,7 +79,6 @@ export default function PlanBuilder() {
   const requests = requestQueries.map((q) => q.data.data)
   if (!id) {
     const notPlannable = requests.filter((r) => r.status !== 'validated')
-    if (requests.length === 0) return <Notice>Choose validated requests in the <Link to="/queue" className="text-blue-600 underline">queue</Link> first.</Notice>
     if (notPlannable.length) {
       return <Notice tone="error">{notPlannable.map((r) => `${r.code} is “${requestStatus(r.status).label}”`).join('; ')} — only requests that are ready to plan can be planned.</Notice>
     }
