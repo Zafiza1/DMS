@@ -31,6 +31,14 @@ class CrewRoleTest extends CrewTestCase
         $this->as('supervisor')->postJson('/api/v1/crew', ['name' => 'Lama', 'role' => 'crew'])->assertUnprocessable()->assertJsonValidationErrors(['role']);
     }
 
+    public function test_legacy_driver_without_class_can_be_deactivated(): void
+    {
+        $legacy = $this->crew(['license_class' => null]);
+
+        $this->as('supervisor')->patchJson("/api/v1/crew/{$legacy->id}", ['is_active' => false])->assertOk()->assertJsonPath('data.isActive', false);
+        $this->as('supervisor')->patchJson("/api/v1/crew/{$legacy->id}", ['license_no' => 'SIM-NEW-1'])->assertUnprocessable()->assertJsonValidationErrors(['license_class']);
+    }
+
     public function test_expiry_chip_and_filters(): void
     {
         $this->crew(['name' => 'Valid', 'license_expires_on' => now()->addDays(120)->toDateString()]);

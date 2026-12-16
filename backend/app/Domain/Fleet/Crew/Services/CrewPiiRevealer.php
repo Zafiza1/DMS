@@ -29,7 +29,9 @@ class CrewPiiRevealer
         $count = RateLimiter::hit($key, self::WINDOW_SECONDS); // atomic increment: concurrent calls cannot slip past the limit
 
         if ($count > self::LIMIT) {
-            AuditLogger::record('crew.pii_reveal_refused', $crew, null, ['field' => $field, 'reason' => 'rate_limited']);
+            if ($count === self::LIMIT + 1) { // one audit row per user per window: a flood of refusals cannot flood audit_logs
+                AuditLogger::record('crew.pii_reveal_refused', $crew, null, ['field' => $field, 'reason' => 'rate_limited']);
+            }
 
             throw CrewProblem::revealLimit(RateLimiter::availableIn($key));
         }
