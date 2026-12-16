@@ -10,6 +10,8 @@ import FleetCrew from './pages/FleetCrew'
 import FleetCrewForm from './pages/FleetCrewForm'
 import FleetVehicleForm from './pages/FleetVehicleForm'
 import FleetVehicles from './pages/FleetVehicles'
+import LocationDetail from './pages/LocationDetail'
+import Locations from './pages/Locations'
 import Login from './pages/Login'
 import PlanBuilder from './pages/PlanBuilder'
 import PlanDetail from './pages/PlanDetail'
@@ -71,6 +73,9 @@ export default function App() {
         <Route path="/fleet/crew" element={<FleetCrew />} />
         <Route path="/fleet/crew/new" element={<FleetCrewForm />} />
         <Route path="/fleet/crew/:id" element={<FleetCrewForm />} />
+        <Route path="/locations" element={<Locations />} />
+        <Route path="/locations/new" element={<LocationDetail />} />
+        <Route path="/locations/:id" element={<LocationDetail />} />
         <Route path="/requests/new" element={<RequestForm />} />
         <Route path="/requests/:id" element={<RequestDetail />} />
         <Route path="/requests/:id/edit" element={<RequestForm />} />
