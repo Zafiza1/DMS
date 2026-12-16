@@ -9,6 +9,7 @@ use App\Domain\Planning\Constraints\EligibilityRules;
 use App\Domain\Planning\Enums\PlanStatus;
 use App\Domain\Planning\Enums\TripStatus;
 use App\Domain\Planning\Models\Trip;
+use App\Domain\Readiness\Services\StartGate;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +52,8 @@ class RecheckTripReadiness implements ShouldQueue
         }
 
         // Rows of trips that left the re-check scope (started, cancelled, plan superseded, past) no longer warn anyone.
-        $resolved += TripReadinessWarning::query()->whereNull('resolved_at')
+        // The checklist `not_ready` flag (T-067) is cleared by a Supervisor only: this job never resolves it.
+        $resolved += TripReadinessWarning::query()->whereNull('resolved_at')->where('code', '!=', StartGate::WARNING_NONCRITICAL)
             ->whereNotIn('trip_id', $trips->pluck('id'))->update(['resolved_at' => now()]);
 
         if ($raised !== []) {
@@ -71,7 +73,7 @@ class RecheckTripReadiness implements ShouldQueue
             $causes[$this->key($c['resource_id'], $violation->code, $c['document'])] = $c + ['code' => $violation->code];
         }
 
-        $open = TripReadinessWarning::query()->where('trip_id', $trip->id)->whereNull('resolved_at')->get()
+        $open = TripReadinessWarning::query()->where('trip_id', $trip->id)->whereNull('resolved_at')->where('code', '!=', StartGate::WARNING_NONCRITICAL)->get()
             ->keyBy(fn (TripReadinessWarning $w) => $this->key($w->resource_id, $w->code, $w->document));
 
         $raised = [];

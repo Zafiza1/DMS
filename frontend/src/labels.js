@@ -7,32 +7,31 @@ const titleCase = (value) => String(value || '').replace(/_/g, ' ').replace(/^\w
 
 /** label, badge tone and a one-line explanation per request status. */
 export const REQUEST_STATUS = {
-  draft: { label: 'Draft', tone: 'slate', hint: 'Not submitted yet.' },
-  submitted: { label: 'Awaiting approval', tone: 'blue', hint: 'Waiting for the department head to approve.' },
-  in_review: { label: 'In review', tone: 'indigo', hint: 'Approved by the department; Distribution is reviewing it.' },
-  validated: { label: 'Ready to plan', tone: 'emerald', hint: 'Validated by Distribution; waiting to be put on a plan.' },
-  revision: { label: 'Needs revision', tone: 'amber', hint: 'Sent back to the requester to correct and resubmit.' },
-  rejected: { label: 'Rejected', tone: 'red', hint: 'Will not be delivered. It can be resubmitted as it is.' },
-  planned: { label: 'Planned', tone: 'violet', hint: 'On an approved plan, with vehicle and crew assigned.' },
-  in_progress: { label: 'In progress', tone: 'cyan', hint: 'The delivery is under way.' },
-  reconciliation: { label: 'Reconciliation', tone: 'orange', hint: 'Delivered; quantities and documents are being checked.' },
-  closed: { label: 'Closed', tone: 'slate', hint: 'Finished.' },
-  cancelled: { label: 'Cancelled', tone: 'slate', hint: 'Cancelled before delivery.' },
+  draft: { label: 'Draf', tone: 'slate', hint: 'Belum diajukan ke Supervisor.' },
+  submitted: { label: 'Diajukan', tone: 'blue', hint: 'Status lama sebelum CR-0001; kini langsung ditinjau Supervisor.' },
+  in_review: { label: 'Ditinjau', tone: 'indigo', hint: 'Menunggu validasi Supervisor.' },
+  validated: { label: 'Siap direncanakan', tone: 'emerald', hint: 'Sudah divalidasi; menunggu masuk rencana distribusi.' },
+  revision: { label: 'Perlu revisi', tone: 'amber', hint: 'Dikembalikan ke Admin Distribusi untuk diperbaiki dan diajukan ulang.' },
+  rejected: { label: 'Ditolak', tone: 'red', hint: 'Tidak akan dikirim.' },
+  planned: { label: 'Direncanakan', tone: 'violet', hint: 'Masuk rencana yang disetujui, kendaraan dan kru sudah ditetapkan.' },
+  in_progress: { label: 'Dalam pengiriman', tone: 'cyan', hint: 'Pengiriman sedang berjalan.' },
+  reconciliation: { label: 'Rekonsiliasi', tone: 'orange', hint: 'Sudah terkirim; jumlah dan dokumen sedang diperiksa.' },
+  closed: { label: 'Selesai', tone: 'slate', hint: 'Selesai.' },
+  cancelled: { label: 'Dibatalkan', tone: 'slate', hint: 'Dibatalkan sebelum pengiriman.' },
 }
 
 /** What happens next for a request in each status, as shown under its progress tracker. */
 export const REQUEST_NEXT = {
-  draft: 'the requester submits the request to the department head.',
-  submitted: 'the department head approves, sends back or rejects the request.',
-  in_review: 'Distribution checks the request and sets its operational priority.',
-  validated: 'a planner puts the request on a distribution plan with a vehicle and crew.',
-  revision: 'the requester corrects the request and resubmits it.',
-  planned: 'the trip leaves as scheduled in the approved plan.',
-  in_progress: 'the driver completes the delivery.',
-  reconciliation: 'Distribution checks the delivered quantities and documents, then closes the request.',
-  closed: 'nothing — the request is finished.',
-  cancelled: 'nothing — the request was cancelled.',
-  rejected: 'nothing — the request was rejected.',
+  draft: 'Admin Distribusi melengkapi request, lalu mengajukannya ke Supervisor.',
+  in_review: 'Supervisor memeriksa request, menetapkan prioritas operasional, dan memvalidasinya.',
+  validated: 'Supervisor memasukkan request ke rencana distribusi dengan kendaraan dan kru.',
+  revision: 'Admin Distribusi memperbaiki request dan mengajukannya ulang.',
+  planned: 'perjalanan berangkat sesuai rencana yang disetujui.',
+  in_progress: 'sopir menyelesaikan pengiriman.',
+  reconciliation: 'Distribusi memeriksa jumlah dan dokumen terkirim, lalu menutup request.',
+  closed: 'tidak ada, request sudah selesai.',
+  cancelled: 'tidak ada, request dibatalkan.',
+  rejected: 'tidak ada, request ditolak.',
 }
 
 export const PLAN_STATUS = {

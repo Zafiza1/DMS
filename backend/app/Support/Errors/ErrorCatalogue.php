@@ -136,6 +136,7 @@ final class ErrorCatalogue
         }
         $add('ERP_SYNC_FAILED', self::WARNING, null, 'T-072');
         $add('WEIGHT_MISSING_ENTRY', self::WARNING, null);
+        $add('CHECKLIST_NONCRITICAL_FAILED', self::WARNING, null); // addition (T-067): start-gate warning and the Supervisor-cleared not_ready flag
         foreach (['UNMAPPED_DOC_TYPE', 'STALE_REVISION', 'CANCELLED_BEFORE_IMPORT', 'REQUEST_TERMINAL', 'PAYLOAD_INVALID', 'RUN_ABANDONED', 'CHANGED_AT_IN_FUTURE', 'ERP_ORDER_VIOLATION', 'RUN_CAP_REACHED', 'QUARANTINED'] as $code) {
             $add($code, self::RUN_ITEM, null, 'T-070');
         }
@@ -211,16 +212,17 @@ final class ErrorCatalogue
         $add('CLOCK_SKEW', self::WARNING, null, 'T-074');
 
         // D. Readiness, master data, roles
-        $add('SOD_LOADING_CHECK', self::HTTP, 403, 'T-067');
+        $add('SOD_LOADING_CHECK', self::HTTP, 403);
         $add('NOTE_REQUIRED', self::HTTP, 422);
         $add('NOT_IN_DOWNTIME', self::HTTP, 409);
         $add('CREW_LEAVE_OVERLAP', self::HTTP, 409);
         $add('DOWNTIME_ACTIVE', self::HTTP, 409);
-        $add('CRITICAL_CHANGE_NEEDS_MANAGER', self::HTTP, 409, 'T-067');
+        $add('RANGE_TOO_LARGE', self::HTTP, 422); // addition (T-069): schedule board range over 14 days
+        $add('CRITICAL_CHANGE_NEEDS_MANAGER', self::HTTP, 409);
         $add('ACCOUNT_CHANGE_CONFIRMATION_REQUIRED', self::REMOVED, null); // four-eyes answers 202 (§5.9), T-053
         $add('ON_BEHALF_NOT_ALLOWED', self::HTTP, 403, 'T-074');
         $add('LOCATION_CREATE_RESTRICTED', self::HTTP, 403);
-        $add('CHECKLIST_ALREADY_SUBMITTED', self::HTTP, 409, 'T-067');
+        $add('CHECKLIST_ALREADY_SUBMITTED', self::HTTP, 409);
         $add('SOD_OWN_ROLE', self::HTTP, 403);
         $add('SOD_ASSIST_OWN_PLAN', self::HTTP, 403, 'T-076');
         $add('ASSIST_LIMIT_REACHED', self::HTTP, 409, 'T-076');
