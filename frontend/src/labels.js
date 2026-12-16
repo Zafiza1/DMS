@@ -111,10 +111,9 @@ export const APPROVAL_ACTIONS = {
 
 /** Constraint findings from the plan engine: a short title for each code. */
 export const VIOLATIONS = {
-  CAPACITY_WEIGHT: 'Over weight capacity',
-  CAPACITY_VOLUME: 'Over volume capacity',
-  WEIGHT_UNKNOWN: 'Weight unknown',
-  VOLUME_UNKNOWN: 'Volume unknown',
+  CAPACITY_EXCEEDED: 'Muatan melebihi kapasitas (berat, volume, atau luas)',
+  VEHICLE_CAPACITY_MISSING: 'Kapasitas kendaraan belum lengkap',
+  CARGO_DIMENSIONS_REQUIRED: 'Berat, volume, dan luas muatan belum diisi',
   CARGO_INCOMPATIBLE: 'Cargo cannot travel together',
   CARGO_NOT_ELIGIBLE: 'Vehicle not allowed for this cargo',
   CREW_DOUBLE_BOOKED: 'Crew already booked',
@@ -122,7 +121,11 @@ export const VIOLATIONS = {
   CREW_INACTIVE: 'Crew member inactive',
   VEHICLE_DOUBLE_BOOKED: 'Vehicle already booked',
   VEHICLE_TENTATIVELY_BOOKED: 'Vehicle in another draft plan',
-  VEHICLE_UNAVAILABLE: 'Vehicle not available',
+  VEHICLE_BLOCKED: 'Vehicle blocked',
+  VEHICLE_DOCUMENT_EXPIRED: 'Vehicle document expired',
+  CREW_DOCUMENT_EXPIRED: 'Crew SIM expired or wrong class',
+  CREW_ON_LEAVE: 'Crew member on leave',
+  DOCUMENT_EXPIRING: 'Document expiring soon',
   DEADLINE_MISSED: 'Arrives after the deadline',
   TIME_WINDOW_MISSED: 'Outside the delivery time window',
   QTY_MISMATCH: 'Quantities do not add up',

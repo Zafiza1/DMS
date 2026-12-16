@@ -20,6 +20,9 @@ class VehicleResource extends JsonResource
             'ownership' => $this->ownership->value,
             'capacityWeightKg' => $this->capacity_weight_kg,
             'capacityVolumeM3' => $this->capacity_volume_m3,
+            'capacityDeckAreaM2' => $this->capacity_deck_area_m2,
+            // FR-020b: the UI shows "Kapasitas belum lengkap" while any dimension is empty.
+            'capacityComplete' => $this->capacity_weight_kg !== null && $this->capacity_volume_m3 !== null && $this->capacity_deck_area_m2 !== null,
             'capacityDims' => $this->capacity_dims,
             'equipment' => $this->equipment ?? [],
             'eligibleCargo' => $this->eligible_cargo ?? [],

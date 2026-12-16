@@ -235,7 +235,7 @@ class PlanChangeTest extends TestCase
 
         $this->change($active['plan'], 'vehicle', ['trips' => [['trip_id' => $active['trip']->id, 'vehicle_id' => $small->id]]])
             ->assertUnprocessable()
-            ->assertJsonPath('validation.violations.0.code', 'CAPACITY_WEIGHT');
+            ->assertJsonPath('validation.violations.0.code', 'CAPACITY_EXCEEDED');
 
         $this->assertSame(0, PlanChangeRequest::count());
         $this->assertSame($active['vehicle']->id, $active['trip']->fresh()->vehicle_id, 'dry run rolled back');
@@ -252,7 +252,7 @@ class PlanChangeTest extends TestCase
 
         $this->actingAs($this->manager)->postJson("/api/v1/plan-changes/{$id}/approve")
             ->assertUnprocessable()
-            ->assertJsonPath('validation.violations.0.code', 'VEHICLE_UNAVAILABLE');
+            ->assertJsonPath('validation.violations.0.code', 'VEHICLE_BLOCKED');
 
         $this->assertSame('pending', PlanChangeRequest::find($id)->status->value);
         $this->assertSame($active['vehicle']->id, $active['trip']->fresh()->vehicle_id);

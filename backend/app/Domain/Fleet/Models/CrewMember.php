@@ -22,8 +22,8 @@ class CrewMember extends Model
         'license_class', 'license_expires_on', 'id_number', 'photo_path',
     ];
 
-    /** National ID is restricted PII (DATABASE-SCHEMA 5.4): never serialised. */
-    protected $hidden = ['id_number'];
+    /** National ID and SIM number are restricted PII (DATABASE-SCHEMA 5.4): never serialised. */
+    protected $hidden = ['id_number', 'license_no'];
 
     protected function casts(): array
     {

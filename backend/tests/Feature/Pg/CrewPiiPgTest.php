@@ -15,6 +15,7 @@ use Tests\Support\PgTestCase;
 
 /** T-047: PostgreSQL-only parts of migration 022 and `dms:crew-pii`: column type, row locks, advisory lock, json log, round trip. */
 #[Group('pgsql')]
+#[Group('pg-owner')]
 class CrewPiiPgTest extends PgTestCase
 {
     use DatabaseTransactions;
