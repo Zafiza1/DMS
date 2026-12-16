@@ -52,7 +52,13 @@ class ErpLockRacePgTest extends PgTestCase
         if ($owner->transactionLevel() > 0) {
             $owner->rollBack();
         }
-        // Runs are committed only by the default connection's test transaction (rolled back), so nothing references these rows.
+        // Roll back the test transaction first: its run rows hold FK locks on the rows deleted below, and the owner
+        // delete would wait forever on a transaction of this same process (PostgreSQL cannot see that deadlock).
+        // DatabaseTransactions' own rollback is then a no-op.
+        $default = DB::connection();
+        while ($default->transactionLevel() > 0) {
+            $default->rollBack();
+        }
         $owner->table('erp_sync_cursors')->where('system', self::SYSTEM)->delete();
         $owner->table('erp_connections')->where('system', self::SYSTEM)->delete();
         parent::tearDown();
@@ -74,10 +80,14 @@ class ErpLockRacePgTest extends PgTestCase
         DB::statement("SET lock_timeout = '300ms'");
         try {
             foreach ($calls as $name => $call) {
+                // Laravel leaves a nested transaction's savepoint in place on a lock timeout (a concurrency error is
+                // handed to the outer transaction), so the test's own savepoint keeps its transaction usable.
+                DB::statement('SAVEPOINT erp_race');
                 try {
                     $call();
                     $this->fail("{$name}() did not wait for the cursor row lock held by another connection");
                 } catch (QueryException $e) {
+                    DB::statement('ROLLBACK TO SAVEPOINT erp_race');
                     $this->assertSame('55P03', $e->getCode(), "{$name}(): ".$e->getMessage());
                 }
             }
