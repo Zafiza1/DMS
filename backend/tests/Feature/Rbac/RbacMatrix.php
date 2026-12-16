@@ -224,6 +224,11 @@ final class RbacMatrix
             'GET /crew/{crewMember}' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
             'POST /crew' => self::row('office', 'fleet:manage', 'planning', [['roles' => $SS, 'ok' => 201, 'payload' => 'crew_create']]),
             'PATCH /crew/{crewMember}' => self::row('office', 'fleet:manage', 'planning', [['roles' => $SS, 'ok' => 200, 'payload' => 'crew_patch']]),
+            // T-065 crew backend: unmask needs fleet:pii-view; leave dates are for all four web roles, writes need fleet:manage.
+            'POST /crew/{crewMember}/reveal' => self::row('office', 'fleet:pii-view', 'office', [['roles' => $SS, 'ok' => 200, 'payload' => 'crew_reveal']]),
+            'GET /crew/{crewMember}/leaves' => self::row('office', 'fleet:view', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'POST /crew/{crewMember}/leaves' => self::row('office', 'fleet:manage', 'office', [['roles' => $SS, 'ok' => 201, 'payload' => 'crew_leave']]),
+            'DELETE /crew/{crewMember}/leaves/{leave}' => self::row('office', 'fleet:manage', 'office', [['roles' => $SS, 'ok' => 204]]),
 
             // ----- plans (plan:*), planning group -----
             'GET /plans' => self::row('office', 'plan:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
