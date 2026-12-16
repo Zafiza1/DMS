@@ -12,6 +12,7 @@ use Tests\Support\PgTestCase;
 
 /** T-038: migration 018a guard on PostgreSQL (lock, refusal, down/up round trip). */
 #[Group('pgsql')]
+#[Group('pg-owner')]
 class TokenMigrationGuardPgTest extends PgTestCase
 {
     use DatabaseTransactions;

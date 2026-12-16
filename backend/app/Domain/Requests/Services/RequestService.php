@@ -139,6 +139,7 @@ class RequestService
     /** @return array{0: RequestStatus, 1: ApprovalAction, 2: array<string, mixed>} */
     private function validationOutcome(DistributionRequest $request, array $data): array
     {
+        $this->applyCargoCorrection($request, $data);
         $priority = (string) $data['priority'];
         $attributes = ['priority' => $priority];
         if ($priority === 'urgent') {
@@ -147,6 +148,34 @@ class RequestService
         }
 
         return [RequestStatus::Validated, ApprovalAction::Validate, $attributes];
+    }
+
+    /**
+     * All three cargo dimensions must be > 0 to validate (CR-0002). The Supervisor may correct them in the same call:
+     * each changed value is audited with before and after, in the caller's transaction, before the check runs.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function applyCargoCorrection(DistributionRequest $request, array $data): void
+    {
+        $columns = ['cargo_weight_kg', 'cargo_volume_m3', 'cargo_area_m2'];
+        $before = [];
+        $after = [];
+        foreach ($columns as $column) {
+            if (array_key_exists($column, $data) && (float) ($data[$column] ?? 0) !== (float) ($request->{$column} ?? 0)) {
+                $before[$column] = $request->{$column};
+                $after[$column] = $data[$column];
+            }
+        }
+        if ($after !== []) {
+            $request->update($after);
+            AuditLogger::record('request.cargo_corrected', $request, $before, $after);
+        }
+
+        $missing = array_values(array_filter($columns, fn (string $c) => $request->{$c} === null || (float) $request->{$c} <= 0));
+        if ($missing !== []) {
+            throw RequestProblem::cargoDimensionsRequired($missing);
+        }
     }
 
     /**

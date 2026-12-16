@@ -145,6 +145,8 @@ final class RbacMatrix
             'GET /auth/me' => self::row('auth_any', '-', 'office', [['roles' => [self::ACTIVE]]]),
             'POST /auth/change-password' => self::row('office_any', '-', 'office', [['roles' => [self::ACTIVE]]]),
 
+            // ----- departments lookup (T-078 follow-up) -----
+            'GET /departments' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),
             // ----- request-types lookup (G-02) -----
             'GET /request-types' => self::row('office', 'settings:request-types-read', 'office', [['roles' => [self::SA, self::DA], 'ok' => 200, 'gap' => 'G-02']]),
 
@@ -221,10 +223,16 @@ final class RbacMatrix
             'GET /integrations/erp/connection' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
             'PUT /integrations/erp/connection' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 422]]),
             'POST /integrations/erp/connection/test' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
+            'GET /readiness/warnings' => self::row('office', 'readiness:view (supervisor, manager)', 'planning', [['roles' => $MS, 'ok' => 200]]),
             'GET /crew' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
             'GET /crew/{crewMember}' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
             'POST /crew' => self::row('office', 'fleet:manage', 'planning', [['roles' => $SS, 'ok' => 201, 'payload' => 'crew_create']]),
             'PATCH /crew/{crewMember}' => self::row('office', 'fleet:manage', 'planning', [['roles' => $SS, 'ok' => 200, 'payload' => 'crew_patch']]),
+            // T-065 crew backend: unmask needs fleet:pii-view; leave dates are for all four web roles, writes need fleet:manage.
+            'POST /crew/{crewMember}/reveal' => self::row('office', 'fleet:pii-view', 'office', [['roles' => $SS, 'ok' => 200, 'payload' => 'crew_reveal']]),
+            'GET /crew/{crewMember}/leaves' => self::row('office', 'fleet:view', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'POST /crew/{crewMember}/leaves' => self::row('office', 'fleet:manage', 'office', [['roles' => $SS, 'ok' => 201, 'payload' => 'crew_leave']]),
+            'DELETE /crew/{crewMember}/leaves/{leave}' => self::row('office', 'fleet:manage', 'office', [['roles' => $SS, 'ok' => 204]]),
 
             // ----- plans (plan:*), planning group -----
             'GET /plans' => self::row('office', 'plan:view', 'planning', [['roles' => $W4, 'ok' => 200]]),

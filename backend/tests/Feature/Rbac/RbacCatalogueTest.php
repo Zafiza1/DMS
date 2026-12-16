@@ -13,6 +13,7 @@ use Database\Seeders\DmsSeeder;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\LegacyGrants;
 use Tests\Support\RbacLists;
 use Tests\TestCase;
@@ -172,6 +173,8 @@ class RbacCatalogueTest extends TestCase
         $this->assertEquals($retiredAt, Role::where('code', RetiredRoles::ADMIN)->value('retired_at'), 'retired_at is not rewritten');
     }
 
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_seeder_removes_sprint_2_permission_codes(): void
     {
         Permission::create(['code' => 'plan:manage', 'description' => 'old']);
@@ -233,6 +236,8 @@ class RbacCatalogueTest extends TestCase
         $this->assertNotContains('erp:connection', $held);
     }
 
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_retired_roles_have_no_permissions(): void
     {
         // Pre-seed grants as an old database would have them, then re-run the seeder.
@@ -251,6 +256,8 @@ class RbacCatalogueTest extends TestCase
         $this->assertSame(0, DB::table('user_role')->whereIn('role_id', Role::whereNotNull('retired_at')->select('id'))->count());
     }
 
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_a_user_holding_a_retired_role_has_no_role_and_no_permission(): void
     {
         $user = User::factory()->create(['is_active' => true]);
@@ -264,6 +271,8 @@ class RbacCatalogueTest extends TestCase
         $this->assertFalse($user->hasPermission('plan:build'));
     }
 
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_retired_code_without_retired_at_and_unknown_code_hold_nothing(): void
     {
         // An unseeded old database: retired codes exist with retired_at NULL and still carry grants.

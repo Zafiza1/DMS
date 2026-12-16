@@ -43,6 +43,10 @@ class DistributionRequestResource extends JsonResource
             'emergencyReason' => $this->emergency_reason,
             'neededBy' => $this->needed_by?->toIso8601String(),
             'description' => $this->description,
+            // Cargo dimensions (CR-0002): null until the Admin enters them; all three > 0 to validate.
+            'cargoWeightKg' => $this->cargo_weight_kg,
+            'cargoVolumeM3' => $this->cargo_volume_m3,
+            'cargoAreaM2' => $this->cargo_area_m2,
             'specialRequirements' => $this->special_requirements,
             'status' => $this->status->value,
             'submittedAt' => $this->submitted_at?->toIso8601String(),
