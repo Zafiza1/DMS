@@ -7,11 +7,14 @@ use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Shift;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Models\VehicleBlock;
+use App\Domain\Fleet\Schedule\ScheduleBoard;
+use App\Domain\Locations\Models\Location;
 use App\Domain\Planning\Constraints\PlanConstraintChecker;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripCrew;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /** T-069: schedule board (FR-024..024b, SYSTEM-FLOW §7.1, API-SPEC 5.2 `GET /schedule-board`). */
 class ScheduleBoardTest extends VehicleTestCase
@@ -141,6 +144,94 @@ class ScheduleBoardTest extends VehicleTestCase
             ->assertStatus(422)->assertJsonPath('error.code', 'VALIDATION_FAILED');
         $this->as('supervisor')->getJson('/api/v1/schedule-board?from=2026-12-20&to=2026-12-14')->assertStatus(422);
         $this->as('supervisor')->getJson('/api/v1/schedule-board?from=14-12-2026&to=2026-12-20')->assertStatus(422);
+    }
+
+    public function test_readiness_and_depot_filters(): void
+    {
+        // T-069 QA F2: ready / not_ready / blocked use Vehicle::scopeReadiness at `from`; depotId filters home_depot_id.
+        $depot = Location::factory()->warehouse()->create();
+        $ready = Vehicle::factory()->create(['home_depot_id' => $depot->id, 'stnk_expires_on' => '2027-06-01']);
+        $expired = Vehicle::factory()->create(['stnk_expires_on' => '2026-12-13']);
+        $blocked = Vehicle::factory()->create();
+        VehicleBlock::factory()->create(['vehicle_id' => $blocked->id]);
+        $mine = [$ready->id, $expired->id, $blocked->id];
+        $ids = fn (string $q) => array_values(array_intersect(collect($this->board(self::RANGE.'&resource=vehicle&'.$q)['rows'])->pluck('resourceId')->all(), $mine));
+
+        $this->assertSame([$ready->id], $ids('readiness=ready'));
+        $this->assertSame([$expired->id], $ids('readiness=not_ready'));
+        $this->assertSame([$blocked->id], $ids('readiness=blocked'));
+        $this->assertSame([$ready->id], $ids("depotId={$depot->id}"));
+    }
+
+    public function test_crew_clash_not_ready_and_trip_without_vehicle(): void
+    {
+        $member = CrewMember::factory()->create(['license_expires_on' => '2026-12-16']);
+        $a = Trip::factory()->create(['plan_id' => DistributionPlan::factory()->create(['status' => 'active'])->id, 'vehicle_id' => null, 'trip_date' => '2026-12-15', 'shift' => 'S1', 'code' => 'TRIP-CREW-A']);
+        $b = Trip::factory()->create(['plan_id' => DistributionPlan::factory()->create(['status' => 'pending_approval'])->id, 'vehicle_id' => null, 'trip_date' => '2026-12-15', 'shift' => null, 'code' => 'TRIP-CREW-B']);
+        foreach ([$a, $b] as $t) {
+            TripCrew::create(['trip_id' => $t->id, 'crew_member_id' => $member->id, 'role' => 'driver']);
+        }
+
+        $board = $this->board(self::RANGE.'&resource=crew');
+
+        $entries = collect($this->rowOf($board, $member->id)['entries']);
+        $this->assertSame(['TRIP-CREW-A', 'TRIP-CREW-B'], $entries->where('kind', 'trip')->pluck('tripCode')->sort()->values()->all());
+        $notReady = $entries->firstWhere('blockType', 'not_ready');
+        $this->assertStringStartsWith('2026-12-17T00:00:00', $notReady['from'], 'SIM valid through 16 Dec inclusive');
+        $clash = collect($board['clashes'])->firstWhere('resourceId', $member->id);
+        $this->assertSame(['crew', 'error'], [$clash['resourceType'], $clash['severity']], 'both plans committed');
+    }
+
+    public function test_midnight_shift_and_planned_return_shape_the_interval(): void
+    {
+        Shift::factory()->overnight()->create(['code' => 'N3']);
+        $vehicle = Vehicle::factory()->create();
+        $this->trip($vehicle, 'active', '2026-12-15', 'N3', 'TRIP-NIGHT');
+        $long = $this->trip($vehicle, 'active', '2026-12-17', null, 'TRIP-LONG');
+        $long->update(['planned_return_at' => '2026-12-18 10:00:00']);
+
+        $entries = collect($this->rowOf($this->board(), $vehicle->id)['entries'])->keyBy('tripCode');
+
+        $this->assertStringStartsWith('2026-12-15T22:00:00', $entries['TRIP-NIGHT']['from']);
+        $this->assertStringStartsWith('2026-12-16T06:00:00', $entries['TRIP-NIGHT']['to'], 'crosses midnight');
+        $this->assertStringStartsWith('2026-12-17T00:00:00', $entries['TRIP-LONG']['from']);
+        $this->assertStringStartsWith('2026-12-18T10:00:00', $entries['TRIP-LONG']['to'], 'planned_return_at wins');
+    }
+
+    public function test_row_cap_sets_truncated(): void
+    {
+        Vehicle::factory()->count(ScheduleBoard::MAX_ROWS + 1 - Vehicle::where('status', '!=', 'retired')->count())->create();
+
+        $response = $this->as('supervisor')->getJson('/api/v1/schedule-board?'.self::RANGE.'&resource=vehicle')->assertOk();
+
+        $this->assertCount(ScheduleBoard::MAX_ROWS, $response->json('data.rows'));
+        $response->assertJsonPath('meta.truncated', true)->assertJsonPath('meta.maxRows', ScheduleBoard::MAX_ROWS);
+        $this->as('supervisor')->getJson('/api/v1/schedule-board?'.self::RANGE.'&resource=crew')->assertJsonPath('meta.truncated', false);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function invalidInputs(): array
+    {
+        return [
+            'from missing' => ['to=2026-12-20', 'from'],
+            'to missing' => ['from=2026-12-14', 'to'],
+            'from format' => ['from=14-12-2026&to=2026-12-20', 'from'],
+            'to before from' => ['from=2026-12-20&to=2026-12-14', 'to'],
+            'view' => [self::RANGE.'&view=month', 'view'],
+            'resource' => [self::RANGE.'&resource=all', 'resource'],
+            'ownership' => [self::RANGE.'&ownership=leased', 'ownership'],
+            'depotId' => [self::RANGE.'&depotId=not-a-uuid', 'depotId'],
+            'readiness' => [self::RANGE.'&readiness=broken', 'readiness'],
+            'crewRole' => [self::RANGE.'&crewRole=crew', 'crewRole'],
+            'vehicleType' => [self::RANGE.'&vehicleType='.str_repeat('x', 41), 'vehicleType'],
+        ];
+    }
+
+    #[DataProvider('invalidInputs')]
+    public function test_each_invalid_input_is_422(string $query, string $field): void
+    {
+        $this->as('supervisor')->getJson('/api/v1/schedule-board?'.$query)
+            ->assertStatus(422)->assertJsonPath('error.code', 'VALIDATION_FAILED')->assertJsonValidationErrors([$field]);
     }
 
     public function test_range_limit(): void
