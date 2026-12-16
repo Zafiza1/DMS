@@ -18,6 +18,7 @@ Conditions before the window opens:
 - Two Managers and two Super Admins exist as active users (the cutover refuses with fewer). The two Super Admins are today `admin` users (or already `super_admin`).
 - The last release of the OLD application code is deployed. Migration 015 must run after the last old-code deploy: the old `store()` writes `status = submitted` until T-056 ships (T-042 QA). If old code ran after 015, re-run 015 data (see 10).
 - No `@dms.local` account is active in production (the cutover refuses in production; deactivate or delete them first).
+- Production environment set per [deploy/README.md](../../deploy/README.md) "Production environment" (S3 security review F3): `APP_ENV=production`, `APP_DEBUG=false` (the application refuses to boot otherwise), `LOG_LEVEL=warning` or higher, `TRUSTED_PROXIES` = the real proxy, `SESSION_SECURE_COOKIE=true`, application connection `dms_app`. Verify with `php artisan about --only=environment` (Debug Mode OFF) before the window opens.
 - `APP_KEY` is set and stored away from the backups (backups hold ciphertext of encrypted columns). Keep the OLD `APP_KEY` safe until the retention period of the backup ends.
 - Operator uses the **owner** database credentials for migrate, `grants.sql` and every command below. With `dms_app` they fail with `42501`.
 - A free-disk check on the database volume (rehearsal minimum 500 MB; size the production minimum from the dump size, which is about 3 times the dump).
@@ -107,6 +108,8 @@ select count(*) from user_role ur join roles r on r.id=ur.role_id join users u o
 select count(*) from users where is_active and lower(email) like '%@dms.local';  -- 0
 select status from role_migration_batches where label='cr-0001-cutover';          -- applied
 ```
+Environment check (S3 security review F3), same session: `php artisan about --only=environment` shows `Environment production` and `Debug Mode OFF`, and `curl -s -H 'Accept: application/json' https://<host>/api/v1/plans/not-a-uuid` returns a plain 404 envelope without `exception`, `file` or `trace`. If `APP_DEBUG=true` slipped in, the application refuses to boot (`APP_DEBUG must be false when APP_ENV=production`): fix the environment file, do not lift maintenance mode before the check passes.
+
 Also compare counts of 013/015 against `data_migration_log` (section 9) and confirm a pre-cutover token is rejected by the API. Then `php artisan up` and run the smoke checks. After go-live Super Admins assign `dist_admin` under the four-eyes rules.
 
 ## 8. Rollback (decide before the window; all in maintenance mode, owner credentials)

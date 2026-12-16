@@ -44,6 +44,15 @@ class RequestProblem extends ApiProblem
         return new self(422, 'REQUEST_INCOMPLETE', $message, $details);
     }
 
+    /** @param  list<string>  $fields  request columns that are missing or not above zero */
+    public static function cargoDimensionsRequired(array $fields): self
+    {
+        $message = ErrorCatalogue::message('CARGO_DIMENSIONS_REQUIRED', ['fields' => implode(', ', $fields)]);
+        $details = array_map(fn (string $f) => ['field' => $f, 'issue' => 'CARGO_DIMENSIONS_REQUIRED', 'message' => $message], $fields);
+
+        return new self(422, 'CARGO_DIMENSIONS_REQUIRED', $message, $details);
+    }
+
     public static function ownEntry(): self
     {
         return new self(403, 'SOD_OWN_ENTRY', ErrorCatalogue::message('SOD_OWN_ENTRY'));

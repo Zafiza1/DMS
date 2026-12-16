@@ -119,7 +119,7 @@ class TokenAbilityMatrixTest extends TestCase
         $star = $user->createToken('star', ['*'], now()->addHour())->plainTextToken;
 
         $this->assertSame(200, $this->bearer($this->tokens[Role::SUPERVISOR], 'GET', '/auth/me'));
-        $this->assertSame(200, $this->bearer($field, 'GET', '/auth/me'));
+        $this->assertSame(401, $this->bearer($field, 'GET', '/auth/me'), 'a field token must pass device binding on /auth/me (T-073 F8)');
         $this->assertSame(200, $this->bearer($star, 'GET', '/auth/me'));
     }
 

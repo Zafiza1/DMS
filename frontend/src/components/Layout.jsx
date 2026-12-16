@@ -59,6 +59,7 @@ export function Layout() {
     {
       title: 'Administrasi',
       links: [
+        { to: '/locations', label: 'Lokasi', icon: 'mapPin', show: hasRole('supervisor', 'super_admin') },
         { to: '/admin/users', label: 'Pengguna & peran', icon: 'users', show: hasRole('super_admin', 'manager') },
         { to: '/admin/role-requests', label: 'Permintaan peran', icon: 'checkCircle', show: hasRole('super_admin', 'manager') },
       ],

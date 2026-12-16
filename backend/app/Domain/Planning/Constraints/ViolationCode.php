@@ -6,15 +6,23 @@ namespace App\Domain\Planning\Constraints;
 final class ViolationCode
 {
     // Hard constraints — errors (FR-013, FR-014, concept §7.3)
-    public const CAPACITY_WEIGHT = 'CAPACITY_WEIGHT';
+    // Capacity on weight, volume and floor area (CR-0002); `context.details[].dimension` names what is exceeded
+    public const CAPACITY_EXCEEDED = 'CAPACITY_EXCEEDED';
 
-    public const CAPACITY_VOLUME = 'CAPACITY_VOLUME';
+    public const VEHICLE_CAPACITY_MISSING = 'VEHICLE_CAPACITY_MISSING';
 
     public const CARGO_NOT_ELIGIBLE = 'CARGO_NOT_ELIGIBLE';
 
     public const CARGO_INCOMPATIBLE = 'CARGO_INCOMPATIBLE';
 
-    public const VEHICLE_UNAVAILABLE = 'VEHICLE_UNAVAILABLE';
+    // FR-025 eligibility (T-066); VEHICLE_BLOCKED replaces the legacy VEHICLE_UNAVAILABLE
+    public const VEHICLE_BLOCKED = 'VEHICLE_BLOCKED';
+
+    public const VEHICLE_DOCUMENT_EXPIRED = 'VEHICLE_DOCUMENT_EXPIRED';
+
+    public const CREW_DOCUMENT_EXPIRED = 'CREW_DOCUMENT_EXPIRED';
+
+    public const CREW_ON_LEAVE = 'CREW_ON_LEAVE';
 
     public const VEHICLE_DOUBLE_BOOKED = 'VEHICLE_DOUBLE_BOOKED';
 
@@ -42,15 +50,15 @@ final class ViolationCode
 
     public const INVALID_SHIPMENT_LINE = 'INVALID_SHIPMENT_LINE';
 
-    // Unknown weight blocks: an overload must never pass unseen (APR-0006)
-    public const WEIGHT_UNKNOWN = 'WEIGHT_UNKNOWN';
+    // A request without weight, volume and area blocks: an overload must never pass unseen (APR-0006, CR-0002)
+    public const CARGO_DIMENSIONS_REQUIRED = 'CARGO_DIMENSIONS_REQUIRED';
 
     // Soft constraints — warnings
     public const TIME_WINDOW_MISSED = 'TIME_WINDOW_MISSED';
 
     public const DEADLINE_MISSED = 'DEADLINE_MISSED';
 
-    public const VOLUME_UNKNOWN = 'VOLUME_UNKNOWN';
+    public const DOCUMENT_EXPIRING = 'DOCUMENT_EXPIRING';
 
     // Another draft plan uses the same vehicle/crew (APR-0007); first approved wins
     public const VEHICLE_TENTATIVELY_BOOKED = 'VEHICLE_TENTATIVELY_BOOKED';

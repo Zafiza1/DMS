@@ -22,6 +22,7 @@ use Tests\Support\SuspendsHardening;
 
 /** T-044: PostgreSQL-only parts of migration 018b (column types, named CHECKs, partial indexes, FK actions, down guard). */
 #[Group('pgsql')]
+#[Group('pg-owner')]
 class FieldTablesPgTest extends PgTestCase
 {
     use DatabaseTransactions, SuspendsHardening;

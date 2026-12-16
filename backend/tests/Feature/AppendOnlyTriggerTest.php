@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\ProtectedRows;
 use Tests\TestCase;
 
@@ -12,6 +13,7 @@ use Tests\TestCase;
  * T-046 / ST-07: raw UPDATE and DELETE on the append-only tables are refused by trigger (both engines). TRUNCATE has
  * no SQLite statement: it is proven on PostgreSQL in Pg\AppendOnlyTriggerPgTest (the report says so).
  */
+#[Group('pg-owner')]
 class AppendOnlyTriggerTest extends TestCase
 {
     use ProtectedRows, RefreshDatabase;

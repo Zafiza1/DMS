@@ -2,13 +2,18 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Identity\Models\Role;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\PersonalAccessToken;
 
 /** T-051 / ST-64: idle limit through the real Sanctum guard (real Bearer tokens, time travel). */
 class AccessTokenIdleTest extends AuthTokenTestCase
 {
+    private const DEVICE = '3f2b8c1e-5d4a-4e7b-9c10-2a6f8e1d9b01';
+
     public function test_idle_61_min_gives_401(): void
     {
         $token = $this->loginToken($this->userWithRole('dist_admin'));
@@ -116,38 +121,60 @@ class AccessTokenIdleTest extends AuthTokenTestCase
         $this->me($ok)->assertOk();
     }
 
+    /**
+     * A field token as T-073 issues it: bound to a device, owned by an active crew member with a field role. `/auth/me`
+     * enforces the binding for field tokens (`EnforceDeviceBinding:ifField`), so the device id travels with each call.
+     */
+    private function boundFieldToken(User $user, $expiresAt): string
+    {
+        CrewMember::factory()->create(['user_id' => $user->id, 'is_active' => true]);
+        $token = $this->insertToken($user, ['field'], $expiresAt);
+        DB::table('personal_access_tokens')->where('id', explode('|', $token)[0])->update(['device_id' => self::DEVICE]);
+
+        return $token;
+    }
+
+    private function fieldMe(string $token): TestResponse
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->withHeaders(['Authorization' => 'Bearer '.$token, 'X-Device-Id' => self::DEVICE])->getJson('/api/v1/auth/me');
+    }
+
     public function test_field_token_idle_20h_still_works(): void
     {
         $user = $this->userWithRole('driver');
-        $token = $this->insertToken($user, ['field'], now()->addHours(24));
-        $this->me($token)->assertOk();
+        $token = $this->boundFieldToken($user, now()->addHours(24));
+        $this->fieldMe($token)->assertOk();
         $this->travel(20)->hours();
-        $this->me($token)->assertOk();
+        $this->fieldMe($token)->assertOk();
         $this->travel(5)->hours(); // past 24 h absolute
-        $this->me($token)->assertStatus(401);
+        $this->fieldMe($token)->assertStatus(401);
     }
 
     public function test_field_token_refused_after_24h(): void
     {
         $user = $this->userWithRole('driver');
-        $token = $this->insertToken($user, ['field'], now()->addHours(24));
-        $this->me($token)->assertOk();
+        $token = $this->boundFieldToken($user, now()->addHours(24));
+        $this->fieldMe($token)->assertOk();
         $this->travel(24)->hours();
         $this->travel(1)->minutes();
-        $this->me($token)->assertStatus(401);
+        $this->fieldMe($token)->assertStatus(401);
     }
 
     public function test_deactivated_user_tokens_refused(): void
     {
         $user = $this->userWithRole('dist_admin');
         $web = $this->loginToken($user);
-        $field = $this->insertToken($user, ['field'], now()->addHours(24));
+        $driver = $this->userWithRole('driver');
+        $field = $this->boundFieldToken($driver, now()->addHours(24));
         $this->me($web)->assertOk();
-        $this->me($field)->assertOk();
+        $this->fieldMe($field)->assertOk();
 
         $user->forceFill(['is_active' => false])->save();
+        $driver->forceFill(['is_active' => false])->save();
 
         $this->me($web)->assertStatus(401);
-        $this->me($field)->assertStatus(401);
+        $this->fieldMe($field)->assertStatus(401);
     }
 }

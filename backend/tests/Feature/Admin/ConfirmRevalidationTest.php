@@ -7,6 +7,7 @@ use App\Domain\Identity\Models\RoleChangeRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * QA-05, QA-06, QA-07 and QA-04 (error details): the confirm-time re-validation branches, on-demand expiry, the
@@ -185,6 +186,8 @@ class ConfirmRevalidationTest extends AdminTestCase
 
     // QA-04 -----------------------------------------------------------------------------------------------------
 
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_role_validation_problems_carry_stable_issue_codes(): void
     {
         $sa = $this->userWith(Role::SUPER_ADMIN);

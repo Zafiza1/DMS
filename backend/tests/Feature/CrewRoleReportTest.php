@@ -6,9 +6,11 @@ use App\Domain\Fleet\Models\CrewMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /** T-040: migration 012, report of legacy `role='crew'` rows to the deployment log; changes no data. */
+#[Group('pg-owner')]
 class CrewRoleReportTest extends TestCase
 {
     use RefreshDatabase;

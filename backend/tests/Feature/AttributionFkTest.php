@@ -7,10 +7,12 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\ProtectedRows;
 use Tests\TestCase;
 
 /** T-046 (S7-02, S7-07): attribution foreign keys are RESTRICT, and migration 021 down() restores the old actions and drops the triggers. */
+#[Group('pg-owner')]
 class AttributionFkTest extends TestCase
 {
     use ProtectedRows, RefreshDatabase;
