@@ -1049,6 +1049,34 @@ paths:
           $ref: '#/components/responses/NotFound'
         422:
           $ref: '#/components/responses/ValidationFailed'
+  '/plans/{plan}/loading-check':
+    put:
+      tags:
+        - LoadingCheck
+      operationId: loadingCheckUpdatePut
+      summary: 'LoadingCheck: update'
+      parameters:
+        -
+          name: plan
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
   '/plans/{plan}/reject':
     post:
       tags:
@@ -1152,6 +1180,109 @@ paths:
           description: Success
         404:
           $ref: '#/components/responses/NotFound'
+  /readiness/checklist-template:
+    get:
+      tags:
+        - Readiness
+      operationId: readinessTemplate
+      summary: 'Readiness: template'
+      security: []
+      responses:
+        200:
+          description: Success
+    put:
+      tags:
+        - Readiness
+      operationId: readinessUpdateTemplatePut
+      summary: 'Readiness: update Template'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  '/readiness/checklist-template/changes/{templateChange}/confirm':
+    post:
+      tags:
+        - Readiness
+      operationId: readinessConfirmChange
+      summary: 'Readiness: confirm Change'
+      parameters:
+        -
+          name: templateChange
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  '/readiness/trips/{trip}':
+    get:
+      tags:
+        - Readiness
+      operationId: readinessShow
+      summary: 'Readiness: show'
+      parameters:
+        -
+          name: trip
+          in: path
+          required: true
+          schema:
+            type: string
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+  '/readiness/trips/{trip}/check-in':
+    post:
+      tags:
+        - Readiness
+      operationId: readinessCheckIn
+      summary: 'Readiness: check In'
+      parameters:
+        -
+          name: trip
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
   /readiness/warnings:
     get:
       tags:
@@ -1162,6 +1293,34 @@ paths:
       responses:
         200:
           description: Success
+  '/readiness/warnings/{warning}/clear':
+    post:
+      tags:
+        - ReadinessWarning
+      operationId: readinessWarningClear
+      summary: 'ReadinessWarning: clear'
+      parameters:
+        -
+          name: warning
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
   /request-types:
     get:
       tags:
