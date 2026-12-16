@@ -102,6 +102,34 @@ class EligibilityRulesTest extends TestCase
         $this->assertSame([], $this->findings($this->trip($other)));
     }
 
+    public function test_block_on_a_later_day_of_a_multi_day_trip_is_blocked(): void
+    {
+        // QA review T-066 F1: SYSTEM-FLOW 7.2 "no block on the trip dates", not only the first one.
+        $vehicle = Vehicle::factory()->create();
+        VehicleBlock::factory()->create(['vehicle_id' => $vehicle->id, 'block_type' => 'downtime', 'starts_at' => '2026-12-21 08:00:00', 'ends_at' => null]);
+
+        $twoDays = $this->trip($vehicle, null, ['planned_return_at' => '2026-12-21 18:00:00']);
+        $violations = app(EligibilityRules::class)->check($twoDays);
+        $this->assertSame(['VEHICLE_BLOCKED' => 'error'], $this->findings($twoDays));
+        $this->assertStringContainsString('downtime', $violations->first()->message);
+
+        $this->assertSame([], $this->findings($this->trip($vehicle)), 'a one-day trip before the block stays eligible');
+    }
+
+    public function test_rental_contract_must_have_started_by_the_first_trip_date(): void
+    {
+        // QA review T-066 F2: SYSTEM-FLOW 7.2 "rental contract covers the dates".
+        $late = Vehicle::factory()->create(['ownership' => 'rental', 'contract_from' => '2026-12-21', 'contract_to' => '2027-12-31']);
+        $violations = app(EligibilityRules::class)->check($this->trip($late));
+
+        $this->assertSame(['VEHICLE_DOCUMENT_EXPIRED'], $violations->pluck('code')->all());
+        $this->assertSame('contract', $violations->first()->context['document']);
+        $this->assertSame('CONTRACT_NOT_STARTED', $violations->first()->context['details']['issue']);
+
+        $started = Vehicle::factory()->create(['ownership' => 'rental', 'contract_from' => self::DAY, 'contract_to' => '2027-12-31']);
+        $this->assertSame([], $this->findings($this->trip($started)), 'a contract starting on the trip date covers it');
+    }
+
     public function test_retired_vehicle_is_blocked(): void
     {
         $this->assertSame(['VEHICLE_BLOCKED' => 'error'], $this->findings($this->trip(Vehicle::factory()->create(['status' => 'retired']))));

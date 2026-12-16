@@ -103,9 +103,9 @@ Existing v0.7 codes are kept except the renames in the last row of this table.
 | error | WEIGHT_MISSING | Berat item {item} belum diisi | plan validate; replaces `WEIGHT_UNKNOWN` | (not emitted by the engine since T-091: a request without dimensions gives `CARGO_DIMENSIONS_REQUIRED`)
 | error | QTY_MISMATCH | Jumlah {item} di semua trip ({n}) tidak sama dengan permintaan ({m}) | |
 | error | CARGO_NOT_ELIGIBLE, CARGO_INCOMPATIBLE | Kendaraan tidak boleh membawa {class}; Muatan {a} dan {b} tidak boleh digabung | existing |
-| error | VEHICLE_DOCUMENT_EXPIRED | {doc} {plate} habis {dd-mm-yyyy} | STNK, KIR, insurance, or rental contract not covering the trip date; valid through expiry date inclusive; multi-day trips check the last date |
+| error | VEHICLE_DOCUMENT_EXPIRED | {doc} {plate} habis {dd-mm-yyyy} | STNK, KIR, insurance, or rental contract not covering the trip date; valid through expiry date inclusive; multi-day trips check the last date; a rental contract starting after the first trip date: `details.issue = CONTRACT_NOT_STARTED` (T-066 QA F2) |
 | error | CREW_DOCUMENT_EXPIRED | SIM {name} habis {dd-mm-yyyy} | also wrong SIM class: `details.issue = SIM_CLASS_MISMATCH` |
-| error | VEHICLE_BLOCKED | Kendaraan {plate} tidak tersedia ({reason}) pada {date} | maintenance, downtime, retired (replaces `VEHICLE_UNAVAILABLE`) |
+| error | VEHICLE_BLOCKED | Kendaraan {plate} tidak tersedia ({reason}) pada {date} | maintenance, downtime, retired (any trip day, T-066 QA F1) (replaces `VEHICLE_UNAVAILABLE`) |
 | error | CREW_ON_LEAVE | {name} sedang cuti pada {date} | |
 | error | CREW_INACTIVE | existing | |
 | error | VEHICLE_DOUBLE_BOOKED, CREW_DOUBLE_BOOKED | {resource} sudah dipakai {plan} pada waktu yang sama | other plan submitted or active; both named; red on the board |
