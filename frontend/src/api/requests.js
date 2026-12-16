@@ -3,6 +3,8 @@ import { api, getToken } from './client'
 /** Request intake API (API-SPEC 5.1). Bodies are snake_case, responses camelCase. */
 
 export const listRequestTypes = () => api('/request-types')
+/** Active departments `{data: [{id, code, name}]}` for the requesting department and the list filter. */
+export const listDepartments = () => api('/departments').then((r) => r.data)
 export const getRequest = (id) => api(`/requests/${id}`)
 export const createRequest = (body) => api('/requests', { method: 'POST', body })
 export const updateRequest = (id, body) => api(`/requests/${id}`, { method: 'PATCH', body })

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const auth = { user: null, hasRole: () => false }
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('../api/requests', () => ({
-  listRequestTypes: vi.fn(), getRequest: vi.fn(), createRequest: vi.fn(), updateRequest: vi.fn(), submitRequest: vi.fn(), cancelRequest: vi.fn(),
+  listRequestTypes: vi.fn(), listDepartments: vi.fn(), getRequest: vi.fn(), createRequest: vi.fn(), updateRequest: vi.fn(), submitRequest: vi.fn(), cancelRequest: vi.fn(),
   validateRequest: vi.fn(), listRequestWarnings: vi.fn(), dismissWarning: vi.fn(), uploadAttachment: vi.fn(), openAttachment: vi.fn(),
 }))
 vi.mock('../api/client', () => ({ api: vi.fn() }))
@@ -53,6 +53,7 @@ const request = (over = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks()
   requests.listRequestTypes.mockResolvedValue([{ id: 't1', code: 'DLV', name: 'Pengiriman', requires_business_ref: false }])
+  requests.listDepartments.mockResolvedValue([{ id: 'dep1', code: 'SLS', name: 'Sales' }, { id: 'dep2', code: 'PRD', name: 'Produksi' }])
   api.mockImplementation(async (path) => (path.startsWith('/request-types') ? [] : { data: [], meta: {} }))
 })
 afterEach(cleanup)
@@ -71,10 +72,34 @@ describe('Request form (SCR-01)', () => {
     expect(await screen.findByLabelText(/Berat total \(kg\)/)).toBeTruthy()
     expect(screen.getByLabelText(/Volume total \(m³\)/)).toBeTruthy()
     expect(screen.getByLabelText(/Luas permukaan total \(m²\)/)).toBeTruthy()
-    expect(screen.getByTestId('department').textContent).toBe('Sales')
+    await screen.findByRole('option', { name: 'Produksi (PRD)' })
+    expect(screen.getByLabelText(/^Departemen pemohon/).value).toBe('dep1')
     expect(screen.queryByText(/emergency|darurat/i)).toBeNull()
     expect(screen.queryByText(/persetujuan departemen|department head/i)).toBeNull()
     expect(screen.getByText(/Draf boleh disimpan tanpa ketiganya/)).toBeTruthy()
+  })
+
+  it('lets Admin enter the request for another department (QA review T-078 F1)', async () => {
+    as(['dist_admin'])
+    const user = userEvent.setup()
+    requests.createRequest.mockResolvedValue({ data: { id: 'r9' } })
+    renderAt('/requests/new', <RequestForm />)
+    await fillBasics(user)
+    await screen.findByRole('option', { name: 'Produksi (PRD)' })
+    await user.selectOptions(screen.getByLabelText(/^Departemen pemohon/), 'dep2')
+    await user.click(screen.getByRole('button', { name: 'Simpan draf' }))
+    await waitFor(() => expect(requests.createRequest).toHaveBeenCalled())
+    expect(requests.createRequest.mock.calls[0][0].department_id).toBe('dep2')
+  })
+
+  it('requires a department when the account has none', async () => {
+    as(['dist_admin'], { department: null })
+    const user = userEvent.setup()
+    renderAt('/requests/new', <RequestForm />)
+    await fillBasics(user)
+    await user.click(screen.getByRole('button', { name: 'Simpan draf' }))
+    expect((await screen.findAllByText(/Departemen pemohon wajib ada/)).length).toBeGreaterThan(0)
+    expect(requests.createRequest).not.toHaveBeenCalled()
   })
 
   it('asks for the urgent reason only when priority is urgent', async () => {

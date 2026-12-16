@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { createRequest, getRequest, listRequestTypes, openAttachment, submitRequest, updateRequest, uploadAttachment } from '../api/requests'
+import { createRequest, getRequest, listDepartments, listRequestTypes, openAttachment, submitRequest, updateRequest, uploadAttachment } from '../api/requests'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError, Banner, ErrorState, Field, LoadingState } from '../components/feedback'
 import Icon from '../components/Icon'
@@ -51,6 +51,7 @@ export default function RequestForm() {
   const summary = useRef(null)
 
   const types = useQuery({ queryKey: ['request-types'], queryFn: listRequestTypes, staleTime: 300000 })
+  const departments = useQuery({ queryKey: ['departments'], queryFn: listDepartments, staleTime: 300000 })
   const existing = useQuery({ queryKey: ['request', id], queryFn: () => getRequest(id), enabled: isEdit })
   const r = existing.data?.data
 
@@ -178,14 +179,17 @@ export default function RequestForm() {
                 </select>
               )}
             </Field>
-            <div>
-              <span className="field-label">Departemen pemohon</span>
-              <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700" data-testid="department">
-                {departmentName || 'Departemen akun Anda belum diatur'}
-              </p>
-              <p className="field-hint">Diambil dari departemen Anda.</p>
-              {err('department_id') && <p className="field-error">{err('department_id')}</p>}
-            </div>
+            <Field label="Departemen pemohon" required error={err('department_id')} id="department_id" hint="Departemen yang meminta pengiriman, bukan departemen Anda.">
+              {(p) => (
+                <select {...p} className="input" value={form.department_id} onChange={(e) => set('department_id', e.target.value)}>
+                  <option value="">Pilih departemen…</option>
+                  {(departments.data || []).map((d) => <option key={d.id} value={d.id}>{d.name} ({d.code})</option>)}
+                  {form.department_id && departments.data && !departments.data.some((d) => d.id === form.department_id) && (
+                    <option value={form.department_id}>{departmentName || 'Departemen saat ini'}</option>
+                  )}
+                </select>
+              )}
+            </Field>
             <Field label="Nama pemohon" required error={err('requester_name')} id="requester_name" hint="Orang yang meminta pengiriman, bukan Anda.">
               {(p) => <input {...p} className="input" maxLength={120} value={form.requester_name} onChange={(e) => set('requester_name', e.target.value)} />}
             </Field>
