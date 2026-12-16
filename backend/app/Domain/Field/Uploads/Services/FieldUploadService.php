@@ -4,6 +4,7 @@ namespace App\Domain\Field\Uploads\Services;
 
 use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Field\Models\FieldUpload;
+use App\Domain\Field\Uploads\Support\PolyglotScanner;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripStop;
 use App\Models\User;
@@ -42,9 +43,6 @@ class FieldUploadService
     public const MAX_PIXELS = 25_000_000;
 
     private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-
-    /** Text that has no place inside a photo: an image that also carries markup or script is a polyglot and is refused. */
-    private const POLYGLOT_MARKERS = ['<?php', '<?=', '<script', '<html', '<!doctype html', '<svg'];
 
     /**
      * @param  array{client_upload_id: string, trip_id: string, stop_id: string, kind: string, captured_at?: ?string}  $data
@@ -163,11 +161,8 @@ class FieldUploadService
         if ($kind === FieldUpload::KIND_SIGNATURE && $mime !== 'image/png') {
             throw ApiProblem::of('UPLOAD_TYPE_NOT_ALLOWED');
         }
-        $lower = strtolower($bytes);
-        foreach (self::POLYGLOT_MARKERS as $marker) {
-            if (str_contains($lower, $marker)) {
-                throw ApiProblem::of('UPLOAD_TYPE_NOT_ALLOWED');
-            }
+        if (PolyglotScanner::containsMarkup($bytes, $mime)) {
+            throw ApiProblem::of('UPLOAD_TYPE_NOT_ALLOWED');
         }
 
         // Header only; nothing is decoded until the size is known to be safe.

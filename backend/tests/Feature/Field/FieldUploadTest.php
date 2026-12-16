@@ -111,6 +111,31 @@ class FieldUploadTest extends FieldAuthTestCase
         $this->assertSame(0, FieldUpload::count());
     }
 
+    public function test_photo_whose_image_data_happens_to_contain_markup_bytes_is_accepted(): void
+    {
+        // T-075 security review F1: compressed image data is near random, so a short marker such as `<?=` appears by
+        // chance in real photos (about 10 % of 1.5 MB JPEGs). Only metadata and bytes after the image end are scanned.
+        $bytes = (string) file_get_contents(base_path('tests/Fixtures/uploads/jpeg-with-short-marker.jpg'));
+        $this->assertStringContainsString('<?=', $bytes, 'fixture must carry the marker inside the scan data');
+
+        $this->send($bytes)->assertCreated();
+    }
+
+    public function test_markup_in_metadata_or_after_the_image_end_is_refused(): void
+    {
+        $jpeg = self::image();
+        $comment = "\xFF\xFE".pack('n', 2 + strlen('<?= `id` ?>')).'<?= `id` ?>';
+        $this->send(substr($jpeg, 0, 2).$comment.substr($jpeg, 2))->assertStatus(415); // JPEG COM segment, short marker
+
+        $png = self::image('png');
+        $text = 'Comment'."\0".'<svg onload=alert(1)>';
+        $chunk = pack('N', strlen($text)).'tEXt'.$text.pack('N', crc32('tEXt'.$text));
+        $this->send(substr($png, 0, 33).$chunk.substr($png, 33), 'x.png')->assertStatus(415); // PNG tEXt after IHDR
+
+        $this->send(self::image('webp').'<html><body>x</body></html>', 'x.webp')->assertStatus(415); // after the RIFF end
+        $this->assertSame(0, FieldUpload::count());
+    }
+
     public function test_megapixel_header_refused(): void
     {
         // Header-only JPEG declaring 6000x5000 (30 MP): refused on the header, never decoded (building it with GD would kill the test process).
