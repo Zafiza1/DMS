@@ -13,6 +13,10 @@ return [
     // elsewhere. Append-only rows can only be deleted by the table owner (migration 021), never by dms_app.
     'connection' => env('RETENTION_DB_CONNECTION'),
 
+    // false where the app process holds no owner credentials (Cloud Run, APR-0017): `dms:retention-prune` then runs
+    // as its own job with the dms_owner password instead of from the app's scheduler.
+    'in_app_scheduler' => (bool) env('RETENTION_IN_APP_SCHEDULER', true),
+
     'proposed' => [
         'photos_days' => 365,          // photos: 12 months after the trip is closed
         'signatures_days' => 730,      // signatures: 24 months after the trip is closed
