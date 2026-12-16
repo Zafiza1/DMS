@@ -201,7 +201,6 @@ class RequestIntakePgTest extends PgTestCase
     }
 
     #[Group('pg-owner')]
-
     public function test_warnings_partial_unique_checks_and_fk(): void
     {
         $request = DistributionRequest::factory()->create();
@@ -235,7 +234,6 @@ class RequestIntakePgTest extends PgTestCase
     }
 
     #[Group('pg-owner')]
-
     public function test_down_and_up_round_trip_drops_and_restores_constraints_and_indexes(): void
     {
         $request = DistributionRequest::factory()->create(['status' => 'submitted']);
@@ -267,7 +265,6 @@ class RequestIntakePgTest extends PgTestCase
     }
 
     #[Group('pg-owner')]
-
     public function test_down_refuses_with_erp_rows_and_changes_nothing(): void
     {
         DB::table('distribution_requests')->insert($this->row());
@@ -283,7 +280,6 @@ class RequestIntakePgTest extends PgTestCase
     }
 
     #[Group('pg-owner')]
-
     public function test_data_migration_results_satisfy_the_checks_and_roll_back(): void
     {
         $ids = [
@@ -331,7 +327,6 @@ class RequestIntakePgTest extends PgTestCase
     }
 
     #[Group('pg-owner')]
-
     public function test_rollback_command_and_migration_down_guard_on_postgres(): void
     {
         $id = $this->legacy(['status' => 'submitted']);

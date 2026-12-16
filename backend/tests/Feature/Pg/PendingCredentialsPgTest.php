@@ -39,7 +39,6 @@ class PendingCredentialsPgTest extends PgTestCase
     }
 
     #[Group('pg-owner')]
-
     public function test_update_is_refused_and_consumption_delete_works(): void
     {
         [, $key] = $this->agedCredential();
@@ -49,7 +48,6 @@ class PendingCredentialsPgTest extends PgTestCase
     }
 
     #[Group('pg-owner')]
-
     public function test_the_credential_is_consumed_before_a_retention_delete_of_its_request(): void
     {
         [$changeId, $key] = $this->agedCredential();
