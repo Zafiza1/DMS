@@ -91,7 +91,8 @@ class ErpSyncServiceTest extends TestCase
         $this->assertTrue($weightless->warnings()->where('code', 'WEIGHT_MISSING_ENTRY')->where('status', 'open')->exists());
 
         $this->assertSame(5, $run->docs_created);
-        $this->assertSame(2, $run->docs_warned);
+        // Two documents with warnings of their own plus the PC-07 hints (first document of a partner, partner not in the master).
+        $this->assertSame(4, $run->docs_warned);
     }
 
     public function test_run_counts_status_and_cursor(): void

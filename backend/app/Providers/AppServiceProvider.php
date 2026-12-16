@@ -17,8 +17,11 @@ use App\Domain\Identity\Admin\Policies\RoleChangePolicy;
 use App\Domain\Identity\Admin\Policies\UserAdminPolicy;
 use App\Domain\Identity\Auth\TokenValidity;
 use App\Domain\Identity\Models\RoleChangeRequest;
+use App\Domain\Integrations\Erp\Console\RunErpSync;
 use App\Domain\Integrations\Erp\Policies\ErpConnectionPolicy;
+use App\Domain\Integrations\Erp\Policies\ErpSyncPolicy;
 use App\Domain\Integrations\Models\ErpConnection;
+use App\Domain\Integrations\Models\ErpSyncRun;
 use App\Domain\Locations\Models\Location;
 use App\Domain\Locations\Policies\LocationPolicy;
 use App\Domain\Planning\Models\CargoCompatibilityRule;
@@ -88,10 +91,11 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(User::class, UserAdminPolicy::class);
         Gate::policy(RoleChangeRequest::class, RoleChangePolicy::class);
         Gate::policy(ErpConnection::class, ErpConnectionPolicy::class);
+        Gate::policy(ErpSyncRun::class, ErpSyncPolicy::class);
         Gate::policy(FieldDevice::class, FieldDevicePolicy::class);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CloseSetupMode::class, ExpireRoleChanges::class]);
+            $this->commands([CloseSetupMode::class, ExpireRoleChanges::class, RunErpSync::class]);
         }
     }
 

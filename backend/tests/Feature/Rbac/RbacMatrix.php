@@ -107,8 +107,6 @@ final class RbacMatrix
     public static function pending(): array
     {
         return [
-            'POST /integrations/erp/sync' => ['task' => 'T-0xx ERP adapter', 'perm' => 'erp:sync', 'roles' => [self::MG, self::DA], 'denied' => 403, 'note' => 'abilities:web'],
-            'GET /integrations/erp/sync-runs' => ['task' => 'T-0xx ERP adapter', 'perm' => 'erp:log-view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web'],
             // ST-01 routes (SECURITY-PLAN ST-01): enforced the moment each route exists (pending rows are promoted, see the coverage test).
             'GET /trips' => ['task' => 'T-0xx trips', 'perm' => 'trip:view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web'],
             'GET /trips/{id}' => ['task' => 'T-0xx trips', 'perm' => 'trip:view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web; drivers use GET /field/trips/{id}'],
@@ -237,6 +235,13 @@ final class RbacMatrix
             'GET /integrations/erp/connection' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
             'PUT /integrations/erp/connection' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 422]]),
             'POST /integrations/erp/connection/test' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
+            // T-072 ERP sync. The matrix has no active connection, so Sync now answers 422 ERP_NOT_CONFIGURED once authorised.
+            'POST /integrations/erp/sync' => self::row('office', 'erp:sync', 'office', [['roles' => [self::MG, self::DA], 'ok' => 422]]),
+            'GET /integrations/erp/sync-runs' => self::row('office', 'erp:log-view', 'office', [['roles' => self::WEB4, 'ok' => 200]]),
+            'GET /integrations/erp/sync-runs/{run}' => self::row('office', 'erp:log-view', 'office', [['label' => 'unknown run', 'roles' => self::WEB4, 'ok' => 404]]),
+            'GET /integrations/erp/status' => self::row('office', 'erp:log-view', 'office', [['roles' => self::WEB4, 'ok' => 200]]),
+            'GET /integrations/erp/quarantine' => self::row('office', 'erp:log-view', 'office', [['roles' => self::WEB4, 'ok' => 200]]),
+            'POST /integrations/erp/quarantine/{id}/retry' => self::row('office', 'erp:quarantine-retry', 'office', [['label' => 'unknown document', 'roles' => [self::SA, self::MG], 'ok' => 404]]),
             'GET /readiness/warnings' => self::row('office', 'readiness:view (supervisor, manager)', 'planning', [['roles' => $MS, 'ok' => 200]]),
             // T-067 review F1: Supervisor clears the checklist not_ready flag (fixture row; no note in the matrix body, so 422 once allowed).
             'POST /readiness/warnings/{warning}/clear' => self::row('office', 'fleet:clear-downtime', 'planning', [['roles' => [self::SV], 'ok' => 422]]),

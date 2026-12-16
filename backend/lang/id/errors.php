@@ -45,6 +45,7 @@ return [
     'ERP_NEEDS_COMPLETION' => 'Perlu dilengkapi: :fields',
     'ERP_REVISION_AVAILABLE' => 'Revisi ERP baru tersedia',
     'ERP_REVISION_AFTER_VALIDATION' => 'Dokumen ERP direvisi setelah divalidasi',
+    'ERP_ANOMALY' => 'Dokumen ERP tidak biasa, mohon periksa sebelum divalidasi',
     'ERP_DOCUMENT_CANCELLED' => 'Dokumen ERP dibatalkan di ERP, putuskan batalkan atau pertahankan request',
     'ERP_SYNC_FAILED' => 'Sinkronisasi ERP gagal: :reason',
     'WEIGHT_MISSING_ENTRY' => 'Berat belum diisi, wajib sebelum perencanaan',

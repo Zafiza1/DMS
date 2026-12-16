@@ -302,6 +302,25 @@ paths:
           description: Success
         422:
           $ref: '#/components/responses/ValidationFailed'
+  /auth/field-assist:
+    post:
+      tags:
+        - FieldAssist
+      operationId: fieldAssistIssue
+      summary: 'FieldAssist: issue'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        422:
+          $ref: '#/components/responses/ValidationFailed'
   /auth/field-login:
     post:
       tags:
@@ -611,6 +630,56 @@ paths:
       responses:
         200:
           description: Success
+  /field/assist/upload-queue:
+    post:
+      tags:
+        - FieldAssist
+      operationId: fieldAssistUploadQueue
+      summary: 'FieldAssist: upload Queue'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security:
+        -
+          bearerAuth: []
+      responses:
+        200:
+          description: Success
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  /field/assist/wipe-confirmation:
+    post:
+      tags:
+        - FieldAssist
+      operationId: fieldAssistWipeConfirmation
+      summary: 'FieldAssist: wipe Confirmation'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security:
+        -
+          bearerAuth: []
+      responses:
+        200:
+          description: Success
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
   /field/change-password:
     post:
       tags:
@@ -636,6 +705,165 @@ paths:
           $ref: '#/components/responses/Forbidden'
         422:
           $ref: '#/components/responses/ValidationFailed'
+  /field/event-reviews:
+    get:
+      tags:
+        - FieldEventReview
+      operationId: fieldEventReviewIndex
+      summary: 'FieldEventReview: index'
+      security:
+        -
+          bearerAuth: []
+      responses:
+        200:
+          description: Success
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+  '/field/event-reviews/{review}/confirm':
+    post:
+      tags:
+        - FieldEventReview
+      operationId: fieldEventReviewConfirm
+      summary: 'FieldEventReview: confirm'
+      parameters:
+        -
+          name: review
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security:
+        -
+          bearerAuth: []
+      responses:
+        200:
+          description: Success
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  '/field/event-reviews/{review}/dispute':
+    post:
+      tags:
+        - FieldEventReview
+      operationId: fieldEventReviewDispute
+      summary: 'FieldEventReview: dispute'
+      parameters:
+        -
+          name: review
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security:
+        -
+          bearerAuth: []
+      responses:
+        200:
+          description: Success
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  /field/events/batch:
+    post:
+      tags:
+        - FieldEvent
+      operationId: fieldEventBatch
+      summary: 'FieldEvent: batch'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security:
+        -
+          bearerAuth: []
+      responses:
+        200:
+          description: Success
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  /field/events/discards:
+    post:
+      tags:
+        - FieldEvent
+      operationId: fieldEventDiscards
+      summary: 'FieldEvent: discards'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security:
+        -
+          bearerAuth: []
+      responses:
+        200:
+          description: Success
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  '/field/events/{clientEventId}':
+    get:
+      tags:
+        - FieldEvent
+      operationId: fieldEventShow
+      summary: 'FieldEvent: show'
+      parameters:
+        -
+          name: clientEventId
+          in: path
+          required: true
+          schema:
+            type: string
+      security:
+        -
+          bearerAuth: []
+      responses:
+        200:
+          description: Success
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
   /field/session:
     get:
       tags:
@@ -652,6 +880,47 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         403:
           $ref: '#/components/responses/Forbidden'
+  /field/trips:
+    get:
+      tags:
+        - FieldTrip
+      operationId: fieldTripIndex
+      summary: 'FieldTrip: index'
+      security:
+        -
+          bearerAuth: []
+      responses:
+        200:
+          description: Success
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+  '/field/trips/{id}':
+    get:
+      tags:
+        - FieldTrip
+      operationId: fieldTripShow
+      summary: 'FieldTrip: show'
+      parameters:
+        -
+          name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      security:
+        -
+          bearerAuth: []
+      responses:
+        200:
+          description: Success
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
   /field/uploads:
     post:
       tags:
@@ -677,6 +946,149 @@ paths:
           $ref: '#/components/responses/Forbidden'
         422:
           $ref: '#/components/responses/ValidationFailed'
+  /integrations/erp/connection:
+    get:
+      tags:
+        - Connection
+      operationId: connectionShow
+      summary: 'Connection: show'
+      security: []
+      responses:
+        200:
+          description: Success
+    put:
+      tags:
+        - Connection
+      operationId: connectionUpdatePut
+      summary: 'Connection: update'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  /integrations/erp/connection/test:
+    post:
+      tags:
+        - Connection
+      operationId: connectionTest
+      summary: 'Connection: test'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  /integrations/erp/quarantine:
+    get:
+      tags:
+        - Sync
+      operationId: syncQuarantine
+      summary: 'Sync: quarantine'
+      security: []
+      responses:
+        200:
+          description: Success
+  '/integrations/erp/quarantine/{id}/retry':
+    post:
+      tags:
+        - Sync
+      operationId: syncRetry
+      summary: 'Sync: retry'
+      parameters:
+        -
+          name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  /integrations/erp/status:
+    get:
+      tags:
+        - Sync
+      operationId: syncStatus
+      summary: 'Sync: status'
+      security: []
+      responses:
+        200:
+          description: Success
+  /integrations/erp/sync:
+    post:
+      tags:
+        - Sync
+      operationId: syncStore
+      summary: 'Sync: store'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  /integrations/erp/sync-runs:
+    get:
+      tags:
+        - Sync
+      operationId: syncRuns
+      summary: 'Sync: runs'
+      security: []
+      responses:
+        200:
+          description: Success
+  '/integrations/erp/sync-runs/{run}':
+    get:
+      tags:
+        - Sync
+      operationId: syncRun
+      summary: 'Sync: run'
+      parameters:
+        -
+          name: run
+          in: path
+          required: true
+          schema:
+            type: string
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
   /locations:
     get:
       tags:
@@ -901,6 +1313,16 @@ paths:
           description: Success
         422:
           $ref: '#/components/responses/ValidationFailed'
+  /plans/pool:
+    get:
+      tags:
+        - Plan
+      operationId: planPool
+      summary: 'Plan: pool'
+      security: []
+      responses:
+        200:
+          description: Success
   '/plans/{plan}':
     get:
       tags:
@@ -925,6 +1347,34 @@ paths:
         - Plan
       operationId: planUpdate
       summary: 'Plan: update'
+      parameters:
+        -
+          name: plan
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  '/plans/{plan}/allocations':
+    post:
+      tags:
+        - Plan
+      operationId: planAllocate
+      summary: 'Plan: allocate'
       parameters:
         -
           name: plan
@@ -1723,6 +2173,59 @@ paths:
       parameters:
         -
           name: trip
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  '/trips/{trip}/events':
+    get:
+      tags:
+        - TripEvent
+      operationId: tripEventIndex
+      summary: 'TripEvent: index'
+      parameters:
+        -
+          name: trip
+          in: path
+          required: true
+          schema:
+            type: string
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+  '/trips/{trip}/events/{clientEventId}/review':
+    post:
+      tags:
+        - TripEvent
+      operationId: tripEventReview
+      summary: 'TripEvent: review'
+      parameters:
+        -
+          name: trip
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: clientEventId
           in: path
           required: true
           schema:

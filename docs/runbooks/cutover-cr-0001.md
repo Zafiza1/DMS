@@ -19,6 +19,7 @@ Conditions before the window opens:
 - The last release of the OLD application code is deployed. Migration 015 must run after the last old-code deploy: the old `store()` writes `status = submitted` until T-056 ships (T-042 QA). If old code ran after 015, re-run 015 data (see 10).
 - No `@dms.local` account is active in production (the cutover refuses in production; deactivate or delete them first).
 - Production environment set per [deploy/README.md](../../deploy/README.md) "Production environment" (S3 security review F3): `APP_ENV=production`, `APP_DEBUG=false` (the application refuses to boot otherwise), `LOG_LEVEL=warning` or higher, `TRUSTED_PROXIES` = the real proxy, `SESSION_SECURE_COOKIE=true`, application connection `dms_app`. Verify with `php artisan about --only=environment` (Debug Mode OFF) before the window opens.
+- Queue worker (`queue:work --queue=erp,default`) and the `schedule:run` cron are installed per [deploy/README.md](../../deploy/README.md) "Queue worker and scheduler" and run as the application user with `dms_app` (T-072 QA F2).
 - `APP_KEY` is set and stored away from the backups (backups hold ciphertext of encrypted columns). Keep the OLD `APP_KEY` safe until the retention period of the backup ends.
 - Operator uses the **owner** database credentials for migrate, `grants.sql` and every command below. With `dms_app` they fail with `42501`.
 - A free-disk check on the database volume (rehearsal minimum 500 MB; size the production minimum from the dump size, which is about 3 times the dump).
