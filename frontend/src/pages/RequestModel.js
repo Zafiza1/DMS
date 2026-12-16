@@ -1,0 +1,219 @@
+/** Pure logic of the request form SCR-01 and detail SCR-02a (T-078; CR-0001 intake, CR-0002 cargo dimensions). */
+
+export const CHANNELS = [
+  ['memo', 'Memo'],
+  ['email', 'Email'],
+  ['whatsapp', 'WhatsApp'],
+  ['phone', 'Telepon'],
+  ['other', 'Lainnya'],
+]
+/** Channels whose evidence file is mandatory to submit (API-SPEC 5.1 `EVIDENCE_REQUIRED`). */
+export const EVIDENCE_CHANNELS = ['memo', 'email']
+export const channelLabel = (c) => CHANNELS.find(([v]) => v === c)?.[1] || c || '—'
+
+export const PRIORITY_OPTIONS = [
+  ['low', 'Rendah', 'Boleh menunggu; dijadwalkan bila ada ruang.'],
+  ['normal', 'Normal', 'Dijadwalkan dalam urutan biasa.'],
+  ['high', 'Tinggi', 'Dijadwalkan sebelum request normal.'],
+  ['urgent', 'Urgent', 'Dibutuhkan secepatnya. Alasan wajib diisi.'],
+]
+
+export const URGENT_REASON_MIN = 10
+export const URGENT_REASON_MAX = 500
+
+/** Cargo dimensions of CR-0002: API key (body), form key, label, unit. */
+export const CARGO_FIELDS = [
+  { key: 'cargo_weight_kg', label: 'Berat total', unit: 'kg', short: 'berat' },
+  { key: 'cargo_volume_m3', label: 'Volume total', unit: 'm³', short: 'volume' },
+  { key: 'cargo_area_m2', label: 'Luas permukaan total', unit: 'm²', short: 'luas permukaan' },
+]
+export const CARGO_RESOURCE_KEYS = { cargo_weight_kg: 'cargoWeightKg', cargo_volume_m3: 'cargoVolumeM3', cargo_area_m2: 'cargoAreaM2' }
+
+/** Roles that may enter and edit requests (`request:enter`) and that may validate them. */
+export const ENTRY_ROLES = ['dist_admin']
+export const VALIDATE_ROLES = ['supervisor', 'manager']
+/** Statuses in which Admin Distribusi may still edit (API-SPEC 5.1). */
+export const EDITABLE_STATUSES = ['draft', 'revision']
+
+export const emptyItem = () => ({ direction: 'outbound', description: '', qty: '', uom: '', weight_kg: '', cargo_class: 'general' })
+export const emptyStop = (role) => ({ role, location: null, contact_name: '', contact_phone: '', time_window_start: '', time_window_end: '' })
+
+export const EMPTY_FORM = {
+  request_type_id: '', department_id: '', requester_name: '', requester_contact: '',
+  channel: '', channel_ref: '', priority: 'normal', urgent_reason: '', needed_by: '',
+  business_ref_type: '', business_ref_no: '', description: '', special_requirements: '',
+  cargo_weight_kg: '', cargo_volume_m3: '', cargo_area_m2: '',
+}
+
+export const newForm = (departmentId = '') => ({
+  ...EMPTY_FORM,
+  department_id: departmentId,
+  items: [emptyItem()],
+  stops: [emptyStop('pickup'), emptyStop('delivery')],
+  stopsTouched: false,
+})
+
+const num = (v) => (v == null || v === '' ? '' : String(Number(v)))
+
+/** datetime-local needs local time; the API returns UTC ISO 8601. */
+const toLocalInput = (iso) => {
+  const d = new Date(iso)
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+}
+
+/** API resource (camelCase) to form state. Stops without `locationId` keep their name and must be re-picked to change. */
+export function toForm(r) {
+  return {
+    request_type_id: r.type?.id || '',
+    department_id: r.departmentId || '',
+    requester_name: r.requesterName || '',
+    requester_contact: r.requesterContact || '',
+    channel: r.channel || '',
+    channel_ref: r.channelRef || '',
+    priority: r.requestedPriority || r.priority || 'normal',
+    urgent_reason: r.urgentReason || '',
+    needed_by: r.neededBy ? toLocalInput(r.neededBy) : '',
+    business_ref_type: r.businessRef?.type || '',
+    business_ref_no: r.businessRef?.no || '',
+    description: r.description || '',
+    special_requirements: r.specialRequirements || '',
+    cargo_weight_kg: num(r.cargoWeightKg),
+    cargo_volume_m3: num(r.cargoVolumeM3),
+    cargo_area_m2: num(r.cargoAreaM2),
+    items: (r.items?.length ? r.items : [{}]).map((i) => ({
+      direction: i.direction || 'outbound', description: i.description || '', qty: num(i.qty), uom: i.uom || '',
+      weight_kg: num(i.weightKg), cargo_class: i.cargoClass || 'general',
+    })),
+    stops: (r.locations?.length ? r.locations : [{ role: 'pickup' }, { role: 'delivery' }]).map((l) => ({
+      role: l.role,
+      location: l.locationId
+        ? { id: l.locationId, name: l.locationName, address: l.address, city: null, timeWindowStart: l.timeWindowStart, timeWindowEnd: l.timeWindowEnd }
+        : null,
+      keptName: l.locationId ? '' : (l.locationName || ''),
+      contact_name: l.contactName || '', contact_phone: l.contactPhone || '',
+      time_window_start: l.timeWindowStart || '', time_window_end: l.timeWindowEnd || '',
+    })),
+    stopsTouched: false,
+  }
+}
+
+const numOrNull = (v) => (v === '' || v == null ? null : Number(v))
+const textOrNull = (v) => (v === '' || v == null ? null : v)
+
+/**
+ * Form state to request body (snake_case). Retired keys (`is_emergency`, `emergency_reason`, line volume) are never sent.
+ * `stops` are omitted on an edit that did not touch them, because the server replaces the whole list and a stop
+ * loaded without its location id cannot be sent back.
+ */
+export function toPayload(form, { isEdit = false, updatedAt } = {}) {
+  const body = {
+    request_type_id: form.request_type_id,
+    department_id: form.department_id,
+    requester_name: form.requester_name.trim(),
+    requester_contact: textOrNull(form.requester_contact.trim()),
+    channel: form.channel,
+    channel_ref: textOrNull(form.channel_ref.trim()),
+    priority: form.priority,
+    urgent_reason: form.priority === 'urgent' ? form.urgent_reason.trim() : null,
+    needed_by: form.needed_by ? new Date(form.needed_by).toISOString() : null,
+    business_ref_type: textOrNull(form.business_ref_type.trim()),
+    business_ref_no: textOrNull(form.business_ref_no.trim()),
+    description: textOrNull(form.description.trim()),
+    special_requirements: textOrNull(form.special_requirements.trim()),
+    cargo_weight_kg: numOrNull(form.cargo_weight_kg),
+    cargo_volume_m3: numOrNull(form.cargo_volume_m3),
+    cargo_area_m2: numOrNull(form.cargo_area_m2),
+    items: form.items.filter((i) => i.description.trim()).map((i) => ({
+      direction: i.direction, description: i.description.trim(), qty: numOrNull(i.qty), uom: textOrNull(i.uom.trim()),
+      weight_kg: numOrNull(i.weight_kg), cargo_class: i.cargo_class,
+    })),
+  }
+  if (!isEdit || form.stopsTouched) {
+    body.locations = form.stops.filter((s) => s.location).map((s) => ({
+      location_id: s.location.id,
+      role: s.role,
+      contact_name: textOrNull(s.contact_name.trim()),
+      contact_phone: textOrNull(s.contact_phone.trim()),
+      time_window_start: textOrNull(s.time_window_start),
+      time_window_end: textOrNull(s.time_window_end),
+    }))
+  }
+  if (isEdit) body.expected_updated_at = updatedAt
+  return body
+}
+
+/** Cargo dimensions that are empty or not > 0: the validation gate of FR-001b. */
+export const missingCargo = (values) => CARGO_FIELDS.filter((f) => !(Number(values[f.key]) > 0))
+
+/**
+ * Client-side checks that mirror the server so the Admin sees problems before sending. Field keys match the
+ * API's. `submit` adds what a draft may leave out. The server stays the authority.
+ */
+export function checkForm(form, { submit, evidenceCount = 0 }) {
+  const e = {}
+  if (!form.request_type_id) e.request_type_id = 'Jenis request wajib dipilih.'
+  if (!form.department_id) e.department_id = 'Departemen pemohon wajib ada.'
+  if (!form.requester_name.trim()) e.requester_name = 'Nama pemohon wajib diisi.'
+  if (!form.channel) e.channel = 'Saluran permintaan wajib dipilih.'
+  if (form.priority === 'urgent') {
+    const len = form.urgent_reason.trim().length
+    if (len < URGENT_REASON_MIN || len > URGENT_REASON_MAX) e.urgent_reason = `Alasan urgent wajib diisi, ${URGENT_REASON_MIN}-${URGENT_REASON_MAX} karakter.`
+  }
+  // A row with a quantity, unit or weight but no description would be dropped by toPayload: say so instead (QA T-078 F2).
+  const orphan = form.items.findIndex((i) => !i.description.trim() && [i.qty, i.uom, i.weight_kg].some((v) => String(v ?? '').trim() !== ''))
+  if (orphan >= 0) e.items = `Item ${orphan + 1}: deskripsi wajib diisi bila jumlah, satuan atau berat diisi.`
+  for (const f of CARGO_FIELDS) {
+    const v = form[f.key]
+    if (v !== '' && !(Number(v) >= 0)) e[f.key] = `${f.label} harus berupa angka, 0 atau lebih.`
+  }
+  if (submit) {
+    if (EVIDENCE_CHANNELS.includes(form.channel) && evidenceCount === 0) e.evidence = 'Lampirkan bukti permintaan (memo atau email) sebelum diajukan.'
+    if (!e.items && !form.items.some((i) => i.description.trim())) e.items = 'Tambahkan minimal satu item muatan.'
+    if (form.stops.filter((s) => s.location).length < 2) e.stops = 'Pilih minimal dua lokasi: titik ambil dan titik tujuan.'
+  }
+  return e
+}
+
+/**
+ * Field errors from a failed response as `{key: message}`. Handles Laravel's `errors` map and the envelope's
+ * `details[]` of `{field}` objects (CARGO_DIMENSIONS_REQUIRED, REQUEST_INCOMPLETE).
+ */
+export function apiFieldErrors(err) {
+  const out = {}
+  for (const [k, v] of Object.entries(err?.errors || {})) out[k] = [].concat(v).join(' ')
+  const details = err?.body?.error?.details
+  if (Array.isArray(details)) {
+    for (const d of details) {
+      const field = typeof d === 'string' ? d : d?.field
+      if (field && !out[field]) out[field] = d?.message || 'Wajib diisi.'
+    }
+  }
+  return out
+}
+
+/** Readable name of an API field key for the error summary. */
+export function fieldLabel(key) {
+  const cargo = CARGO_FIELDS.find((f) => f.key === key)
+  if (cargo) return cargo.label
+  const known = {
+    request_type_id: 'Jenis request', department_id: 'Departemen', requester_name: 'Nama pemohon', requester_contact: 'Kontak pemohon',
+    channel: 'Saluran', channel_ref: 'Referensi saluran', priority: 'Prioritas', urgent_reason: 'Alasan urgent', needed_by: 'Dibutuhkan pada',
+    business_ref_type: 'Jenis referensi', business_ref_no: 'Nomor referensi', description: 'Deskripsi', special_requirements: 'Persyaratan khusus',
+    evidence: 'Bukti', items: 'Item muatan', stops: 'Rute', locations: 'Rute',
+  }
+  if (known[key]) return known[key]
+  const m = /^(items|locations)\.(\d+)(?:\.(\w+))?$/.exec(key)
+  if (m) return `${m[1] === 'items' ? 'Item' : 'Titik'} ${Number(m[2]) + 1}${m[3] ? ` · ${m[3].replace(/_/g, ' ')}` : ''}`
+  return key.replace(/_/g, ' ')
+}
+
+/** Origin of a request for the badge: ERP pulls and manual entries look different (FR-009). */
+export const originInfo = (source) => (source === 'erp'
+  ? { label: 'ERP', tone: 'indigo', hint: 'Ditarik dari ERP' }
+  : { label: 'Manual', tone: 'slate', hint: 'Diinput Admin Distribusi' })
+
+/** "Kurang: berat, volume" for a request that cannot be validated yet. */
+export function cargoGap(r) {
+  const gaps = CARGO_FIELDS.filter((f) => !(Number(r?.[CARGO_RESOURCE_KEYS[f.key]]) > 0)).map((f) => f.short)
+  return gaps
+}
