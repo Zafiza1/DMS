@@ -8,6 +8,7 @@ use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Planning\Audit\PlanEditorTrail;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Trip;
+use App\Domain\Requests\Models\RequestItem;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
@@ -57,6 +58,19 @@ class PlanAuditTest extends TestCase
         $this->actingAs($sup)->patchJson("/api/v1/plans/{$id}", $this->updateBody($id))->assertOk();
         $this->assertContains('plan.updated', $this->actions($id));
 
+        // T-068: a cylinder allocation (target form: one cylinder goes back to the unassigned rest) audits as plan.allocated.
+        $line = DistributionPlan::with('shipments')->findOrFail($id)->shipments->first()->planned_qty[0];
+        RequestItem::whereKey($line['request_item_id'])->update(['uom' => 'tabung']);
+        $this->actingAs($sup)->postJson("/api/v1/plans/{$id}/allocations", [
+            'expected_updated_at' => DistributionPlan::findOrFail($id)->updated_at->toIso8601String(),
+            'request_item_id' => $line['request_item_id'], 'trip_key' => Trip::where('plan_id', $id)->value('code'), 'target_qty' => (int) $line['qty'] - 1,
+        ])->assertOk();
+        $this->assertContains('plan.allocated', $this->actions($id));
+        $this->actingAs($sup)->postJson("/api/v1/plans/{$id}/allocations", [
+            'expected_updated_at' => DistributionPlan::findOrFail($id)->updated_at->toIso8601String(),
+            'request_item_id' => $line['request_item_id'], 'trip_key' => Trip::where('plan_id', $id)->value('code'), 'target_qty' => (int) $line['qty'],
+        ])->assertOk(); // restored, so the plan still validates for submit
+
         $this->actingAs($sup)->postJson("/api/v1/plans/{$id}/submit")->assertOk();
         $this->assertContains('plan.submitted', $this->actions($id));
 
@@ -84,7 +98,7 @@ class PlanAuditTest extends TestCase
 
         // Guard: a new mutating route on plans or trips must be added above (or listed as not a plan mutation).
         $covered = [
-            'POST api/v1/plans', 'PATCH api/v1/plans/{plan}', 'POST api/v1/plans/{plan}/submit', 'POST api/v1/plans/{plan}/approve',
+            'POST api/v1/plans', 'PATCH api/v1/plans/{plan}', 'POST api/v1/plans/{plan}/allocations', 'POST api/v1/plans/{plan}/submit', 'POST api/v1/plans/{plan}/approve',
             'POST api/v1/plans/{plan}/reject', 'POST api/v1/plans/{plan}/cancel', 'POST api/v1/trips/{trip}/assign',
             'POST api/v1/trips/{trip}/cancel', 'POST api/v1/plan-changes/{planChange}/approve',
         ];

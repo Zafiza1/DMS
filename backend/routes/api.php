@@ -110,8 +110,10 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         // Plans: builder (T-026) and lifecycle (T-027).
         Route::get('/plans', [PlanController::class, 'index']);
         Route::post('/plans', [PlanController::class, 'store'])->middleware('throttle:30,1');
+        Route::get('/plans/pool', [PlanController::class, 'pool']); // before {plan}; FR-012a (T-068)
         Route::get('/plans/{plan}', [PlanController::class, 'show']);
         Route::patch('/plans/{plan}', [PlanController::class, 'update'])->middleware('throttle:60,1');
+        Route::post('/plans/{plan}/allocations', [PlanController::class, 'allocate'])->middleware('throttle:120,1'); // cylinder unit moves (T-068)
         Route::post('/plans/{plan}/validate', [PlanController::class, 'validatePlan'])->middleware('throttle:60,1');
         Route::post('/plans/{plan}/submit', [PlanController::class, 'submit'])->middleware('throttle:30,1');
         Route::post('/plans/{plan}/approve', [PlanController::class, 'approve'])->middleware('throttle:30,1');

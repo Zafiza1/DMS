@@ -167,8 +167,8 @@ final class ErrorCatalogue
         foreach (['TRIP_NO_VEHICLE', 'TRIP_NO_DRIVER', 'TRIP_MULTIPLE_DRIVERS', 'TRIP_NO_SCHEDULE', 'TRIP_NO_JOBS', 'SHIPMENT_NOT_ON_TRIP', 'SHIPMENT_ON_MULTIPLE_TRIPS', 'INVALID_SHIPMENT_LINE'] as $code) {
             $add($code, self::VIOLATION, 422);
         }
-        $add('CYLINDER_MOVE_TOO_MANY', self::HTTP, 422, 'T-068');
-        $add('CYLINDER_MOVE_INVALID', self::HTTP, 422, 'T-068');
+        $add('CYLINDER_MOVE_TOO_MANY', self::HTTP, 422);
+        $add('CYLINDER_MOVE_INVALID', self::HTTP, 422);
         // T-091 (CR-0002): the engine no longer emits these; capacity is CAPACITY_EXCEEDED, a missing request value CARGO_DIMENSIONS_REQUIRED.
         foreach (['CAPACITY_VOLUME', 'VOLUME_UNKNOWN', 'CAPACITY_WEIGHT', 'WEIGHT_UNKNOWN'] as $code) {
             $add($code, self::REMOVED, null);
