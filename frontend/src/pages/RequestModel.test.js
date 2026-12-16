@@ -69,6 +69,14 @@ describe('checkForm', () => {
     expect(checkForm(filled({ priority: 'urgent', urgent_reason: 'Pasokan rumah sakit habis' }), { submit: false }).urgent_reason).toBeUndefined()
   })
 
+  it('flags an item row with values but no description instead of dropping it (QA T-078 F2)', () => {
+    const form = filled({})
+    form.items = [{ ...form.items[0] }, { direction: 'outbound', description: ' ', qty: '5', uom: '', weight_kg: '', cargo_class: 'general' }]
+    expect(checkForm(form, { submit: false }).items).toMatch(/^Item 2: deskripsi wajib diisi/)
+    form.items[1] = { ...form.items[1], qty: '' }
+    expect(checkForm(form, { submit: false }).items).toBeUndefined()
+  })
+
   it('rejects negative or non numeric cargo values', () => {
     expect(checkForm(filled({ cargo_weight_kg: '-1', cargo_volume_m3: 'abc' }), { submit: false })).toHaveProperty('cargo_weight_kg')
     expect(checkForm(filled({ cargo_weight_kg: '-1', cargo_volume_m3: 'abc' }), { submit: false })).toHaveProperty('cargo_volume_m3')

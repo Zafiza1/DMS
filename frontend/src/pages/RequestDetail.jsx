@@ -10,7 +10,7 @@ import { CARGO_CLASSES } from '../constants'
 import { formatDateTime } from '../format'
 import { APPROVAL_ACTIONS, DIRECTIONS, LOCATION_ROLES, REQUEST_NEXT, pick, priority as priorityInfo } from '../labels'
 import {
-  CARGO_FIELDS, CARGO_RESOURCE_KEYS, EDITABLE_STATUSES, ENTRY_ROLES, VALIDATE_ROLES, apiFieldErrors, cargoGap, channelLabel, missingCargo, originInfo,
+  CARGO_FIELDS, CARGO_RESOURCE_KEYS, EDITABLE_STATUSES, ENTRY_ROLES, URGENT_REASON_MAX, URGENT_REASON_MIN, VALIDATE_ROLES, apiFieldErrors, cargoGap, channelLabel, missingCargo, originInfo,
 } from './RequestModel'
 
 const STEPS = [
@@ -61,7 +61,10 @@ function ValidateForm({ r, onDone }) {
     const found = {}
     if (validating) {
       for (const f of missingCargo(cargo)) found[f.key] = `${f.label} wajib diisi, lebih dari 0.`
-      if (priority === 'urgent' && urgentReason.trim().length < 10) found.urgent_reason = 'Alasan urgent wajib diisi, 10-500 karakter.'
+      const urgentLength = urgentReason.trim().length
+      if (priority === 'urgent' && (urgentLength < URGENT_REASON_MIN || urgentLength > URGENT_REASON_MAX)) {
+        found.urgent_reason = `Alasan urgent wajib diisi, ${URGENT_REASON_MIN}-${URGENT_REASON_MAX} karakter.`
+      }
     } else if (note.trim().length < 5) {
       found.note = 'Alasan wajib diisi, minimal 5 karakter.'
     }

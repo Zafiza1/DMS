@@ -159,13 +159,16 @@ export function checkForm(form, { submit, evidenceCount = 0 }) {
     const len = form.urgent_reason.trim().length
     if (len < URGENT_REASON_MIN || len > URGENT_REASON_MAX) e.urgent_reason = `Alasan urgent wajib diisi, ${URGENT_REASON_MIN}-${URGENT_REASON_MAX} karakter.`
   }
+  // A row with a quantity, unit or weight but no description would be dropped by toPayload: say so instead (QA T-078 F2).
+  const orphan = form.items.findIndex((i) => !i.description.trim() && [i.qty, i.uom, i.weight_kg].some((v) => String(v ?? '').trim() !== ''))
+  if (orphan >= 0) e.items = `Item ${orphan + 1}: deskripsi wajib diisi bila jumlah, satuan atau berat diisi.`
   for (const f of CARGO_FIELDS) {
     const v = form[f.key]
     if (v !== '' && !(Number(v) >= 0)) e[f.key] = `${f.label} harus berupa angka, 0 atau lebih.`
   }
   if (submit) {
     if (EVIDENCE_CHANNELS.includes(form.channel) && evidenceCount === 0) e.evidence = 'Lampirkan bukti permintaan (memo atau email) sebelum diajukan.'
-    if (!form.items.some((i) => i.description.trim())) e.items = 'Tambahkan minimal satu item muatan.'
+    if (!e.items && !form.items.some((i) => i.description.trim())) e.items = 'Tambahkan minimal satu item muatan.'
     if (form.stops.filter((s) => s.location).length < 2) e.stops = 'Pilih minimal dua lokasi: titik ambil dan titik tujuan.'
   }
   return e

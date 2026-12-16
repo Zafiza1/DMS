@@ -222,6 +222,17 @@ describe('Request detail (SCR-02a)', () => {
     expect(requests.validateRequest.mock.calls[0]).toEqual(['r1', { decision: 'validate', note: null, priority: 'normal', cargo_weight_kg: 1000, cargo_volume_m3: 6, cargo_area_m2: 6 }])
   })
 
+  it('refuses an urgent reason over 500 characters before calling validate (QA T-078 F3)', async () => {
+    as(['supervisor'])
+    const user = userEvent.setup()
+    requests.getRequest.mockResolvedValue({ data: request({ cargoAreaM2: '6', requestedPriority: 'urgent', priority: 'urgent', urgentReason: 'x'.repeat(501) }) })
+    renderAt('/requests/r1', <RequestDetail />, '/requests/:id')
+    await screen.findByLabelText(/^Alasan urgent/)
+    await user.click(screen.getByRole('button', { name: 'Konfirmasi' }))
+    expect(await screen.findByText(/Alasan urgent wajib diisi, 10-500 karakter/)).toBeTruthy()
+    expect(requests.validateRequest).not.toHaveBeenCalled()
+  })
+
   it('does not call validate while a dimension is still empty', async () => {
     as(['supervisor'])
     const user = userEvent.setup()
