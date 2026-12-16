@@ -55,7 +55,8 @@ class ScheduleBoardPgTest extends PgTestCase
         $trip = collect($vehicleRow['entries'])->firstWhere('kind', 'trip');
         $this->assertStringStartsWith('2026-12-14T22:00:00', $trip['from']);
         $this->assertStringStartsWith('2026-12-15T06:00:00', $trip['to'], 'shift 3 crosses midnight');
-        $this->assertSame(['maintenance', 'not_ready'], collect($vehicleRow['entries'])->where('kind', 'block')->sortBy('from')->pluck('blockType')->values()->all());
+        // insurance valid through 15 Dec: not ready from 16 Dec, before the open maintenance block from 19 Dec
+        $this->assertSame(['not_ready', 'maintenance'], collect($vehicleRow['entries'])->where('kind', 'block')->sortBy('from')->pluck('blockType')->values()->all());
 
         $crewRow = collect($data['rows'])->firstWhere('resourceId', $member->id);
         $this->assertSame(['TRIP-PG-A', 'TRIP-PG-B'], collect($crewRow['entries'])->where('kind', 'trip')->pluck('tripCode')->sort()->values()->all(), 'trip without a vehicle found through trip_crew');
