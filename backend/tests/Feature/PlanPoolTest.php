@@ -30,6 +30,11 @@ class PlanPoolTest extends TestCase
 
     private function order(array $attrs = [], string $class = 'general', float $qty = 10): DistributionRequest
     {
+        if (($attrs['source'] ?? null) === 'erp') {
+            // An ERP row carries its full ERP identity (distribution_requests_erp_key_check, enforced on PostgreSQL).
+            $attrs += ['erp_system' => 'ERP-TEST', 'erp_doc_type' => 'SO', 'erp_doc_no' => $attrs['code'] ?? uniqid('SO-'), 'erp_revision' => 0];
+        }
+
         return DistributionRequest::factory()->withCargo($qty, $class, 100)->create(array_merge(['status' => 'validated'], $attrs))->fresh(['items', 'locations']);
     }
 
