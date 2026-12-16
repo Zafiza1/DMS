@@ -45,14 +45,16 @@ export function Layout() {
       title: 'Distribution',
       links: [
         { to: '/queue', label: 'Antrean request', icon: 'queue', show: hasRole('supervisor', 'manager', 'super_admin') },
+        { to: '/schedule', label: 'Jadwal armada', icon: 'calendar', show: hasRole('supervisor', 'manager', 'super_admin', 'dist_admin') },
+        { to: '/readiness', label: 'Kesiapan perjalanan', icon: 'checkCircle', show: hasRole('supervisor', 'manager') },
         { to: '/plans', label: 'Distribution plans', icon: 'clipboard', show: hasRole('planner', 'manager', 'admin', 'auditor', 'fleet_coordinator', 'warehouse') },
       ],
     },
     {
       title: 'Fleet',
       links: [
-        { to: '/fleet/vehicles', label: 'Vehicles', icon: 'truck', show: hasRole('fleet_coordinator', 'admin', 'planner', 'manager', 'auditor') },
-        { to: '/fleet/crew', label: 'Drivers & crew', icon: 'users', show: hasRole('fleet_coordinator', 'admin', 'planner', 'manager', 'auditor') },
+        { to: '/fleet/vehicles', label: 'Vehicles', icon: 'truck', show: hasRole('fleet_coordinator', 'admin', 'planner', 'manager', 'auditor', 'supervisor', 'super_admin', 'dist_admin') },
+        { to: '/fleet/crew', label: 'Drivers & crew', icon: 'users', show: hasRole('fleet_coordinator', 'admin', 'planner', 'manager', 'auditor', 'supervisor', 'super_admin', 'dist_admin') },
       ],
     },
     {

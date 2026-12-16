@@ -112,7 +112,7 @@ function VehicleEditor({ vehicle }) {
   return (
     <div>
       <PageHeader
-        back={{ to: '/fleet/vehicles', label: 'Vehicles' }}
+        back={vehicle ? { to: `/fleet/vehicles/${vehicle.id}`, label: 'Vehicle detail' } : { to: '/fleet/vehicles', label: 'Vehicles' }}
         title={creating ? 'Add vehicle' : <span className="font-mono">{vehicle.plateNo}</span>}
         meta={vehicle && <StatusBadge kind="vehicle" status={vehicle.status} />}
         description={creating ? 'Register a vehicle so planners can assign it to trips.' : `${vehicle.type} · ${Object.fromEntries(OWNERSHIP)[vehicle.ownership] || vehicle.ownership}`}
