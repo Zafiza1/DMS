@@ -15,6 +15,7 @@ use Tests\Support\PgTestCase;
 
 /** T-039: PostgreSQL-only parts of migration 010 (CHECKs, column types, down guard with real FKs). */
 #[Group('pgsql')]
+#[Group('pg-owner')]
 class LocationsSchemaPgTest extends PgTestCase
 {
     use DatabaseTransactions;

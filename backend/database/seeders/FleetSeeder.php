@@ -15,15 +15,15 @@ class FleetSeeder extends Seeder
     public function run(): void
     {
         $vehicles = [
-            ['plate_no' => 'B 9101 DMS', 'type' => 'cylinder_truck', 'ownership' => 'own', 'capacity_weight_kg' => 4000, 'capacity_volume_m3' => 18,
+            ['plate_no' => 'B 9101 DMS', 'type' => 'cylinder_truck', 'ownership' => 'own', 'capacity_weight_kg' => 4000, 'capacity_volume_m3' => 18, 'capacity_deck_area_m2' => 14,
                 'equipment' => ['cylinder_rack', 'strap', 'fire_extinguisher'], 'eligible_cargo' => ['general', 'pressurized_gas', 'liquid_gas']],
-            ['plate_no' => 'B 9102 DMS', 'type' => 'cylinder_truck', 'ownership' => 'own', 'capacity_weight_kg' => 2500, 'capacity_volume_m3' => 12,
+            ['plate_no' => 'B 9102 DMS', 'type' => 'cylinder_truck', 'ownership' => 'own', 'capacity_weight_kg' => 2500, 'capacity_volume_m3' => 12, 'capacity_deck_area_m2' => 10,
                 'equipment' => ['cylinder_rack', 'strap', 'fire_extinguisher'], 'eligible_cargo' => ['general', 'pressurized_gas']],
-            ['plate_no' => 'B 9103 DMS', 'type' => 'box_truck', 'ownership' => 'own', 'capacity_weight_kg' => 2000, 'capacity_volume_m3' => 14,
+            ['plate_no' => 'B 9103 DMS', 'type' => 'box_truck', 'ownership' => 'own', 'capacity_weight_kg' => 2000, 'capacity_volume_m3' => 14, 'capacity_deck_area_m2' => 12,
                 'equipment' => ['tailgate', 'strap'], 'eligible_cargo' => ['general', 'fragile']],
-            ['plate_no' => 'B 9104 DMS', 'type' => 'pickup', 'ownership' => 'rental', 'capacity_weight_kg' => 1000, 'capacity_volume_m3' => 4,
+            ['plate_no' => 'B 9104 DMS', 'type' => 'pickup', 'ownership' => 'rental', 'capacity_weight_kg' => 1000, 'capacity_volume_m3' => 4, 'capacity_deck_area_m2' => 5,
                 'equipment' => ['strap'], 'eligible_cargo' => ['general', 'fragile']],
-            ['plate_no' => 'B 9105 DMS', 'type' => 'wingbox', 'ownership' => 'vendor', 'capacity_weight_kg' => 8000, 'capacity_volume_m3' => 40,
+            ['plate_no' => 'B 9105 DMS', 'type' => 'wingbox', 'ownership' => 'vendor', 'capacity_weight_kg' => 8000, 'capacity_volume_m3' => 40, 'capacity_deck_area_m2' => 20,
                 'equipment' => ['strap'], 'eligible_cargo' => ['general', 'fragile', 'hazardous'], 'status' => 'maintenance'],
         ];
 

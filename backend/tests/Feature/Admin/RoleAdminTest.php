@@ -195,7 +195,8 @@ class RoleAdminTest extends AdminTestCase
         $this->confirm($a, $id)->assertOk();
         $this->confirm($b, $id)->assertStatus(409)->assertJsonPath('error.code', 'ROLE_CHANGE_STALE');
         $this->assertSame(1, DB::table('user_role')->where('user_id', $target->id)->where('role_change_request_id', $id)->count());
-        $this->assertSame(1, AuditLog::where('action', 'role.applied')->count());
+        // Scoped to this change: on PostgreSQL the dms_app pass keeps one schema for the run, and audit rows are append-only.
+        $this->assertSame(1, AuditLog::where('action', 'role.applied')->where('entity_id', $id)->count());
     }
 
     public function test_requester_can_cancel_others_cannot(): void

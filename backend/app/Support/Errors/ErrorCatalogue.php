@@ -112,6 +112,7 @@ final class ErrorCatalogue
         $add('URGENT_REASON_TOO_LONG', self::HTTP, 422);
         $add('EVIDENCE_REQUIRED', self::HTTP, 422);
         $add('REQUEST_INCOMPLETE', self::HTTP, 422);
+        $add('CARGO_DIMENSIONS_REQUIRED', self::HTTP, 422); // T-091 (CR-0002): request validation and plan check
         $add('SOD_OWN_ENTRY', self::HTTP, 403);
         $add('SOD_OWN_COMPLETION', self::HTTP, 403);
         $add('REQUEST_STATE_INVALID', self::HTTP, 409);
@@ -142,22 +143,23 @@ final class ErrorCatalogue
         $add('ERP_MOCK_IN_PRODUCTION', self::HTTP, 403, 'T-071');
 
         // B. Plan, capacity, readiness (constraint engine)
-        $add('CAPACITY_EXCEEDED', self::VIOLATION, 422, 'T-068');
+        $add('CAPACITY_EXCEEDED', self::VIOLATION, 422); // T-091: weight, volume and area, `details[].dimension`
+        $add('VEHICLE_CAPACITY_MISSING', self::VIOLATION, 422); // T-091 (CR-0002)
         $add('WEIGHT_MISSING', self::VIOLATION, 422, 'T-068');
         $add('QTY_MISMATCH', self::VIOLATION, 422);
         $add('CARGO_NOT_ELIGIBLE', self::VIOLATION, 422);
         $add('CARGO_INCOMPATIBLE', self::VIOLATION, 422);
-        $add('VEHICLE_DOCUMENT_EXPIRED', self::VIOLATION, 422, 'T-066');
-        $add('CREW_DOCUMENT_EXPIRED', self::VIOLATION, 422, 'T-066');
+        $add('VEHICLE_DOCUMENT_EXPIRED', self::VIOLATION, 422);
+        $add('CREW_DOCUMENT_EXPIRED', self::VIOLATION, 422);
         $add('SIM_CLASS_MISMATCH', self::ISSUE, 422, 'T-066');
-        $add('VEHICLE_BLOCKED', self::VIOLATION, 422, 'T-066');
-        $add('CREW_ON_LEAVE', self::VIOLATION, 422, 'T-066');
+        $add('VEHICLE_BLOCKED', self::VIOLATION, 422);
+        $add('CREW_ON_LEAVE', self::VIOLATION, 422);
         $add('CREW_INACTIVE', self::VIOLATION, 422);
         $add('VEHICLE_DOUBLE_BOOKED', self::VIOLATION, 422);
         $add('CREW_DOUBLE_BOOKED', self::VIOLATION, 422);
         $add('VEHICLE_TENTATIVELY_BOOKED', self::VIOLATION, null);
         $add('CREW_TENTATIVELY_BOOKED', self::VIOLATION, null);
-        $add('DOCUMENT_EXPIRING', self::WARNING, null, 'T-066');
+        $add('DOCUMENT_EXPIRING', self::WARNING, null);
         $add('TIME_WINDOW_MISSED', self::VIOLATION, null);
         $add('DEADLINE_MISSED', self::VIOLATION, null);
         $add('DEADLINE_AT_RISK', self::WARNING, null, 'T-068');
@@ -166,11 +168,11 @@ final class ErrorCatalogue
         }
         $add('CYLINDER_MOVE_TOO_MANY', self::HTTP, 422, 'T-068');
         $add('CYLINDER_MOVE_INVALID', self::HTTP, 422, 'T-068');
-        $add('CAPACITY_VOLUME', self::LEGACY, null, null, 'T-068'); // spec: removed (FR-014); still emitted
-        $add('VOLUME_UNKNOWN', self::LEGACY, null, null, 'T-068'); // spec: removed (FR-014); still emitted
-        $add('CAPACITY_WEIGHT', self::LEGACY, 422, null, 'T-068'); // renamed to CAPACITY_EXCEEDED
-        $add('WEIGHT_UNKNOWN', self::LEGACY, 422, null, 'T-068'); // renamed to WEIGHT_MISSING
-        $add('VEHICLE_UNAVAILABLE', self::LEGACY, 422, null, 'T-066'); // renamed to VEHICLE_BLOCKED
+        // T-091 (CR-0002): the engine no longer emits these; capacity is CAPACITY_EXCEEDED, a missing request value CARGO_DIMENSIONS_REQUIRED.
+        foreach (['CAPACITY_VOLUME', 'VOLUME_UNKNOWN', 'CAPACITY_WEIGHT', 'WEIGHT_UNKNOWN'] as $code) {
+            $add($code, self::REMOVED, null);
+        }
+        $add('VEHICLE_UNAVAILABLE', self::REMOVED, 422, null, 'T-066'); // renamed to VEHICLE_BLOCKED
 
         // B2. Plan lifecycle conflicts and separation of duties (T-058, for product confirmation): the plan services
         // used generic 409/403 HTTP exceptions whose English text said what happened; the codes keep that meaning.
@@ -192,13 +194,15 @@ final class ErrorCatalogue
         }
         $add('TRIP_NOT_FOUND', self::HTTP, 404, 'T-074');
         $add('EVENT_ID_REUSED', self::HTTP, 409, 'T-074');
-        $add('UPLOAD_TOO_LARGE', self::HTTP, 413, 'T-075');
-        $add('UPLOAD_TYPE_NOT_ALLOWED', self::HTTP, 415, 'T-075');
-        $add('UPLOAD_LIMIT_REACHED', self::HTTP, 422, 'T-075');
+        $add('UPLOAD_TOO_LARGE', self::HTTP, 413);
+        $add('UPLOAD_TYPE_NOT_ALLOWED', self::HTTP, 415);
+        $add('UPLOAD_LIMIT_REACHED', self::HTTP, 422);
         $add('FIELD_ONLY_ACCOUNT', self::HTTP, 403); // web login refuses field-only users (T-052); T-073 reuses it
-        $add('ROLE_NOT_ALLOWED_ON_FIELD', self::HTTP, 403, 'T-073');
-        $add('SESSION_EXPIRED', self::HTTP, 401, 'T-073');
-        $add('ACCOUNT_INACTIVE', self::HTTP, 403, 'T-073');
+        $add('ROLE_NOT_ALLOWED_ON_FIELD', self::HTTP, 403);
+        $add('SESSION_EXPIRED', self::HTTP, 401);
+        $add('ACCOUNT_INACTIVE', self::HTTP, 403);
+        $add('DEVICE_REVOKED', self::HTTP, 403); // T-073: a Supervisor revoked this device; re-enabled by a Supervisor or Super Admin
+        $add('CLIENT_TOO_OLD', self::HTTP, 426); // T-073, PC-09: minimum PWA version raised
         $add('EVENTS_UNSYNCED', self::CLIENT, null, 'T-083');
         $add('CLOCK_SKEW', self::WARNING, null, 'T-074');
 
@@ -206,6 +210,7 @@ final class ErrorCatalogue
         $add('SOD_LOADING_CHECK', self::HTTP, 403, 'T-067');
         $add('NOTE_REQUIRED', self::HTTP, 422);
         $add('NOT_IN_DOWNTIME', self::HTTP, 409);
+        $add('CREW_LEAVE_OVERLAP', self::HTTP, 409);
         $add('DOWNTIME_ACTIVE', self::HTTP, 409);
         $add('CRITICAL_CHANGE_NEEDS_MANAGER', self::HTTP, 409, 'T-067');
         $add('ACCOUNT_CHANGE_CONFIRMATION_REQUIRED', self::REMOVED, null); // four-eyes answers 202 (§5.9), T-053

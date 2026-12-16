@@ -13,7 +13,8 @@ use Illuminate\Validation\Validator;
  * Field rules shared by create and edit of a request (API-SPEC 5.1). Strict types: every scalar is typed
  * (`string`, `numeric`) so an array or object in a field is a 422, never a 500 (ST-91). Keys not listed are ignored
  * because the controllers read `validated()` only; trust columns (`source`, `entered_by`, `erp_*`, ...) cannot arrive.
- * Volume is no longer read (FR-014).
+ * Cargo dimensions (CR-0002): `cargo_weight_kg`, `cargo_volume_m3`, `cargo_area_m2` are optional while drafting and 0 is stored as empty;
+ * all three are required to validate (RequestService). Line volume (`items.*.volume_m3`) is still not read.
  */
 trait IntakeRules
 {
@@ -39,6 +40,9 @@ trait IntakeRules
             'needed_by' => ['sometimes', 'nullable', 'date'],
             'special_requirements' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'cargo_weight_kg' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:9999999999'],
+            'cargo_volume_m3' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:999999999'],
+            'cargo_area_m2' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:9999999999'],
             'items' => ['sometimes', 'array', 'max:100'],
             'items.*' => ['array'],
             'items.*.description' => ['required', 'string', 'max:500'],

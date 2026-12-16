@@ -225,7 +225,7 @@ class PlanStateTransitionMatrixTest extends TestCase
 
         $this->actingAs($this->planner)->postJson("/api/v1/plans/{$fixture['plan']->id}/submit")
             ->assertUnprocessable()
-            ->assertJsonPath('validation.violations.0.code', 'CAPACITY_WEIGHT');
+            ->assertJsonPath('validation.violations.0.code', 'CAPACITY_EXCEEDED');
 
         $this->assertSame('draft', $fixture['plan']->fresh()->status->value);
     }

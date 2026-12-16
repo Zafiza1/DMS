@@ -40,7 +40,9 @@ class RoleRemovedTokenTest extends AdminTestCase
             $this->bearer($star)->getJson($path)->assertForbidden();
         }
         $this->bearer($web)->getJson('/api/v1/admin/users')->assertOk();
-        $this->bearer($field)->getJson('/api/v1/auth/me')->assertOk(); // /auth/me stays open to any valid token
+        // /auth/me stays open to a field token only through device binding (T-073 review F8): no device, no answer.
+        $this->bearer($field)->getJson('/api/v1/auth/me')->assertUnauthorized();
+        $this->bearer($web)->getJson('/api/v1/auth/me')->assertOk();
     }
 
     public function test_every_authenticated_office_route_carries_abilities_web(): void
@@ -51,7 +53,11 @@ class RoleRemovedTokenTest extends AdminTestCase
             if (! str_starts_with($uri, 'api/v1/') || in_array($uri, ['api/v1/auth/login', 'api/v1/auth/logout', 'api/v1/auth/me'], true)) {
                 continue;
             }
-            if (! in_array('abilities:web', $route->gatherMiddleware(), true)) {
+            if ($uri === 'api/v1/auth/field-login') {
+                continue; // public (T-073)
+            }
+            $required = str_starts_with($uri, 'api/v1/field/') ? 'abilities:field' : 'abilities:web'; // T-073: field routes take exactly `field`
+            if (! in_array($required, $route->gatherMiddleware(), true)) {
                 $missing[] = $route->methods()[0].' '.$uri;
             }
         }

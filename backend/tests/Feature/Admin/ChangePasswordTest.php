@@ -174,13 +174,13 @@ class ChangePasswordTest extends AdminTestCase
     public function test_every_authenticated_route_carries_enforce_password_change_except_the_three_exemptions(): void
     {
         $router = app('router');
-        $exempt = ['api/v1/auth/logout', 'api/v1/auth/me', 'api/v1/auth/change-password'];
+        $exempt = ['api/v1/auth/logout', 'api/v1/auth/me', 'api/v1/auth/change-password', 'api/v1/field/change-password'];
         $missing = [];
         $leaking = [];
         $seen = 0;
         foreach (Route::getRoutes() as $route) {
             $uri = $route->uri();
-            if (! str_starts_with($uri, 'api/v1/') || $uri === 'api/v1/auth/login') {
+            if (! str_starts_with($uri, 'api/v1/') || in_array($uri, ['api/v1/auth/login', 'api/v1/auth/field-login'], true)) {
                 continue;
             }
             $seen++;
@@ -193,7 +193,7 @@ class ChangePasswordTest extends AdminTestCase
             }
         }
         $this->assertGreaterThan(50, $seen, 'the sweep must actually see the routes');
-        $this->assertSame([], $missing, 'authenticated routes without EnforcePasswordChange (T-073 must add the middleware to /field/*)');
+        $this->assertSame([], $missing, 'authenticated routes without EnforcePasswordChange (every /field/* route must carry it)');
         $this->assertSame([], $leaking, 'the three exemptions must not carry it');
     }
 }
