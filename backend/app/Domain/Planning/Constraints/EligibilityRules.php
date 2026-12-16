@@ -5,7 +5,7 @@ namespace App\Domain\Planning\Constraints;
 use App\Domain\Fleet\Enums\VehicleStatus;
 use App\Domain\Fleet\Models\CrewLeave;
 use App\Domain\Fleet\Models\Vehicle;
-use App\Domain\Fleet\Services\VehicleAvailability;
+use App\Domain\Fleet\Models\VehicleBlock;
 use App\Domain\Fleet\Vehicles\Support\DocumentStatus;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripCrew;
@@ -16,8 +16,9 @@ use Illuminate\Support\Collection;
  * Resource eligibility of a trip (FR-025, SYSTEM-FLOW 7.2, API-SPEC 4a B), shared by the constraint engine
  * (validate / submit / approve) and the daily readiness re-check, so both always agree.
  *
- * - Vehicle: an active block or `retired` (VEHICLE_BLOCKED); STNK, KIR, insurance and the rental contract
- *   (VEHICLE_DOCUMENT_EXPIRED, valid through the expiry date inclusive; a multi-day trip is checked on its last date).
+ * - Vehicle: `retired` or a block overlapping any trip day (VEHICLE_BLOCKED); STNK, KIR, insurance and the rental
+ *   contract end (VEHICLE_DOCUMENT_EXPIRED, valid through the expiry date inclusive; a multi-day trip is checked on its last
+ *   date); a rental contract that starts after the first trip date (VEHICLE_DOCUMENT_EXPIRED, `CONTRACT_NOT_STARTED`).
  * - Crew: leave overlapping the trip dates (CREW_ON_LEAVE); the driver's SIM expiry (CREW_DOCUMENT_EXPIRED) and a SIM
  *   class that differs from `vehicles.required_license_class` (CREW_DOCUMENT_EXPIRED, `details.issue = SIM_CLASS_MISMATCH`;
  *   exact match only until the fleet team answers OQ-S6-5).
@@ -45,8 +46,6 @@ class EligibilityRules
     public const DOC_LEAVE = 'leave';
 
     public const DOC_BLOCK = 'block';
-
-    public function __construct(private readonly VehicleAvailability $availability) {}
 
     /**
      * Needs `vehicle` and `crew.member` loaded on the trip (the engine and the re-check both do).
@@ -88,10 +87,21 @@ class EligibilityRules
     {
         $context = ['resource_type' => 'vehicle', 'resource_id' => $vehicle->id, 'vehicle_id' => $vehicle->id];
 
-        if (! $this->availability->statusAllowsAssignment($vehicle, $first->toDateString())) {
+        // Every day of the trip counts (SYSTEM-FLOW 7.2), not only the first: blocks overlapping [first, last + 1 day).
+        $block = $this->blockOverlapping($vehicle, $first, $last);
+        if ($vehicle->status === VehicleStatus::Retired || $block !== null) {
+            $reason = $vehicle->status === VehicleStatus::Retired ? $vehicle->status->value : $block->block_type->value;
             $out->push($this->error($trip, ViolationCode::VEHICLE_BLOCKED,
-                "uses {$vehicle->plate_no}, which is ".$this->blockReason($vehicle, $first),
+                "uses {$vehicle->plate_no}, which is {$reason}",
                 $context + ['document' => self::DOC_BLOCK, 'expires_on' => null]));
+        }
+
+        // A rental contract must already run on the first trip date; its end is checked with the documents below.
+        if ($vehicle->contract_from !== null && $vehicle->contract_from->copy()->startOfDay()->greaterThan($first)) {
+            $out->push($this->error($trip, ViolationCode::VEHICLE_DOCUMENT_EXPIRED,
+                "uses {$vehicle->plate_no}, whose rental contract starts on {$vehicle->contract_from->format('d-m-Y')}",
+                $context + ['document' => self::DOC_CONTRACT, 'expires_on' => null,
+                    'details' => ['issue' => 'CONTRACT_NOT_STARTED', 'starts_on' => $vehicle->contract_from->toDateString()]]));
         }
 
         $documents = [
@@ -178,15 +188,13 @@ class EligibilityRules
             'trip', $trip->id, $trip->code, $context + ['days_left' => $finding['daysLeft']]);
     }
 
-    /** Why the vehicle cannot take the trip: `retired`, or the type of the block overlapping the trip's first day. */
-    private function blockReason(Vehicle $vehicle, Carbon $day): string
+    /** The earliest uncleared block overlapping any day of the trip, or null. */
+    private function blockOverlapping(Vehicle $vehicle, Carbon $first, Carbon $last): ?VehicleBlock
     {
-        if ($vehicle->status === VehicleStatus::Retired) {
-            return $vehicle->status->value;
-        }
-        $block = $this->availability->blocksOn($vehicle, $day->toDateString())->orderBy('starts_at')->first();
-
-        return $block?->block_type->value ?? $vehicle->status->value;
+        return VehicleBlock::query()->where('vehicle_id', $vehicle->id)
+            ->overlapping($first, $last->copy()->addDay())
+            ->orderBy('starts_at')
+            ->first();
     }
 
     /** @param  array<string, mixed>  $context */
