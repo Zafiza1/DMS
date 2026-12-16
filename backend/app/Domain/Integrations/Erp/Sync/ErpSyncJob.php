@@ -17,7 +17,13 @@ class ErpSyncJob implements ShouldQueue
 
     public int $timeout = 900;
 
-    public function __construct(public readonly string $runId, public readonly string $userId) {}
+    /** Queue of the ERP pull (ADR-0005): a worker runs `queue:work --queue=erp,default` (deploy/README.md, T-072 QA F2). */
+    public const QUEUE = 'erp';
+
+    public function __construct(public readonly string $runId, public readonly string $userId)
+    {
+        $this->onQueue(self::QUEUE);
+    }
 
     public function handle(ErpSyncRunner $runner): void
     {

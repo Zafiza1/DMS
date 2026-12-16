@@ -70,6 +70,7 @@ class ErpEndpointsTest extends TestCase
             $this->assertSame('queued', $run->status);
         }
         Queue::assertPushed(ErpSyncJob::class, 2);
+        Queue::assertPushedOn(ErpSyncJob::QUEUE, ErpSyncJob::class); // T-072 QA F2: the ERP queue of ADR-0005
 
         foreach ([Role::SUPERVISOR, Role::SUPER_ADMIN] as $role) {
             $this->signIn($role);

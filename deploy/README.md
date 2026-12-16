@@ -45,6 +45,45 @@ curl -s -H 'Accept: application/json' https://<host>/api/v1/plans/not-a-uuid   #
 With `APP_DEBUG=true` in production these artisan commands, and every web request, fail at boot with
 `APP_DEBUG must be false when APP_ENV=production`, so a wrong environment file cannot go unnoticed.
 
+## Queue worker and scheduler (T-072 QA review F2, ADR-0005)
+
+Both run on the PHP host as the web application's OS user, with the same environment file (database user **`dms_app`**,
+never `dms_owner`). Without them "Sync now" answers 202 and the run is abandoned after 15 minutes (`RUN_ABANDONED`), the
+scheduled ERP pull never starts and the daily readiness re-check (T-066) never runs.
+
+Queue worker (`QUEUE_CONNECTION=database`; the ERP pull has its own `erp` queue, other jobs use `default`), e.g. systemd:
+
+```ini
+# /etc/systemd/system/dms-queue.service
+[Unit]
+Description=DMS queue worker
+After=network.target postgresql.service
+
+[Service]
+User=www-data
+WorkingDirectory=/srv/dms/backend
+ExecStart=/usr/bin/php artisan queue:work database --queue=erp,default --sleep=3 --tries=5 --max-time=3600
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`--max-time` makes the worker restart hourly (memory, new code); restart it after every deploy: `php artisan queue:restart`.
+The job's own timeout is 900 s (`ErpSyncJob::$timeout`), so keep `retry_after` of the database queue connection above it
+(`config/queue.php`, default 90 s is too short: set `DB_QUEUE_RETRY_AFTER=960`).
+
+Scheduler, every minute (cron of the same user):
+
+```
+* * * * * cd /srv/dms/backend && php artisan schedule:run >> /dev/null 2>&1
+```
+
+`dms:erp-sync` runs every minute and decides itself whether a run is due (connection interval); `dms:recheck-readiness`
+runs daily at `app_settings.daily_recheck_time`. Check after deploy: `php artisan schedule:list` shows both, and
+`systemctl status dms-queue` is active.
+
 ## Cache store
 
 `CACHE_STORE=database` holds the lockout counters. `php artisan cache:clear` unlocks every account; do not run it
