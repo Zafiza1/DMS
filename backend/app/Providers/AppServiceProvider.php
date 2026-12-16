@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use App\Domain\Field\Auth\Policies\FieldDevicePolicy;
+use App\Domain\Field\Models\FieldDevice;
+use App\Domain\Field\Models\FieldUpload;
+use App\Domain\Field\Uploads\Policies\TripEvidencePolicy;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Policies\FleetPolicy;
@@ -30,8 +34,11 @@ use App\Domain\Readiness\Policies\ReadinessPolicy;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Policies\DistributionRequestPolicy;
 use App\Models\User;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\Sanctum;
 use RuntimeException;
@@ -56,12 +63,15 @@ class AppServiceProvider extends ServiceProvider
         // T-044 review F1: a guarded or unknown attribute passed to fill()/create() must fail loudly in dev and tests.
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
 
+        RateLimiter::for('field-login', fn (Request $request) => Limit::perMinute(10)->by($request->ip().'|'.mb_strtolower(trim((string) $request->input('username')))));
+
         Sanctum::authenticateAccessTokensUsing(TokenValidity::check(...));
 
         Gate::policy(DistributionRequest::class, DistributionRequestPolicy::class);
         Gate::policy(DistributionPlan::class, DistributionPlanPolicy::class);
         Gate::policy(PlanChangeRequest::class, PlanChangeRequestPolicy::class);
         Gate::policy(Trip::class, TripPolicy::class);
+        Gate::policy(FieldUpload::class, TripEvidencePolicy::class);
         Gate::policy(CargoCompatibilityRule::class, CargoCompatibilityRulePolicy::class);
         Gate::policy(Location::class, LocationPolicy::class);
         Gate::policy(Vehicle::class, FleetPolicy::class);
@@ -72,6 +82,7 @@ class AppServiceProvider extends ServiceProvider
         // Global for `User`: owned by the admin feature (see the UserAdminPolicy docblock, SEC-T053-09).
         Gate::policy(User::class, UserAdminPolicy::class);
         Gate::policy(RoleChangeRequest::class, RoleChangePolicy::class);
+        Gate::policy(FieldDevice::class, FieldDevicePolicy::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([CloseSetupMode::class, ExpireRoleChanges::class]);

@@ -112,6 +112,8 @@ return [
     'ROLE_NOT_ALLOWED_ON_FIELD' => 'Akun ini tidak dapat memakai aplikasi lapangan',
     'SESSION_EXPIRED' => 'Sesi berakhir, masuk lagi',
     'ACCOUNT_INACTIVE' => 'Akun tidak aktif, hubungi Supervisor',
+    'DEVICE_REVOKED' => 'Perangkat ini diblokir, hubungi Supervisor',
+    'CLIENT_TOO_OLD' => 'Aplikasi perlu diperbarui sebelum dipakai lagi',
     'EVENTS_UNSYNCED' => ':n data belum terkirim',
     'CLOCK_SKEW' => 'Jam perangkat berbeda lebih dari 5 menit',
 

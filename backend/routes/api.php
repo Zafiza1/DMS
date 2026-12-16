@@ -1,5 +1,12 @@
 <?php
 
+use App\Domain\Field\Auth\Http\Controllers\FieldAuthController;
+use App\Domain\Field\Auth\Http\Controllers\FieldDeviceAdminController;
+use App\Domain\Field\Auth\Http\Middleware\ClientVersionGate;
+use App\Domain\Field\Auth\Http\Middleware\EnforceDeviceBinding;
+use App\Domain\Field\Auth\Http\Middleware\FieldAuthenticate;
+use App\Domain\Field\Uploads\Http\Controllers\FieldUploadController;
+use App\Domain\Field\Uploads\Http\Controllers\TripEvidenceController;
 use App\Domain\Fleet\Crew\Http\Controllers\CrewLeaveController;
 use App\Domain\Fleet\Crew\Http\Controllers\CrewMemberController;
 use App\Domain\Fleet\Crew\Http\Controllers\CrewPiiController;
@@ -27,11 +34,23 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+// Field login (T-073, ADR-0006 D4): 10/min per IP+username here (limiter `field-login`, so a depot NAT is not one bucket), lockout and backoff per username+IP in LoginThrottle (scope `field`).
+Route::post('/auth/field-login', [FieldAuthController::class, 'login'])->middleware([ClientVersionGate::class, 'throttle:field-login']);
+
+// Field routes: exactly the ability `field` (a `web` or `*` token is 403), password-change gate, device binding.
+// An expired, revoked or mismatched session is 401 SESSION_EXPIRED (FieldAuthenticate, EnforceDeviceBinding).
+Route::middleware([ClientVersionGate::class, FieldAuthenticate::class.':sanctum', EnforcePasswordChange::class, 'abilities:field', EnforceDeviceBinding::class])->prefix('field')->group(function () {
+    Route::get('/session', [FieldAuthController::class, 'session']);
+    // Photos and signatures (T-075, SR-47): type and size judged by content, idempotent by client_upload_id.
+    Route::post('/uploads', [FieldUploadController::class, 'store'])->middleware('throttle:120,1');
+    Route::post('/change-password', [FieldAuthController::class, 'changePassword'])->middleware('throttle:10,1')->withoutMiddleware(EnforcePasswordChange::class);
+});
 
 // `EnforcePasswordChange` guards every authenticated route; only logout, me and change-password skip it (APR-0012).
 Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout'])->withoutMiddleware(EnforcePasswordChange::class);
-    Route::get('/auth/me', [AuthController::class, 'me'])->withoutMiddleware(EnforcePasswordChange::class);
+    // A field token must pass device binding here too (T-073 review F8); web tokens are unaffected.
+    Route::get('/auth/me', [AuthController::class, 'me'])->middleware(EnforceDeviceBinding::class.':ifField')->withoutMiddleware(EnforcePasswordChange::class);
     Route::post('/auth/change-password', [AuthController::class, 'changePassword'])->middleware(['abilities:web', 'throttle:10,1'])->withoutMiddleware(EnforcePasswordChange::class);
 
     // Every office route needs a token with exactly the ability `web`: `field` and `*` tokens get 403 (T-053, T-051 review).
@@ -106,6 +125,8 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::post('/plan-changes/{planChange}/reject', [PlanChangeController::class, 'reject'])->middleware('throttle:30,1');
         // Trip assign and cancel (T-063, R-2); both audit as plan.trip_* on the plan.
         Route::post('/trips/{trip}/assign', [TripController::class, 'assign'])->middleware('throttle:60,1');
+        // Evidence photos (T-075, SR-47): policy check on every request, `nosniff`, fixed content type.
+        Route::get('/trips/{trip}/evidence/{upload}', [TripEvidenceController::class, 'show'])->whereUuid(['trip', 'upload'])->middleware('throttle:240,1');
         Route::post('/trips/{trip}/cancel', [TripController::class, 'cancel'])->middleware('throttle:30,1');
         Route::post('/plan-changes/{planChange}/cancel', [PlanChangeController::class, 'cancel'])->middleware('throttle:30,1');
 
@@ -134,6 +155,10 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/admin/role-changes', [RoleChangeController::class, 'index']);
         Route::post('/admin/role-changes/{change}/confirm', [RoleChangeController::class, 'confirm'])->whereUuid('change')->middleware('throttle:30,1,admin-write');
         Route::post('/admin/role-changes/{change}/reject', [RoleChangeController::class, 'reject'])->whereUuid('change')->middleware('throttle:30,1,admin-write');
+        // Field device control (T-073, ADR-0006 D12): `{fieldDevice}` is a `field_devices` row; the device id is revoked for every user.
+        Route::get('/admin/field-devices', [FieldDeviceAdminController::class, 'index']);
+        Route::post('/admin/field-devices/{fieldDevice}/revoke', [FieldDeviceAdminController::class, 'revoke'])->whereUuid('fieldDevice')->middleware('throttle:30,1,admin-write');
+        Route::post('/admin/field-devices/{fieldDevice}/reenable', [FieldDeviceAdminController::class, 'reenable'])->whereUuid('fieldDevice')->middleware('throttle:30,1,admin-write');
         Route::post('/admin/role-changes/{change}/cancel', [RoleChangeController::class, 'cancel'])->whereUuid('change')->middleware('throttle:30,1,admin-write');
     });
 });
