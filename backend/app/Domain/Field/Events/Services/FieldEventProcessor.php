@@ -3,7 +3,9 @@
 namespace App\Domain\Field\Events\Services;
 
 use App\Domain\Audit\Services\AuditLogger;
+use App\Domain\Field\Models\FieldAssistSession;
 use App\Domain\Field\Models\FieldEvent;
+use App\Domain\Field\Models\FieldEventDiscard;
 use App\Domain\Field\Models\FieldEventReview;
 use App\Domain\Field\Models\FieldUpload;
 use App\Domain\Fleet\Models\CrewMember;
@@ -68,14 +70,14 @@ class FieldEventProcessor
      * @param  list<array<string, mixed>>  $events  structurally validated by the controller
      * @return list<array<string, mixed>>
      */
-    public function processBatch(User $actor, ?PersonalAccessToken $token, Carbon $sentAt, array $events): array
+    public function processBatch(User $actor, ?PersonalAccessToken $token, Carbon $sentAt, array $events, ?FieldAssistSession $assist = null): array
     {
         $skewMs = (int) ($sentAt->getTimestampMs() - now()->getTimestampMs());
         $blocked = [];
         $results = [];
         foreach ($events as $event) {
             $tripId = strtolower((string) $event['trip_id']);
-            $result = $this->one($actor, $token, $skewMs, $event, isset($blocked[$tripId]));
+            $result = $this->one($actor, $token, $skewMs, $event, isset($blocked[$tripId]), $assist);
             if (in_array($result['status'], ['rejected', 'blocked'], true) || ($result['status'] === 'duplicate' && ($result['storedStatus'] ?? 'accepted') !== 'accepted')) {
                 $blocked[$tripId] = true;
             }
@@ -86,7 +88,7 @@ class FieldEventProcessor
     }
 
     /** @param  array<string, mixed>  $e */
-    private function one(User $actor, ?PersonalAccessToken $token, int $skewMs, array $e, bool $tripBlocked): array
+    private function one(User $actor, ?PersonalAccessToken $token, int $skewMs, array $e, bool $tripBlocked, ?FieldAssistSession $assist = null): array
     {
         $cid = strtolower((string) $e['client_event_id']);
         $tripId = strtolower((string) $e['trip_id']);
@@ -100,7 +102,7 @@ class FieldEventProcessor
             return $this->unstored($cid, ApiProblem::of('TRIP_NOT_FOUND'));
         }
 
-        return DB::transaction(function () use ($actor, $token, $skewMs, $e, $cid, $tripId, $hash, $tripBlocked) {
+        return DB::transaction(function () use ($actor, $token, $skewMs, $e, $cid, $tripId, $hash, $tripBlocked, $assist) {
             $trip = Trip::query()->lockForUpdate()->find($tripId);
             if ($trip === null || ! $this->isAssigned($actor, $trip)) {
                 return $this->unstored($cid, ApiProblem::of('TRIP_NOT_FOUND'));
@@ -115,7 +117,8 @@ class FieldEventProcessor
             $ctx = [
                 'client_event_id' => $cid, 'type' => (string) $e['type'], 'plan_version' => (int) $e['plan_version'], 'payload' => $e['payload'] ?? [],
                 'hash' => $hash, 'client_at' => $clientAt, 'skew' => $skewMs,
-                'late' => $token?->expires_at !== null && $clientAt->gt($token->expires_at),
+                'late' => $this->isLate($actor, $token, $assist, $clientAt),
+                'assist' => $assist,
                 'token_id' => is_numeric($token?->id) ? (int) $token->id : null, 'device_id' => $token?->device_id !== null ? strtolower((string) $token->device_id) : null,
                 'on_behalf_of' => $e['on_behalf_of'] ?? null,
             ];
@@ -142,6 +145,9 @@ class FieldEventProcessor
     private function apply(User $actor, Trip $trip, array $ctx): FieldEvent
     {
         $type = $ctx['type'];
+        if ($ctx['assist'] !== null && $ctx['client_at']->gt($ctx['assist']->issued_at)) { // T-076 (SP 4.6 c5): nothing recorded after the Supervisor took the phone
+            throw ApiProblem::of('CLIENT_AT_AFTER_ASSIST');
+        }
         $trip->loadMissing(['plan', 'vehicle']);
 
         if (! $actor->hasPermission(self::PERMISSIONS[$type])) {
@@ -185,7 +191,7 @@ class FieldEventProcessor
             'evidence.attach' => $this->attach($actor, $trip, $stop, $payload, $row),
         };
 
-        if ($behalf !== null) {
+        if ($behalf !== null || $ctx['assist'] !== null) {
             // Flagged for Supervisor review (T-076 decides); the event row itself stays unchanged.
             FieldEventReview::query()->forceCreate(['field_event_id' => $row->id, 'needs_review' => true]);
         }
@@ -355,7 +361,7 @@ class FieldEventProcessor
             'payload' => $ctx['payload'], 'payload_hash' => $ctx['hash'], 'status' => $status,
             'code' => $problem?->errorCode, 'message' => $problem === null ? null : mb_substr($message ?? $problem->getMessage(), 0, 255),
             'client_at' => $ctx['client_at'], 'received_at' => now(), 'clock_skew_ms' => $ctx['skew'],
-            'late_after_token_expiry' => $ctx['late'], 'token_id' => $ctx['token_id'], 'device_id' => $ctx['device_id'],
+            'assist_session_id' => $ctx['assist']?->id, 'late_after_token_expiry' => $ctx['late'], 'token_id' => $ctx['token_id'], 'device_id' => $ctx['device_id'],
         ]);
     }
 
@@ -391,8 +397,74 @@ class FieldEventProcessor
         if ($row->on_behalf) {
             $result['onBehalf'] = true;
         }
+        if ($row->assist_session_id !== null) {
+            $result['uploadedByAssist'] = $row->assistSession?->supervisor_user_id;
+        }
 
         return $result;
+    }
+
+    /**
+     * Late = recorded after the token it was recorded under expired. An assist upload has no field token of its own:
+     * the driver's latest token on the same device stands in for it (none known: not flagged).
+     */
+    private function isLate(User $actor, ?PersonalAccessToken $token, ?FieldAssistSession $assist, Carbon $clientAt): bool
+    {
+        if ($assist !== null) {
+            $expires = PersonalAccessToken::query()->where('tokenable_type', $actor->getMorphClass())->where('tokenable_id', $actor->getKey())
+                ->where('device_id', $assist->device_id)->max('expires_at');
+
+            return $expires !== null && $clientAt->gt(Carbon::parse($expires, (string) config('app.timezone')));
+        }
+
+        return $token?->expires_at !== null && $clientAt->gt($token->expires_at);
+    }
+
+    /**
+     * Discard notices (ADR-0006 D9) for `$user`, in one transaction. 409 CONFLICT for the whole call when a listed id is an
+     * accepted event or a still valid `trip.start`. `$assist` marks a notice uploaded through the assist flow.
+     *
+     * @param  list<array<string, mixed>>  $discards
+     * @return list<array<string, string>>
+     */
+    public function recordDiscards(User $user, array $discards, ?FieldAssistSession $assist = null): array
+    {
+        return DB::transaction(function () use ($user, $discards, $assist) {
+            $results = [];
+            foreach ($discards as $d) {
+                $cid = strtolower($d['client_event_id']);
+                $trip = Trip::query()->find(strtolower($d['trip_id']));
+                $assigned = $trip !== null && $this->isAssigned($user, $trip);
+                if (! $assigned) {
+                    throw ApiProblem::of('TRIP_NOT_FOUND');
+                }
+                $stored = FieldEvent::query()->where('user_id', $user->id)->where('client_event_id', $cid)->first();
+                if ($stored?->status === FieldEvent::STATUS_ACCEPTED) {
+                    throw ApiProblem::of('CONFLICT', details: [['field' => 'client_event_id', 'issue' => 'EVENT_ACCEPTED', 'message' => 'Kejadian sudah diterima server dan tidak dapat dibuang.']]);
+                }
+                if ($d['type'] === 'trip.start' && $stored === null && $trip->actual_depart_at === null && $trip->status !== TripStatus::Cancelled) {
+                    throw ApiProblem::of('CONFLICT', details: [['field' => 'type', 'issue' => 'START_STILL_VALID', 'message' => 'Mulai perjalanan masih berlaku dan harus dikirim, bukan dibuang.']]);
+                }
+                $existing = FieldEventDiscard::query()->where('user_id', $user->id)->where('client_event_id', $cid)->first();
+                if ($existing !== null) {
+                    $results[] = ['client_event_id' => $cid, 'status' => 'duplicate', 'receivedAt' => $existing->received_at->toIso8601String()];
+
+                    continue;
+                }
+                $row = new FieldEventDiscard([
+                    'client_event_id' => $cid, 'trip_id' => $trip->id, 'event_type' => $d['type'],
+                    'client_at' => Carbon::parse($d['client_at'])->setTimezone((string) config('app.timezone')),
+                    'reason_code' => $d['reason'], 'reason_text' => $d['reason_text'] ?? null, 'summary' => $d['summary'],
+                ]);
+                $row->forceFill(['user_id' => $user->id, 'received_at' => now(), 'assist_session_id' => $assist?->id])->save();
+                AuditLogger::record('field.event_discarded', $row, null, [
+                    'trip' => $trip->code, 'type' => $d['type'], 'reason' => $d['reason'], 'client_event_id' => $cid,
+                ] + ($assist === null ? [] : ['assistSessionId' => $assist->id]), $assist?->supervisor_user_id ?? $user->id);
+                $results[] = ['client_event_id' => $cid, 'status' => 'recorded', 'receivedAt' => $row->received_at->toIso8601String()];
+            }
+
+            return $results;
+        });
     }
 
     /** @return array<string, mixed> */

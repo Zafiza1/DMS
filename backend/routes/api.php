@@ -1,11 +1,15 @@
 <?php
 
+use App\Domain\Field\Assist\Http\Controllers\FieldAssistController;
+use App\Domain\Field\Assist\Http\Middleware\EnforceAssistToken;
 use App\Domain\Field\Auth\Http\Controllers\FieldAuthController;
 use App\Domain\Field\Auth\Http\Controllers\FieldDeviceAdminController;
 use App\Domain\Field\Auth\Http\Middleware\ClientVersionGate;
 use App\Domain\Field\Auth\Http\Middleware\EnforceDeviceBinding;
 use App\Domain\Field\Auth\Http\Middleware\FieldAuthenticate;
 use App\Domain\Field\Events\Http\Controllers\FieldEventController;
+use App\Domain\Field\Reviews\Http\Controllers\FieldEventReviewController;
+use App\Domain\Field\Reviews\Http\Controllers\TripEventController;
 use App\Domain\Field\Trips\Http\Controllers\FieldTripController;
 use App\Domain\Field\Uploads\Http\Controllers\FieldUploadController;
 use App\Domain\Field\Uploads\Http\Controllers\TripEvidenceController;
@@ -39,6 +43,13 @@ use Illuminate\Support\Facades\Route;
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 // Field login (T-073, ADR-0006 D4): 10/min per IP+username here (limiter `field-login`, so a depot NAT is not one bucket), lockout and backoff per username+IP in LoginThrottle (scope `field`).
 Route::post('/auth/field-login', [FieldAuthController::class, 'login'])->middleware([ClientVersionGate::class, 'throttle:field-login']);
+// Supervisor assist (T-076, SECURITY-PLAN 4.6): the Supervisor's own web credentials in the body (fresh password check, same lockout and limiter as a login);
+// the token it returns has ability `field-assist` and reaches only the two routes of the group below.
+Route::post('/auth/field-assist', [FieldAssistController::class, 'issue'])->middleware('throttle:field-login');
+Route::middleware([FieldAuthenticate::class.':sanctum', 'abilities:field-assist', EnforceAssistToken::class])->prefix('field/assist')->group(function () {
+    Route::post('/upload-queue', [FieldAssistController::class, 'uploadQueue'])->middleware('throttle:30,1');
+    Route::post('/wipe-confirmation', [FieldAssistController::class, 'wipeConfirmation'])->middleware('throttle:30,1');
+});
 
 // Field routes: exactly the ability `field` (a `web` or `*` token is 403), password-change gate, device binding.
 // An expired, revoked or mismatched session is 401 SESSION_EXPIRED (FieldAuthenticate, EnforceDeviceBinding).
@@ -52,6 +63,10 @@ Route::middleware([ClientVersionGate::class, FieldAuthenticate::class.':sanctum'
     Route::get('/events/{clientEventId}', [FieldEventController::class, 'show'])->whereUuid('clientEventId');
     // Photos and signatures (T-075, SR-47): type and size judged by content, idempotent by client_upload_id.
     Route::post('/uploads', [FieldUploadController::class, 'store'])->middleware('throttle:120,1');
+    // Review of events recorded for the caller by an assisting Supervisor, decided at the next login (T-076, PC-10).
+    Route::get('/event-reviews', [FieldEventReviewController::class, 'index']);
+    Route::post('/event-reviews/{review}/confirm', [FieldEventReviewController::class, 'confirm'])->whereUuid('review')->middleware('throttle:60,1');
+    Route::post('/event-reviews/{review}/dispute', [FieldEventReviewController::class, 'dispute'])->whereUuid('review')->middleware('throttle:30,1');
     Route::post('/change-password', [FieldAuthController::class, 'changePassword'])->middleware('throttle:10,1')->withoutMiddleware(EnforcePasswordChange::class);
 });
 
@@ -136,6 +151,9 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         // Trip assign and cancel (T-063, R-2); both audit as plan.trip_* on the plan.
         Route::post('/trips/{trip}/assign', [TripController::class, 'assign'])->middleware('throttle:60,1');
         // Evidence photos (T-075, SR-47): policy check on every request, `nosniff`, fixed content type.
+        // Supervisor review read and review decision (T-076, R-3 `trip:events`; dist_admin 403).
+        Route::get('/trips/{trip}/events', [TripEventController::class, 'index'])->whereUuid('trip')->middleware('throttle:120,1');
+        Route::post('/trips/{trip}/events/{clientEventId}/review', [TripEventController::class, 'review'])->whereUuid(['trip', 'clientEventId'])->middleware('throttle:60,1');
         Route::get('/trips/{trip}/evidence/{upload}', [TripEvidenceController::class, 'show'])->whereUuid(['trip', 'upload'])->middleware('throttle:240,1');
         Route::post('/trips/{trip}/cancel', [TripController::class, 'cancel'])->middleware('throttle:30,1');
         Route::post('/plan-changes/{planChange}/cancel', [PlanChangeController::class, 'cancel'])->middleware('throttle:30,1');

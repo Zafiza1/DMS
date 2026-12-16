@@ -220,9 +220,9 @@ final class ErrorCatalogue
         $add('LOCATION_CREATE_RESTRICTED', self::HTTP, 403);
         $add('CHECKLIST_ALREADY_SUBMITTED', self::HTTP, 409);
         $add('SOD_OWN_ROLE', self::HTTP, 403);
-        $add('SOD_ASSIST_OWN_PLAN', self::HTTP, 403, 'T-076');
-        $add('ASSIST_LIMIT_REACHED', self::HTTP, 409, 'T-076');
-        $add('CLIENT_AT_AFTER_ASSIST', self::EVENT, null, 'T-076');
+        $add('SOD_ASSIST_OWN_PLAN', self::HTTP, 403);
+        $add('ASSIST_LIMIT_REACHED', self::HTTP, 409);
+        $add('CLIENT_AT_AFTER_ASSIST', self::EVENT, null);
         $add('CONFIRMATION_REQUIRED', self::REMOVED, null); // four-eyes answers 202 (§5.9), T-053
         $add('CONFIRMATION_SAME_USER', self::HTTP, 403);
         $add('LAST_PRIVILEGED_ROLE', self::HTTP, 409); // also a warning in `warnings[]` during setup mode
