@@ -92,7 +92,9 @@ Messages are the default Indonesian texts; `{x}` marks values filled by the serv
 | warning | WEIGHT_MISSING_ENTRY | Berat belum diisi, wajib sebelum perencanaan | on request entry (warning) |
 | run item | UNMAPPED_DOC_TYPE, STALE_REVISION, CANCELLED_BEFORE_IMPORT, REQUEST_TERMINAL, PAYLOAD_INVALID, RUN_ABANDONED, CHANGED_AT_IN_FUTURE, ERP_ORDER_VIOLATION, RUN_CAP_REACHED, QUARANTINED | sync-run item and run reasons (ADR-0005); `error_message` holds only a code plus fixed text | |
 | 404 | QUARANTINE_NOT_FOUND | Dokumen karantina tidak ditemukan | retry of unknown id |
-| 403 | ERP_MOCK_IN_PRODUCTION | Mode contoh (mock) tidak diizinkan di produksi | production guard (ADR-0005 D9) |
+| 403 | ERP_MOCK_IN_PRODUCTION | Mode contoh (mock) tidak diizinkan di produksi | production guard (ADR-0005 D9); answered by `POST /integrations/erp/connection/test` and by the adapter resolver when `APP_ENV=production` and the driver is the mock, unless `ERP_ALLOW_MOCK_IN_PRODUCTION=true` (T-071) |
+| 422 | SECRET_REQUIRED_FOR_NEW_HOST | Host ERP diubah: masukkan secret baru | **addition (T-071)**: `PUT /integrations/erp/connection` with a changed host, port or scheme and no `secret`; the old secret is discarded |
+| 422 | HOST_NOT_ALLOWED, PORT_NOT_ALLOWED, URL_INSECURE | Host ERP tidak ada di daftar yang diizinkan; Port ERP tidak diizinkan; URL ERP harus https tanpa kredensial | **addition (T-071)**: `details[].issue` under `VALIDATION_FAILED` on `base_url` (empty allow-list denies all; user info, backslash, query and fragment count as `URL_INSECURE`) |
 
 **B. Plan, capacity, readiness (constraint engine, `violations[]` and 422)**
 Existing v0.7 codes are kept except the renames in the last row of this table.

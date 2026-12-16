@@ -15,6 +15,8 @@ use App\Domain\Identity\Admin\Policies\RoleChangePolicy;
 use App\Domain\Identity\Admin\Policies\UserAdminPolicy;
 use App\Domain\Identity\Auth\TokenValidity;
 use App\Domain\Identity\Models\RoleChangeRequest;
+use App\Domain\Integrations\Erp\Policies\ErpConnectionPolicy;
+use App\Domain\Integrations\Models\ErpConnection;
 use App\Domain\Locations\Models\Location;
 use App\Domain\Locations\Policies\LocationPolicy;
 use App\Domain\Planning\Models\CargoCompatibilityRule;
@@ -82,6 +84,7 @@ class AppServiceProvider extends ServiceProvider
         // Global for `User`: owned by the admin feature (see the UserAdminPolicy docblock, SEC-T053-09).
         Gate::policy(User::class, UserAdminPolicy::class);
         Gate::policy(RoleChangeRequest::class, RoleChangePolicy::class);
+        Gate::policy(ErpConnection::class, ErpConnectionPolicy::class);
         Gate::policy(FieldDevice::class, FieldDevicePolicy::class);
 
         if ($this->app->runningInConsole()) {

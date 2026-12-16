@@ -53,6 +53,10 @@ return [
     'ATTACHMENT_LIMIT_REACHED' => 'Jumlah lampiran sudah penuh (maks. :n per request)',
     'QUARANTINE_NOT_FOUND' => 'Dokumen karantina tidak ditemukan',
     'ERP_MOCK_IN_PRODUCTION' => 'Mode contoh (mock) tidak diizinkan di produksi',
+    'SECRET_REQUIRED_FOR_NEW_HOST' => 'Host ERP diubah: masukkan secret baru',
+    'HOST_NOT_ALLOWED' => 'Host ERP tidak ada di daftar yang diizinkan',
+    'PORT_NOT_ALLOWED' => 'Port ERP tidak diizinkan',
+    'URL_INSECURE' => 'URL ERP harus https tanpa kredensial',
 
     // B. Plan, capacity, readiness
     'CAPACITY_EXCEEDED' => 'Muatan melebihi kapasitas kendaraan: :dimensions',

@@ -19,6 +19,7 @@ use App\Domain\Identity\Admin\Http\Controllers\UserAdminController;
 use App\Domain\Identity\Auth\EnforcePasswordChange;
 use App\Domain\Identity\Http\Controllers\AuthController;
 use App\Domain\Identity\Http\Controllers\DepartmentController;
+use App\Domain\Integrations\Erp\Http\ConnectionController;
 use App\Domain\Locations\Http\Controllers\LocationController;
 use App\Domain\Locations\Http\Controllers\LocationMigrationController;
 use App\Domain\Locations\Http\Controllers\RequestLocationController;
@@ -95,6 +96,11 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::post('/vehicles/{vehicle}/documents', [VehicleDocumentController::class, 'store'])->whereUuid('vehicle');
         Route::get('/vehicles/{vehicle}/documents/{attachmentId}', [VehicleDocumentController::class, 'download'])->whereUuid(['vehicle', 'attachmentId']);
         Route::delete('/vehicles/{vehicle}/documents/{attachmentId}', [VehicleDocumentController::class, 'destroy'])->whereUuid(['vehicle', 'attachmentId']);
+        // ERP connection settings, super_admin only (T-071, API-SPEC 5.8). The secret is write-only.
+        Route::get('/integrations/erp/connection', [ConnectionController::class, 'show']);
+        Route::put('/integrations/erp/connection', [ConnectionController::class, 'update'])->middleware('throttle:20,1,erp-connection');
+        Route::post('/integrations/erp/connection/test', [ConnectionController::class, 'test'])->middleware('throttle:6,1,erp-connection-test');
+
         Route::get('/readiness/warnings', [ReadinessWarningController::class, 'index']);
         Route::post('/readiness/warnings/{warning}/clear', [ReadinessWarningController::class, 'clear'])->whereUuid('warning')->middleware('throttle:30,1');
         Route::get('/crew', [CrewMemberController::class, 'index']);
