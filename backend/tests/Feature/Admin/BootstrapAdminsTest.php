@@ -70,9 +70,9 @@ class BootstrapAdminsTest extends AdminTestCase
             $existing = $this->userWith($role);
             $this->assertSame(1, $this->bootstrap());
             $this->assertStringContainsString('already exists', Artisan::output());
-            $this->assertSame(1, User::count());
-            $existing->roles()->detach();
-            $existing->delete();
+            $this->assertSame(0, User::query()->whereIn('email', ['admin.satu@example.test', 'manajer.satu@example.test'])->count());
+            // dms_app may not DELETE users (PostgreSQL grants): deactivate instead, which no longer blocks.
+            $existing->forceFill(['is_active' => false])->save();
         }
         $this->assertSame(0, AuditLog::query()->where('action', BootstrapAdmins::AUDIT_ACTION)->count());
     }

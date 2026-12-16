@@ -51,9 +51,12 @@ class BootstrapAdmins extends Command
         }
 
         $created = DB::transaction(function () use ($people): ?array {
+            // Serialise concurrent runs on the two privileged role rows (as RoleChangeService does); PostgreSQL refuses
+            // FOR UPDATE on an aggregate, so the head-count itself is read without a lock.
+            $roles = Role::query()->whereIn('code', array_keys($people))->whereNull('retired_at')->orderBy('code')->lockForUpdate()->get()->keyBy('code');
             $holders = User::query()->where('is_active', true)
                 ->whereHas('roles', fn ($q) => $q->whereIn('roles.code', [Role::SUPER_ADMIN, Role::MANAGER])->whereNull('roles.retired_at'))
-                ->lockForUpdate()->count();
+                ->count();
             if ($holders > 0) {
                 return null;
             }
@@ -61,7 +64,6 @@ class BootstrapAdmins extends Command
                 return [];
             }
 
-            $roles = Role::query()->whereIn('code', array_keys($people))->whereNull('retired_at')->get()->keyBy('code');
             $departmentId = Department::query()->where('code', 'MANAGEMENT')->value('id');
             $ids = [];
             foreach ($people as $code => $person) {
