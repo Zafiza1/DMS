@@ -4,6 +4,7 @@ namespace App\Domain\Requests\Services;
 
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Audit\Services\AuditLogger;
+use App\Domain\Notifications\Services\WorkflowNotifier;
 use App\Domain\Requests\Enums\ApprovalAction;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Exceptions\RequestProblem;
@@ -19,7 +20,7 @@ class RequestService
     /** Columns a transition may set besides status/decision fields; never user-controlled otherwise. */
     private const TRANSITION_ATTRIBUTES = ['priority', 'urgent_reason', 'submitted_by', 'submitted_at'];
 
-    public function __construct(private readonly CodeSequence $codes) {}
+    public function __construct(private readonly CodeSequence $codes, private readonly WorkflowNotifier $notifier) {}
 
     /** Generate a human-readable sequential code like DR-000123, race-safe. */
     public function nextCode(string $prefix = 'DR'): string
@@ -106,6 +107,8 @@ class RequestService
             $auditAction = $to === RequestStatus::InReview ? 'request.submitted' : 'request.'.$to->value;
 
             AuditLogger::record($auditAction, $request, ['status' => $from->value], ['status' => $to->value] + $attributes);
+
+            $this->notifier->requestMoved($request, $from, $to, $actor);
 
             return $request->fresh(['items', 'locations', 'approvals.approver', 'requestType', 'requester', 'department', 'validator', 'enteredBy', 'openWarnings']);
         });

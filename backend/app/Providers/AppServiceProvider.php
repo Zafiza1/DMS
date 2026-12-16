@@ -17,6 +17,9 @@ use App\Domain\Identity\Auth\TokenValidity;
 use App\Domain\Identity\Models\RoleChangeRequest;
 use App\Domain\Locations\Models\Location;
 use App\Domain\Locations\Policies\LocationPolicy;
+use App\Domain\Notifications\Services\WorkflowNotifier;
+use App\Domain\Planning\Changes\Events\PlanChangeDecided;
+use App\Domain\Planning\Changes\Events\PlanChangeRequested;
 use App\Domain\Planning\Models\CargoCompatibilityRule;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\PlanChangeRequest;
@@ -31,6 +34,7 @@ use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -74,6 +78,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(User::class, UserAdminPolicy::class);
         Gate::policy(RoleChangeRequest::class, RoleChangePolicy::class);
         Gate::policy(FieldDevice::class, FieldDevicePolicy::class);
+
+        // T-010: in-app notifications for controlled plan changes (the events fire after commit).
+        Event::listen(PlanChangeRequested::class, fn (PlanChangeRequested $e) => $this->app->make(WorkflowNotifier::class)->changeRequested($e->change));
+        Event::listen(PlanChangeDecided::class, fn (PlanChangeDecided $e) => $this->app->make(WorkflowNotifier::class)->changeDecided($e->change));
 
         if ($this->app->runningInConsole()) {
             $this->commands([CloseSetupMode::class, ExpireRoleChanges::class]);

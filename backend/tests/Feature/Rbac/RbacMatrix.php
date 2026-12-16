@@ -143,6 +143,12 @@ final class RbacMatrix
             'GET /auth/me' => self::row('auth_any', '-', 'office', [['roles' => [self::ACTIVE]]]),
             'POST /auth/change-password' => self::row('office_any', '-', 'office', [['roles' => [self::ACTIVE]]]),
 
+            // ----- in-app notifications (T-010): own rows, any role -----
+            'GET /notifications' => self::row('office_any', '-', 'office', [['roles' => [self::ACTIVE], 'ok' => 200]]),
+            'GET /notifications/unread-count' => self::row('office_any', '-', 'office', [['roles' => [self::ACTIVE], 'ok' => 200]]),
+            'POST /notifications/read-all' => self::row('office_any', '-', 'office', [['roles' => [self::ACTIVE], 'ok' => 200]]),
+            'POST /notifications/{notification}/read' => self::row('office_any', '-', 'office', [['roles' => [self::ACTIVE], 'ok' => 404]]),
+
             // ----- schedule board (T-069) -----
             'GET /schedule-board' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200, 'payload' => 'schedule-board']]),
 

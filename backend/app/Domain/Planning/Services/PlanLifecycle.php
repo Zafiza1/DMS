@@ -5,6 +5,7 @@ namespace App\Domain\Planning\Services;
 use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Notifications\Services\WorkflowNotifier;
 use App\Domain\Planning\Audit\PlanEditorTrail;
 use App\Domain\Planning\Changes\Events\PlanChangeDecided;
 use App\Domain\Planning\Constraints\ConstraintRefusal;
@@ -48,6 +49,7 @@ class PlanLifecycle
         private readonly PlanConstraintChecker $checker,
         private readonly RequestService $requests,
         private readonly PlanSnapshot $snapshots,
+        private readonly WorkflowNotifier $notifier,
     ) {}
 
     /**
@@ -76,6 +78,8 @@ class PlanLifecycle
                 'status' => PlanStatus::PendingApproval->value,
                 'acknowledged_warnings' => $warnings->pluck('code')->values()->all(),
             ]);
+
+            $this->notifier->planSubmitted($locked, $actor);
 
             return $locked;
         });
@@ -113,6 +117,7 @@ class PlanLifecycle
                 'note' => $note,
                 'warnings' => $violations->pluck('code')->values()->all(),
             ]);
+            $this->notifier->planDecided('plan.approved', $locked, null, $actor);
 
             return $locked;
         });
@@ -120,13 +125,15 @@ class PlanLifecycle
 
     public function reject(DistributionPlan $plan, User $actor, string $note): DistributionPlan
     {
-        return DB::transaction(function () use ($plan, $note) {
+        return DB::transaction(function () use ($plan, $actor, $note) {
             $locked = $this->lockIn($plan, [PlanStatus::PendingApproval]);
+            $submitter = $locked->submitted_by;
             $locked->update(['status' => PlanStatus::Draft, 'submitted_by' => null, 'submitted_at' => null]);
             AuditLogger::record('plan.rejected', $locked, ['status' => PlanStatus::PendingApproval->value], [
                 'status' => PlanStatus::Draft->value,
                 'note' => $note,
             ]);
+            $this->notifier->planDecided('plan.rejected', $locked, $submitter, $actor);
 
             return $locked;
         });
