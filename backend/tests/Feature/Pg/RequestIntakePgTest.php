@@ -156,6 +156,7 @@ class RequestIntakePgTest extends PgTestCase
         $this->assertSame(5, DB::table('distribution_requests')->count());
     }
 
+    #[Group('pg-owner')]
     public function test_value_sets_fk_and_status_default(): void
     {
         $this->assertRejected(fn () => DB::table('distribution_requests')->insert($this->manual(['source' => 'sap'])), '23514');
@@ -199,6 +200,8 @@ class RequestIntakePgTest extends PgTestCase
         $this->assertSame(0, $inserted);
     }
 
+    #[Group('pg-owner')]
+
     public function test_warnings_partial_unique_checks_and_fk(): void
     {
         $request = DistributionRequest::factory()->create();
@@ -231,6 +234,8 @@ class RequestIntakePgTest extends PgTestCase
         $this->assertSame(['evidence', 'other'], DB::table('request_attachments')->orderBy('purpose')->pluck('purpose')->all());
     }
 
+    #[Group('pg-owner')]
+
     public function test_down_and_up_round_trip_drops_and_restores_constraints_and_indexes(): void
     {
         $request = DistributionRequest::factory()->create(['status' => 'submitted']);
@@ -261,6 +266,8 @@ class RequestIntakePgTest extends PgTestCase
         $this->assertSame($request->requester_user_id, DB::table('distribution_requests')->where('id', $request->id)->value('entered_by'));
     }
 
+    #[Group('pg-owner')]
+
     public function test_down_refuses_with_erp_rows_and_changes_nothing(): void
     {
         DB::table('distribution_requests')->insert($this->row());
@@ -274,6 +281,8 @@ class RequestIntakePgTest extends PgTestCase
         $this->assertSame(1, $this->live('distribution_requests_entered_by_check'));
         $this->assertSame(1, (int) DB::selectOne("select count(*) c from information_schema.columns where table_name = 'distribution_requests' and column_name = 'erp_snapshot'")->c);
     }
+
+    #[Group('pg-owner')]
 
     public function test_data_migration_results_satisfy_the_checks_and_roll_back(): void
     {
@@ -320,6 +329,8 @@ class RequestIntakePgTest extends PgTestCase
         $this->assertSame(10, $command->rollback('again')['requests_restored']);
         $this->assertSame(0, $command->rollback('and again')['log_rows']);
     }
+
+    #[Group('pg-owner')]
 
     public function test_rollback_command_and_migration_down_guard_on_postgres(): void
     {

@@ -10,11 +10,15 @@
 #   2. migrate:fresh as dms_owner (the tables are owned by it), then deploy/db/grants.sql (T-046: per-table
 #      least privilege for dms_app, column grants for dms_readonly)
 #   3. negative control: CI_REQUIRE_PG=1 against SQLite must FAIL the `pgsql` group
-#   4. runs group `pgsql` with CI_REQUIRE_PG=1, then (PG_FULL_SUITE=1) the full suite on PostgreSQL
+#   4. runs group `pgsql` with CI_REQUIRE_PG=1, then (PG_FULL_SUITE=1) the full suite on PostgreSQL. Both run with the
+#      application connection as dms_app, like production (S3 security review F2: as the table owner a grant gap hides).
+#      Tests that need the owner (retention, cutover, migration round trip, grants) use the `pgsql_owner` connection.
+#      PG_APP_SUITE=0 runs the suites as dms_owner instead (debugging only, never CI).
 #   5. writes the PG-only report to stdout and $GITHUB_STEP_SUMMARY
 # WARNING: local runs execute ALTER ROLE ... PASSWORD on dms_owner and dms_app, resetting them to the known
 #   throwaway test passwords below. Only run against a development PostgreSQL, never a shared or real one.
 # Settings (env): DB_HOST DB_PORT PG_TEST_DATABASE (default dms_pgtest; DB_DATABASE is ignored)
+#   PG_APP_SUITE (1: suites run as dms_app; 0: as dms_owner)
 #   PG_RESET_ROLES (0; set 1 to allow resetting roles that own non-test databases)
 #   PG_SUPER_USER (postgres) PG_SUPER_PASSWORD PG_OWNER_PASSWORD PG_APP_PASSWORD (throwaway test values) PSQL
 set -euo pipefail
@@ -31,7 +35,9 @@ export PG_APP_USERNAME=${PG_APP_USERNAME:-dms_app}
 export PG_APP_PASSWORD=${PG_APP_PASSWORD:-dms_app_test}
 PG_SUPER_USER=${PG_SUPER_USER:-postgres}
 PG_FULL_SUITE=${PG_FULL_SUITE:-1}
-# the tables must be OWNED by dms_owner (trigger retention path, grants): the suite and migrate:fresh always run as it
+PG_APP_SUITE=${PG_APP_SUITE:-1}
+# the tables must be OWNED by dms_owner (trigger retention path, grants): migrate:fresh and grants.sql always run as it;
+# the suites switch to dms_app below (PG_APP_SUITE=1)
 export DB_USERNAME=$PG_OWNER_USERNAME
 export DB_PASSWORD=$PG_OWNER_PASSWORD
 
@@ -75,14 +81,24 @@ SQL
 
 cd backend
 if [ ! -f .env ]; then cp .env.example .env && php artisan key:generate --quiet; fi
-step "migrate:fresh on PostgreSQL"
-DB_CONNECTION=pgsql php artisan migrate:fresh --force
-step "grants.sql as $PG_OWNER_USERNAME (dms_app: least privilege; fails closed on a table without an entry)"
-PGPASSWORD=$PG_OWNER_PASSWORD "$PSQL" -v ON_ERROR_STOP=1 -X -q -h "$DB_HOST" -p "$DB_PORT" -U "$PG_OWNER_USERNAME" -d "$DB_DATABASE" -f "$ROOT/deploy/db/grants.sql"
+# Schema + grants + reference data, always as dms_owner. Repeated before the dms_app pass because the owner-only tests
+# (migration round trip, cutover) rebuild the schema.
+prepare_database() {
+  step "migrate:fresh on PostgreSQL"
+  DB_CONNECTION=pgsql php artisan migrate:fresh --force
+  step "grants.sql as $PG_OWNER_USERNAME (dms_app: least privilege; fails closed on a table without an entry)"
+  PGPASSWORD=$PG_OWNER_PASSWORD "$PSQL" -v ON_ERROR_STOP=1 -X -q -h "$DB_HOST" -p "$DB_PORT" -U "$PG_OWNER_USERNAME" -d "$DB_DATABASE" -f "$ROOT/deploy/db/grants.sql"
+  if [ "${1:-}" = "seed" ]; then
+    # roles and permissions are SELECT-only for dms_app: seeded once by the owner, like the cutover does
+    step "reference data as $PG_OWNER_USERNAME (RbacSeeder)"
+    DB_CONNECTION=pgsql php artisan db:seed --class='Database\Seeders\RbacSeeder' --force
+  fi
+}
+prepare_database
 
 step "negative control: CI_REQUIRE_PG=1 on SQLite must fail the pgsql group"
 set +e
-neg=$(CI_REQUIRE_PG=1 DB_CONNECTION=sqlite DB_DATABASE=:memory: DB_USERNAME= DB_PASSWORD= "${PHPUNIT[@]}" --group pgsql 2>&1)
+neg=$(PG_APP_SUITE=0 CI_REQUIRE_PG=1 DB_CONNECTION=sqlite DB_DATABASE=:memory: DB_USERNAME= DB_PASSWORD= "${PHPUNIT[@]}" --group pgsql 2>&1)
 neg_rc=$?
 set -e
 if [ "$neg_rc" -eq 0 ] || ! grep -q "CI_REQUIRE_PG=1" <<<"$neg"; then
@@ -91,23 +107,46 @@ if [ "$neg_rc" -eq 0 ] || ! grep -q "CI_REQUIRE_PG=1" <<<"$neg"; then
 fi
 echo "ok: failed as required (rc=$neg_rc)"
 
-step "pgsql group on PostgreSQL 17 (CI_REQUIRE_PG=1)"
 export DB_CONNECTION=pgsql CI_REQUIRE_PG=1 DB_URL=
 rc=0
-"${PHPUNIT[@]}" --group pgsql --log-junit "$REPORTS/pg.xml" || rc=$?
-
+pg_xml=$REPORTS/pg.xml
 full_xml=-
-if [ "$PG_FULL_SUITE" = "1" ]; then
-  step "full suite on PostgreSQL"
-  full_rc=0
-  "${PHPUNIT[@]}" --log-junit "$REPORTS/full.xml" || full_rc=$?
-  [ "$full_rc" -eq 0 ] || rc=$full_rc
-  full_xml=$REPORTS/full.xml
+owner_xml=
+if [ "$PG_APP_SUITE" = "1" ]; then
+  # Pass 1: the tests that need the table owner (group pg-owner: triggers, retention, cutover, migration round trip,
+  # schema DDL), on the dms_owner connection. They may rebuild the schema, so pass 2 prepares the database again.
+  step "pgsql owner-only tests on PostgreSQL 17 (group pg-owner, application connection: $DB_USERNAME)"
+  "${PHPUNIT[@]}" --group pg-owner --log-junit "$REPORTS/pg-owner.xml" || rc=$?
+  prepare_database seed
+
+  # Pass 2: everything else with the application connection as dms_app, like production. migrate:fresh and the
+  # reference data happened above (tests/TestCase.php skips RefreshDatabase's migrate:fresh on PG_APP_SUITE=1).
+  export DB_USERNAME=$PG_APP_USERNAME DB_PASSWORD=$PG_APP_PASSWORD PG_APP_SUITE=1
+  step "pgsql group on PostgreSQL 17 (CI_REQUIRE_PG=1, application connection: $DB_USERNAME)"
+  "${PHPUNIT[@]}" --group pgsql --exclude-group pg-owner --log-junit "$REPORTS/pg.xml" || rc=$?
+  owner_xml=$REPORTS/pg-owner.xml
+  if [ "$PG_FULL_SUITE" = "1" ]; then
+    step "full suite on PostgreSQL (application connection: $DB_USERNAME)"
+    full_rc=0
+    "${PHPUNIT[@]}" --exclude-group pg-owner --log-junit "$REPORTS/full.xml" || full_rc=$?
+    [ "$full_rc" -eq 0 ] || rc=$full_rc
+    full_xml=$REPORTS/full.xml
+  fi
+else
+  step "pgsql group on PostgreSQL 17 (CI_REQUIRE_PG=1, application connection: $DB_USERNAME)"
+  "${PHPUNIT[@]}" --group pgsql --log-junit "$REPORTS/pg.xml" || rc=$?
+  if [ "$PG_FULL_SUITE" = "1" ]; then
+    step "full suite on PostgreSQL (application connection: $DB_USERNAME)"
+    full_rc=0
+    "${PHPUNIT[@]}" --log-junit "$REPORTS/full.xml" || full_rc=$?
+    [ "$full_rc" -eq 0 ] || rc=$full_rc
+    full_xml=$REPORTS/full.xml
+  fi
 fi
 
 step "PG-only report"
 report_rc=0
-php "$ROOT/ci/pg-report.php" "$REPORTS/pg.xml" "$full_xml" | tee "$REPORTS/report.md" || report_rc=$?
+php "$ROOT/ci/pg-report.php" "$pg_xml" "$full_xml" $owner_xml | tee "$REPORTS/report.md" || report_rc=$?
 [ -z "${GITHUB_STEP_SUMMARY:-}" ] || cat "$REPORTS/report.md" >> "$GITHUB_STEP_SUMMARY"
 [ "$report_rc" -eq 0 ] || rc=$report_rc
 rm -rf "$REPORTS"

@@ -16,6 +16,7 @@ use Tests\Support\SuspendsHardening;
 
 /** T-043: PostgreSQL-only parts of migration 016 (types, named CHECKs, partial unique duplicate refusal, FK actions, down guard). */
 #[Group('pgsql')]
+#[Group('pg-owner')]
 class ErpSchemaPgTest extends PgTestCase
 {
     use DatabaseTransactions, ErpFixtures, SuspendsHardening;

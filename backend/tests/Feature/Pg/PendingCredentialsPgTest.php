@@ -38,6 +38,8 @@ class PendingCredentialsPgTest extends PgTestCase
         $this->assertSame(['dms_pending_credentials_update'], $names, 'consumption by DELETE must not meet dms_guard_delete (owner-only)');
     }
 
+    #[Group('pg-owner')]
+
     public function test_update_is_refused_and_consumption_delete_works(): void
     {
         [, $key] = $this->agedCredential();
@@ -45,6 +47,8 @@ class PendingCredentialsPgTest extends PgTestCase
         $this->assertTriggerRefuses(fn () => DB::table('pending_credentials')->where($key)->update(['new_email' => 'other@x.test']), 'UPDATE pending_credentials');
         $this->assertSame(1, DB::table('pending_credentials')->where($key)->delete(), 'consumption DELETE passes without a retention horizon');
     }
+
+    #[Group('pg-owner')]
 
     public function test_the_credential_is_consumed_before_a_retention_delete_of_its_request(): void
     {

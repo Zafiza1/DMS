@@ -21,28 +21,33 @@ if (($argv[1] ?? '') === '--sqlite') {
     exit(0);
 }
 
-function counts(string $file): array
+function counts(string|array $file): array
 {
-    $xml = @simplexml_load_file($file);
-    if ($xml === false) {
-        fwrite(STDERR, "cannot read junit file: {$file}\n");
-        exit(2);
-    }
     $total = $skipped = $failed = 0;
-    foreach ($xml->xpath('//testcase') as $case) {
-        $total++;
-        if (isset($case->skipped)) {
-            $skipped++;
-        } elseif (isset($case->failure) || isset($case->error)) {
-            $failed++;
+    // $file may be an array: ci/pg.sh reports the dms_app pass and the dms_owner pass together.
+    foreach ((array) $file as $one) {
+        $xml = @simplexml_load_file($one);
+        if ($xml === false) {
+            fwrite(STDERR, "cannot read junit file: {$one}\n");
+            exit(2);
+        }
+        foreach ($xml->xpath('//testcase') as $case) {
+            $total++;
+            if (isset($case->skipped)) {
+                $skipped++;
+            } elseif (isset($case->failure) || isset($case->error)) {
+                $failed++;
+            }
         }
     }
 
     return ['total' => $total, 'skipped' => $skipped, 'failed' => $failed, 'run' => $total - $skipped];
 }
 
-$pg = counts($argv[1] ?? '');
-$full = isset($argv[2]) && $argv[2] !== '-' ? counts($argv[2]) : null;
+// argv[3...]: extra junit files (the owner-only pass) that count for both the pgsql group and the full suite.
+$extra = array_slice($argv, 3);
+$pg = counts(array_merge([$argv[1] ?? ''], $extra));
+$full = isset($argv[2]) && $argv[2] !== '-' ? counts(array_merge([$argv[2]], $extra)) : null;
 
 echo "### PostgreSQL-only test report\n\n";
 echo "| Metric | Count |\n|---|---|\n";
