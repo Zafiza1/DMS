@@ -433,7 +433,7 @@ class PlanConstraintChecker
 
     private function shiftsOverlap(?string $a, ?string $b): bool
     {
-        return $a === null || $b === null || $a === $b;
+        return VehicleAvailability::shiftsOverlap($a, $b);
     }
 
     /** @param  array<string, mixed>  $context */
