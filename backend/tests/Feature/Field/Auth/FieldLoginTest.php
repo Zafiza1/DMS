@@ -6,6 +6,7 @@ use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Field\Models\FieldDevice;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Identity\Models\Role;
+use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\PersonalAccessToken;
 
 /** T-073 acceptance (API-SPEC 5.10, ADR-0006 D4, SR-42, SR-49). */
@@ -75,7 +76,9 @@ class FieldLoginTest extends FieldAuthTestCase
         $token = $this->fieldToken($user);
 
         $this->api($token, 'GET', '/field/session', self::OTHER_DEVICE)->assertStatus(401)->assertJsonPath('error.code', 'SESSION_EXPIRED');
+        Cache::flush(); // the audit row is limited to one per token per 5 minutes (F4)
         $this->api($token, 'GET', '/field/session', null)->assertStatus(401)->assertJsonPath('error.code', 'SESSION_EXPIRED');
+        Cache::flush();
         $this->api($token, 'GET', '/field/session', 'not-a-uuid')->assertStatus(401);
 
         $rows = AuditLog::where('action', 'auth.device_mismatch')->where('actor_user_id', $user->id)->orderBy('id')->get();

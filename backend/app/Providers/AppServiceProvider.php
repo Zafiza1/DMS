@@ -28,10 +28,14 @@ use App\Domain\Planning\Policies\TripPolicy;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Policies\DistributionRequestPolicy;
 use App\Models\User;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\Sanctum;
+use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -48,8 +52,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        self::refuseDebugInProduction($this->app->isProduction(), (bool) config('app.debug'));
+
         // T-044 review F1: a guarded or unknown attribute passed to fill()/create() must fail loudly in dev and tests.
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
+
+        RateLimiter::for('field-login', fn (Request $request) => Limit::perMinute(10)->by($request->ip().'|'.mb_strtolower(trim((string) $request->input('username')))));
 
         Sanctum::authenticateAccessTokensUsing(TokenValidity::check(...));
 
@@ -69,6 +77,19 @@ class AppServiceProvider extends ServiceProvider
 
         if ($this->app->runningInConsole()) {
             $this->commands([CloseSetupMode::class, ExpireRoleChanges::class]);
+        }
+    }
+
+    /**
+     * S3 security review F3 (RC-3): with debug on, a 500 response carries the exception message, which for a
+     * QueryException holds the SQL and its bound values. Production must never boot that way.
+     *
+     * @throws RuntimeException when the environment is production and debug is on
+     */
+    public static function refuseDebugInProduction(bool $isProduction, bool $debug): void
+    {
+        if ($isProduction && $debug) {
+            throw new RuntimeException('APP_DEBUG must be false when APP_ENV=production');
         }
     }
 }

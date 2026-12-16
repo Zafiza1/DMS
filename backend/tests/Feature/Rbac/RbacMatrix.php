@@ -146,6 +146,8 @@ final class RbacMatrix
             // ----- trip evidence (T-075, SR-47): role first, then the lookup; an unknown upload is 404 -----
             'GET /trips/{trip}/evidence/{upload}' => self::row('office', 'trip:evidence-view', 'office', [['roles' => [self::SA, self::MG, self::SV], 'ok' => 404]]),
 
+            // ----- departments lookup (T-078 follow-up) -----
+            'GET /departments' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),
             // ----- request-types lookup (G-02) -----
             'GET /request-types' => self::row('office', 'settings:request-types-read', 'office', [['roles' => [self::SA, self::DA], 'ok' => 200, 'gap' => 'G-02']]),
 
@@ -261,6 +263,7 @@ final class RbacMatrix
             'GET /admin/role-changes' => self::row('office', 'admin:users-view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
             'POST /admin/role-changes/{change}/confirm' => self::row('office', 'admin:role-confirm', 'office', [['roles' => [self::SA, self::MG], 'ok' => 409, 'with' => ['role_change' => ['by' => 'other']]]]),
             'POST /admin/role-changes/{change}/reject' => self::row('office', 'admin:role-confirm', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200, 'with' => ['role_change' => ['by' => 'other']]]]),
+            'GET /admin/field-devices' => self::row('office', 'admin:field-devices', 'office', [['roles' => $SS, 'ok' => 200]]),
             'POST /admin/field-devices/{fieldDevice}/revoke' => self::row('office', 'admin:field-devices', 'office', [['roles' => $SS, 'ok' => 200, 'with' => ['field_device' => true]]]),
             'POST /admin/field-devices/{fieldDevice}/reenable' => self::row('office', 'admin:field-devices', 'office', [['roles' => $SS, 'ok' => 200, 'with' => ['field_device' => true]]]),
             'POST /admin/role-changes/{change}/cancel' => self::row('office', 'admin:roles (requester only)', 'office', [['label' => 'raised by the super admin', 'roles' => [self::SA], 'ok' => 200, 'with' => ['role_change' => ['by' => self::SA]]]]),
@@ -280,6 +283,7 @@ final class RbacMatrix
             'GET /field/session' => ['perm' => 'trip:field-read', 'roles' => [self::DR, self::HP]],
             // T-075: reaches the action (422 on the empty body); another user's trip or stop is 404 (FieldUploadTest).
             'POST /field/uploads' => ['perm' => 'field:stop-events', 'roles' => [self::DR, self::HP]],
+            'POST /field/change-password' => ['perm' => '-', 'roles' => [self::DR, self::HP]],
         ];
     }
 

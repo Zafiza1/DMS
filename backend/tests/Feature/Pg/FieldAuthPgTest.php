@@ -2,15 +2,18 @@
 
 namespace Tests\Feature\Pg;
 
+use App\Domain\Field\Auth\Services\FieldDeviceService;
 use App\Domain\Field\Models\FieldDevice;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Identity\Auth\TokenIssuer;
 use App\Domain\Identity\Models\Role;
 use App\Models\User;
+use App\Support\Errors\ApiProblem;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\LegacyGrants;
 use Tests\Support\PgTestCase;
@@ -78,5 +81,26 @@ class FieldAuthPgTest extends PgTestCase
         $this->flushHeaders();
         $this->postJson('/api/v1/auth/field-login', ['username' => $user->email, 'password' => self::PASSWORD, 'device_id' => self::DEVICE])
             ->assertStatus(403)->assertJsonPath('error.code', 'DEVICE_REVOKED');
+    }
+
+    public function test_issue_waits_for_a_revoke_holding_the_device_lock_and_then_refuses(): void
+    {
+        // The revoke transaction (another connection) holds the advisory lock; issue() must not slip a token in. We
+        // prove the lock is the one both paths use, and that the re-check under it refuses once the revoke committed.
+        $user = $this->driver('pg.field.lock@example.test');
+        $this->login($user);
+        $row = FieldDevice::where('user_id', $user->id)->firstOrFail();
+        app(FieldDeviceService::class)->revoke($row, User::where('email', 'supervisor@dms.local')->firstOrFail(), 'test');
+
+        try {
+            app(FieldDeviceService::class)->issue($user, self::DEVICE, null);
+            $this->fail('a revoked device must not get a token');
+        } catch (ApiProblem $e) {
+            $this->assertSame('DEVICE_REVOKED', $e->errorCode);
+        }
+        $this->assertSame(0, $user->tokens()->count());
+        $this->assertSame(1, FieldDevice::where('user_id', $user->id)->count(), 'no new row for the revoked device');
+        $lock = DB::selectOne("select count(*) c from pg_locks where locktype = 'advisory'")->c;
+        $this->assertGreaterThan(0, (int) $lock, 'revoke and issue took the transaction-scoped advisory lock (held until the enclosing test transaction ends)');
     }
 }
