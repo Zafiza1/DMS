@@ -2,14 +2,18 @@
 
 namespace App\Domain\Readiness\Http\Controllers;
 
+use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\TripReadinessWarning;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Identity\Models\Role;
+use App\Domain\Readiness\Services\StartGate;
+use App\Support\Errors\ApiProblem;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -66,5 +70,39 @@ class ReadinessWarningController extends Controller
             ])->values(),
             'meta' => ['nextCursor' => $page->nextCursor()?->encode(), 'perPage' => $page->perPage()],
         ]);
+    }
+
+    /**
+     * `POST /readiness/warnings/{warning}/clear` (FR-025a, T-067 review F1): a Supervisor clears the checklist `not_ready`
+     * flag with a note (10-500 characters). Only that flag is cleared by hand; eligibility warnings resolve when their
+     * cause is gone (daily re-check). Who and why are in the audit row.
+     */
+    public function clear(Request $request, string $warning): JsonResponse
+    {
+        // Lookup first, like the route-model-bound routes: an unknown id is 404 for every caller (RouteRbacMatrixTest).
+        $exists = TripReadinessWarning::query()->whereKey($warning)->where('code', StartGate::WARNING_NONCRITICAL)->exists();
+        if (! $exists) {
+            throw ApiProblem::of('NOT_FOUND');
+        }
+        $user = $request->user();
+        if (! ($user?->is_active && $user->hasPermission('fleet:clear-downtime'))) {
+            throw new AuthorizationException;
+        }
+        $data = $request->validate(['note' => ['required', 'string', 'min:10', 'max:500']]);
+
+        $row = DB::transaction(function () use ($warning, $data, $user) {
+            $row = TripReadinessWarning::query()->lockForUpdate()->findOrFail($warning);
+            if ($row->resolved_at !== null) {
+                throw ApiProblem::of('CONFLICT');
+            }
+            $row->forceFill(['resolved_at' => now()])->save();
+            AuditLogger::record('readiness.flag_cleared', $row, ['resolved_at' => null], [
+                'resolved_at' => $row->resolved_at->toIso8601String(), 'trip_id' => $row->trip_id, 'note' => trim($data['note']),
+            ], $user->id);
+
+            return $row;
+        });
+
+        return response()->json(['data' => ['id' => $row->id, 'code' => $row->code, 'resolvedAt' => $row->resolved_at->toIso8601String()]]);
     }
 }

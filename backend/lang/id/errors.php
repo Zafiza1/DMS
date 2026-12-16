@@ -71,6 +71,7 @@ return [
     'VEHICLE_TENTATIVELY_BOOKED' => ':resource juga dipakai draft :plan',
     'CREW_TENTATIVELY_BOOKED' => ':resource juga dipakai draft :plan',
     'DOCUMENT_EXPIRING' => ':doc :name habis dalam :n hari',
+    'CHECKLIST_NONCRITICAL_FAILED' => 'Ada item checklist (tidak kritis) yang gagal; kendaraan belum siap sampai Supervisor menutupnya',
     'DEADLINE_AT_RISK' => 'Batas waktu terancam',
     'CYLINDER_MOVE_TOO_MANY' => 'Sisa hanya :n tabung',
     'CYLINDER_MOVE_INVALID' => 'Jumlah harus bilangan bulat lebih dari 0',

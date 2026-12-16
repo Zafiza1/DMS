@@ -3,9 +3,11 @@
 namespace App\Domain\Readiness\Services;
 
 use App\Domain\Audit\Services\AuditLogger;
+use App\Domain\Fleet\Enums\ReadinessResourceType;
 use App\Domain\Fleet\Enums\VehicleBlockOrigin;
 use App\Domain\Fleet\Enums\VehicleBlockType;
 use App\Domain\Fleet\Enums\VehicleStatus;
+use App\Domain\Fleet\Models\TripReadinessWarning;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Models\VehicleBlock;
 use App\Domain\Planning\Enums\TripStatus;
@@ -23,12 +25,16 @@ use Illuminate\Validation\ValidationException;
  * Pre-trip checklist of the driver (FR-025a). One per trip and vehicle (CHECKLIST_ALREADY_SUBMITTED). The results
  * snapshot label and critical flag of the template at submit time. A failed critical item opens a `downtime` block
  * (origin `checklist`, from now, open ended) and notifies the Supervisors in the same transaction; a failed
- * non-critical item only sets `has_failed_noncritical` (a warning in the start gate).
+ * non-critical item sets `has_failed_noncritical` (a warning in the start gate) and opens ONE `not_ready` flag per trip
+ * (`trip_readiness_warnings`, code CHECKLIST_NONCRITICAL_FAILED) that only a Supervisor clears (T-067 review F1).
  *
  * Called by the field pipeline (T-074, `checklist.submit` event, `$fieldEventId` set) and by the driver endpoint.
  */
 class ChecklistSubmitService
 {
+    /** `trip_readiness_warnings.document` of the checklist flag (the column is varchar(12)). */
+    public const FLAG_DOCUMENT = 'checklist';
+
     public function __construct(private readonly ReadinessNotifier $notifier) {}
 
     /**
@@ -68,6 +74,7 @@ class ChecklistSubmitService
 
             $failedCritical = [];
             $failedNoncritical = false;
+            $failedNoncriticalLabels = [];
             foreach ($template as $key => $item) {
                 if ((bool) $byKey[$key]['ok']) {
                     continue;
@@ -76,6 +83,7 @@ class ChecklistSubmitService
                     $failedCritical[] = $item->label;
                 } else {
                     $failedNoncritical = true;
+                    $failedNoncriticalLabels[] = $item->label;
                 }
             }
 
@@ -108,8 +116,21 @@ class ChecklistSubmitService
                 ]);
             }
 
+            $flagId = null;
+            if ($failedNoncritical) {
+                // One open flag per trip and vehicle (uq_trw_open); a later clear by a Supervisor resolves it.
+                $flag = TripReadinessWarning::query()->where('trip_id', $locked->id)->where('resource_id', $vehicle->id)
+                    ->where('code', StartGate::WARNING_NONCRITICAL)->where('document', self::FLAG_DOCUMENT)->whereNull('resolved_at')->first()
+                    ?? TripReadinessWarning::query()->create([
+                        'trip_id' => $locked->id, 'resource_type' => ReadinessResourceType::Vehicle, 'resource_id' => $vehicle->id,
+                        'code' => StartGate::WARNING_NONCRITICAL, 'document' => self::FLAG_DOCUMENT, 'raised_at' => now(),
+                    ]);
+                $flagId = $flag->id;
+            }
+
             AuditLogger::record('readiness.checklist_submitted', $checklist, null, [
-                'trip' => $locked->code, 'vehicle_id' => $vehicle->id, 'failed_critical' => $failedCritical, 'failed_noncritical' => $failedNoncritical, 'downtime_block' => $blockId,
+                'trip' => $locked->code, 'vehicle_id' => $vehicle->id, 'failed_critical' => $failedCritical, 'failed_noncritical' => $failedNoncriticalLabels,
+                'downtime_block' => $blockId, 'not_ready_flag' => $flagId,
             ], $current->id);
 
             return $checklist->fresh('results');

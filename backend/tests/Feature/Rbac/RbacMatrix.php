@@ -229,6 +229,8 @@ final class RbacMatrix
             'DELETE /vehicles/{vehicle}/documents/{attachmentId}' => self::row('office', 'fleet:manage', 'office', [['roles' => $SS, 'ok' => 204, 'with' => ['vehicle_attachment' => true]]]),
             'POST /vehicles/{vehicle}/downtime/clear' => self::row('office', 'fleet:clear-downtime (SOD-09: supervisor only)', 'office', [['roles' => [self::SV], 'ok' => 422]]),
             'GET /readiness/warnings' => self::row('office', 'readiness:view (supervisor, manager)', 'planning', [['roles' => $MS, 'ok' => 200]]),
+            // T-067 review F1: Supervisor clears the checklist not_ready flag; an unknown id is 404 after the permission check.
+            'POST /readiness/warnings/{warning}/clear' => self::row('office', 'fleet:clear-downtime', 'planning', [['roles' => [self::SV], 'ok' => 404]]),
             'GET /crew' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
             'GET /crew/{crewMember}' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
             'POST /crew' => self::row('office', 'fleet:manage', 'planning', [['roles' => $SS, 'ok' => 201, 'payload' => 'crew_create']]),
