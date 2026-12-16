@@ -20,11 +20,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\Support\SuspendsHardening;
 use Tests\TestCase;
 
 /** T-044: migration 018b, field app tables (DATABASE-SCHEMA section 8), constraints and relations. */
+#[Group('pg-owner')]
 class FieldTablesSchemaTest extends TestCase
 {
     use RefreshDatabase, SuspendsHardening;

@@ -53,7 +53,9 @@ PSQL=${PSQL:-$(command -v psql || true)}
 sql() { "$PSQL" -v ON_ERROR_STOP=1 -X -q -h "$DB_HOST" -p "$DB_PORT" -U "$PG_SUPER_USER" "$@"; }
 
 step() { printf '\n==> %s\n' "$*"; }
-REPORTS=$(mktemp -d)
+# PG_KEEP_REPORTS=<dir>: keep the junit files there (triage of failures); default a temp dir removed at the end
+REPORTS=${PG_KEEP_REPORTS:-$(mktemp -d)}
+mkdir -p "$REPORTS"
 PHPUNIT=(php -d memory_limit=2G vendor/bin/phpunit)
 
 step "roles and database ($PG_OWNER_USERNAME, $PG_APP_USERNAME, $DB_DATABASE)"
@@ -149,5 +151,5 @@ report_rc=0
 php "$ROOT/ci/pg-report.php" "$pg_xml" "$full_xml" $owner_xml | tee "$REPORTS/report.md" || report_rc=$?
 [ -z "${GITHUB_STEP_SUMMARY:-}" ] || cat "$REPORTS/report.md" >> "$GITHUB_STEP_SUMMARY"
 [ "$report_rc" -eq 0 ] || rc=$report_rc
-rm -rf "$REPORTS"
+[ -n "${PG_KEEP_REPORTS:-}" ] || rm -rf "$REPORTS"
 exit "$rc"

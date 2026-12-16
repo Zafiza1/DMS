@@ -13,12 +13,14 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\Support\ErpFixtures;
 use Tests\Support\SuspendsHardening;
 use Tests\TestCase;
 
 /** T-043: migration 016, ERP adapter tables (DATABASE-SCHEMA section 7, ADR-0005), both engines. */
+#[Group('pg-owner')]
 class ErpSchemaTest extends TestCase
 {
     use ErpFixtures, RefreshDatabase, SuspendsHardening;
