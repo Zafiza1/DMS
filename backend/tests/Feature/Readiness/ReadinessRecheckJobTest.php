@@ -46,7 +46,9 @@ class ReadinessRecheckJobTest extends TestCase
 
     private function managerNotifications(): int
     {
-        return User::where('email', 'manager@dms.local')->firstOrFail()->notifications()->where('data->event', RecheckTripReadiness::NOTIFICATION_EVENT)->count();
+        // notifications.data is a text column on PostgreSQL (no JSON operators): filter the decoded attribute in PHP.
+        return User::where('email', 'manager@dms.local')->firstOrFail()->notifications()->get()
+            ->filter(fn ($n) => ($n->data['event'] ?? null) === RecheckTripReadiness::NOTIFICATION_EVENT)->count();
     }
 
     public function test_writes_warning_once(): void
