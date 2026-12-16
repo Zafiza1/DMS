@@ -5,6 +5,8 @@ use App\Domain\Field\Auth\Http\Controllers\FieldDeviceAdminController;
 use App\Domain\Field\Auth\Http\Middleware\ClientVersionGate;
 use App\Domain\Field\Auth\Http\Middleware\EnforceDeviceBinding;
 use App\Domain\Field\Auth\Http\Middleware\FieldAuthenticate;
+use App\Domain\Field\Uploads\Http\Controllers\FieldUploadController;
+use App\Domain\Field\Uploads\Http\Controllers\TripEvidenceController;
 use App\Domain\Fleet\Crew\Http\Controllers\CrewLeaveController;
 use App\Domain\Fleet\Crew\Http\Controllers\CrewMemberController;
 use App\Domain\Fleet\Crew\Http\Controllers\CrewPiiController;
@@ -37,6 +39,8 @@ Route::post('/auth/field-login', [FieldAuthController::class, 'login'])->middlew
 // An expired, revoked or mismatched session is 401 SESSION_EXPIRED (FieldAuthenticate, EnforceDeviceBinding).
 Route::middleware([ClientVersionGate::class, FieldAuthenticate::class.':sanctum', EnforcePasswordChange::class, 'abilities:field', EnforceDeviceBinding::class])->prefix('field')->group(function () {
     Route::get('/session', [FieldAuthController::class, 'session']);
+    // Photos and signatures (T-075, SR-47): type and size judged by content, idempotent by client_upload_id.
+    Route::post('/uploads', [FieldUploadController::class, 'store'])->middleware('throttle:120,1');
     Route::post('/change-password', [FieldAuthController::class, 'changePassword'])->middleware('throttle:10,1')->withoutMiddleware(EnforcePasswordChange::class);
 });
 
@@ -118,6 +122,8 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::post('/plan-changes/{planChange}/reject', [PlanChangeController::class, 'reject'])->middleware('throttle:30,1');
         // Trip assign and cancel (T-063, R-2); both audit as plan.trip_* on the plan.
         Route::post('/trips/{trip}/assign', [TripController::class, 'assign'])->middleware('throttle:60,1');
+        // Evidence photos (T-075, SR-47): policy check on every request, `nosniff`, fixed content type.
+        Route::get('/trips/{trip}/evidence/{upload}', [TripEvidenceController::class, 'show'])->whereUuid(['trip', 'upload'])->middleware('throttle:240,1');
         Route::post('/trips/{trip}/cancel', [TripController::class, 'cancel'])->middleware('throttle:30,1');
         Route::post('/plan-changes/{planChange}/cancel', [PlanChangeController::class, 'cancel'])->middleware('throttle:30,1');
 
