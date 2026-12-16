@@ -8,9 +8,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /** T-038: migration 018a guard and dms:revoke-all-tokens. */
+#[Group('pg-owner')]
 class TokenMigrationGuardTest extends TestCase
 {
     use RefreshDatabase;

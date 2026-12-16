@@ -36,6 +36,7 @@ class VehicleRequest extends FormRequest
             'ownership' => [$required, Rule::enum(VehicleOwnership::class)],
             'capacity_weight_kg' => [$required, 'numeric', 'gt:0', 'max:99999999'],
             'capacity_volume_m3' => ['nullable', 'numeric', 'gt:0', 'max:9999999'],
+            'capacity_deck_area_m2' => ['nullable', 'numeric', 'gt:0', 'max:99999999'],
             'capacity_dims' => ['nullable', 'array:length_m,width_m,height_m'],
             'capacity_dims.*' => ['numeric', 'gt:0', 'max:100'],
             'equipment' => ['nullable', 'array', 'max:20'],

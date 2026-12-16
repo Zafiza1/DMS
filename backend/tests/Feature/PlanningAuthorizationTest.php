@@ -14,6 +14,7 @@ use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\LegacyGrants;
 use Tests\TestCase;
 
@@ -205,6 +206,8 @@ class PlanningAuthorizationTest extends TestCase
         }
     }
 
+    // Owner-only on PostgreSQL (S3 security review F2): ci/pg.sh runs it as dms_owner, the rest of the suite as dms_app.
+    #[Group('pg-owner')]
     public function test_demo_accounts_are_not_seeded_in_production(): void
     {
         DB::table('user_role')->delete();

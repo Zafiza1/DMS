@@ -66,6 +66,9 @@ trait IntakeFixtures
             'priority' => 'normal',
             'needed_by' => now()->addDays(2)->toDateTimeString(),
             'description' => 'Antar 100 tabung',
+            'cargo_weight_kg' => 1500,
+            'cargo_volume_m3' => 6,
+            'cargo_area_m2' => 4,
             'items' => [
                 ['description' => 'Tabung LPG 3kg', 'qty' => 100, 'uom' => 'tabung', 'weight_kg' => 1500, 'cargo_class' => 'pressurized_gas'],
             ],

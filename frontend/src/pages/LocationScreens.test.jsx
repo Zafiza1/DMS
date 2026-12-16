@@ -148,7 +148,74 @@ describe('Location form (SCR-11)', () => {
   })
 })
 
+describe('Location edit, errors and access', () => {
+  it('saves an edit with PATCH and no code, and reactivates', async () => {
+    as(['super_admin'])
+    api.getLocation.mockResolvedValue({ data: loc({ isActive: false }) })
+    api.updateLocation.mockResolvedValue({ data: loc({ name: 'PT Baru', updatedAt: 't3' }) })
+    const user = userEvent.setup()
+    renderAt('/locations/l1', <LocationDetail />, '/locations/:id')
+    const name = await screen.findByLabelText(/^Nama( \*)?$/)
+    await user.clear(name)
+    await user.type(name, 'PT Baru')
+    await user.click(screen.getByLabelText('Lokasi aktif'))
+    await user.click(screen.getByRole('button', { name: 'Simpan perubahan' }))
+    await waitFor(() => expect(api.updateLocation).toHaveBeenCalled())
+    const body = api.updateLocation.mock.calls[0][1]
+    expect(body).toMatchObject({ name: 'PT Baru', is_active: true })
+    expect('code' in body).toBe(false)
+    expect(await screen.findByText('Perubahan lokasi disimpan.')).toBeTruthy()
+  })
+
+  it('shows not-found and load errors on the detail', async () => {
+    as(['supervisor'])
+    api.getLocation.mockRejectedValue(Object.assign(new Error('x'), { status: 404 }))
+    renderAt('/locations/l1', <LocationDetail />, '/locations/:id')
+    expect(await screen.findByText('Lokasi tidak ditemukan')).toBeTruthy()
+  })
+
+  it('403 state on the detail route for Admin Distribusi, no fetch', async () => {
+    as(['dist_admin'])
+    renderAt('/locations/l1', <LocationDetail />, '/locations/:id')
+    expect(await screen.findByText(/tidak memiliki akses ke master lokasi/)).toBeTruthy()
+    expect(api.getLocation).not.toHaveBeenCalled()
+  })
+
+  it('rejects a reserved code prefix before calling the API', async () => {
+    as(['supervisor'])
+    const user = userEvent.setup()
+    renderAt('/locations/new', <LocationDetail />)
+    await user.type(screen.getByLabelText(/^Kode( \*)?$/), 'loc-m-1')
+    await user.type(screen.getByLabelText(/^Nama( \*)?$/), 'X')
+    await user.click(screen.getByRole('button', { name: 'Simpan lokasi' }))
+    expect(await screen.findByText(/dicadangkan sistem/)).toBeTruthy()
+    expect(api.createLocation).not.toHaveBeenCalled()
+  })
+
+  it('applies the region filter on Enter, not per keystroke', async () => {
+    as(['supervisor'])
+    const user = userEvent.setup()
+    renderAt('/locations', <Locations />)
+    await screen.findByText('PT Maju Jaya')
+    api.listLocations.mockClear()
+    await user.type(screen.getByLabelText(/^Wilayah/), 'Jawa Timur')
+    expect(api.listLocations).not.toHaveBeenCalled()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(api.listLocations).toHaveBeenCalledWith({ limit: 25, region: 'Jawa Timur', active: '1' }))
+  })
+})
+
 describe('LocationPicker', () => {
+  it('shows a load error inside the list', async () => {
+    as(['planner'])
+    api.listLocations.mockRejectedValue(new Error('Gagal'))
+    const user = userEvent.setup()
+    function H() { const [v, s] = useState(null); return <LocationPicker value={v} onChange={s} /> }
+    renderAt('/x', <H />)
+    await user.click(screen.getByRole('combobox'))
+    expect(await screen.findByText(/Lokasi tidak dapat dimuat: Gagal/)).toBeTruthy()
+  })
+
   function Harness({ requestId }) {
     const [value, setValue] = useState(null)
     return <LocationPicker label="Lokasi stop 1" requestId={requestId} value={value} onChange={setValue} />
@@ -166,6 +233,7 @@ describe('LocationPicker', () => {
     await user.keyboard('{ArrowDown}{Enter}')
     const picked = await screen.findByTestId('picked-location')
     expect(within(picked).getByText('PT Maju Jaya')).toBeTruthy()
+    expect(screen.getByLabelText('Lokasi stop 1').tagName).toBe('BUTTON')
     await user.click(screen.getByRole('button', { name: /Ganti lokasi/ }))
     expect(screen.getByRole('combobox')).toBeTruthy()
   })

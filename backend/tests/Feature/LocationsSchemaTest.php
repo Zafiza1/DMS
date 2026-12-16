@@ -14,10 +14,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\TestCase;
 
 /** T-039: migration 010, `locations` and `data_migration_log` (DATABASE-SCHEMA sections 4 and 13), both engines. */
+#[Group('pg-owner')]
 class LocationsSchemaTest extends TestCase
 {
     use RefreshDatabase;

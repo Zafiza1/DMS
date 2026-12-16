@@ -110,10 +110,9 @@ export const APPROVAL_ACTIONS = {
 
 /** Constraint findings from the plan engine: a short title for each code. */
 export const VIOLATIONS = {
-  CAPACITY_WEIGHT: 'Over weight capacity',
-  CAPACITY_VOLUME: 'Over volume capacity',
-  WEIGHT_UNKNOWN: 'Weight unknown',
-  VOLUME_UNKNOWN: 'Volume unknown',
+  CAPACITY_EXCEEDED: 'Muatan melebihi kapasitas (berat, volume, atau luas)',
+  VEHICLE_CAPACITY_MISSING: 'Kapasitas kendaraan belum lengkap',
+  CARGO_DIMENSIONS_REQUIRED: 'Berat, volume, dan luas muatan belum diisi',
   CARGO_INCOMPATIBLE: 'Cargo cannot travel together',
   CARGO_NOT_ELIGIBLE: 'Vehicle not allowed for this cargo',
   CREW_DOUBLE_BOOKED: 'Crew already booked',

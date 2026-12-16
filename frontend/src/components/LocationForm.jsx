@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { LOCATION_TYPES, detailErrors, duplicateMatches, toPayload } from '../pages/LocationModel'
+import { LOCATION_TYPES, RESERVED_PREFIXES, detailErrors, duplicateMatches, toPayload } from '../pages/LocationModel'
 import { ApiError, Field } from './feedback'
 
 /**
@@ -13,6 +13,7 @@ export default function LocationForm({ initial, save, onSaved, onCancel, withCod
   const [duplicates, setDuplicates] = useState(null)
   const set = (k) => (e) => {
     setDuplicates(null)
+    setLocal({})
     setForm((f) => ({ ...f, [k]: e.target.value }))
   }
   const mutation = useMutation({
@@ -21,7 +22,8 @@ export default function LocationForm({ initial, save, onSaved, onCancel, withCod
     onError: (err) => setDuplicates(duplicateMatches(err)),
   })
   const err = mutation.error
-  const fieldErrors = duplicates ? {} : detailErrors(err)
+  const [local, setLocal] = useState({})
+  const fieldErrors = duplicates ? {} : { ...detailErrors(err), ...local }
   const msg = (k) => (fieldErrors[k] ? [].concat(fieldErrors[k]).join(' ') : undefined)
   const showBanner = err && !duplicates && Object.keys(fieldErrors).length === 0
   const busy = mutation.isPending
@@ -29,6 +31,14 @@ export default function LocationForm({ initial, save, onSaved, onCancel, withCod
 
   const submit = (e) => {
     e.preventDefault()
+    const code = form.code.trim().toUpperCase()
+    const problems = {}
+    if (withCode) {
+      if (!/^[A-Z0-9][A-Z0-9._-]*$/.test(code)) problems.code = ['Kode hanya boleh huruf besar, angka, titik, garis bawah atau strip, dan diawali huruf/angka.']
+      else if (RESERVED_PREFIXES.some((p) => code.startsWith(p))) problems.code = [`Awalan kode ${RESERVED_PREFIXES.find((p) => code.startsWith(p))} dicadangkan sistem.`]
+    }
+    setLocal(problems)
+    if (Object.keys(problems).length) return
     mutation.mutate(false)
   }
 
@@ -60,7 +70,7 @@ export default function LocationForm({ initial, save, onSaved, onCancel, withCod
       <fieldset className="space-y-4">
         <legend className="mb-2 text-sm font-semibold text-slate-900">Identitas</legend>
         <div className="grid gap-4 sm:grid-cols-2">
-          {withCode && text('code', 'Kode', { required: true, maxLength: 40 })}
+          {withCode && text('code', 'Kode', { required: true, maxLength: 30, hint: 'Huruf besar, angka, titik, garis bawah atau strip.' })}
           {text('name', 'Nama', { required: true, maxLength: 200 })}
           <Field label="Jenis" error={msg('type')} required id={id('type')}>
             {(p) => (
@@ -81,7 +91,7 @@ export default function LocationForm({ initial, save, onSaved, onCancel, withCod
       <fieldset className="space-y-4">
         <legend className="mb-2 text-sm font-semibold text-slate-900">Alamat</legend>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">{text('address', 'Alamat', { required: true, maxLength: 500 })}</div>
+          <div className="sm:col-span-2">{text('address', 'Alamat', { required: true, maxLength: 1000 })}</div>
           {text('city', 'Kota', { required: true, maxLength: 80 })}
           {text('region', 'Wilayah', { required: true, maxLength: 80 })}
           {text('latitude', 'Latitude', { type: 'number', step: 'any', inputMode: 'decimal' })}
@@ -93,12 +103,12 @@ export default function LocationForm({ initial, save, onSaved, onCancel, withCod
         <legend className="mb-2 text-sm font-semibold text-slate-900">Kontak &amp; akses</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           {text('contact_name', 'Nama kontak', { maxLength: 120 })}
-          {text('contact_phone', 'Telepon', { type: 'tel', maxLength: 40 })}
+          {text('contact_phone', 'Telepon', { type: 'tel', maxLength: 30 })}
           {text('time_window_start', 'Jendela waktu: buka', { type: 'time' })}
           {text('time_window_end', 'Jendela waktu: tutup', { type: 'time', hint: 'Harus setelah jam buka; kosongkan keduanya untuk 24 jam.' })}
           <div className="sm:col-span-2">
             <Field label="Catatan akses" error={msg('access_notes')} id={id('access_notes')} hint="Misalnya ukuran kendaraan maksimum atau jam gerbang.">
-              {(p) => <textarea {...p} className="input" rows={3} maxLength={1000} value={form.access_notes} onChange={set('access_notes')} disabled={busy} />}
+              {(p) => <textarea {...p} className="input" rows={3} maxLength={2000} value={form.access_notes} onChange={set('access_notes')} disabled={busy} />}
             </Field>
           </div>
         </div>

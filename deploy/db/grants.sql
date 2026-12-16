@@ -46,8 +46,8 @@ DECLARE
         -- planning (PlanBuilder::clearStructure and PlanChangeApplier delete draft structure; trips: trigger limits it to draft plans)
         'distribution_plans=SIU', 'shipments=SIUD', 'trips=SIUD', 'trip_jobs=SIUD', 'trip_stops=SIUD', 'trip_crew=SIUD',
         'plan_change_requests=SIU', 'cargo_compatibility_rules=SIU',
-        -- fleet and readiness
-        'vehicles=SIU', 'vehicle_attachments=SIU', 'vehicle_blocks=SIU', 'crew_members=SIU', 'crew_leaves=SIU', 'shifts=SIU',
+        -- fleet and readiness (vehicle_attachments: T-064 document removal DELETEs the row; RC-1 of the S3 security review)
+        'vehicles=SIU', 'vehicle_attachments=SIUD', 'vehicle_blocks=SIU', 'crew_members=SIU', 'crew_leaves=SIU', 'shifts=SIU',
         'app_settings=SIU', 'trip_readiness_warnings=SIU', 'checklist_items=SIU', 'trip_loading_checks=SIU',
         -- ERP (no DELETE on runs or failures: history; items are append-only)
         'erp_connections=SIU', 'erp_sync_cursors=SIU', 'erp_sync_runs=SIU', 'erp_sync_failures=SIU',
@@ -89,6 +89,11 @@ BEGIN
         RAISE EXCEPTION 'grants.sql: matrix names unknown table(s): %. Remove or fix them.', missing;
     END IF;
 END $$;
+
+-- SELECT ... FOR UPDATE needs UPDATE on at least one column. RoleChangeService::lockPrivilegedRoles and the setup-mode
+-- closure lock the Super Admin and Manager roles that way (S3 security review RC-2, found by running the suite as dms_app).
+-- One harmless column only: the row stays unchangeable for dms_app (name, code, channel, retired_at are not granted).
+GRANT UPDATE (updated_at) ON TABLE public.roles TO dms_app;
 
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO dms_app;
 

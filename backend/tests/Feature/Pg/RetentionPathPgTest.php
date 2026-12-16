@@ -26,6 +26,7 @@ use Tests\Support\ProtectedRows;
  * with or before their parent); '!' = never, not even for the owner.
  */
 #[Group('pgsql')]
+#[Group('pg-owner')]
 class RetentionPathPgTest extends PgTestCase
 {
     use DatabaseTransactions, ProtectedRows;

@@ -30,6 +30,8 @@ export default function Locations() {
   const active = params.get('active') ?? '1'
   const urlQ = params.get('q') || ''
   const [q, setQ] = useState(urlQ)
+  const urlRegion = params.get('region') || ''
+  const [region, setRegion] = useState(urlRegion)
 
   const setFilter = (key, value, { replace = false } = {}) => setParams((prev) => {
     const p = new URLSearchParams(prev)
@@ -87,7 +89,10 @@ export default function Locations() {
             </label>
             <label className="flex min-w-36 flex-col gap-1">
               <span className="text-xs font-medium text-slate-500">Wilayah</span>
-              <input value={params.get('region') || ''} onChange={(e) => setFilter('region', e.target.value, { replace: true })} placeholder="mis. Jatim" maxLength={80} className="border px-3 py-2" />
+              <input value={region} onChange={(e) => setRegion(e.target.value)} onBlur={() => region.trim() !== urlRegion && setFilter('region', region.trim(), { replace: true })}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setFilter('region', region.trim(), { replace: true }) } }}
+                aria-describedby="region-hint" placeholder="mis. Jawa Timur" maxLength={80} className="border px-3 py-2" />
+              <span id="region-hint" className="text-xs text-slate-500">Nama wilayah lengkap; tekan Enter</span>
             </label>
             <label className="flex min-w-32 flex-col gap-1">
               <span className="text-xs font-medium text-slate-500">Status</span>
@@ -97,7 +102,7 @@ export default function Locations() {
                 <option value="all">Semua</option>
               </select>
             </label>
-            {filtered && <button type="button" onClick={() => { setQ(''); setParams({}) }} className="btn btn-ghost btn-sm mb-1">Hapus filter</button>}
+            {filtered && <button type="button" onClick={() => { setQ(''); setRegion(''); setParams({}) }} className="btn btn-ghost btn-sm mb-1">Hapus filter</button>}
           </section>
 
           <p aria-live="polite" className="sr-only">{result.isLoading ? 'Memuat lokasi' : `${rows.length} lokasi ditampilkan`}</p>

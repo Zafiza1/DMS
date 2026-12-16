@@ -21,6 +21,7 @@ use Tests\Support\PgTestCase;
  * The test transaction wraps each run in a savepoint: a failed run must restore exactly the state before it.
  */
 #[Group('pgsql')]
+#[Group('pg-owner')]
 class RoleCutoverPgTest extends PgTestCase
 {
     use CutoverScenario, DatabaseTransactions;

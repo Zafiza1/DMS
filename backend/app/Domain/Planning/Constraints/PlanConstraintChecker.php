@@ -15,6 +15,7 @@ use App\Domain\Planning\Models\Shipment;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripCrew;
 use App\Domain\Requests\Enums\CargoClass;
+use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestItem;
 use Illuminate\Support\Collection;
 
@@ -24,10 +25,11 @@ use Illuminate\Support\Collection;
  *
  * Deny by default: cargo pairs use the fail-closed matrix (a missing pair is forbidden), vehicle
  * availability the shared VehicleAvailability rules, crew clashes `trip_crew` (authoritative for
- * driver and crew, incl. external crew without a login). Unknown cargo weight is an error (APR-0006).
+ * driver and crew, incl. external crew without a login). Capacity is checked on weight, volume and floor area
+ * (CR-0002); a request without its dimensions or a vehicle without a capacity value is an error.
  *
- * Load model: `request_items.weight_kg` / `volume_m3` are line totals for the requested `qty`;
- * a shipment carrying part of a line carries the same share of its weight and volume.
+ * Load model: `distribution_requests.cargo_weight_kg` / `cargo_volume_m3` / `cargo_area_m2` are the only capacity source
+ * (line weight and volume are informational); a shipment carrying part of a request carries the same share of them.
  * Cancelled/closed trips and cancelled shipments take no part in the plan.
  */
 class PlanConstraintChecker
@@ -226,60 +228,67 @@ class PlanConstraintChecker
         }
     }
 
-    /** Capacity and cargo safety of everything loaded on the trip (FR-013, FR-014). */
+    /** Capacity and cargo safety of everything loaded on the trip (FR-013, FR-014, CR-0002). */
     private function checkLoad(Trip $trip, Collection $violations): void
     {
-        $weight = 0.0;
-        $volume = 0.0;
+        $load = ['weight' => 0.0, 'volume' => 0.0, 'area' => 0.0];
         $classes = [];
-        $weightUnknown = false;
-        $volumeUnknown = false;
+        $incomplete = [];
 
         foreach ($trip->jobs as $job) {
             if ($job->shipment->status === ShipmentStatus::Cancelled) {
                 continue;
             }
-            foreach ($this->validLines($job->shipment) as ['item' => $item, 'qty' => $qty]) {
-                /** @var RequestItem $item */
-                $share = ($item->qty !== null && (float) $item->qty > 0) ? $qty / (float) $item->qty : 1.0;
-
-                if ($item->weight_kg === null) {
-                    $weightUnknown = true;
-                } else {
-                    $weight += (float) $item->weight_kg * $share;
-                }
-                if ($item->volume_m3 === null) {
-                    $volumeUnknown = true;
-                } else {
-                    $volume += (float) $item->volume_m3 * $share;
-                }
+            $request = $job->shipment->request;
+            $lines = $this->validLines($job->shipment);
+            foreach ($lines as ['item' => $item]) {
                 $classes[$item->cargo_class ?? CargoClass::General->value] = true;
             }
+            $share = $this->requestShare($request, $lines);
+            if ($share <= 0) {
+                continue;
+            }
+
+            $values = ['weight' => $request->cargo_weight_kg, 'volume' => $request->cargo_volume_m3, 'area' => $request->cargo_area_m2];
+            foreach ($values as $dimension => $value) {
+                if ($value === null || (float) $value <= 0) {
+                    $incomplete[$request->code][] = $dimension;
+                } else {
+                    $load[$dimension] += (float) $value * $share;
+                }
+            }
+        }
+
+        foreach ($incomplete as $code => $dimensions) {
+            $dimensions = array_values(array_unique($dimensions));
+            $violations->push($this->tripError($trip, ViolationCode::CARGO_DIMENSIONS_REQUIRED,
+                "carries request {$code} without ".implode(', ', $dimensions).'; complete the cargo dimensions so capacity can be checked',
+                ['request' => $code, 'dimensions' => $dimensions]));
         }
 
         $vehicle = $trip->vehicle;
-        if ($weightUnknown) {
-            $violations->push($this->tripError($trip, ViolationCode::WEIGHT_UNKNOWN,
-                'carries cargo without a weight; complete the weight so capacity can be checked (APR-0006)'));
-        }
-
         if ($vehicle !== null) {
-            if ($weight > (float) $vehicle->capacity_weight_kg + 0.0005) {
-                $violations->push($this->tripError($trip, ViolationCode::CAPACITY_WEIGHT,
-                    sprintf('carries %.1f kg; %s takes %.1f kg', $weight, $vehicle->plate_no, $vehicle->capacity_weight_kg),
-                    ['load_kg' => round($weight, 2), 'capacity_kg' => (float) $vehicle->capacity_weight_kg]));
+            $capacity = ['weight' => $vehicle->capacity_weight_kg, 'volume' => $vehicle->capacity_volume_m3, 'area' => $vehicle->capacity_deck_area_m2];
+            $units = ['weight' => 'kg', 'volume' => 'm3', 'area' => 'm2'];
+
+            $missing = array_keys(array_filter($capacity, fn ($v) => $v === null || (float) $v <= 0));
+            if ($missing !== []) {
+                $violations->push($this->tripError($trip, ViolationCode::VEHICLE_CAPACITY_MISSING,
+                    "uses {$vehicle->plate_no}, which has no capacity for ".implode(', ', $missing),
+                    ['vehicle_id' => $vehicle->id, 'dimensions' => $missing]));
             }
-            if ($vehicle->capacity_volume_m3 !== null) {
-                if ($volume > (float) $vehicle->capacity_volume_m3 + 0.0005) {
-                    $violations->push($this->tripError($trip, ViolationCode::CAPACITY_VOLUME,
-                        sprintf('carries %.2f m3; %s takes %.2f m3', $volume, $vehicle->plate_no, $vehicle->capacity_volume_m3),
-                        ['load_m3' => round($volume, 3), 'capacity_m3' => (float) $vehicle->capacity_volume_m3]));
+
+            $over = [];
+            foreach ($capacity as $dimension => $limit) {
+                if ($limit !== null && (float) $limit > 0 && $load[$dimension] > (float) $limit + 0.0005) {
+                    $over[] = ['dimension' => $dimension, 'unit' => $units[$dimension], 'load' => round($load[$dimension], 3), 'capacity' => (float) $limit];
                 }
-                if ($volumeUnknown && $volume > 0) { // partial volume data only; volume is an optional field
-                    $violations->push(ConstraintViolation::warning(ViolationCode::VOLUME_UNKNOWN,
-                        "Trip {$trip->code} has cargo without a volume; volume is checked on known values only.",
-                        'trip', $trip->id, $trip->code));
-                }
+            }
+            if ($over !== []) {
+                $violations->push($this->tripError($trip, ViolationCode::CAPACITY_EXCEEDED,
+                    'exceeds '.$vehicle->plate_no.' capacity: '.implode('; ', array_map(
+                        fn ($d) => sprintf('%s %.2f of %.2f %s', $d['dimension'], $d['load'], $d['capacity'], $d['unit']), $over)),
+                    ['vehicle_id' => $vehicle->id, 'details' => $over]));
             }
 
             foreach (array_keys($classes) as $class) {
@@ -293,6 +302,29 @@ class PlanConstraintChecker
         }
 
         $this->checkCompatibility($trip, array_keys($classes), $violations);
+    }
+
+    /**
+     * Share of the request's cargo dimensions a shipment carries (pro rata to the quantity share, CR-0002 FR-014b):
+     * the largest carried / requested ratio over the request lines (a line without a quantity counts 1 when carried).
+     * Request-level values cannot say which line weighs what, so the max never undercounts the load (conservative, may
+     * over-block an uneven split). Nothing is rounded, so the "remainder to the last allocation" rule has nothing to fix.
+     *
+     * @param  array<string, array{item: RequestItem, qty: float}>  $lines  valid lines of the shipment
+     */
+    private function requestShare(DistributionRequest $request, array $lines): float
+    {
+        $items = $request->items;
+        if ($items->isEmpty()) {
+            return 0.0;
+        }
+        $share = 0.0;
+        foreach ($items as $item) {
+            $carried = $lines[$item->id]['qty'] ?? 0.0;
+            $share = max($share, ($item->qty !== null && (float) $item->qty > 0) ? min(1.0, $carried / (float) $item->qty) : ($carried > 0 ? 1.0 : 0.0));
+        }
+
+        return $share;
     }
 
     /** @param  string[]  $classes */

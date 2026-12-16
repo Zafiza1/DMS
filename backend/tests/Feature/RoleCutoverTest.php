@@ -11,11 +11,13 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\Support\CutoverScenario;
 use Tests\TestCase;
 
 /** T-054: migration 020, the role cutover (CR-0001 3b, DATABASE-SCHEMA 13.3; ST-70..72), on SQLite. PostgreSQL parts: Pg/RoleCutoverPgTest. */
+#[Group('pg-owner')]
 class RoleCutoverTest extends TestCase
 {
     use CutoverScenario, RefreshDatabase;

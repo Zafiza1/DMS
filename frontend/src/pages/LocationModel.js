@@ -15,6 +15,8 @@ export const typeLabel = (t) => TYPE_LABELS[t] || t || '—'
 export const LOCATION_MAINTAINERS = ['supervisor', 'super_admin']
 export const REQUEST_ENTRY_ROLES = ['dist_admin']
 
+export const RESERVED_PREFIXES = ['LOC-M-', 'LOC-R-', 'LOC-T-']
+
 export const EMPTY_LOCATION = {
   code: '', name: '', type: 'customer', address: '', city: '', region: '', latitude: '', longitude: '',
   contact_name: '', contact_phone: '', time_window_start: '', time_window_end: '', access_notes: '', erp_partner_code: '', is_active: true,
@@ -41,7 +43,7 @@ export function toPayload(form, { withCode = false, withActive = false, confirmD
   const body = {
     name: form.name.trim(), type: form.type, address: form.address.trim(), city: form.city.trim(), region: form.region.trim(),
   }
-  if (withCode) body.code = form.code.trim()
+  if (withCode) body.code = form.code.trim().toUpperCase()
   for (const k of OPTIONAL) {
     const v = String(form[k] ?? '').trim()
     body[k] = v === '' ? null : (k === 'latitude' || k === 'longitude' ? Number(v) : v)

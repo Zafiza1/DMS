@@ -17,10 +17,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\TestCase;
 
 /** T-047: data migration 022 (encrypt crew license_no and id_number) and the approved decrypt rollback `dms:crew-pii --decrypt`. */
+#[Group('pg-owner')]
 class CrewPiiMigrationTest extends TestCase
 {
     use RefreshDatabase;
