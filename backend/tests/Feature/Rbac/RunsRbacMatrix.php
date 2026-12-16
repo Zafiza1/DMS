@@ -4,6 +4,7 @@ namespace Tests\Feature\Rbac;
 
 use App\Domain\Fleet\Models\CrewLeave;
 use App\Domain\Fleet\Models\CrewMember;
+use App\Domain\Fleet\Models\TripReadinessWarning;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Models\VehicleAttachment;
 use App\Domain\Identity\Auth\TokenIssuer;
@@ -231,6 +232,16 @@ trait RunsRbacMatrix
         if (isset($need['trip'])) {
             $built = $this->buildPlan($with['plan'] ?? 'draft', false, $with['trips'] ?? 1);
             $p['trip'] = $built['plan']->trips()->orderBy('created_at')->orderBy('id')->firstOrFail()->id;
+            $this->planFixture = $built;
+        }
+        if (isset($need['warning'])) {
+            // T-067: the checklist not_ready flag the Supervisor clears (a real row, so denied roles get 403, not 404).
+            $built = $this->buildPlan($with['plan'] ?? 'draft', false);
+            $trip = $built['plan']->trips()->orderBy('created_at')->orderBy('id')->firstOrFail();
+            $p['warning'] = TripReadinessWarning::query()->create([
+                'trip_id' => $trip->id, 'resource_type' => 'vehicle', 'resource_id' => $trip->vehicle_id ?? Vehicle::factory()->create()->id,
+                'code' => 'CHECKLIST_NONCRITICAL_FAILED', 'document' => 'checklist', 'raised_at' => now(),
+            ])->id;
             $this->planFixture = $built;
         }
         if (isset($need['templateChange'])) {
