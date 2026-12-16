@@ -33,6 +33,7 @@ class TripEvidenceController extends Controller
             'Content-Type' => $row->mime,
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
+            'Content-Security-Policy' => "default-src 'none'; img-src 'self'; sandbox",
         ], 'inline');
     }
 }

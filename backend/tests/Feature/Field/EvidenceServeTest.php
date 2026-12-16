@@ -77,6 +77,15 @@ class EvidenceServeTest extends FieldAuthTestCase
         $this->assertStringContainsString('no-store', (string) $res->headers->get('Cache-Control'));
         $this->assertStringStartsWith('inline', (string) $res->headers->get('Content-Disposition'));
         $this->assertStringNotContainsString('storage', (string) $res->headers->get('Content-Disposition'));
+        // T-075 security review F4: opened directly in a browser, the file can run nothing and load nothing.
+        $this->assertSame("default-src 'none'; img-src 'self'; sandbox", $res->headers->get('Content-Security-Policy'));
+    }
+
+    public function test_private_disk_has_no_second_serving_path(): void
+    {
+        // T-075 security review F2: evidence is served only through the policy-checked route above.
+        $this->assertFalse((bool) config('filesystems.disks.local.serve'));
+        $this->assertFalse(app('router')->getRoutes()->hasNamedRoute('storage.local'));
     }
 
     public function test_content_type_fixed(): void
