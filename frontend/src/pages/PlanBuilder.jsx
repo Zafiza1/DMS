@@ -2,10 +2,13 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { moveCylinders } from '../api/plans'
 import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
 import ConstraintPanel from '../components/plan/ConstraintPanel'
 import LoadBoard from '../components/plan/LoadBoard'
+import OrderPool from '../components/plan/OrderPool'
+import { fmtNum, unitWord } from '../components/plan/cylinderModel'
 import { Alert, Badge, EmptyState, Loading, PageHeader, StatusBadge } from '../components/ui'
 import { planStatus, requestStatus } from '../labels'
 import ShipmentsSection from '../components/plan/ShipmentsSection'
@@ -15,7 +18,7 @@ import {
 } from '../components/plan/planModel'
 
 const networkOnly = (count, error) => !error?.status && count < 2
-const BUILDERS = ['planner', 'manager']
+const BUILDERS = ['supervisor', 'planner', 'manager']
 
 /**
  * SCR-03 Distribution Plan Builder (T-032; FR-011..016; APR-0005 D-01/D-02/D-03).
@@ -76,7 +79,6 @@ export default function PlanBuilder() {
   const requests = requestQueries.map((q) => q.data.data)
   if (!id) {
     const notPlannable = requests.filter((r) => r.status !== 'validated')
-    if (requests.length === 0) return <Notice>Choose validated requests in the <Link to="/queue" className="text-blue-600 underline">queue</Link> first.</Notice>
     if (notPlannable.length) {
       return <Notice tone="error">{notPlannable.map((r) => `${r.code} is “${requestStatus(r.status).label}”`).join('; ')} — only requests that are ready to plan can be planned.</Notice>
     }
@@ -176,6 +178,26 @@ function Builder({ initialPlan, requests, vehicles, crew, notice, onReload }) {
   })
   // Inputs stay locked while a save or submit is in flight, so no edit is lost when the response arrives.
   const readOnly = submitted || save.isPending || submit.isPending
+
+  /** Cylinder moves apply to the saved draft; the answer is the updated plan, which replaces the screen state. */
+  const moveUnits = async (moves, info) => {
+    try {
+      const res = await moveCylinders(plan.id, moves, plan.updatedAt)
+      const saved = res.data
+      const missing = [...new Set((saved.shipments || []).map((s) => s.request.id))].filter((rid) => !requestsById[rid])
+      const fetched = await Promise.all(missing.map((rid) => qc.fetchQuery({ queryKey: ['request', rid], queryFn: () => api(`/requests/${rid}`) })))
+      if (fetched.length) setRequestsById((m) => ({ ...m, ...Object.fromEntries(fetched.map((r) => [r.data.id, r.data])) }))
+      accept(saved)
+      qc.invalidateQueries({ queryKey: ['pool'] })
+      const word = unitWord(info.item)
+      const left = Math.max(0, Math.floor(Number(info.item.remainingQty ?? info.item.qty)) - info.n)
+      const trip = (saved.trips || []).find((t) => t.key === info.tripKey)
+      setStatus(`${info.n} ${word} ${info.order.code} dipindahkan ke ${trip?.vehicle?.plateNo ? `${info.tripKey} (${trip.vehicle.plateNo})` : info.tripKey}. Sisa ${fmtNum(left)} ${word}.`)
+    } catch (e) {
+      if (e.status === 409) onReload('Rencana diubah di tempat lain; versi terbaru ditampilkan. Ulangi pemindahan.')
+      throw e
+    }
+  }
 
   const trySave = () => {
     const found = structuralProblems(state, requestsById)
@@ -309,6 +331,15 @@ function Builder({ initialPlan, requests, vehicles, crew, notice, onReload }) {
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="min-w-0 space-y-6 xl:col-span-2">
+          {!submitted && (
+            <OrderPool
+              trips={state.trips.filter((t) => !t.key.startsWith('new-')).map((t) => ({ key: t.key, label: tripLabels[t.key] }))}
+              canMove={Boolean(plan) && !dirty && !readOnly}
+              blockedReason={!plan ? 'Simpan draft dulu; pemindahan tabung berlaku pada rencana yang sudah disimpan.' : dirty ? 'Simpan perubahan dulu sebelum memindahkan tabung.' : null}
+              onMove={moveUnits}
+              onAdd={(rid) => addRequest(rid).catch((e) => setStatus(e.message))}
+            />
+          )}
           <div>
             <LoadBoard
               state={state} requestsById={requestsById} tripLabels={tripLabels} readOnly={readOnly}

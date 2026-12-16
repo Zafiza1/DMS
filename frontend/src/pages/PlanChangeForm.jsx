@@ -185,7 +185,7 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
 
       {send.error && (
         <div role="alert" className="space-y-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800">
-          <p>{send.error.status === 409 ? `${send.error.message} Reload the plan and try again.` : send.error.message}</p>
+          <p>{send.error.status === 409 ? `${send.error.message} Muat ulang rencana lalu coba lagi.` : send.error.message}</p>
           {fieldMessages.length > 0 && <ul className="list-disc pl-5">{fieldMessages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
           {validation && <ViolationList violations={validation.violations} />}
         </div>

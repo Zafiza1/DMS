@@ -12,9 +12,9 @@ export const CHANGE_KINDS = [
 ]
 
 /** Roles: who builds plans, who views them (DistributionPlanPolicy). */
-export const BUILDERS = ['planner', 'manager']
-export const VIEWERS = ['planner', 'manager', 'admin', 'auditor', 'fleet_coordinator', 'warehouse']
-export const CREW_READERS = ['fleet_coordinator', 'admin', 'planner', 'manager', 'auditor']
+export const BUILDERS = ['supervisor', 'planner', 'manager']
+export const VIEWERS = ['supervisor', 'planner', 'manager', 'admin', 'auditor', 'fleet_coordinator', 'warehouse']
+export const CREW_READERS = ['fleet_coordinator', 'admin', 'supervisor', 'planner', 'manager', 'auditor']
 
 /** Trips that have not started can be changed (T-028). */
 export const CHANGEABLE_TRIP_STATUSES = ['planned', 'assigned']

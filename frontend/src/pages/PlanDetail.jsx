@@ -66,8 +66,18 @@ export default function PlanDetail() {
   const pending = changes.filter((c) => c.status === 'pending').length
   const setTab = (next) => setParams({ tab: next }, { replace: true })
   const latest = versions[0]
-  const tabs = [['plan', 'Plan', null], ['changes', 'Change requests', pending || null], ['versions', 'Versions', versions.length || null]]
+  const tabs = [['plan', 'Rencana', null], ['changes', 'Permintaan perubahan', pending || null], ['versions', 'Versi', versions.length || null]]
   const stoppedLabel = plan.status === 'cancelled' ? 'Cancelled' : plan.status === 'superseded' ? 'Superseded' : null
+
+  const onTabKeys = (e) => {
+    const keys = tabs.map(([k]) => k)
+    const at = keys.indexOf(tab)
+    const next = { ArrowRight: (at + 1) % keys.length, ArrowLeft: (at - 1 + keys.length) % keys.length, Home: 0, End: keys.length - 1 }[e.key]
+    if (next === undefined) return
+    e.preventDefault()
+    setTab(keys[next])
+    document.getElementById(`tab-${keys[next]}`)?.focus()
+  }
 
   return (
     <div>
@@ -115,13 +125,13 @@ export default function PlanDetail() {
         </div>
       )}
 
-      <div role="tablist" aria-label="Plan sections" className="flex gap-6 border-b border-slate-200">
+      <div role="tablist" aria-label="Bagian rencana" onKeyDown={onTabKeys} className="flex gap-6 border-b border-slate-200">
         {tabs.map(([key, label, count]) => (
-          <button key={key} type="button" role="tab" id={`tab-${key}`} aria-controls="plan-tabpanel" aria-selected={tab === key} onClick={() => setTab(key)}
+          <button key={key} type="button" role="tab" id={`tab-${key}`} aria-controls="plan-tabpanel" aria-selected={tab === key} tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}
             className={`-mb-px inline-flex items-center gap-2 border-b-2 px-1 pb-3 text-sm font-medium transition-colors ${
               tab === key ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'}`}>
             {label}
-            {count != null && <span className={`rounded-full px-2 py-0.5 text-xs ${key === 'changes' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>{key === 'changes' ? `${count} pending` : count}</span>}
+            {count != null && <span className={`rounded-full px-2 py-0.5 text-xs ${key === 'changes' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>{key === 'changes' ? `${count} menunggu` : count}</span>}
           </button>
         ))}
       </div>
@@ -169,7 +179,7 @@ function PlanActions({ plan, user, hasRole, onRequestChange }) {
   if (['approve', 'reject', 'cancel'].includes(mode)) {
     return (
       <form onSubmit={(e) => { e.preventDefault(); act.mutate(mode) }} aria-label={`${mode} plan`} className="space-y-3 text-sm">
-        <p className="font-medium text-slate-900">{mode === 'approve' ? `Approve version ${plan.version}` : mode === 'reject' ? 'Send back to the planner' : 'Cancel this plan'}</p>
+        <p className="font-medium text-slate-900">{mode === 'approve' ? `Setujui versi ${plan.version}` : mode === 'reject' ? 'Kembalikan ke penyusun' : 'Batalkan rencana ini'}</p>
         {mode === 'approve' && (
           <>
             <p className="text-slate-600">The plan becomes active: its requests are marked <em>planned</em> and its trips are scheduled.</p>
@@ -185,13 +195,13 @@ function PlanActions({ plan, user, hasRole, onRequestChange }) {
         {act.error && (
           <Alert tone="error">
             <p>{act.error.message}</p>
-            {act.error.status === 409 && <button type="button" onClick={refresh} className="mt-1 font-medium underline">Reload the plan</button>}
+            {act.error.status === 409 && <button type="button" onClick={refresh} className="mt-1 font-medium underline">Muat ulang rencana</button>}
             {act.error.body?.validation && <div className="mt-2"><ViolationList violations={act.error.body.validation.violations} /></div>}
           </Alert>
         )}
         <div className="flex flex-col gap-2">
           <button type="submit" disabled={act.isPending} className={`btn ${mode === 'approve' ? 'btn-success' : 'btn-danger'}`}>
-            {act.isPending ? 'Working…' : mode === 'approve' ? `Approve v${plan.version}` : mode === 'reject' ? 'Reject to draft' : 'Cancel plan'}
+            {act.isPending ? 'Memproses…' : mode === 'approve' ? `Setujui v${plan.version}` : mode === 'reject' ? 'Kembalikan ke penyusun' : 'Batalkan rencana'}
           </button>
           <button type="button" onClick={() => setMode(null)} className="btn btn-secondary">Back</button>
         </div>
@@ -204,14 +214,14 @@ function PlanActions({ plan, user, hasRole, onRequestChange }) {
       {plan.status === 'draft' && isBuilder && <Link to={`/plans/${plan.id}/edit`} className="btn btn-primary"><Icon name="pencil" />Open in builder</Link>}
       {plan.status === 'pending_approval' && independent && (
         <>
-          <button type="button" onClick={() => open('approve')} className="btn btn-success"><Icon name="check" />Approve</button>
-          <button type="button" onClick={() => open('reject')} className="btn btn-danger-outline">Reject</button>
+          <button type="button" onClick={() => open('approve')} className="btn btn-success"><Icon name="check" />Setujui</button>
+          <button type="button" onClick={() => open('reject')} className="btn btn-danger-outline">Kembalikan ke penyusun</button>
         </>
       )}
       {plan.status === 'active' && isBuilder && (
         <button type="button" onClick={onRequestChange} className="btn btn-primary"><Icon name="pencil" />Request change</button>
       )}
-      {canCancel && <button type="button" onClick={() => open('cancel')} className="btn btn-ghost text-red-600 hover:bg-red-50 hover:text-red-700">Cancel plan</button>}
+      {canCancel && <button type="button" onClick={() => open('cancel')} className="btn btn-ghost text-red-600 hover:bg-red-50 hover:text-red-700">Batalkan rencana</button>}
       {waitingOnOthers && <p className="text-slate-600">You built or submitted this plan, so another Distribution Manager must approve it — nobody approves their own plan.</p>}
       {plan.status === 'pending_approval' && !isManager && <p className="text-slate-600">Awaiting approval by the Distribution Manager.</p>}
       {nothing && !waitingOnOthers && plan.status !== 'pending_approval' && <p className="text-slate-500">Nothing for you to do on this plan.</p>}
@@ -381,8 +391,8 @@ function ChangeItem({ plan, change, user, hasRole, vehicles, vehiclesLoading, cr
 
       {(canDecide || canWithdraw) && !mode && (
         <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-          {canDecide && !stale && <button type="button" onClick={() => setMode('approve')} className="btn btn-success btn-sm">Approve</button>}
-          {canDecide && <button type="button" onClick={() => setMode('reject')} className="btn btn-danger-outline btn-sm">Reject</button>}
+          {canDecide && !stale && <button type="button" onClick={() => setMode('approve')} className="btn btn-success btn-sm">Setujui</button>}
+          {canDecide && <button type="button" onClick={() => setMode('reject')} className="btn btn-danger-outline btn-sm">Kembalikan ke penyusun</button>}
           {canWithdraw && <button type="button" onClick={() => setMode('cancel')} className="btn btn-secondary btn-sm">Withdraw</button>}
         </div>
       )}
@@ -402,7 +412,7 @@ function ChangeItem({ plan, change, user, hasRole, vehicles, vehiclesLoading, cr
           )}
           <div className="flex gap-2">
             <button type="submit" disabled={act.isPending} className={`btn btn-sm ${mode === 'approve' ? 'btn-success' : mode === 'reject' ? 'btn-danger' : 'btn-primary'}`}>
-              {act.isPending ? 'Working…' : mode === 'approve' ? `Approve → v${plan.version + 1}` : mode === 'reject' ? 'Reject' : 'Withdraw'}
+              {act.isPending ? 'Memproses…' : mode === 'approve' ? `Setujui → v${plan.version + 1}` : mode === 'reject' ? 'Kembalikan ke penyusun' : 'Tarik kembali'}
             </button>
             <button type="button" onClick={() => { setMode(null); act.reset() }} className="btn btn-secondary btn-sm">Back</button>
           </div>
