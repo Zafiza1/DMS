@@ -66,19 +66,45 @@ class VehicleAvailability
      */
     public function conflicts(Vehicle $vehicle, string $date, ?string $shift = null, array $excludeTripIds = []): Collection
     {
-        $planStatuses = array_map(fn (PlanStatus $s) => $s->value, [...self::COMMITTED_PLAN_STATUSES, ...self::TENTATIVE_PLAN_STATUSES]);
-
-        return Trip::query()
+        return $this->liveTrips()
             ->with('plan:id,code,status')
             ->where('vehicle_id', $vehicle->id)
             ->whereDate('trip_date', $date)
-            ->whereNotIn('status', array_map(fn (TripStatus $s) => $s->value, self::INACTIVE_TRIP_STATUSES))
-            ->whereHas('plan', fn ($q) => $q->whereIn('status', $planStatuses))
             ->when($excludeTripIds !== [], fn ($q) => $q->whereNotIn('id', $excludeTripIds))
             ->when($shift !== null, fn ($q) => $q->where(fn ($w) => $w->where('shift', $shift)->orWhereNull('shift')))
             ->orderBy('scheduled_depart_at')
             ->orderBy('code')
             ->get();
+    }
+
+    /**
+     * Trips that hold a resource (APR-0007): not cancelled or closed, in a committed or tentative plan.
+     * Cancelled and superseded plans hold nothing (SYSTEM-FLOW §7.1 rule 6).
+     *
+     * @return Builder<Trip>
+     */
+    public function liveTrips(): Builder
+    {
+        $planStatuses = array_map(fn (PlanStatus $s) => $s->value, [...self::COMMITTED_PLAN_STATUSES, ...self::TENTATIVE_PLAN_STATUSES]);
+
+        return Trip::query()
+            ->whereNotIn('status', array_map(fn (TripStatus $s) => $s->value, self::INACTIVE_TRIP_STATUSES))
+            ->whereHas('plan', fn ($q) => $q->whereIn('status', $planStatuses));
+    }
+
+    /**
+     * Same-date shifts overlap when the labels are equal or either is empty (no shift = the whole day). The plan
+     * validator and the schedule board both use this, so the picture and the rule cannot differ (SYSTEM-FLOW §7.1 rule 8).
+     */
+    public static function shiftsOverlap(?string $a, ?string $b): bool
+    {
+        return $a === null || $b === null || $a === $b;
+    }
+
+    /** Two trips of the same resource clash: same trip date and overlapping shifts. */
+    public static function tripsClash(Trip $a, Trip $b): bool
+    {
+        return $a->trip_date->isSameDay($b->trip_date) && self::shiftsOverlap($a->shift, $b->shift);
     }
 
     public static function isCommitted(Trip $trip): bool

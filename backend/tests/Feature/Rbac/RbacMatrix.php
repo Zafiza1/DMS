@@ -145,6 +145,8 @@ final class RbacMatrix
             'GET /auth/me' => self::row('auth_any', '-', 'office', [['roles' => [self::ACTIVE]]]),
             'POST /auth/change-password' => self::row('office_any', '-', 'office', [['roles' => [self::ACTIVE]]]),
 
+            // ----- schedule board (T-069) -----
+            'GET /schedule-board' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200, 'payload' => 'schedule-board']]),
             // ----- departments lookup (T-078 follow-up) -----
             'GET /departments' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),
             // ----- request-types lookup (G-02) -----

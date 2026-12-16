@@ -4,10 +4,12 @@ namespace App\Domain\Fleet\Models;
 
 use App\Domain\Fleet\Enums\VehicleOwnership;
 use App\Domain\Fleet\Enums\VehicleStatus;
+use App\Domain\Fleet\Http\Resources\VehicleResource;
 use App\Domain\Locations\Models\Location;
 use App\Domain\Requests\Enums\CargoClass;
 use App\Models\User;
 use Database\Factories\VehicleFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -77,6 +79,28 @@ class Vehicle extends Model
     public function attachments(): HasMany
     {
         return $this->hasMany(VehicleAttachment::class);
+    }
+
+    /**
+     * Readiness filter shared by `GET /vehicles` and the schedule board (FR-020, FR-024b): `blocked` = retired or an
+     * active block; `not_ready` = not blocked but a document (STNK, KIR, insurance) expired before `$today`;
+     * `ready` = neither. A document without an expiry date never makes a vehicle not ready.
+     *
+     * @param  Builder<Vehicle>  $query
+     * @return Builder<Vehicle>
+     */
+    public function scopeReadiness(Builder $query, string $state, string $today): Builder
+    {
+        $expiryColumns = array_column(array_values(VehicleResource::DOCUMENTS), 1);
+        $hasExpired = fn (Builder $q) => $q->where(fn ($w) => collect($expiryColumns)->each(fn ($c) => $w->orWhere($c, '<', $today)));
+        $notBlocked = fn (Builder $q) => $q->where('status', '!=', VehicleStatus::Retired->value)->whereDoesntHave('blocks', fn ($b) => $b->active());
+
+        return match ($state) {
+            'blocked' => $query->where(fn ($w) => $w->where('status', VehicleStatus::Retired->value)->orWhereHas('blocks', fn ($b) => $b->active())),
+            'not_ready' => $notBlocked($query)->where($hasExpired),
+            'ready' => $notBlocked($query)->where(fn ($w) => collect($expiryColumns)->each(fn ($c) => $w->where(fn ($x) => $x->whereNull($c)->orWhere($c, '>=', $today)))),
+            default => $query,
+        };
     }
 
     protected static function booted(): void
