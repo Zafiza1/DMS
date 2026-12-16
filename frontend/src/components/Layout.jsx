@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { roleLabel } from '../labels'
 import Icon from './Icon'
+import NotificationBell from './NotificationBell'
 
 /**
  * App shell: a sidebar grouped by area (requests, distribution, fleet) showing only what the user's
@@ -128,6 +129,9 @@ export function Layout() {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:shadow">Skip to content</a>
 
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200 bg-white lg:block">{sidebar}</aside>
+
+      {/* One bell for every screen size: fixed at the top right, beside the mobile header. */}
+      <div inert={menuOpen || undefined} className="fixed top-3 right-4 z-30 lg:top-4 lg:right-6"><NotificationBell /></div>
 
       <header inert={menuOpen || undefined} className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
         <button type="button" ref={openerRef} onClick={() => setMenuOpen(true)} className="btn btn-ghost btn-sm" aria-label="Open menu" aria-expanded={menuOpen}>
