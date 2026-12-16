@@ -252,6 +252,7 @@ class DbGrantsTest extends PgTestCase
         $this->assertFalse($has('pending_credentials', 'UPDATE'), 'pending_credentials: no UPDATE');
         $this->assertTrue($has('setup_mode_closures', 'SELECT') && $has('setup_mode_closures', 'INSERT'));
         $this->assertFalse($has('setup_mode_closures', 'UPDATE') || $has('setup_mode_closures', 'DELETE'), 'setup_mode_closures: insert-only');
+        $this->assertTrue($has('crew_leaves', 'DELETE'), 'T-065: a leave is removed with DELETE /crew/{id}/leaves/{leaveId}');
         foreach (['pending_credentials', 'setup_mode_closures'] as $table) {
             $this->assertFalse((bool) $owner->selectOne('select has_table_privilege(?, ?, ?) p', ['dms_readonly', $table, 'SELECT'])->p, "dms_readonly {$table}");
         }

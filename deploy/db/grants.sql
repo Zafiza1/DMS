@@ -46,8 +46,8 @@ DECLARE
         -- planning (PlanBuilder::clearStructure and PlanChangeApplier delete draft structure; trips: trigger limits it to draft plans)
         'distribution_plans=SIU', 'shipments=SIUD', 'trips=SIUD', 'trip_jobs=SIUD', 'trip_stops=SIUD', 'trip_crew=SIUD',
         'plan_change_requests=SIU', 'cargo_compatibility_rules=SIU',
-        -- fleet and readiness
-        'vehicles=SIU', 'vehicle_attachments=SIU', 'vehicle_blocks=SIU', 'crew_members=SIU', 'crew_leaves=SIU', 'shifts=SIU',
+        -- fleet and readiness (crew_leaves: DELETE /crew/{id}/leaves/{leaveId} removes the row, T-065)
+        'vehicles=SIU', 'vehicle_attachments=SIU', 'vehicle_blocks=SIU', 'crew_members=SIU', 'crew_leaves=SIUD', 'shifts=SIU',
         'app_settings=SIU', 'trip_readiness_warnings=SIU', 'checklist_items=SIU', 'trip_loading_checks=SIU',
         -- ERP (no DELETE on runs or failures: history; items are append-only)
         'erp_connections=SIU', 'erp_sync_cursors=SIU', 'erp_sync_runs=SIU', 'erp_sync_failures=SIU',
