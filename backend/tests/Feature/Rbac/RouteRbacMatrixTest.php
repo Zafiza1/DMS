@@ -40,7 +40,7 @@ class RouteRbacMatrixTest extends TestCase
     public function test_every_route_has_a_matrix_row(): void
     {
         $registered = array_keys($this->registeredRouteKeys());
-        $known = [...array_keys(RbacMatrix::routes()), ...array_keys(RbacMatrix::IGNORED_ROUTES)];
+        $known = [...array_keys(RbacMatrix::routes()), ...array_keys(RbacMatrix::fieldRoutes()), ...array_keys(RbacMatrix::IGNORED_ROUTES)];
 
         $pending = array_map($this->normalised(...), array_keys(RbacMatrix::pending()));
         $missing = array_values(array_filter(
@@ -55,7 +55,7 @@ class RouteRbacMatrixTest extends TestCase
     public function test_no_matrix_row_names_a_route_that_does_not_exist(): void
     {
         $registered = array_keys($this->registeredRouteKeys());
-        $stale = array_values(array_diff(array_keys(RbacMatrix::routes()), $registered));
+        $stale = array_values(array_diff([...array_keys(RbacMatrix::routes()), ...array_keys(RbacMatrix::fieldRoutes())], $registered));
         $this->assertSame([], $stale, 'Matrix rows for routes that are gone (remove the row): '.implode(', ', $stale));
     }
 

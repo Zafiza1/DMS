@@ -252,7 +252,7 @@ class PlanChangeTest extends TestCase
 
         $this->actingAs($this->manager)->postJson("/api/v1/plan-changes/{$id}/approve")
             ->assertUnprocessable()
-            ->assertJsonPath('validation.violations.0.code', 'VEHICLE_UNAVAILABLE');
+            ->assertJsonPath('validation.violations.0.code', 'VEHICLE_BLOCKED');
 
         $this->assertSame('pending', PlanChangeRequest::find($id)->status->value);
         $this->assertSame($active['vehicle']->id, $active['trip']->fresh()->vehicle_id);

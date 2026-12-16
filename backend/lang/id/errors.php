@@ -111,6 +111,8 @@ return [
     'ROLE_NOT_ALLOWED_ON_FIELD' => 'Akun ini tidak dapat memakai aplikasi lapangan',
     'SESSION_EXPIRED' => 'Sesi berakhir, masuk lagi',
     'ACCOUNT_INACTIVE' => 'Akun tidak aktif, hubungi Supervisor',
+    'DEVICE_REVOKED' => 'Perangkat ini diblokir, hubungi Supervisor',
+    'CLIENT_TOO_OLD' => 'Aplikasi perlu diperbarui sebelum dipakai lagi',
     'EVENTS_UNSYNCED' => ':n data belum terkirim',
     'CLOCK_SKEW' => 'Jam perangkat berbeda lebih dari 5 menit',
 
@@ -118,6 +120,7 @@ return [
     'SOD_LOADING_CHECK' => 'Anda ikut menyusun rencana ini. Pemeriksaan muat harus dicatat Supervisor lain.',
     'NOTE_REQUIRED' => 'Catatan wajib diisi',
     'NOT_IN_DOWNTIME' => 'Kendaraan tidak sedang downtime',
+    'CREW_LEAVE_OVERLAP' => 'Periode cuti bertumpuk dengan cuti lain',
     'DOWNTIME_ACTIVE' => 'Kendaraan sedang downtime, gunakan "Hapus downtime" dengan catatan',
     'CRITICAL_CHANGE_NEEDS_MANAGER' => 'Perubahan item kritis perlu konfirmasi Manager',
     'ON_BEHALF_NOT_ALLOWED' => 'Anggota kru ini harus check-in sendiri',

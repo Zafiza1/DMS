@@ -33,7 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // No signed `storage.local` route: field evidence is served only by the policy-checked route (T-075 security F2).
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

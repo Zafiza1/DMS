@@ -45,6 +45,18 @@ class FleetPolicy
         return $user->is_active && $user->hasPermission('fleet:clear-downtime');
     }
 
+    /** Phone, masked KTP/SIM number, leave reason (`fleet:pii-view`, SECURITY-PLAN 6.2; Sec F9 of the T-049 review). */
+    public function viewPii(User $user, ?CrewMember $crew = null): bool
+    {
+        return $user->is_active && $user->hasPermission('fleet:pii-view');
+    }
+
+    /** The audited unmask of one KTP/SIM number (PC-03). */
+    public function revealPii(User $user, CrewMember $crew): bool
+    {
+        return $this->viewPii($user, $crew);
+    }
+
     public function delete(User $user, Vehicle|CrewMember $record): bool
     {
         return false;
