@@ -161,9 +161,9 @@ class ErpSsrfTest extends TestCase
 
     private function connection(string $authType = 'api_key'): ErpConnection
     {
-        ErpConnection::query()->delete();
-        $c = $this->erpConnection('ERP-A', ['base_url' => 'https://erp.example.test/api', 'auth_type' => $authType]);
-        $c->forceFill(['secret' => 'S3CR3T-VALUE-123', 'secret_changed_at' => now()])->save();
+        // Reuse a row made earlier in the same test: the application connection (dms_app) may not DELETE connections.
+        $c = ErpConnection::query()->where('system', 'ERP-A')->first() ?? $this->erpConnection('ERP-A');
+        $c->forceFill(['base_url' => 'https://erp.example.test/api', 'auth_type' => $authType, 'secret' => 'S3CR3T-VALUE-123', 'secret_changed_at' => now()])->save();
 
         return $c->refresh();
     }
