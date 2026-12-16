@@ -86,7 +86,7 @@ class PlanGherkinGapsTest extends TestCase
     public static function unsafeAssignments(): array
     {
         return [
-            'Truk-01 (cap 1000 kg) with 1200 kg general' => ['overweight', 'CAPACITY_WEIGHT'],
+            'Truk-01 (cap 1000 kg) with 1200 kg general' => ['overweight', 'CAPACITY_EXCEEDED'],
             'Pickup (eligible: general) with pressurized_gas' => ['pickup_gas', 'CARGO_NOT_ELIGIBLE'],
             'Truk-01 (eligible: all) with pressurized_gas + liquid_gas on one trip' => ['mixed_gases', 'CARGO_INCOMPATIBLE'],
             'Truk-01 already on TRIP-002 same date/shift' => ['vehicle_booked', 'VEHICLE_DOUBLE_BOOKED'],
@@ -304,10 +304,10 @@ class PlanGherkinGapsTest extends TestCase
 
         $this->actingAs($this->planner)->getJson("/api/v1/vehicles/{$vehicle->id}/availability?date=2026-12-10&shift=pagi")
             ->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.vehicleStatus', 'maintenance');
-        $this->assertContains('VEHICLE_UNAVAILABLE', $this->validated($id, 'error'));
+        $this->assertContains('VEHICLE_BLOCKED', $this->validated($id, 'error'));
         $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit")
             ->assertUnprocessable()
-            ->assertJsonPath('validation.violations.0.code', 'VEHICLE_UNAVAILABLE');
+            ->assertJsonPath('validation.violations.0.code', 'VEHICLE_BLOCKED');
 
         // The same vehicle back in service makes the plan submittable again.
         $this->actingAs($this->fleet)->postJson("/api/v1/vehicles/{$vehicle->id}/status", ['status' => 'available'])->assertOk();

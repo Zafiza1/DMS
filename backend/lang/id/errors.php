@@ -27,6 +27,7 @@ return [
     'URGENT_REASON_TOO_LONG' => 'Alasan urgent maksimal 500 karakter',
     'EVIDENCE_REQUIRED' => 'Lampirkan memo sebagai bukti',
     'REQUEST_INCOMPLETE' => 'Data request belum lengkap: :fields',
+    'CARGO_DIMENSIONS_REQUIRED' => 'Berat, volume, dan luas muatan wajib diisi (lebih dari 0): :fields',
     'SOD_OWN_ENTRY' => 'Anda tidak dapat memvalidasi request yang Anda entry sendiri',
     'SOD_OWN_COMPLETION' => 'Anda tidak dapat memvalidasi request yang Anda lengkapi sendiri',
     'REQUEST_STATE_INVALID' => 'Status request tidak mengizinkan aksi ini (:status)',
@@ -54,7 +55,8 @@ return [
     'ERP_MOCK_IN_PRODUCTION' => 'Mode contoh (mock) tidak diizinkan di produksi',
 
     // B. Plan, capacity, readiness
-    'CAPACITY_EXCEEDED' => 'Muatan :kg kg melebihi kapasitas :capacity kg',
+    'CAPACITY_EXCEEDED' => 'Muatan melebihi kapasitas kendaraan: :dimensions',
+    'VEHICLE_CAPACITY_MISSING' => 'Kapasitas kendaraan belum lengkap: :dimensions',
     'WEIGHT_MISSING' => 'Berat item :item belum diisi',
     'QTY_MISMATCH' => 'Jumlah :item di semua trip (:n) tidak sama dengan permintaan (:m)',
     'CARGO_NOT_ELIGIBLE' => 'Kendaraan tidak boleh membawa :class',
@@ -109,6 +111,8 @@ return [
     'ROLE_NOT_ALLOWED_ON_FIELD' => 'Akun ini tidak dapat memakai aplikasi lapangan',
     'SESSION_EXPIRED' => 'Sesi berakhir, masuk lagi',
     'ACCOUNT_INACTIVE' => 'Akun tidak aktif, hubungi Supervisor',
+    'DEVICE_REVOKED' => 'Perangkat ini diblokir, hubungi Supervisor',
+    'CLIENT_TOO_OLD' => 'Aplikasi perlu diperbarui sebelum dipakai lagi',
     'EVENTS_UNSYNCED' => ':n data belum terkirim',
     'CLOCK_SKEW' => 'Jam perangkat berbeda lebih dari 5 menit',
 
@@ -116,6 +120,7 @@ return [
     'SOD_LOADING_CHECK' => 'Anda ikut menyusun rencana ini. Pemeriksaan muat harus dicatat Supervisor lain.',
     'NOTE_REQUIRED' => 'Catatan wajib diisi',
     'NOT_IN_DOWNTIME' => 'Kendaraan tidak sedang downtime',
+    'CREW_LEAVE_OVERLAP' => 'Periode cuti bertumpuk dengan cuti lain',
     'DOWNTIME_ACTIVE' => 'Kendaraan sedang downtime, gunakan "Hapus downtime" dengan catatan',
     'CRITICAL_CHANGE_NEEDS_MANAGER' => 'Perubahan item kritis perlu konfirmasi Manager',
     'ON_BEHALF_NOT_ALLOWED' => 'Anggota kru ini harus check-in sendiri',

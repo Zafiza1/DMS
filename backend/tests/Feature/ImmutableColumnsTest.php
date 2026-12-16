@@ -15,10 +15,12 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\ProtectedRows;
 use Tests\TestCase;
 
 /** T-046: column-guarded tables (only the listed columns change, NULL -> value where stated), roles, grants of roles, trips. */
+#[Group('pg-owner')]
 class ImmutableColumnsTest extends TestCase
 {
     use ProtectedRows, RefreshDatabase;

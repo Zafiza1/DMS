@@ -237,7 +237,9 @@ class DbGrantsTest extends PgTestCase
         $owner = DB::connection('pgsql_owner');
         $has = fn (string $table, string $privilege) => (bool) $owner->selectOne('select has_table_privilege(?, ?, ?) p', ['dms_app', $table, $privilege])->p;
 
-        foreach (['field_devices', 'trip_assignment_history', 'users', 'request_warnings', 'erp_sync_runs', 'erp_sync_failures'] as $table) {
+        // field_devices: T-073 review F6 caps device rows per user by deleting the oldest NOT revoked rows; revoked rows stay.
+        $this->assertTrue($has('field_devices', 'DELETE'), 'field_devices DELETE (device cap, T-073 F6)');
+        foreach (['trip_assignment_history', 'users', 'request_warnings', 'erp_sync_runs', 'erp_sync_failures'] as $table) {
             $this->assertFalse($has($table, 'DELETE'), "{$table} DELETE");
         }
         foreach (['SELECT', 'UPDATE', 'DELETE'] as $privilege) {
@@ -246,12 +248,15 @@ class DbGrantsTest extends PgTestCase
         $this->assertTrue($has('request_warnings', 'SELECT') && $has('request_warnings', 'INSERT') && $has('request_warnings', 'UPDATE'));
         $this->assertTrue($has('personal_access_tokens', 'DELETE') && $has('sessions', 'DELETE'), 'T-038 F6: logout and prune');
         $this->assertTrue($has('audit_logs', 'INSERT'));
+        // S3 security review F1: T-064 document removal deletes vehicle_attachments as dms_app; nothing else on it widened
+        $this->assertTrue($has('vehicle_attachments', 'SELECT') && $has('vehicle_attachments', 'INSERT') && $has('vehicle_attachments', 'UPDATE') && $has('vehicle_attachments', 'DELETE'), 'vehicle_attachments: SIUD');
         $this->assertTrue($has('crew_members', 'UPDATE'), 'T-047: crew PII is written by the application');
         // T-053: secrets are consumed by DELETE, never updated; setup mode closure is insert-only; dms_readonly reads neither
         $this->assertTrue($has('pending_credentials', 'SELECT') && $has('pending_credentials', 'INSERT') && $has('pending_credentials', 'DELETE'), 'pending_credentials: consumed by DELETE');
         $this->assertFalse($has('pending_credentials', 'UPDATE'), 'pending_credentials: no UPDATE');
         $this->assertTrue($has('setup_mode_closures', 'SELECT') && $has('setup_mode_closures', 'INSERT'));
         $this->assertFalse($has('setup_mode_closures', 'UPDATE') || $has('setup_mode_closures', 'DELETE'), 'setup_mode_closures: insert-only');
+        $this->assertTrue($has('crew_leaves', 'DELETE'), 'T-065: a leave is removed with DELETE /crew/{id}/leaves/{leaveId}');
         foreach (['pending_credentials', 'setup_mode_closures'] as $table) {
             $this->assertFalse((bool) $owner->selectOne('select has_table_privilege(?, ?, ?) p', ['dms_readonly', $table, 'SELECT'])->p, "dms_readonly {$table}");
         }

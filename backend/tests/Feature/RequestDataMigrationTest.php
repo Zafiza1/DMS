@@ -10,10 +10,12 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\TestCase;
 
 /** T-042: data migration 015 (submitted, emergency, legacy urgent) and its log-based rollback, both engines. */
+#[Group('pg-owner')]
 class RequestDataMigrationTest extends TestCase
 {
     use RefreshDatabase;

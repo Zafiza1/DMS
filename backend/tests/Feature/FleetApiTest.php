@@ -174,7 +174,7 @@ class FleetApiTest extends TestCase
 
         $login = $this->userWithRole(Role::DRIVER);
         $id = $this->actingAs($this->fleet)->postJson('/api/v1/crew', [
-            'name' => 'Budi', 'role' => 'driver', 'license_no' => 'SIM-B2-1', 'phone' => '0811', 'user_id' => $login->id,
+            'name' => 'Budi', 'role' => 'driver', 'license_no' => 'SIM-B2-1', 'license_class' => 'B2', 'phone' => '0811', 'user_id' => $login->id,
         ])->assertCreated()->assertJsonPath('data.hasLogin', true)->json('data.id');
 
         $this->actingAs($this->fleet)->postJson('/api/v1/crew', ['name' => 'Andi', 'role' => 'helper', 'user_id' => $login->id])
@@ -211,12 +211,13 @@ class FleetApiTest extends TestCase
 
     public function test_crew_pii_is_visible_only_to_fleet_maintainers(): void
     {
-        $crew = CrewMember::factory()->create(['phone' => '0811111', 'license_no' => 'SIM-1', 'user_id' => $this->userWithRole(Role::DRIVER)->id]);
+        $crew = CrewMember::factory()->create(['phone' => '0811111', 'license_no' => 'SIM-1', 'license_class' => 'B1', 'user_id' => $this->userWithRole(Role::DRIVER)->id]);
 
         $this->actingAs($this->fleet)->getJson("/api/v1/crew/{$crew->id}")
             ->assertOk()
             ->assertJsonPath('data.phone', '0811111')
-            ->assertJsonPath('data.licenseNo', 'SIM-1');
+            ->assertJsonPath('data.licenseNoMasked', '**** IM-1')
+            ->assertJsonMissingPath('data.licenseNo');
 
         foreach ([$this->planner, $this->userWithRole(Role::DIST_ADMIN)] as $reader) {
             $this->actingAs($reader)->getJson("/api/v1/crew/{$crew->id}")
@@ -224,6 +225,7 @@ class FleetApiTest extends TestCase
                 ->assertJsonPath('data.hasLogin', true)
                 ->assertJsonMissingPath('data.phone')
                 ->assertJsonMissingPath('data.licenseNo')
+                ->assertJsonMissingPath('data.licenseNoMasked')
                 ->assertJsonMissingPath('data.userId');
         }
     }
@@ -238,7 +240,7 @@ class FleetApiTest extends TestCase
         }
 
         $driver = $this->userWithRole(Role::DRIVER);
-        $crew = CrewMember::factory()->create(['user_id' => $driver->id]);
+        $crew = CrewMember::factory()->create(['user_id' => $driver->id, 'license_class' => 'B1']);
         $this->actingAs($this->fleet)->patchJson("/api/v1/crew/{$crew->id}", ['user_id' => $driver->id, 'name' => 'Same link'])
             ->assertOk(); // uniqueness ignores the record itself
     }
@@ -251,7 +253,7 @@ class FleetApiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['license_no']);
 
-        $this->actingAs($this->fleet)->patchJson("/api/v1/crew/{$helper->id}", ['role' => 'driver', 'license_no' => 'SIM-B1-9'])
+        $this->actingAs($this->fleet)->patchJson("/api/v1/crew/{$helper->id}", ['role' => 'driver', 'license_no' => 'SIM-B1-9', 'license_class' => 'B1'])
             ->assertOk()
             ->assertJsonPath('data.role', 'driver');
 

@@ -19,6 +19,7 @@ use Tests\Support\SuspendsHardening;
 
 /** T-043: PostgreSQL-only parts of migration 017 (types, named CHECKs, partial unique, FK actions, seed and down on json). */
 #[Group('pgsql')]
+#[Group('pg-owner')]
 class ReadinessSchemaPgTest extends PgTestCase
 {
     use DatabaseTransactions, ReadinessFixtures, SuspendsHardening;

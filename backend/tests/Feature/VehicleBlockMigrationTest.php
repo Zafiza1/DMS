@@ -12,10 +12,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\TestCase;
 
 /** T-040: migration 011 data step (open blocks for maintenance/downtime vehicles), partial index and rollback, both engines. */
+#[Group('pg-owner')]
 class VehicleBlockMigrationTest extends TestCase
 {
     use RefreshDatabase;
@@ -141,8 +143,8 @@ class VehicleBlockMigrationTest extends TestCase
             $this->assertFalse(Schema::hasTable($table), "{$table} dropped");
         }
         $this->assertEqualsCanonicalizing(
-            ['id', 'plate_no', 'type', 'ownership', 'capacity_weight_kg', 'capacity_volume_m3', 'capacity_dims', 'equipment', 'eligible_cargo', 'status', 'created_at', 'updated_at'],
-            Schema::getColumnListing('vehicles')
+            ['id', 'plate_no', 'type', 'ownership', 'capacity_weight_kg', 'capacity_volume_m3', 'capacity_dims', 'capacity_deck_area_m2', 'equipment', 'eligible_cargo', 'status', 'created_at', 'updated_at'],
+            Schema::getColumnListing('vehicles') // 028 keeps its column: only 011 is rolled back here
         );
         $this->assertEqualsCanonicalizing(
             ['id', 'user_id', 'name', 'role', 'phone', 'license_no', 'is_active', 'created_at', 'updated_at'],
