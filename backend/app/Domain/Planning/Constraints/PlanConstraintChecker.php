@@ -2,9 +2,7 @@
 
 namespace App\Domain\Planning\Constraints;
 
-use App\Domain\Fleet\Enums\VehicleStatus;
 use App\Domain\Fleet\Models\CrewMember;
-use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Services\VehicleAvailability;
 use App\Domain\Planning\Enums\RuleSeverity;
 use App\Domain\Planning\Enums\ShipmentStatus;
@@ -31,6 +29,7 @@ use Illuminate\Support\Collection;
  * Load model: `distribution_requests.cargo_weight_kg` / `cargo_volume_m3` / `cargo_area_m2` are the only capacity source
  * (line weight and volume are informational); a shipment carrying part of a request carries the same share of them.
  * Cancelled/closed trips and cancelled shipments take no part in the plan.
+ * Eligibility (blocks, documents, leave, SIM class; FR-025) lives in EligibilityRules, shared with the daily re-check.
  */
 class PlanConstraintChecker
 {
@@ -39,7 +38,7 @@ class PlanConstraintChecker
     /** @var array<string, CargoCompatibilityRule>|null matrix keyed "a|b" (a < b), loaded once per check */
     private ?array $matrix = null;
 
-    public function __construct(private readonly VehicleAvailability $availability) {}
+    public function __construct(private readonly VehicleAvailability $availability, private readonly EligibilityRules $eligibility) {}
 
     /** @return Collection<int, ConstraintViolation> */
     public function check(DistributionPlan $plan): Collection
@@ -69,6 +68,7 @@ class PlanConstraintChecker
             $this->checkVehicle($trip, $ownTripIds, $violations);
             $this->checkLoad($trip, $violations);
             $this->checkCrew($trip, $ownTripIds, $violations);
+            $violations->push(...$this->eligibility->check($trip)); // FR-025: blocks, documents, leave, SIM
             $this->checkSchedule($trip, $violations);
         }
 
@@ -193,28 +193,12 @@ class PlanConstraintChecker
         }
     }
 
-    /** Why the vehicle cannot take the trip: `retired`, or the type of the block overlapping the trip date. */
-    private function unavailableReason(Vehicle $vehicle, Trip $trip): string
-    {
-        if ($vehicle->status === VehicleStatus::Retired) {
-            return $vehicle->status->value;
-        }
-        $block = $this->availability->blocksOn($vehicle, $trip->trip_date->toDateString())->orderBy('starts_at')->first();
-
-        return $block?->block_type->value ?? $vehicle->status->value;
-    }
-
     /** @param  string[]  $ownTripIds */
     private function checkVehicle(Trip $trip, array $ownTripIds, Collection $violations): void
     {
         $vehicle = $trip->vehicle;
         if ($vehicle === null) {
             return;
-        }
-
-        if (! $this->availability->statusAllowsAssignment($vehicle, $trip->trip_date->toDateString())) {
-            $violations->push($this->tripError($trip, ViolationCode::VEHICLE_UNAVAILABLE,
-                "uses {$vehicle->plate_no}, which is ".$this->unavailableReason($vehicle, $trip), ['vehicle_id' => $vehicle->id]));
         }
 
         foreach ($this->availability->conflicts($vehicle, $trip->trip_date->toDateString(), $trip->shift, $ownTripIds) as $other) {

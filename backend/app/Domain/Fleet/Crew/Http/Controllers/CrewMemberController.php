@@ -9,11 +9,13 @@ use App\Domain\Fleet\Crew\Http\Resources\CrewMemberResource;
 use App\Domain\Fleet\Enums\CrewRole;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Vehicles\Support\DocumentStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
@@ -40,6 +42,7 @@ class CrewMemberController extends Controller
             'role' => ['nullable', Rule::enum(CrewRole::class)],
             'active' => ['nullable', 'boolean'],
             'licenseStatus' => ['nullable', Rule::in(['expiring', 'expired'])],
+            'readiness' => ['nullable', Rule::in(['ready', 'not_ready'])],
             'q' => ['nullable', 'string', 'max:100'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
@@ -52,12 +55,29 @@ class CrewMemberController extends Controller
             ->when(($filters['licenseStatus'] ?? null) === 'expiring', fn ($q) => $q
                 ->whereDate('license_expires_on', '>=', $today)
                 ->whereDate('license_expires_on', '<=', $today->copy()->addDays(DocumentStatus::windowDays())))
+            ->when(isset($filters['readiness']), fn ($q) => $this->readiness($q, $filters['readiness'], $today))
             ->when(filled($filters['q'] ?? null), fn ($q) => $q->whereRaw('lower(name) like ?', ['%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($filters['q'])).'%'])) // name only: PII is not searchable (SP 6.3)
             ->orderBy('name')
             ->orderBy('id')
             ->cursorPaginate($filters['limit'] ?? 50);
 
         return CrewMemberResource::collection($crew);
+    }
+
+    /**
+     * Readiness today (FR-025): `ready` = active, not on leave today and, for a driver, SIM not expired (a driver
+     * without a recorded expiry is not tracked, as in the planning engine); `not_ready` is the complement.
+     */
+    private function readiness(Builder $query, string $readiness, Carbon $today): void
+    {
+        $ready = fn (Builder $q) => $q->where('is_active', true)
+            ->whereNotExists(fn ($l) => $l->selectRaw('1')->from('crew_leaves')
+                ->whereColumn('crew_leaves.crew_member_id', 'crew_members.id')
+                ->whereDate('from_date', '<=', $today->toDateString())->whereDate('to_date', '>=', $today->toDateString()))
+            ->where(fn ($w) => $w->where('role', '!=', CrewRole::Driver->value)
+                ->orWhereNull('license_expires_on')->orWhereDate('license_expires_on', '>=', $today->toDateString()));
+
+        $readiness === 'ready' ? $ready($query) : $query->whereNot(fn ($q) => $ready($q));
     }
 
     public function store(CrewMemberRequest $request): JsonResponse
