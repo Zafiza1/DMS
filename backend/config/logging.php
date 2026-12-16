@@ -69,7 +69,16 @@ return [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
-            'max_files' => env('LOG_DAILY_DAYS', 14),
+            'max_files' => env('LOG_DAILY_DAYS', 90), // SECURITY-PLAN 8: application logs rotate with 90 days retention
+            'replace_placeholders' => true,
+        ],
+
+        // Security events (login failures, permission denials, retention runs): 180 days (SECURITY-PLAN 8). Never PII.
+        'security' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/security.log'),
+            'level' => env('LOG_SECURITY_LEVEL', 'info'),
+            'max_files' => env('LOG_SECURITY_DAYS', 180),
             'replace_placeholders' => true,
         ],
 
