@@ -26,6 +26,8 @@ use App\Domain\Planning\Changes\Http\PlanChangeController;
 use App\Domain\Planning\Http\Controllers\CargoCompatibilityRuleController;
 use App\Domain\Planning\Http\Controllers\PlanController;
 use App\Domain\Planning\Http\Controllers\TripController;
+use App\Domain\Readiness\Http\Controllers\LoadingCheckController;
+use App\Domain\Readiness\Http\Controllers\ReadinessController;
 use App\Domain\Readiness\Http\Controllers\ReadinessWarningController;
 use App\Domain\Requests\Http\Controllers\DistributionRequestController;
 use App\Domain\Requests\Models\RequestType;
@@ -94,6 +96,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/vehicles/{vehicle}/documents/{attachmentId}', [VehicleDocumentController::class, 'download'])->whereUuid(['vehicle', 'attachmentId']);
         Route::delete('/vehicles/{vehicle}/documents/{attachmentId}', [VehicleDocumentController::class, 'destroy'])->whereUuid(['vehicle', 'attachmentId']);
         Route::get('/readiness/warnings', [ReadinessWarningController::class, 'index']);
+        Route::post('/readiness/warnings/{warning}/clear', [ReadinessWarningController::class, 'clear'])->whereUuid('warning')->middleware('throttle:30,1');
         Route::get('/crew', [CrewMemberController::class, 'index']);
         Route::post('/crew', [CrewMemberController::class, 'store']);
         Route::get('/crew/{crewMember}', [CrewMemberController::class, 'show']);
@@ -128,6 +131,14 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/trips/{trip}/evidence/{upload}', [TripEvidenceController::class, 'show'])->whereUuid(['trip', 'upload'])->middleware('throttle:240,1');
         Route::post('/trips/{trip}/cancel', [TripController::class, 'cancel'])->middleware('throttle:30,1');
         Route::post('/plan-changes/{planChange}/cancel', [PlanChangeController::class, 'cancel'])->middleware('throttle:30,1');
+
+        // Day-of readiness (T-067, FR-025a): loading check (SOD-05), checklist template (SOD-18), trip readiness, web check-in on behalf.
+        Route::put('/plans/{plan}/loading-check', [LoadingCheckController::class, 'update'])->middleware('throttle:60,1');
+        Route::get('/readiness/trips/{trip}', [ReadinessController::class, 'show'])->whereUuid('trip');
+        Route::post('/readiness/trips/{trip}/check-in', [ReadinessController::class, 'checkIn'])->whereUuid('trip')->middleware('throttle:60,1');
+        Route::get('/readiness/checklist-template', [ReadinessController::class, 'template']);
+        Route::put('/readiness/checklist-template', [ReadinessController::class, 'updateTemplate'])->middleware('throttle:30,1');
+        Route::post('/readiness/checklist-template/changes/{templateChange}/confirm', [ReadinessController::class, 'confirmChange'])->whereUuid('templateChange')->middleware('throttle:30,1');
 
         // Cargo compatibility matrix (T-025) — no create/delete by design.
         Route::get('/cargo-rules', [CargoCompatibilityRuleController::class, 'index']);

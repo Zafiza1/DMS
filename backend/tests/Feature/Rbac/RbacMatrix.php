@@ -117,7 +117,6 @@ final class RbacMatrix
             'POST /trips/{id}/depart' => ['task' => 'T-0xx trips', 'perm' => 'trip correction', 'roles' => [self::SV], 'denied' => 403, 'note' => 'web correction by supervisor only; the driver departs through the field trip.start event'],
             'POST /trips/{id}/return' => ['task' => 'T-0xx trips', 'perm' => 'trip correction', 'roles' => [self::SV], 'denied' => 403, 'note' => 'web correction by supervisor only; the driver returns through the field trip.finish event'],
             'GET /trips/{id}/events' => ['task' => 'T-0xx trips', 'perm' => 'trip:events', 'roles' => [self::SA, self::MG, self::SV], 'denied' => 403, 'note' => 'dist_admin 403'],
-            'PUT /readiness/checklist-template' => ['task' => 'T-0xx readiness', 'perm' => 'readiness:checklist-edit', 'roles' => [self::SV], 'denied' => 403, 'note' => 'supervisor only; confirm of critical items is manager only'],
             'GET /audit-logs' => ['task' => 'T-0xx audit', 'perm' => 'audit:view', 'roles' => [self::SA, self::MG], 'denied' => 403, 'note' => 'abilities:web'],
             'GET /reports/kpis/definitions' => ['task' => 'T-0xx reports', 'perm' => 'kpi:definitions', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'R-4: the four web roles (not "all"); field roles 403, anonymous 401'],
             'GET /reports/kpis' => ['task' => 'T-0xx reports', 'perm' => 'kpi:view', 'roles' => [self::SA, self::MG], 'denied' => 403, 'note' => 'abilities:web'],
@@ -218,6 +217,15 @@ final class RbacMatrix
                 ['label' => 'trip of an active plan (manager only)', 'roles' => [self::MG], 'ok' => 200, 'payload' => 'trip_cancel', 'with' => ['plan' => 'active', 'trips' => 2]],
             ]),
 
+            // T-067 day-of readiness. Loading check: the matrix rewrites the plan's builder to another user (see RunsRbacMatrix::build), so
+            // the Supervisor passes SOD-05 and reaches validation; the fixture carries general cargo, which needs no check (422 after authorization).
+            'PUT /plans/{plan}/loading-check' => self::row('office', 'plan:loading-check (SOD-05 inside the service)', 'office', [['roles' => [self::SV], 'ok' => 422, 'payload' => 'loading_check', 'with' => ['plan' => 'active', 'plan_builder' => 'other']]]),
+            'GET /readiness/trips/{trip}' => self::row('office', 'readiness:view', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'POST /readiness/trips/{trip}/check-in' => self::row('office', 'readiness:record-on-behalf', 'office', [['roles' => [self::SV], 'ok' => 201, 'payload' => 'check_in', 'with' => ['plan' => 'active']]]),
+            'GET /readiness/checklist-template' => self::row('office', 'readiness:view', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'PUT /readiness/checklist-template' => self::row('office', 'readiness:checklist-edit (supervisor only; super_admin 403)', 'office', [['roles' => [self::SV], 'ok' => 200, 'payload' => 'template_edit']]),
+            'POST /readiness/checklist-template/changes/{templateChange}/confirm' => self::row('office', 'readiness:checklist-confirm (manager only, SOD-18)', 'office', [['roles' => [self::MG], 'ok' => 200]]),
+
             // T-064 vehicle backend. Documents follow FleetPolicy: view = fleet:view, upload and delete = fleet:manage.
             // The empty upload fails validation (422) AFTER authorization, so 422 proves the role passed.
             'POST /vehicles/{vehicle}/documents' => self::row('office', 'fleet:manage', 'office', [['roles' => $SS, 'ok' => 422]]),
@@ -225,6 +233,8 @@ final class RbacMatrix
             'DELETE /vehicles/{vehicle}/documents/{attachmentId}' => self::row('office', 'fleet:manage', 'office', [['roles' => $SS, 'ok' => 204, 'with' => ['vehicle_attachment' => true]]]),
             'POST /vehicles/{vehicle}/downtime/clear' => self::row('office', 'fleet:clear-downtime (SOD-09: supervisor only)', 'office', [['roles' => [self::SV], 'ok' => 422]]),
             'GET /readiness/warnings' => self::row('office', 'readiness:view (supervisor, manager)', 'planning', [['roles' => $MS, 'ok' => 200]]),
+            // T-067 review F1: Supervisor clears the checklist not_ready flag (fixture row; no note in the matrix body, so 422 once allowed).
+            'POST /readiness/warnings/{warning}/clear' => self::row('office', 'fleet:clear-downtime', 'planning', [['roles' => [self::SV], 'ok' => 422]]),
             'GET /crew' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
             'GET /crew/{crewMember}' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
             'POST /crew' => self::row('office', 'fleet:manage', 'planning', [['roles' => $SS, 'ok' => 201, 'payload' => 'crew_create']]),
