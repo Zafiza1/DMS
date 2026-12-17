@@ -49,6 +49,14 @@ class DistributionRequestController extends Controller
         return DistributionRequestResource::collection($list->paginate($request, $request->user()));
     }
 
+    /** Counts per status (+ overdue, urgent) for the list's summary cards; same filters as the list. */
+    public function summary(Request $request, RequestListQuery $list): JsonResponse
+    {
+        $this->authorize('viewAny', DistributionRequest::class);
+
+        return response()->json(['data' => $list->summary($request, $request->user())]);
+    }
+
     /** Manual requests without evidence and the urgent share per enterer (FR-003a). */
     public function controlView(Request $request, ManualIntakeControlQuery $control): AnonymousResourceCollection
     {

@@ -1,0 +1,193 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
+import { api } from '../api/client'
+import { useAuth } from '../auth/AuthContext'
+import Icon from '../components/Icon'
+import { Card, PageHeader, PriorityBadge, StatusBadge } from '../components/ui'
+import { formatDate } from '../format'
+import { alertsOf, fleetOf, focusOf, pipelineOf } from './DashboardModel'
+import { summaryCards } from './RequestListModel'
+
+const OPEN = 'submitted,in_review,validated,planned,in_progress,reconciliation'
+const list = (path) => () => api(path).then((r) => r?.data || [])
+
+/**
+ * Operational dashboard. Every section is gated by a permission, so each role sees its own focus:
+ * Admin their drafts, Supervisor the queue and alerts, Manager KPIs and plans to approve, fleet users the fleet.
+ */
+export default function Dashboard() {
+  const { user, can } = useAuth()
+  const seeRequests = can('request:view')
+  const seePlans = can('plan:view')
+  const seeFleet = can('fleet:view')
+  const focus = focusOf(can)
+
+  const summary = useQuery({ queryKey: ['requests', 'summary', ''], queryFn: () => api('/requests/summary'), enabled: seeRequests })
+  const overdue = useQuery({ queryKey: ['requests', 'list', 'dash-overdue'], queryFn: list('/requests?overdue=1&sort=needed_by&limit=6'), enabled: seeRequests })
+  const urgent = useQuery({ queryKey: ['requests', 'list', 'dash-urgent'], queryFn: list(`/requests?priority=urgent&status=${OPEN}&sort=needed_by&limit=6`), enabled: seeRequests })
+  const mine = useQuery({ queryKey: ['requests', 'list', 'dash-drafts'], queryFn: list('/requests?status=draft,revision&sort=created&limit=5'), enabled: can('request:enter') })
+  const plans = useQuery({ queryKey: ['plans', 'list', 'dash'], queryFn: list('/plans?status=pending_approval,active&limit=6'), enabled: seePlans })
+  const vehicles = useQuery({ queryKey: ['vehicles', 'dash'], queryFn: list('/vehicles?limit=100'), enabled: seeFleet })
+
+  const counts = summary.data?.data
+  const pipeline = pipelineOf(counts)
+  const fleet = fleetOf(vehicles.data)
+  const alerts = alertsOf(overdue.data, urgent.data)
+  const today = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())
+
+  return (
+    <div>
+      <PageHeader title={`Selamat datang, ${(user?.name || '').split(' ')[0] || 'pengguna'}`} description={`${today} · ${focus.text}`}
+        actions={<QuickActions can={can} />} />
+
+      {seeRequests && (
+        <section aria-label="KPI" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          {summaryCards(counts).map((c) => (
+            <Link key={c.key} to={c.tab === 'all' ? '/requests' : `/requests?tab=${c.tab}`} className="kpi block transition-colors hover:border-blue-200">
+              <span className="flex items-center justify-between text-xs font-medium text-slate-500">{c.label}<span className={`size-2 rounded-full ${c.dot}`} aria-hidden="true" /></span>
+              <span className="mt-2 block text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{c.value ?? '–'}</span>
+              {c.hint && <span className={`mt-1 block text-xs ${c.hintTone}`}>{c.hint}</span>}
+            </Link>
+          ))}
+        </section>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
+          {seeRequests && (
+            <Card title="Request pipeline" description="Sebaran request menurut tahap proses."
+              actions={<Link to="/requests" className="text-sm font-medium text-blue-600 hover:text-blue-800">Semua request</Link>}>
+              {pipeline.total === 0 ? <p className="text-sm text-slate-500">{summary.isLoading ? 'Memuat…' : 'Belum ada request.'}</p> : (
+                <>
+                  <div className="flex h-3 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={pipeline.stages.map((s) => `${s.label} ${s.value}`).join(', ')}>
+                    {pipeline.stages.filter((s) => s.value).map((s) => <span key={s.key} className={s.color} style={{ width: `${s.share * 100}%` }} />)}
+                  </div>
+                  <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                    {pipeline.stages.map((s) => (
+                      <li key={s.key}>
+                        <Link to={`/requests?tab=${s.key}`} className="block rounded-lg p-1 -m-1 hover:bg-canvas">
+                          <span className="flex items-center gap-1.5 text-xs text-slate-500"><span className={`size-2 rounded-full ${s.color}`} aria-hidden="true" />{s.label}</span>
+                          <span className="mt-0.5 block text-lg font-semibold text-slate-900 tabular-nums">{s.value}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </Card>
+          )}
+
+          {seeRequests && (
+            <Card title="Priority alerts" description="Request terlambat atau urgent yang belum selesai." bodyClassName="">
+              {alerts.length === 0 ? (
+                <p className="flex items-center gap-2 px-5 py-5 text-sm text-slate-500"><Icon name="checkCircle" className="size-4 text-emerald-500" />
+                  {overdue.isLoading || urgent.isLoading ? 'Memuat…' : 'Tidak ada request terlambat atau urgent.'}</p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {alerts.map((r) => (
+                    <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+                      <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${r.alert === 'overdue' ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'}`}>
+                        <Icon name={r.alert === 'overdue' ? 'clock' : 'zap'} className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <Link to={`/requests/${r.id}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{r.code}</Link>
+                        <p className="truncate text-xs text-slate-500">{r.type?.name || '—'} · {r.requesterName || r.requester?.name || '—'}</p>
+                      </div>
+                      <span className={`text-xs font-medium ${r.alert === 'overdue' ? 'text-red-600' : 'text-slate-600'}`}>
+                        {r.alert === 'overdue' ? 'Terlambat sejak ' : 'Dibutuhkan '}{r.neededBy ? formatDate(r.neededBy) : '—'}
+                      </span>
+                      <PriorityBadge priority={r.priority} />
+                      <StatusBadge status={r.status} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
+
+          {seePlans && (
+            <Card title={can('plan:approve') ? 'Distribution plans' : 'Plan aktif'} description="Plan yang menunggu persetujuan dan plan yang sedang berjalan." bodyClassName=""
+              actions={<Link to="/plans" className="text-sm font-medium text-blue-600 hover:text-blue-800">Semua plan</Link>}>
+              {(plans.data || []).length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{plans.isLoading ? 'Memuat…' : 'Belum ada plan yang menunggu atau aktif.'}</p> : (
+                <ul className="divide-y divide-line">
+                  {plans.data.map((p) => (
+                    <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+                      <Icon name="clipboard" className="size-4 text-slate-400" />
+                      <Link to={`/plans/${p.id}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{p.code}</Link>
+                      <span className="flex-1 truncate text-xs text-slate-500">{p.createdBy ? `oleh ${p.createdBy}` : ''}{p.submittedAt ? ` · diajukan ${formatDate(p.submittedAt)}` : ''}</span>
+                      <StatusBadge status={p.status} kind="plan" />
+                      {p.status === 'pending_approval' && can('plan:approve') && <Link to={`/plans/${p.id}`} className="btn btn-secondary btn-sm">Tinjau</Link>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
+        </div>
+
+        <div className="space-y-6">
+          {can('request:enter') && (
+            <Card title="Perlu dilengkapi" description="Draf dan request yang dikembalikan untuk revisi." bodyClassName="">
+              {(mine.data || []).length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{mine.isLoading ? 'Memuat…' : 'Tidak ada draf atau revisi.'}</p> : (
+                <ul className="divide-y divide-line">
+                  {mine.data.map((r) => (
+                    <li key={r.id} className="flex items-center gap-3 px-5 py-3">
+                      <div className="min-w-0 flex-1">
+                        <Link to={`/requests/${r.id}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{r.code}</Link>
+                        <p className="truncate text-xs text-slate-500">{r.type?.name || '—'}</p>
+                      </div>
+                      <StatusBadge status={r.status} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
+
+          {seeFleet && (
+            <Card title="Fleet availability" description={fleet.total ? `${Math.round(fleet.availableShare * 100)}% kendaraan tersedia` : 'Status kendaraan saat ini.'}
+              actions={<Link to="/fleet/vehicles" className="text-sm font-medium text-blue-600 hover:text-blue-800">Kendaraan</Link>}>
+              {fleet.total === 0 ? <p className="text-sm text-slate-500">{vehicles.isLoading ? 'Memuat…' : 'Belum ada kendaraan aktif.'}</p> : (
+                <ul className="space-y-3">
+                  {fleet.rows.map((f) => (
+                    <li key={f.key}>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-slate-600">{f.label}</span>
+                        <span className="font-semibold text-slate-900 tabular-nums">{f.value}<span className="font-normal text-slate-400"> / {fleet.total}</span></span>
+                      </div>
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><span className={`block h-full ${f.color}`} style={{ width: `${f.share * 100}%` }} /></div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
+
+          <Card title="Akses cepat" bodyClassName="p-2">
+            <ul>
+              {[
+                can('request:validate') && ['/queue', 'queue', 'Request queue', 'Tinjau dan validasi request'],
+                can('plan:build') && ['/plans/new', 'clipboard', 'Susun plan', 'Buat distribution plan baru'],
+                can('request:view') && ['/schedule', 'calendar', 'Trips & schedule', 'Jadwal armada dan kru'],
+                can('readiness:view') && ['/readiness', 'checkCircle', 'Trip readiness', 'Kesiapan perjalanan hari ini'],
+              ].filter(Boolean).map(([to, icon, label, hint]) => (
+                <li key={to}>
+                  <Link to={to} className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 hover:bg-canvas">
+                    <span className="flex size-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icon name={icon} className="size-4" /></span>
+                    <span className="min-w-0 flex-1"><span className="block text-sm font-medium text-slate-900">{label}</span><span className="block text-xs text-slate-500">{hint}</span></span>
+                    <Icon name="chevronRight" className="size-4 text-slate-300" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function QuickActions({ can }) {
+  if (!can('request:enter')) return null
+  return <Link to="/requests/new" className="btn btn-primary"><Icon name="plus" />New request</Link>
+}
