@@ -326,6 +326,11 @@ class RoleChangeService
                         'role_change_request_id' => $change->id,
                     ]);
                 }
+                // A new role set starts from its defaults (APR-0018): per-user overrides of the old set are dropped.
+                if ($target->permissionOverrides()->exists()) {
+                    $target->permissionOverrides()->detach();
+                    AuditLogger::record('user.permissions_reset', $target, null, ['roleChangeRequestId' => $change->id]);
+                }
                 break;
 
             case RoleChangeRequest::TYPE_DEACTIVATE:
@@ -429,6 +434,9 @@ class RoleChangeService
     {
         if ($actor->id === $target->id) {
             throw AdminProblem::ownRole();
+        }
+        if ($target->is_primary_super_admin) {
+            throw AdminProblem::primaryLocked();
         }
     }
 

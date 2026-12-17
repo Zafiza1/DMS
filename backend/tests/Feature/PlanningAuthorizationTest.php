@@ -214,9 +214,10 @@ class PlanningAuthorizationTest extends TestCase
         User::query()->delete();
         $this->app['env'] = 'production';
 
-        $this->app->make(DmsSeeder::class)->run(); // direct call: db:seed would prompt in production
+        $this->withSuperAdminPassword(fn () => $this->app->make(DmsSeeder::class)->run()); // direct call: db:seed would prompt in production
 
-        $this->assertSame(0, User::count());
+        // APR-0018: only the primary Super Admin, no demo account.
+        $this->assertSame(['superadmin'], User::pluck('username')->all());
         $this->assertSame(13, Role::count(), 'reference data is still seeded: six active and seven retired roles');
     }
 

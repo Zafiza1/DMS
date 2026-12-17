@@ -38,7 +38,7 @@ DECLARE
         -- owner only: rollback commands and cutover logs run as dms_owner
         'data_migration_log=-', 'migrations=-',
         -- identity: roles and permissions are read by the app, written by the seeder and the cutover (owner)
-        'roles=S', 'permissions=S', 'role_permission=S', 'user_role=SIUD', 'users=SIU', 'departments=SIU',
+        'roles=S', 'permissions=S', 'role_permission=S', 'user_role=SIUD', 'user_permission_overrides=SIUD', 'users=SIU', 'departments=SIU',
         'personal_access_tokens=SIUD', 'sessions=SIUD', 'password_reset_tokens=SIUD',
         -- requests
         'distribution_requests=SIU', 'request_items=SIUD', 'request_locations=SIUD', 'request_attachments=SIU',
@@ -158,7 +158,8 @@ DECLARE
         'trip_stops=id,trip_id,seq,request_location_id,role,label,planned_arrival_at,arrived_at,departed_at,created_at,updated_at',
         'trips=id,code,plan_id,vehicle_id,driver_id,status,trip_date,shift,scheduled_depart_at,planned_arrival_at,planned_return_at,actual_depart_at,actual_return_at,version,created_at,updated_at',
         'user_role=user_id,role_id,granted_at,granted_by,role_change_request_id',
-        'users=id,email_verified_at,created_at,updated_at,department_id,is_active',
+        'user_permission_overrides=user_id,permission_id,effect,granted_by,created_at',
+        'users=id,email_verified_at,created_at,updated_at,department_id,is_active,is_primary_super_admin',
         'vehicle_attachments=id,vehicle_id,kind,mime,size_bytes,uploaded_by,created_at,updated_at',
         'vehicle_blocks=id,vehicle_id,block_type,starts_at,ends_at,origin,trip_checklist_id,created_by,cleared_at,cleared_by,created_at,updated_at',
         'vehicles=id,plate_no,type,ownership,capacity_weight_kg,capacity_volume_m3,capacity_dims,equipment,eligible_cargo,status,created_at,updated_at,brand,model,year,colour,chassis_no,engine_no,stnk_no,kir_no,stnk_expires_on,kir_expires_on,insurance_expires_on,tax_due_on,fuel_type,odometer_km,odometer_read_on,required_license_class,home_depot_id,gps_device_id,vendor_name,contract_from,contract_to,updated_by'

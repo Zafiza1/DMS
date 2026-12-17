@@ -15,8 +15,8 @@ const OWNERSHIP_LABELS = Object.fromEntries(OWNERSHIP)
 /** Vehicle list (T-031, FR-020/022): capacity, eligible cargo and status; filters kept in the URL. */
 export default function FleetVehicles() {
   const [params, setParams] = useSearchParams()
-  const { hasRole } = useAuth()
-  const canEdit = hasRole(...FLEET_MAINTAINERS)
+  const { can } = useAuth()
+  const canEdit = can(...FLEET_MAINTAINERS)
 
   const query = new URLSearchParams()
   for (const key of ['status', 'ownership', 'type', 'cursor']) {

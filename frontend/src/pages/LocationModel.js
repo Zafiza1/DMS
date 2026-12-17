@@ -12,8 +12,8 @@ const TYPE_LABELS = Object.fromEntries(LOCATION_TYPES)
 export const typeLabel = (t) => TYPE_LABELS[t] || t || '—'
 
 /** Who maintains the master (API-SPEC 5.4a): Supervisor and Super Admin. Admin Distribusi only adds from the request form. */
-export const LOCATION_MAINTAINERS = ['supervisor', 'super_admin']
-export const REQUEST_ENTRY_ROLES = ['dist_admin']
+export const LOCATION_MAINTAINERS = ['location:manage'] // permission codes (APR-0018)
+export const REQUEST_ENTRY_ROLES = ['request:enter']
 
 export const RESERVED_PREFIXES = ['LOC-M-', 'LOC-R-', 'LOC-T-']
 

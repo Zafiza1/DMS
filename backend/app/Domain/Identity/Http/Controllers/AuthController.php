@@ -30,16 +30,21 @@ class AuthController extends Controller
      */
     public function login(Request $request): JsonResponse
     {
+        // APR-0018: the login name is `username`; `email` is still accepted for clients built before it.
         $data = $request->validate([
-            'email' => ['required', 'email'],
+            'username' => ['required_without:email', 'nullable', 'string', 'max:190'],
+            'email' => ['required_without:username', 'nullable', 'string', 'max:190'],
             'password' => ['required', 'string', 'max:'.PasswordPolicy::MAX_LENGTH],
             'device_name' => ['nullable', 'string', 'max:100'],
         ]);
+        $field = ($data['username'] ?? null) !== null ? 'username' : 'email';
+        $login = mb_strtolower(trim((string) $data[$field]));
+        $data['email'] = $login;
 
-        $throttle = LoginThrottle::for(LoginThrottle::SCOPE_WEB, $data['email'], $request->ip());
+        $throttle = LoginThrottle::for(LoginThrottle::SCOPE_WEB, $login, $request->ip());
         $throttle->ensureAvailable();
 
-        $user = User::where('email', $data['email'])->first();
+        $user = $login === '' ? null : User::query()->whereRaw($field === 'username' ? 'lower(username) = ?' : 'lower(email) = ?', [$login])->first();
         $passwordOk = Hash::check($data['password'], $user?->password ?? DummyPasswordHash::value());
 
         if (! $user || ! $passwordOk || ! $user->is_active) {
@@ -54,7 +59,7 @@ class AuthController extends Controller
                 throw LoginThrottle::tooMany(LoginThrottle::LOCK_SECONDS);
             }
 
-            throw ValidationException::withMessages(['email' => ['INVALID_CREDENTIALS: '.ErrorCatalogue::message('INVALID_CREDENTIALS')]]);
+            throw ValidationException::withMessages([$field => ['INVALID_CREDENTIALS: '.ErrorCatalogue::message('INVALID_CREDENTIALS')]]);
         }
 
         $user->loadMissing('roles');
@@ -107,7 +112,7 @@ class AuthController extends Controller
         $user = $request->user();
         $data = $request->validate([
             'current_password' => ['required', 'string', 'max:'.PasswordPolicy::MAX_LENGTH],
-            'password' => ['required', 'string', 'different:current_password', ...PasswordPolicy::rules((string) $user->email)],
+            'password' => ['required', 'string', 'different:current_password', ...PasswordPolicy::rules((string) ($user->email ?? $user->username))],
         ]);
 
         // A stolen token must not be able to guess the current password: the same lockout as login (PC-01), keyed on
@@ -146,10 +151,14 @@ class AuthController extends Controller
         return [
             'id' => $user->id,
             'name' => $user->name,
+            'username' => $user->username,
             'email' => $user->email,
             'phone' => $user->phone,
             'department' => $user->department ? ['id' => $user->department->id, 'code' => $user->department->code, 'name' => $user->department->name] : null,
             'roles' => $user->roles->pluck('code')->values(),
+            // Effective permissions (APR-0018): the UI shows menus and actions from these; the API re-checks each call.
+            'permissions' => collect($user->permissionCodes())->sort()->values(),
+            'isPrimarySuperAdmin' => (bool) $user->is_primary_super_admin,
             'mustChangePassword' => (bool) $user->must_change_password,
         ];
     }

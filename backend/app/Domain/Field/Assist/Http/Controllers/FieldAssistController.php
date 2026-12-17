@@ -40,7 +40,9 @@ class FieldAssistController extends Controller
         ]);
         $throttle = LoginThrottle::for(LoginThrottle::SCOPE_FIELD, $data['username'], $request->ip());
         $throttle->ensureAvailable();
-        $user = User::whereRaw('lower(email) = ?', [mb_strtolower(trim($data['username']))])->first();
+        $login = mb_strtolower(trim($data['username']));
+        // APR-0018: the username; the e-mail is still accepted for accounts and app builds from before it.
+        $user = User::whereRaw('lower(username) = ?', [$login])->first() ?? User::whereRaw('lower(email) = ?', [$login])->first();
         $passwordOk = Hash::check($data['password'], $user?->password ?? DummyPasswordHash::value());
         if (! $user || ! $passwordOk || ! $user->is_active) {
             $locked = $throttle->recordFailure();

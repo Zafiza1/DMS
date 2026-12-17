@@ -134,6 +134,7 @@ return [
     'LOCATION_CREATE_RESTRICTED' => 'Anda hanya dapat menambah lokasi dari formulir request',
     'CHECKLIST_ALREADY_SUBMITTED' => 'Checklist sudah dikirim',
     'SOD_OWN_ROLE' => 'Anda tidak dapat mengubah peran Anda sendiri',
+    'PRIMARY_SUPER_ADMIN_LOCKED' => 'Super Admin utama tidak dapat diubah peran, izin, kredensial, atau statusnya',
     'SOD_ASSIST_OWN_PLAN' => 'Anda ikut menyusun rencana untuk perjalanan di antrean ini. Minta Supervisor lain membantu.',
     'ASSIST_LIMIT_REACHED' => 'Batas bantuan 3 kali per hari untuk perangkat ini sudah tercapai',
     'CLIENT_AT_AFTER_ASSIST' => 'Waktu kejadian lebih baru dari waktu bantuan dikeluarkan',

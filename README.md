@@ -52,16 +52,9 @@ SKIP_GITLEAKS=1 bash ci/run.sh  # jika gitleaks belum terpasang (tetap jalan di 
 - Job `backend-pgsql` (migrate → reset → migrate → seed + semua test di PostgreSQL 17) hanya jalan di GitHub Actions; lokal memakai SQLite.
 - PHPStan belum dipasang (perlu persetujuan penambahan dependency).
 
-## Akun demo (seed — development only)
+## Akun awal (APR-0018)
 
-| Email | Role | Password |
-|---|---|---|
-| superadmin@dms.local | super_admin | password |
-| manager@dms.local | manager (Distribution Manager) | password |
-| supervisor@dms.local | supervisor | password |
-| distadmin@dms.local | dist_admin (Admin Distribusi) | password |
-| driver@dms.local | driver (field) | password |
-| helper@dms.local | helper (field) | password |
+Seeder hanya membuat **Super Admin utama**: username `superadmin`, password `password` di development. Di production password diambil dari `DMS_SUPERADMIN_PASSWORD` dan wajib diganti saat login pertama. Pengguna lain dibuat dari menu *Pengguna & peran*: pilih peran (Super Admin, Manager, Supervisor, Admin, Driver, Helper), lalu atur izinnya (default peran bisa diubah). Akun demo per peran hanya ada di test otomatis.
 
 ## Status Sprint 1
 

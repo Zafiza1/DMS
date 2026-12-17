@@ -82,6 +82,19 @@ final class PermissionCatalogue
         return array_keys(self::PERMISSIONS);
     }
 
+    /**
+     * Codes a user of this channel may hold (APR-0018): field codes are those only Driver and Helper hold by default;
+     * every other code is a web code. A per-user grant outside the user's channel is ignored.
+     *
+     * @return list<string>
+     */
+    public static function forChannel(string $channel): array
+    {
+        $field = array_keys(array_filter(self::PERMISSIONS, fn (array $row) => $row[1] !== [] && array_diff($row[1], Role::FIELD) === []));
+
+        return $channel === 'field' ? $field : array_values(array_diff(self::codes(), $field));
+    }
+
     /** @return array<string, list<string>> role code => permission codes, for the six active roles. */
     public static function matrix(): array
     {

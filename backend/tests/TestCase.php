@@ -18,4 +18,17 @@ abstract class TestCase extends BaseTestCase
 
         parent::setUp();
     }
+
+    /** Runs a production seeding with DMS_SUPERADMIN_PASSWORD set, as a real deployment must (APR-0018). */
+    protected function withSuperAdminPassword(callable $seed): void
+    {
+        putenv('DMS_SUPERADMIN_PASSWORD=prod-only-long-passphrase-42');
+        $_ENV['DMS_SUPERADMIN_PASSWORD'] = $_SERVER['DMS_SUPERADMIN_PASSWORD'] = 'prod-only-long-passphrase-42';
+        try {
+            $seed();
+        } finally {
+            putenv('DMS_SUPERADMIN_PASSWORD');
+            unset($_ENV['DMS_SUPERADMIN_PASSWORD'], $_SERVER['DMS_SUPERADMIN_PASSWORD']);
+        }
+    }
 }

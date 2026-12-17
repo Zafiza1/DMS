@@ -11,8 +11,8 @@ const ownershipLabel = Object.fromEntries(OWNERSHIP)
 /** Vehicle detail SCR-12 (FR-020, CR-03): identity, documents, capacity, active blocks and history. */
 export default function FleetVehicleDetail() {
   const { id } = useParams()
-  const { hasRole } = useAuth()
-  const canEdit = hasRole(...FLEET_MAINTAINERS)
+  const { can } = useAuth()
+  const canEdit = can(...FLEET_MAINTAINERS)
   const { data, isLoading, error } = useQuery({ queryKey: ['vehicle', id], queryFn: () => getVehicle(id), retry: retryNetworkOnly })
 
   if (isLoading) return <Loading label="Memuat kendaraan…" />

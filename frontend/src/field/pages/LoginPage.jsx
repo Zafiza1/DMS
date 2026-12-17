@@ -23,8 +23,8 @@ export default function LoginPage({ actions, lockedNotice = false }) {
     <form onSubmit={submit} className="space-y-3">
       <h1 className="text-xl font-semibold">DMS Lapangan</h1>
       {lockedNotice && <p role="alert" className="text-sm text-amber-700">PIN terkunci. Masuk dengan kata sandi untuk membuka kembali; antrean tetap tersimpan.</p>}
-      <label className="block text-sm">E-mail
-        <input className="mt-1 w-full rounded border p-2" type="email" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
+      <label className="block text-sm">Nama pengguna
+        <input className="mt-1 w-full rounded border p-2" type="text" autoCapitalize="none" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
       </label>
       <label className="block text-sm">Kata sandi
         <input className="mt-1 w-full rounded border p-2" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />

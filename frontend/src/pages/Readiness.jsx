@@ -21,9 +21,9 @@ export const CLEARABLE = 'CHECKLIST_NONCRITICAL_FAILED'
  * with a note of 10-500 characters that goes to the audit trail.
  */
 export default function Readiness() {
-  const { hasRole } = useAuth()
-  const allowed = hasRole('supervisor', 'manager')
-  const canClear = hasRole(...SUPERVISOR_ONLY)
+  const { can } = useAuth()
+  const allowed = can('readiness:view')
+  const canClear = can(...SUPERVISOR_ONLY)
   const [params, setParams] = useSearchParams()
   const status = params.get('status') || 'open'
   const cursor = params.get('cursor') || ''

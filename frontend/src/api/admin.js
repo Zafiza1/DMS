@@ -20,6 +20,8 @@ export const getUser = (id) => api(`/admin/users/${id}`)
 export const createUser = (body) => api('/admin/users', { method: 'POST', body })
 export const updateUser = (id, body) => api(`/admin/users/${id}`, { method: 'PATCH', body })
 export const listRoles = () => api('/admin/roles')
+/** APR-0018: the full permission list the user should hold (applies at once). */
+export const setPermissions = (id, permissions) => api(`/admin/users/${id}/permissions`, { method: 'PUT', body: { permissions } })
 export const changeRoles = (id, { add = [], remove = [], reason }) => api(`/admin/users/${id}/roles`, { method: 'POST', body: { add, remove, reason } })
 export const listRoleChanges = (params) => api(`/admin/role-changes${buildQuery(params)}`)
 export const confirmChange = (id) => api(`/admin/role-changes/${id}/confirm`, { method: 'POST' })

@@ -12,7 +12,7 @@ export default function PinPage({ mode, pin, session, onDone }) {
     if (mode === 'set') {
       if (value !== confirm) return setError('PIN tidak sama')
       try {
-        await pin.set(value, { username: session.user?.email || '', userId: session.userId })
+        await pin.set(value, { username: session.user?.username || session.user?.email || '', userId: session.userId })
         onDone()
       } catch (err) {
         setError(err.message)

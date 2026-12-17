@@ -4,15 +4,16 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { permsOf } from '../test/roleDefaults'
 
-const auth = { user: null, hasRole: () => false }
+const auth = { user: null, hasRole: () => false, can: () => false }
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('../api/admin', async (orig) => {
   const real = await orig()
   return {
     ...real,
     listUsers: vi.fn(), getUser: vi.fn(), createUser: vi.fn(), updateUser: vi.fn(), changeRoles: vi.fn(),
-    listRoleChanges: vi.fn(), confirmChange: vi.fn(), rejectChange: vi.fn(), cancelChange: vi.fn(),
+    listRoleChanges: vi.fn(), confirmChange: vi.fn(), rejectChange: vi.fn(), cancelChange: vi.fn(), listRoles: vi.fn(), setPermissions: vi.fn(),
   }
 })
 const api = await import('../api/admin')
@@ -20,7 +21,7 @@ const { default: AdminUsers } = await import('./AdminUsers')
 const { default: AdminUserDetail } = await import('./AdminUserDetail')
 const { default: AdminRoleRequests } = await import('./AdminRoleRequests')
 
-const as = (id, roles) => { auth.user = { id, roles }; auth.hasRole = (r) => roles.includes(r) }
+const as = (id, roles) => { auth.user = { id, roles, permissions: permsOf(roles) }; auth.hasRole = (r) => roles.includes(r); auth.can = (...p) => p.some((x) => permsOf(roles).includes(x)) }
 const renderAt = (path, element, route = path) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -45,17 +46,23 @@ afterEach(cleanup)
 describe('AdminUsers', () => {
   it('names the created user in the success banner (unwraps the {data} envelope)', async () => {
     as(1, ['super_admin'])
+    api.listRoles.mockResolvedValue({ data: [{ code: 'dist_admin', channel: 'web', retired: false, permissions: ['request:view', 'request:enter'] }, { code: 'supervisor', channel: 'web', retired: false, permissions: ['plan:build'] }] })
     api.createUser.mockResolvedValue({ data: { id: 9, name: 'Budi' } })
     const user = userEvent.setup()
     renderAt('/admin/users', <AdminUsers />)
     await user.click(await screen.findByRole('button', { name: '+ Tambah pengguna' }))
-    await user.type(screen.getByLabelText(/^Nama/), 'Budi')
-    await user.type(screen.getByLabelText(/^Email/), 'budi@x.id')
+    expect(screen.queryByLabelText(/^Email/)).toBeNull()
+    await user.type(screen.getAllByLabelText(/^Nama/)[0], 'Budi')
+    await user.type(screen.getByLabelText(/^Nama pengguna/), 'Budi.A')
     await user.type(screen.getByLabelText(/^Kata sandi awal/), 'a-long-password-1')
+    await user.selectOptions((await screen.findAllByLabelText(/^Peran/)).at(-1), 'dist_admin') // the last one is in the dialog (the first is the list filter)
+    // Role defaults are pre-ticked; the admin adds plan:build (an Admin acting as planner) and drops request:enter.
+    await user.click(await screen.findByLabelText(/Susun, ubah dan ajukan plan/))
+    await user.click(screen.getByLabelText(/Input dan ubah request/))
     await user.click(screen.getByRole('button', { name: 'Buat pengguna' }))
     expect(await screen.findByText(/Pengguna Budi dibuat/)).toBeTruthy()
     expect(screen.queryByText(/undefined/)).toBeNull()
-    expect(api.createUser).toHaveBeenCalledWith({ name: 'Budi', email: 'budi@x.id', password: 'a-long-password-1' })
+    expect(api.createUser).toHaveBeenCalledWith({ name: 'Budi', username: 'budi.a', password: 'a-long-password-1', role: 'dist_admin', permissions: ['request:view', 'plan:build'] })
   })
 
   it('hides the add button from a manager', async () => {

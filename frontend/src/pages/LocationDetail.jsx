@@ -36,8 +36,8 @@ function DeactivateDialog({ location, onClose, onDone }) {
 export default function LocationDetail() {
   const { id } = useParams()
   const isNew = !id
-  const { hasRole } = useAuth()
-  const canManage = hasRole(...LOCATION_MAINTAINERS)
+  const { can } = useAuth()
+  const canManage = can(...LOCATION_MAINTAINERS)
   const navigate = useNavigate()
   const client = useQueryClient()
   const [notice, setNotice] = useState(useLocation().state?.created ? 'Lokasi dibuat.' : '')

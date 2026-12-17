@@ -44,9 +44,9 @@ function Gaps({ r }) {
 export default function Queue() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
-  const { hasRole } = useAuth()
-  const canPlan = hasRole('supervisor', 'manager')
-  const canReview = hasRole('supervisor', 'manager')
+  const { can } = useAuth()
+  const canPlan = can('plan:build')
+  const canReview = can('request:validate')
   // id -> code. Cleared when a filter changes, because the selection must describe requests still visible and plannable.
   const [selected, setSelected] = useState({})
   const urlQ = params.get('q') || ''

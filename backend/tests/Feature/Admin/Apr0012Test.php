@@ -146,7 +146,7 @@ class Apr0012Test extends AdminTestCase
     public function test_created_user_must_change_password_and_is_blocked_until_then(): void
     {
         $sa = $this->userWith(Role::SUPER_ADMIN);
-        $this->as($sa)->postJson('/api/v1/admin/users', ['name' => 'Budi', 'email' => 'budi@example.test', 'password' => self::NEW_PASS])->assertCreated();
+        $this->as($sa)->postJson('/api/v1/admin/users', ['name' => 'Budi', 'username' => 'budi', 'role' => 'dist_admin', 'email' => 'budi@example.test', 'password' => self::NEW_PASS])->assertCreated();
         $user = User::where('email', 'budi@example.test')->firstOrFail();
         $this->assertTrue($user->must_change_password);
 
@@ -246,7 +246,7 @@ class Apr0012Test extends AdminTestCase
     {
         $sa = $this->userWith(Role::SUPER_ADMIN);
         $existing = User::factory()->create(['email' => 'MixedCase@Example.test']);
-        $this->as($sa)->postJson('/api/v1/admin/users', ['name' => 'X', 'email' => 'mixedcase@example.test', 'password' => self::NEW_PASS])->assertStatus(422);
+        $this->as($sa)->postJson('/api/v1/admin/users', ['name' => 'X', 'username' => 'mixedcase', 'role' => 'dist_admin', 'email' => 'mixedcase@example.test', 'password' => self::NEW_PASS])->assertStatus(422);
         $ordinary = $this->userWith(Role::SUPERVISOR);
         $this->as($sa)->patchJson("/api/v1/admin/users/{$ordinary->id}", ['email' => 'MIXEDCASE@example.test'])->assertStatus(422);
         $this->as($sa)->patchJson("/api/v1/admin/users/{$existing->id}", ['name' => 'Same'])->assertOk(); // own address is not a duplicate

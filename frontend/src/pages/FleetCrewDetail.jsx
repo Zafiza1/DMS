@@ -18,9 +18,9 @@ export const REVEAL_SECONDS = 30
  */
 export default function FleetCrewDetail() {
   const { id } = useParams()
-  const { hasRole } = useAuth()
-  const canEdit = hasRole(...FLEET_MAINTAINERS)
-  const canSeePii = hasRole(...PII_VIEWERS)
+  const { can } = useAuth()
+  const canEdit = can(...FLEET_MAINTAINERS)
+  const canSeePii = can(...PII_VIEWERS)
   const { data, isLoading, error } = useQuery({
     queryKey: ['crew-member', id], queryFn: () => getCrewMember(id), retry: retryNetworkOnly,
   })

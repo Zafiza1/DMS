@@ -298,6 +298,7 @@ final class RbacMatrix
             'POST /admin/users' => self::row('office', 'admin:users', 'office', [['roles' => [self::SA], 'ok' => 422]]),
             'PATCH /admin/users/{user}' => self::row('office', 'admin:users', 'office', [['roles' => [self::SA], 'ok' => 200]]),
             'POST /admin/users/{user}/roles' => self::row('office', 'admin:roles', 'office', [['roles' => [self::SA], 'ok' => 422]]),
+            'PUT /admin/users/{user}/permissions' => self::row('office', 'admin:roles', 'office', [['roles' => [self::SA], 'ok' => 422]]),
             'GET /admin/roles' => self::row('office', 'admin:users-view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
             'GET /admin/role-changes' => self::row('office', 'admin:users-view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
             'POST /admin/role-changes/{change}/confirm' => self::row('office', 'admin:role-confirm', 'office', [['roles' => [self::SA, self::MG], 'ok' => 409, 'with' => ['role_change' => ['by' => 'other']]]]),

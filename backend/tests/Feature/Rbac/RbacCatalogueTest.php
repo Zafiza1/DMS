@@ -309,16 +309,28 @@ class RbacCatalogueTest extends TestCase
         $this->actingAs($driver)->getJson('/api/v1/requests')->assertForbidden();
     }
 
-    public function test_production_seeding_creates_the_catalogue_but_no_demo_user(): void
+    public function test_production_seeding_creates_the_catalogue_and_only_the_primary_super_admin(): void
     {
         $this->app['env'] = 'production';
+        $this->withSuperAdminPassword(fn () => $this->app->make(DatabaseSeeder::class)->run()); // direct call: db:seed would prompt in production
 
-        $this->app->make(DatabaseSeeder::class)->run(); // direct call: db:seed would prompt in production
-
-        $this->assertSame(0, User::count(), 'no demo account in production');
+        // APR-0018: the primary Super Admin only, no demo account, forced password change, no e-mail.
+        $only = User::sole();
+        $this->assertTrue($only->is_primary_super_admin);
+        $this->assertTrue($only->must_change_password);
+        $this->assertNull($only->email);
+        $this->assertSame('superadmin', $only->username);
         $this->assertSame(13, Role::count());
         $this->assertSame(54, Permission::count());
         $this->assertNotEmpty(Role::where('code', Role::SUPER_ADMIN)->firstOrFail()->permissions()->pluck('code')->all());
+    }
+
+    public function test_production_seeding_refuses_without_a_super_admin_password(): void
+    {
+        $this->app['env'] = 'production';
+
+        $this->expectExceptionMessage('DMS_SUPERADMIN_PASSWORD');
+        $this->app->make(DatabaseSeeder::class)->run();
     }
 
     public function test_no_policy_references_retired_role(): void

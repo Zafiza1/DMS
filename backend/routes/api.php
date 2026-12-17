@@ -201,6 +201,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/admin/users/{user}', [UserAdminController::class, 'show'])->whereUuid('user');
         Route::patch('/admin/users/{user}', [UserAdminController::class, 'update'])->whereUuid('user')->middleware('throttle:30,1,admin-write');
         Route::post('/admin/users/{user}/roles', [RoleAdminController::class, 'changeRoles'])->whereUuid('user')->middleware('throttle:30,1,admin-write');
+        Route::put('/admin/users/{user}/permissions', [UserAdminController::class, 'permissions'])->whereUuid('user')->middleware('throttle:30,1,admin-write');
         Route::get('/admin/roles', [RoleAdminController::class, 'index']);
         Route::get('/admin/role-changes', [RoleChangeController::class, 'index']);
         Route::post('/admin/role-changes/{change}/confirm', [RoleChangeController::class, 'confirm'])->whereUuid('change')->middleware('throttle:30,1,admin-write');

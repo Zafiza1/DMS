@@ -94,7 +94,7 @@ class AdminListsTest extends AdminTestCase
         $detail = $this->as($this->sa)->getJson("/api/v1/admin/users/{$driver->id}")->assertOk();
         $row = $detail->json('data');
         $this->assertEqualsCanonicalizing(
-            ['id', 'name', 'email', 'phone', 'departmentId', 'isActive', 'roles', 'linkedCrewMemberId', 'createdAt', 'updatedAt'],
+            ['id', 'name', 'username', 'email', 'phone', 'departmentId', 'isActive', 'isPrimarySuperAdmin', 'roles', 'permissions', 'linkedCrewMemberId', 'createdAt', 'updatedAt'],
             array_keys($row),
         );
         $this->assertSame('Dewi Driver', $row['name']);

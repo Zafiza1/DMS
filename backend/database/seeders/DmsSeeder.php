@@ -28,13 +28,15 @@ class DmsSeeder extends Seeder
             RequestType::firstOrCreate(['code' => $code], ['name' => $name, 'requires_business_ref' => in_array($code, ['DLV', 'PUP'])]);
         }
 
-        // Demo users with a shared known password: development/testing only, never in production.
-        if (app()->environment('production')) {
+        $this->seedPrimarySuperAdmin($departments['MANAGEMENT']->id, $roles[Role::SUPER_ADMIN]->id);
+
+        // Accounts per role exist only for the automated test suite (APR-0018). Every other environment starts with
+        // the primary Super Admin alone; further users are created in the app (role + permissions).
+        if (! app()->environment('testing')) {
             return;
         }
 
         $demo = [
-            ['name' => 'Super Admin', 'email' => 'superadmin@dms.local', 'dept' => 'MANAGEMENT', 'roles' => [Role::SUPER_ADMIN]],
             ['name' => 'Distribution Manager', 'email' => 'manager@dms.local', 'dept' => 'DISTRIBUTION', 'roles' => [Role::MANAGER]],
             ['name' => 'Supervisor', 'email' => 'supervisor@dms.local', 'dept' => 'DISTRIBUTION', 'roles' => [Role::SUPERVISOR]],
             ['name' => 'Admin Distribusi', 'email' => 'distadmin@dms.local', 'dept' => 'DISTRIBUTION', 'roles' => [Role::DIST_ADMIN]],
@@ -51,5 +53,37 @@ class DmsSeeder extends Seeder
             ]);
             $user->roles()->sync($roles->only($u['roles'])->pluck('id'));
         }
+    }
+
+    /**
+     * The first Super Admin (APR-0018), username `superadmin`: holds the Super Admin defaults and cannot be edited by
+     * other admins. Idempotent: does nothing once a primary Super Admin exists. Production needs
+     * DMS_SUPERADMIN_PASSWORD and forces a password change at first login; elsewhere the password defaults to
+     * `password`.
+     */
+    private function seedPrimarySuperAdmin(string $departmentId, string $roleId): void
+    {
+        if (User::where('is_primary_super_admin', true)->exists()) {
+            return;
+        }
+
+        $production = app()->environment('production');
+        $password = (string) env('DMS_SUPERADMIN_PASSWORD', '');
+        if ($password === '' && $production) {
+            throw new \RuntimeException('Set DMS_SUPERADMIN_PASSWORD to seed the primary Super Admin in production.');
+        }
+
+        $user = User::whereRaw('lower(username) = ?', ['superadmin'])->first() ?? new User;
+        $user->fill([
+            'name' => 'Super Admin',
+            'username' => 'superadmin',
+            'email' => app()->environment('testing') ? 'superadmin@dms.local' : null,
+            'password' => Hash::make($password !== '' ? $password : 'password'),
+            'department_id' => $departmentId,
+            'is_active' => true,
+        ]);
+        $user->forceFill(['is_primary_super_admin' => true, 'must_change_password' => $production]);
+        $user->save();
+        $user->roles()->syncWithoutDetaching([$roleId]);
     }
 }

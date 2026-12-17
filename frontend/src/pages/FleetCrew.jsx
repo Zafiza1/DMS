@@ -13,9 +13,9 @@ import { CREW_ROLES, FLEET_MAINTAINERS, PII_VIEWERS, documentStatus, retryNetwor
  */
 export default function FleetCrew() {
   const [params, setParams] = useSearchParams()
-  const { hasRole } = useAuth()
-  const canEdit = hasRole(...FLEET_MAINTAINERS)
-  const canSeePhone = hasRole(...PII_VIEWERS)
+  const { can } = useAuth()
+  const canEdit = can(...FLEET_MAINTAINERS)
+  const canSeePhone = can(...PII_VIEWERS)
 
   // Active crew by default: inactive people are rarely what a planner looks for.
   const active = params.has('active') ? params.get('active') : '1'

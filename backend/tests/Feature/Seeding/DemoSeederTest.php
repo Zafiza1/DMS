@@ -27,7 +27,7 @@ class DemoSeederTest extends TestCase
     public function test_production_seeds_no_demo_data(): void
     {
         $this->app['env'] = 'production';
-        (new DatabaseSeeder)->setContainer($this->app)->run();
+        $this->withSuperAdminPassword(fn () => (new DatabaseSeeder)->setContainer($this->app)->run());
 
         $this->assertSame(0, DistributionRequest::count());
         $this->assertSame(0, Location::count());

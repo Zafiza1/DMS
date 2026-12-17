@@ -88,8 +88,8 @@ class ChangePasswordTest extends AdminTestCase
         $sa = $this->userWith(Role::SUPER_ADMIN);
         $target = $this->userWith(Role::SUPERVISOR);
         // Local part "ab" is short: the password may contain it (create).
-        $this->as($sa)->postJson('/api/v1/admin/users', ['name' => 'Ab', 'email' => 'ab@example.test', 'password' => 'abacus-long-pass-9'])->assertCreated();
-        $this->as($sa)->postJson('/api/v1/admin/users', ['name' => 'Abcd', 'email' => 'abcd@example.test', 'password' => 'my-abcd-long-pass-9'])->assertStatus(422)->assertJsonValidationErrors('password');
+        $this->as($sa)->postJson('/api/v1/admin/users', ['name' => 'Ab', 'username' => 'ab.user', 'role' => 'dist_admin', 'email' => 'ab@example.test', 'password' => 'abacus-long-pass-9'])->assertCreated();
+        $this->as($sa)->postJson('/api/v1/admin/users', ['name' => 'Abcd', 'username' => 'abcd', 'role' => 'dist_admin', 'email' => 'abcd@example.test', 'password' => 'my-abcd-long-pass-9'])->assertStatus(422)->assertJsonValidationErrors('password');
         $this->as($sa)->patchJson("/api/v1/admin/users/{$target->id}", ['password' => 'x-'.$target->email.'-xxxx'])->assertStatus(422)->assertJsonValidationErrors('password');
     }
 

@@ -4,8 +4,9 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { permsOf } from '../test/roleDefaults'
 
-const auth = { user: null, hasRole: () => false }
+const auth = { user: null, hasRole: () => false, can: () => false }
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('../api/requests', () => ({
   listRequestTypes: vi.fn(), listDepartments: vi.fn(), getRequest: vi.fn(), createRequest: vi.fn(), updateRequest: vi.fn(), submitRequest: vi.fn(), cancelRequest: vi.fn(),
@@ -25,7 +26,7 @@ const { default: RequestDetail } = await import('./RequestDetail')
 const { default: Queue } = await import('./Queue')
 const { default: Requests } = await import('./Requests')
 
-const as = (roles, extra = {}) => { auth.user = { id: 'u1', roles, department: { id: 'dep1', name: 'Sales' }, ...extra }; auth.hasRole = (...r) => r.some((x) => roles.includes(x)) }
+const as = (roles, extra = {}) => { auth.user = { id: 'u1', roles, permissions: permsOf(roles), department: { id: 'dep1', name: 'Sales' }, ...extra }; auth.hasRole = (...r) => r.some((x) => roles.includes(x)); auth.can = (...p) => p.some((x) => permsOf(roles).includes(x)) }
 function Where() { const l = useLocation(); return <p data-testid="where">{l.pathname}{l.search}</p> }
 const renderAt = (path, element, route = path.split('?')[0]) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })

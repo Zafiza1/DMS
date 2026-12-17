@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Domain\Identity\Models\Department;
+use App\Domain\Identity\Models\Permission;
 use App\Domain\Identity\Models\Role;
+use App\Domain\Identity\Rbac\PermissionCatalogue;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -16,7 +18,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password', 'department_id', 'phone', 'is_active'])]
+#[Fillable(['name', 'username', 'email', 'password', 'department_id', 'phone', 'is_active'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -30,6 +32,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'must_change_password' => 'boolean',
+            'is_primary_super_admin' => 'boolean',
         ];
     }
 
@@ -64,12 +67,75 @@ class User extends Authenticatable
         return $this->activeRoles()->contains(fn (Role $role) => in_array($role->code, $codes, true));
     }
 
-    /** Permission held through any active role; read from the role tables, never from a token. */
-    public function hasPermission(string $code): bool
+    /** Per-user deviation from the role defaults (APR-0018): `effect` is `grant` or `revoke`. */
+    public function permissionOverrides(): BelongsToMany
+    {
+        return $this->belongsToMany(Permission::class, 'user_permission_overrides')->withPivot(['effect', 'granted_by', 'created_at']);
+    }
+
+    /** The first Super Admin (APR-0018): the Super Admin defaults, locked against admin changes. */
+    public function isPrimarySuperAdmin(): bool
+    {
+        return (bool) $this->is_primary_super_admin && $this->hasRole(Role::SUPER_ADMIN);
+    }
+
+    /**
+     * Effective permission codes (APR-0018): the defaults of the active roles, plus the user's `grant` overrides,
+     * minus the `revoke` overrides, limited to the codes of the user's channel(s). No active role means nothing.
+     * Read from the tables, never from a token.
+     *
+     * @return list<string>
+     */
+    public function permissionCodes(): array
     {
         $roles = $this->activeRoles();
+        if ($roles->isEmpty()) {
+            return [];
+        }
+        $allowed = $roles->pluck('channel')->unique()
+            ->flatMap(fn (?string $channel) => PermissionCatalogue::forChannel($channel === 'field' ? 'field' : 'web'))
+            ->unique()->all();
         $roles->loadMissing('permissions');
+        $codes = $roles->flatMap(fn (Role $role) => $role->permissions->pluck('code'))->unique()->flip()->all();
+        // The primary Super Admin keeps exactly the role defaults: an override row for that account is never read.
+        $overrides = $this->isPrimarySuperAdmin() ? [] : $this->loadMissing('permissionOverrides')->permissionOverrides;
+        foreach ($overrides as $override) {
+            if ($override->pivot->effect === 'grant') {
+                $codes[$override->code] = true;
+            } else {
+                unset($codes[$override->code]);
+            }
+        }
 
-        return $roles->contains(fn (Role $role) => $role->permissions->contains('code', $code));
+        return array_values(array_intersect(array_keys($codes), $allowed));
+    }
+
+    public function hasPermission(string $code): bool
+    {
+        return in_array($code, $this->permissionCodes(), true);
+    }
+
+    /** A login name for a row created without one: the e-mail local part, else `user`, with a numeric suffix on a clash. */
+    public static function freeUsername(?string $seed): string
+    {
+        $base = substr(preg_replace('/[^a-z0-9._-]/', '', mb_strtolower(explode('@', trim((string) $seed))[0])) ?? '', 0, 50);
+        $base = strlen($base) >= 3 ? $base : 'user'.$base;
+        $name = $base;
+        for ($i = 2; static::query()->whereRaw('lower(username) = ?', [$name])->exists(); $i++) {
+            $name = $base.$i;
+        }
+
+        return $name;
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (User $user) {
+            if (($user->username ?? '') === '') {
+                $user->username = static::freeUsername($user->email);
+            } else {
+                $user->username = mb_strtolower(trim($user->username));
+            }
+        });
     }
 }

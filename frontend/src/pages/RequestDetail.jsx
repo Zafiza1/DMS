@@ -130,7 +130,7 @@ function ValidateForm({ r, onDone }) {
 
 export default function RequestDetail() {
   const { id } = useParams()
-  const { hasRole } = useAuth()
+  const { can } = useAuth()
   const qc = useQueryClient()
   const [cancelNote, setCancelNote] = useState('')
   const [askCancel, setAskCancel] = useState(false)
@@ -152,11 +152,11 @@ export default function RequestDetail() {
   const r = query.data?.data
   if (!r) return <ErrorState title="Request tidak ditemukan" />
 
-  const isEntry = hasRole(...ENTRY_ROLES)
-  const canValidate = hasRole(...VALIDATE_ROLES) && r.status === 'in_review'
+  const isEntry = can(...ENTRY_ROLES)
+  const canValidate = can(...VALIDATE_ROLES) && r.status === 'in_review'
   const canEdit = isEntry && (EDITABLE_STATUSES.includes(r.status) || (r.source === 'erp' && r.status === 'draft'))
   const canSubmit = isEntry && EDITABLE_STATUSES.includes(r.status)
-  const canCancel = (isEntry && r.status === 'draft') || (hasRole(...VALIDATE_ROLES) && !['closed', 'cancelled', 'rejected', 'reconciliation', 'planned'].includes(r.status))
+  const canCancel = (isEntry && r.status === 'draft') || (can(...VALIDATE_ROLES) && !['closed', 'cancelled', 'rejected', 'reconciliation', 'planned'].includes(r.status))
   const hasActions = canEdit || canSubmit || canValidate || canCancel
   const origin = originInfo(r.source)
   const gaps = cargoGap(r)
@@ -181,7 +181,7 @@ export default function RequestDetail() {
           {openWarnings.map((w) => (
             <Banner key={w.code} tone={w.severity === 'error' ? 'error' : 'warning'} title={w.code === 'ERP_NEEDS_COMPLETION' ? 'Draf ERP perlu dilengkapi' : 'Perhatian'}>
               <p>{w.message}</p>
-              {(isEntry || hasRole(...VALIDATE_ROLES)) && (
+              {(isEntry || can(...VALIDATE_ROLES)) && (
                 <button type="button" className="btn btn-secondary btn-sm mt-2" disabled={dismiss.isPending} onClick={() => dismiss.mutate(w.code)}>Tandai sudah dibaca</button>
               )}
             </Banner>

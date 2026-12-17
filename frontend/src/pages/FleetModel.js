@@ -21,11 +21,11 @@ export const VEHICLE_TYPE_SUGGESTIONS = ['Truk', 'Truk Box', 'Pickup', 'Van', 'T
 
 /** Roles that read fleet data, and the subset that maintains it (FleetPolicy). */
 export const FLEET_READERS = ['fleet_coordinator', 'admin', 'planner', 'manager', 'auditor', 'supervisor', 'super_admin', 'dist_admin']
-export const FLEET_MAINTAINERS = ['fleet_coordinator', 'admin', 'supervisor', 'super_admin']
+export const FLEET_MAINTAINERS = ['fleet:manage'] // permission codes (APR-0018)
 /** `fleet:pii-view`: only these see masked KTP/SIM and may reveal them (PC-03). */
-export const PII_VIEWERS = ['supervisor', 'super_admin']
+export const PII_VIEWERS = ['fleet:pii-view']
 /** `plan:loading-check` and `fleet:clear-downtime` (Supervisor only). */
-export const SUPERVISOR_ONLY = ['supervisor']
+export const SUPERVISOR_ONLY = ['fleet:clear-downtime']
 
 /**
  * First message per field from a 422 `errors` object, keyed by the API field name. Errors on list
