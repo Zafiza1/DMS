@@ -25,6 +25,8 @@ import RequestDetail from './pages/RequestDetail'
 import RequestForm from './pages/RequestForm'
 import Requests from './pages/Requests'
 import Dashboard from './pages/Dashboard'
+import Monitoring from './pages/Monitoring'
+import Reports from './pages/Reports'
 
 function Protected({ children, passwordScreen = false }) {
   const { user, loading } = useAuth()
@@ -83,6 +85,8 @@ export default function App() {
         <Route path="/schedule" element={<ScheduleBoard />} />
         <Route path="/readiness" element={<Readiness />} />
         <Route path="/readiness/trips/:tripId" element={<ReadinessTrip />} />
+        <Route path="/monitoring" element={<Monitoring />} />
+        <Route path="/reports" element={<Reports />} />
         <Route path="/locations" element={<Locations />} />
         <Route path="/locations/new" element={<LocationDetail />} />
         <Route path="/locations/:id" element={<LocationDetail />} />

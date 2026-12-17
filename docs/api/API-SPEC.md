@@ -355,7 +355,7 @@ Constraint engine (`PlanConstraintChecker`, used by validate/submit/approve and 
 ### 5.5 Trips & Driver Execution (`/trips`, `/driver/*`)
 | Method & path | Permission | Purpose |
 |---|---|---|
-| `GET /trips` | all four web roles (read) | Trip board w/ per-stop status |
+| `GET /trips` | all four web roles (read; permission `plan:view`) | **(UI redesign P2)** Live tracking `?date=YYYY-MM-DD` (default today; draft and cancelled left out; max 300, `meta.truncated`): `data[] {id, code, planId, status, phase (notStarted|onRoad|finished), shift, scheduledDepartAt, plannedReturnAt, vehicle {id, plateNo, type}, driver {id, name}, stops {total, arrived}, jobs {total, done, problem}, nextStop {label, plannedArrivalAt}, lastEvent {type, at} (latest accepted field event), attention (late_departure: not started 30 min after departure, late_arrival, late_return, job_problem, or null)}`, `meta {date, counts {total, notStarted, onRoad, finished, attention}, generatedAt}`. No GPS is collected; per-stop detail stays on the plan |
 | `GET /trips/{id}` | all four web roles (read); assigned driver and helper through `GET /field/trips/{id}` | Trip detail |
 | `GET /trips/{id}/events` | `supervisor`, `manager`, `super_admin` (`dist_admin` 403; permission `trip:events`) | **(T-076, R-3)** Supervisor review read of the trip's field events: accepted and rejected events with codes and flags, discard notices, review status. Shape in §5.10 |
 | `POST /trips/{id}/events/{clientEventId}/review` | `supervisor`, `manager` (`super_admin` reads only: 403 on an existing event) | **(T-076)** `{decision: confirm\|dismiss\|escalate, note?}` on an assisted, on-behalf or disputed event; writes the review row only. Rules and errors in §5.10 |
@@ -380,7 +380,7 @@ Constraint engine (`PlanConstraintChecker`, used by validate/submit/approve and 
 ### 5.7 Reporting (`/reports`)
 | Method & path | Permission | Purpose |
 |---|---|---|
-| `GET /reports/kpis` | `manager`, `super_admin` | KPI values for period + filters (FR-061); `supervisor`, `dist_admin` and field roles get 403 |
+| `GET /reports/kpis` | `manager`, `super_admin` | KPI values for period + filters (FR-061); `supervisor`, `dist_admin` and field roles get 403. **First cut (UI redesign P3):** `?from=&to=` (YYYY-MM-DD, default the last 30 days, max 366 days, else 422) -> `{period {from, to, days}, requests {total, byStatus, byPriority, byType} (by created_at), trips {total, byStatus}, jobs {total, done, problem, byStatus, successRate}, onTimeDelivery / onTimePickup {measured, onTime, rate} (stops of that role reached no later than planned, no grace), utilisation {activeVehicles, vehicleDaysUsed, rate} (vehicle-days with a trip / non-retired vehicles x days), fleetNow (vehicles per status), daily[] {date, requests, trips, jobsDone}}`; trips by trip_date, draft and cancelled left out; rates are null when nothing was measured. Cost and consolidation KPIs are not computed yet |
 | `GET /reports/kpis/definitions` | the four web roles (S7 reconciliation: SECURITY-PLAN `kpi:definitions`; formulas carry no data; drivers and helpers never) | Versioned KPI formulas (FR-062) |
 | `GET /reports/trips`, `/reports/cost` | `manager`, `super_admin` | Drill-down datasets |
 

@@ -6,6 +6,8 @@ import Icon from '../components/Icon'
 import { Card, PageHeader, PriorityBadge, StatusBadge } from '../components/ui'
 import { formatDate } from '../format'
 import { alertsOf, fleetOf, focusOf, pipelineOf } from './DashboardModel'
+import { ATTENTION, filterTrips, progressOf } from './MonitoringModel'
+import { kpiTiles, periodRange } from './ReportsModel'
 import { summaryCards } from './RequestListModel'
 
 const OPEN = 'submitted,in_review,validated,planned,in_progress,reconciliation'
@@ -28,6 +30,12 @@ export default function Dashboard() {
   const mine = useQuery({ queryKey: ['requests', 'list', 'dash-drafts'], queryFn: list('/requests?status=draft,revision&sort=created&limit=5'), enabled: can('request:enter') })
   const plans = useQuery({ queryKey: ['plans', 'list', 'dash'], queryFn: list('/plans?status=pending_approval,active&limit=6'), enabled: seePlans })
   const vehicles = useQuery({ queryKey: ['vehicles', 'dash'], queryFn: list('/vehicles?limit=100'), enabled: seeFleet })
+  const trips = useQuery({ queryKey: ['trips', 'monitor', 'dash'], queryFn: () => api('/trips'), enabled: seePlans, refetchInterval: 60_000 })
+  const seeKpi = can('kpi:view')
+  const kpiRange = periodRange(30)
+  const kpis = useQuery({ queryKey: ['reports', 'kpis', kpiRange.from, kpiRange.to], queryFn: () => api(`/reports/kpis?from=${kpiRange.from}&to=${kpiRange.to}`), enabled: seeKpi })
+  const activeTrips = filterTrips(trips.data?.data, 'all').filter((t) => t.phase !== 'finished' || t.attention)
+    .sort((a, b) => Number(Boolean(b.attention)) - Number(Boolean(a.attention))).slice(0, 6)
 
   const counts = summary.data?.data
   const pipeline = pipelineOf(counts)
@@ -106,6 +114,32 @@ export default function Dashboard() {
           )}
 
           {seePlans && (
+            <Card title="Active trips" description={trips.data?.meta ? `${trips.data.meta.counts.onRoad} di perjalanan · ${trips.data.meta.counts.attention} perlu perhatian hari ini` : 'Trip hari ini.'} bodyClassName=""
+              actions={<Link to="/monitoring" className="text-sm font-medium text-blue-600 hover:text-blue-800">Live tracking</Link>}>
+              {activeTrips.length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{trips.isLoading ? 'Memuat…' : 'Tidak ada trip aktif hari ini.'}</p> : (
+                <ul className="divide-y divide-line">
+                  {activeTrips.map((t) => {
+                    const progress = Math.round(progressOf(t) * 100)
+                    const attention = t.attention ? ATTENTION[t.attention] : null
+                    return (
+                      <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+                        <Icon name="truck" className={`size-4 ${attention ? 'text-red-500' : 'text-slate-400'}`} />
+                        <div className="min-w-0 flex-1">
+                          <span className="font-mono text-sm font-semibold text-slate-900">{t.code}</span>
+                          <p className="truncate text-xs text-slate-500">{t.vehicle?.plateNo || '—'} · {attention ? <span className="text-red-600">{attention.label}</span> : t.nextStop ? `Berikutnya ${t.nextStop.label}` : 'Stop terakhir'}</p>
+                        </div>
+                        <span className="w-24"><span className="block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-blue-600" style={{ width: `${progress}%` }} /></span></span>
+                        <span className="w-9 text-right text-xs font-medium text-slate-700 tabular-nums">{progress}%</span>
+                        <StatusBadge status={t.status} kind="trip" />
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </Card>
+          )}
+
+          {seePlans && (
             <Card title={can('plan:approve') ? 'Distribution plans' : 'Plan aktif'} description="Plan yang menunggu persetujuan dan plan yang sedang berjalan." bodyClassName=""
               actions={<Link to="/plans" className="text-sm font-medium text-blue-600 hover:text-blue-800">Semua plan</Link>}>
               {(plans.data || []).length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{plans.isLoading ? 'Memuat…' : 'Belum ada plan yang menunggu atau aktif.'}</p> : (
@@ -159,6 +193,22 @@ export default function Dashboard() {
                     </li>
                   ))}
                 </ul>
+              )}
+            </Card>
+          )}
+
+          {seeKpi && (
+            <Card title="Delivery performance" description="30 hari terakhir."
+              actions={<Link to="/reports" className="text-sm font-medium text-blue-600 hover:text-blue-800">Reports</Link>}>
+              {!kpis.data ? <p className="text-sm text-slate-500">{kpis.isLoading ? 'Memuat…' : 'Data KPI tidak tersedia.'}</p> : (
+                <dl className="grid grid-cols-2 gap-4">
+                  {kpiTiles(kpis.data.data).map((k) => (
+                    <div key={k.key}>
+                      <dt className="text-xs text-slate-500">{k.label}</dt>
+                      <dd className="mt-0.5 text-xl font-semibold text-slate-900 tabular-nums">{k.value}</dd>
+                    </div>
+                  ))}
+                </dl>
               )}
             </Card>
           )}

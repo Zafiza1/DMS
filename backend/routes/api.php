@@ -35,6 +35,8 @@ use App\Domain\Planning\Changes\Http\PlanChangeController;
 use App\Domain\Planning\Http\Controllers\CargoCompatibilityRuleController;
 use App\Domain\Planning\Http\Controllers\PlanController;
 use App\Domain\Planning\Http\Controllers\TripController;
+use App\Domain\Planning\Monitoring\KpiReportController;
+use App\Domain\Planning\Monitoring\TripMonitorController;
 use App\Domain\Readiness\Http\Controllers\LoadingCheckController;
 use App\Domain\Readiness\Http\Controllers\ReadinessController;
 use App\Domain\Readiness\Http\Controllers\ReadinessWarningController;
@@ -98,6 +100,9 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/requests', [DistributionRequestController::class, 'index']);
         Route::get('/requests/control-view', [DistributionRequestController::class, 'controlView']);
         Route::get('/requests/summary', [DistributionRequestController::class, 'summary']);
+        // Status-based trip monitoring and KPI report (UI redesign P2/P3; SECURITY-PLAN ST-01, API-SPEC §5.7).
+        Route::get('/trips', [TripMonitorController::class, 'index'])->middleware('throttle:60,1');
+        Route::get('/reports/kpis', [KpiReportController::class, 'index'])->middleware('throttle:30,1');
         Route::post('/requests', [DistributionRequestController::class, 'store']);
         Route::get('/requests/{distributionRequest}', [DistributionRequestController::class, 'show']);
         Route::match(['patch', 'put'], '/requests/{distributionRequest}', [DistributionRequestController::class, 'update']);

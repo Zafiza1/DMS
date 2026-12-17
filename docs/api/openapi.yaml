@@ -1866,6 +1866,16 @@ paths:
           $ref: '#/components/responses/NotFound'
         422:
           $ref: '#/components/responses/ValidationFailed'
+  /reports/kpis:
+    get:
+      tags:
+        - KpiReport
+      operationId: kpiReportIndex
+      summary: 'KpiReport: index'
+      security: []
+      responses:
+        200:
+          description: Success
   /request-types:
     get:
       tags:
@@ -2237,6 +2247,16 @@ paths:
         - ScheduleBoard
       operationId: scheduleBoardIndex
       summary: 'ScheduleBoard: index'
+      security: []
+      responses:
+        200:
+          description: Success
+  /trips:
+    get:
+      tags:
+        - TripMonitor
+      operationId: tripMonitorIndex
+      summary: 'TripMonitor: index'
       security: []
       responses:
         200:
