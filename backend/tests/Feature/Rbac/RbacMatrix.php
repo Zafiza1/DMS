@@ -187,6 +187,7 @@ final class RbacMatrix
                 ['label' => 'dist_admin on own non-draft request (own DRAFT only)', 'roles' => $MS, 'ok' => 200, 'payload' => 'request_cancel', 'with' => ['request' => ['status' => 'validated', 'owner' => self::DA]]],
                 ['label' => 'dist_admin on own DRAFT', 'roles' => [self::MG, self::SV, self::DA], 'ok' => 200, 'payload' => 'request_cancel', 'with' => ['request' => ['status' => 'draft', 'owner' => self::DA]]],
             ]),
+            'GET /requests/summary' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),
             'GET /requests/control-view' => self::row('office', 'request:control-view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
             'GET /requests/{distributionRequest}/warnings' => self::row('office', 'request:warnings', 'office', [['roles' => $W4, 'ok' => 200]]),
             'POST /requests/{distributionRequest}/attachments' => self::row('office', 'request:enter (own request or ERP draft)', 'office', [

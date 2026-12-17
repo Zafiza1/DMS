@@ -6,13 +6,23 @@
  * consistent look. Component classes (.btn, .card, .badge, ...) keep pages short and consistent.
  */
 @theme {
-  --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system, Roboto, sans-serif;
+  /* Enterprise operations palette: navy for structure, royal blue for actions, a cool canvas. */
+  --color-navy-950: #071430;
+  --color-navy-900: #0b1f44;
+  --color-navy-800: #132c5c;
+  --color-navy-700: #1d3b75;
+  --color-canvas: #f7f9fc;
+  --color-line: #e5eaf1;
+  --radius-card: 12px;
+  --radius-control: 10px;
+  --shadow-subtle: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --font-sans: "Inter Variable", "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system, Roboto, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
 @layer base {
   *, ::after, ::before, ::backdrop, ::file-selector-button {
-    border-color: var(--color-slate-200);
+    border-color: var(--color-line);
   }
 
   html {
@@ -20,8 +30,9 @@
   }
 
   body {
-    background-color: var(--color-slate-50);
+    background-color: var(--color-canvas);
     color: var(--color-slate-800);
+    font-feature-settings: "cv11", "ss01";
   }
 
   button:not(:disabled), [role="button"]:not(:disabled), summary, label:has(> input[type="checkbox"]:not(:disabled)) {
@@ -29,9 +40,9 @@
   }
 
   input:not([type="checkbox"]):not([type="radio"]), select, textarea {
-    border-color: var(--color-slate-300);
+    border-color: #d5dce7;
     background-color: white;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     transition: border-color 120ms, box-shadow 120ms;
   }
 
@@ -70,11 +81,11 @@
 
 @layer components {
   .card {
-    @apply rounded-xl border border-slate-200 bg-white shadow-xs;
+    @apply rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-subtle)];
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-control)] border px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-sm {
     @apply gap-1 rounded-md px-2.5 py-1 text-xs;
@@ -83,7 +94,7 @@
     @apply border-blue-600 bg-blue-600 text-white shadow-xs hover:border-blue-700 hover:bg-blue-700;
   }
   .btn-secondary {
-    @apply border-slate-300 bg-white text-slate-700 shadow-xs hover:bg-slate-50;
+    @apply border-line bg-white text-slate-700 shadow-xs hover:border-slate-300 hover:bg-slate-50;
   }
   .btn-success {
     @apply border-emerald-700 bg-emerald-700 text-white shadow-xs hover:border-emerald-800 hover:bg-emerald-800;
@@ -123,18 +134,28 @@
     @apply w-full text-sm;
   }
   .table thead {
-    @apply bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase;
+    @apply bg-canvas text-left text-[11px] font-semibold tracking-wider text-slate-500 uppercase;
   }
   .table th {
     @apply px-4 py-2.5 font-semibold;
   }
   .table td {
-    @apply px-4 py-3;
+    @apply px-4 py-3 align-middle;
   }
   .table tbody tr {
-    @apply border-t border-slate-100;
+    @apply border-t border-line;
   }
   .table tbody tr:hover {
-    @apply bg-slate-50/70;
+    @apply bg-canvas;
+  }
+
+  /* KPI tile: label, a large number and an optional hint; used by Requests and Dashboard. */
+  .kpi {
+    @apply rounded-[var(--radius-card)] border border-line bg-white p-4 shadow-[var(--shadow-subtle)];
+  }
+
+  /* Sidebar navigation on the navy rail. */
+  .nav-section {
+    @apply mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-slate-400 uppercase;
   }
 }

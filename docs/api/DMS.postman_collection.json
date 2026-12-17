@@ -873,6 +873,33 @@
                     }
                 },
                 {
+                    "name": "GET /requests/summary",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/requests/summary",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "requests",
+                                "summary"
+                            ],
+                            "variable": []
+                        },
+                        "description": "DistributionRequest: summary",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
                     "name": "GET /requests/{distributionRequest}",
                     "request": {
                         "method": "GET",

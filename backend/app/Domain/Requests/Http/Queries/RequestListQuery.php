@@ -37,7 +37,8 @@ use Illuminate\Validation\Rule;
  * The queue sorts run over a derived table holding the sort keys as plain columns, so cursor
  * pagination can compare them (it cannot page over raw ORDER BY expressions).
  *
- * Each row carries `linkedPlan` {id, code, status} when the request is in a live plan.
+ * Each row carries `linkedPlan` {id, code, status} when the request is in a live plan, and its stops
+ * (`locations`, by seq) so the list can show the destination.
  */
 class RequestListQuery
 {
@@ -49,7 +50,59 @@ class RequestListQuery
 
     public function paginate(Request $request, User $user): CursorPaginator
     {
-        $filters = $request->validate([
+        $filters = $this->validated($request);
+
+        $base = DistributionRequest::query();
+        $this->scope($base, $user);
+        $this->filter($base, $request, $filters);
+
+        $sort = $filters['sort'] ?? 'created';
+        $query = $sort === 'created'
+            ? $base->orderByDesc('created_at')->orderByDesc('id')
+            : $this->queueOrder($base, $sort);
+
+        $page = $query->with(['requestType', 'requester.department', 'department', 'enteredBy', 'openWarnings', 'locations'])
+            ->cursorPaginate((int) ($filters['limit'] ?? 20));
+
+        $this->attachLinkedPlans($page->getCollection());
+
+        return $page;
+    }
+
+    /**
+     * GET /requests/summary — counts for the list's summary cards and status tabs. Takes the same filters
+     * as the list except `status` (the counts are per status), so the cards follow the chosen period.
+     *
+     * @return array{total: int, byStatus: array<string, int>, overdue: int, urgent: int}
+     */
+    public function summary(Request $request, User $user): array
+    {
+        $filters = $this->validated($request);
+
+        $base = DistributionRequest::query();
+        $this->scope($base, $user);
+        $this->filter($base, $request, $filters, withStatus: false);
+
+        $byStatus = array_fill_keys(array_map(fn (RequestStatus $s) => $s->value, RequestStatus::cases()), 0);
+        foreach ((clone $base)->toBase()->select('status')->selectRaw('COUNT(*) AS n')->groupBy('status')->get() as $row) {
+            $byStatus[$row->status] = (int) $row->n;
+        }
+
+        $finished = array_map(fn (RequestStatus $s) => $s->value, self::FINISHED_STATUSES);
+        $open = (clone $base)->whereNotIn('status', $finished);
+
+        return [
+            'total' => array_sum($byStatus),
+            'byStatus' => $byStatus,
+            'overdue' => (clone $open)->whereNotNull('needed_by')->where('needed_by', '<', now())->count(),
+            'urgent' => (clone $open)->where(fn ($q) => $q->where('priority', RequestPriority::Urgent->value)->orWhere('is_emergency', true))->count(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function validated(Request $request): array
+    {
+        return $request->validate([
             'sort' => ['nullable', Rule::in(['created', 'priority', 'needed_by'])],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
             'dept' => ['nullable', 'string', 'max:20'],
@@ -71,22 +124,6 @@ class RequestListQuery
             'enteredBy' => ['nullable', 'uuid'],
             'q' => ['nullable', 'string', 'min:2', 'max:100'],
         ]);
-
-        $base = DistributionRequest::query();
-        $this->scope($base, $user);
-        $this->filter($base, $request, $filters);
-
-        $sort = $filters['sort'] ?? 'created';
-        $query = $sort === 'created'
-            ? $base->orderByDesc('created_at')->orderByDesc('id')
-            : $this->queueOrder($base, $sort);
-
-        $page = $query->with(['requestType', 'requester.department', 'department', 'enteredBy', 'openWarnings'])
-            ->cursorPaginate((int) ($filters['limit'] ?? 20));
-
-        $this->attachLinkedPlans($page->getCollection());
-
-        return $page;
     }
 
     private function scope(Builder $query, User $user): void
@@ -98,14 +135,14 @@ class RequestListQuery
     }
 
     /** @param  array<string, mixed>  $filters  validated new-style filters */
-    private function filter(Builder $query, Request $request, array $filters): void
+    private function filter(Builder $query, Request $request, array $filters, bool $withStatus = true): void
     {
         $priorities = isset($filters['priority'])
             ? array_values(array_intersect(explode(',', $filters['priority']), array_column(RequestPriority::cases(), 'value')))
             : null;
 
         $query
-            ->when($request->string('status')->isNotEmpty(), fn ($q) => $q->whereIn('status', explode(',', $request->string('status')->toString())))
+            ->when($withStatus && $request->string('status')->isNotEmpty(), fn ($q) => $q->whereIn('status', explode(',', $request->string('status')->toString())))
             ->when($request->string('type')->isNotEmpty(), fn ($q) => $q->whereHas('requestType', fn ($t) => $t->where('code', $request->string('type'))))
             ->when(isset($filters['dept']), fn ($q) => $q->whereHas('department', fn ($d) => $d->where('code', $filters['dept'])))
             ->when($priorities !== null, fn ($q) => $q->whereIn('priority', $priorities))

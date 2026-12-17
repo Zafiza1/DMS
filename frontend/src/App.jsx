@@ -24,6 +24,7 @@ import Queue from './pages/Queue'
 import RequestDetail from './pages/RequestDetail'
 import RequestForm from './pages/RequestForm'
 import Requests from './pages/Requests'
+import Dashboard from './pages/Dashboard'
 
 function Protected({ children, passwordScreen = false }) {
   const { user, loading } = useAuth()
@@ -44,6 +45,7 @@ function AdminOnly({ children }) {
 /** Each user starts on the screen their permissions point to (APR-0018). */
 function Home() {
   const { can } = useAuth()
+  if (can('request:view', 'plan:view', 'fleet:view')) return <Navigate to="/dashboard" replace />
   if (can('plan:approve')) return <Navigate to="/plans" replace />
   if (can('request:validate')) return <Navigate to="/queue" replace />
   if (can('request:enter', 'request:view')) return <Navigate to="/requests" replace />
@@ -62,6 +64,7 @@ export default function App() {
         <Route path="/admin/users" element={<AdminOnly><AdminUsers /></AdminOnly>} />
         <Route path="/admin/users/:id" element={<AdminOnly><AdminUserDetail /></AdminOnly>} />
         <Route path="/" element={<Home />} />
+        <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/requests" element={<Requests />} />
         <Route path="/queue" element={<Queue />} />
         <Route path="/plans" element={<PlanList />} />

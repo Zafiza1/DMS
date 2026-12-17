@@ -5,7 +5,7 @@ import { cancelRequest, dismissWarning, getRequest, openAttachment, submitReques
 import { useAuth } from '../auth/AuthContext'
 import { ApiError, Banner, ErrorState, Field, LoadingState } from '../components/feedback'
 import Icon from '../components/Icon'
-import { Badge, Card, Details, PageHeader, PriorityBadge, StatusBadge, Steps } from '../components/ui'
+import { Badge, Card, Details, PageHeader, PriorityBadge, ProgressTracker, StatusBadge } from '../components/ui'
 import { CARGO_CLASSES } from '../constants'
 import { formatDateTime } from '../format'
 import { APPROVAL_ACTIONS, DIRECTIONS, LOCATION_ROLES, REQUEST_NEXT, pick, priority as priorityInfo } from '../labels'
@@ -14,12 +14,25 @@ import {
 } from './RequestModel'
 
 const STEPS = [
-  { key: 'draft', label: 'Draf' },
-  { key: 'review', label: 'Ditinjau Supervisor' },
-  { key: 'planning', label: 'Perencanaan' },
-  { key: 'delivery', label: 'Pengiriman' },
-  { key: 'closing', label: 'Selesai' },
+  { key: 'draft', label: 'Request dibuat', description: 'Admin Distribusi menginput permintaan pemohon' },
+  { key: 'review', label: 'Tinjauan request', description: 'Supervisor memverifikasi dan menetapkan prioritas' },
+  { key: 'planning', label: 'Perencanaan distribusi', description: 'Atur kendaraan, kru dan jadwal pengiriman' },
+  { key: 'delivery', label: 'Pengiriman', description: 'Dispatch dan pantau perjalanan' },
+  { key: 'closing', label: 'Penyelesaian', description: 'Konfirmasi pengiriman dan dokumentasi' },
 ]
+
+/** Steps with the time each one finished, when the request records it. */
+function stepsOf(r) {
+  const at = { draft: r.submittedAt, review: r.validatedAt }
+  return STEPS.map((s) => ({ ...s, at: at[s.key] ? formatDateTime(at[s.key]) : null }))
+}
+
+/** On track unless the needed-by time has passed while work is still open. */
+function healthOf(r) {
+  if (['closed', 'cancelled', 'rejected'].includes(r.status)) return null
+  if (r.neededBy && new Date(r.neededBy) < new Date()) return { tone: 'red', label: 'Terlambat' }
+  return { tone: 'emerald', label: 'On track' }
+}
 
 /** Where the request stands in the CR-0001 flow (no department approval step). */
 function progressOf(r) {
@@ -162,6 +175,7 @@ export default function RequestDetail() {
   const gaps = cargoGap(r)
   const cargoLabel = Object.fromEntries(CARGO_CLASSES)
   const mutationError = submit.error || cancel.error || dismiss.error
+  const health = healthOf(r)
   const openWarnings = (r.warnings || []).filter((w) => w.status !== 'acknowledged')
   const nextText = canValidate ? 'tinjau request, koreksi dimensi muatan bila perlu, lalu validasi di panel Tindakan.'
     : canEdit && r.status === 'revision' ? 'Supervisor meminta perubahan. Ubah request lalu ajukan kembali.'
@@ -192,15 +206,12 @@ export default function RequestDetail() {
         <Banner tone="warning" title="Belum lengkap" className="mb-5">Admin Distribusi perlu melengkapi: {gaps.join(', ')} muatan.</Banner>
       )}
 
-      <Card className="mb-6" bodyClassName="px-4 py-5 sm:px-6">
-        <Steps steps={STEPS} {...progressOf(r)} label="Progres request" />
-        {nextText && (
-          <p className="mt-5 flex gap-3 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-700">
-            <Icon name="arrowRight" className="mt-0.5 size-4 text-slate-400" />
-            <span><span className="font-semibold">{canValidate || canEdit ? 'Giliran Anda: ' : 'Langkah berikutnya: '}</span>{nextText}</span>
-          </p>
-        )}
-      </Card>
+      {nextText && (
+        <p className="mb-6 flex gap-3 rounded-[var(--radius-card)] border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-slate-700">
+          <Icon name="arrowRight" className="mt-0.5 size-4 text-blue-500" />
+          <span><span className="font-semibold">{canValidate || canEdit ? 'Giliran Anda: ' : 'Langkah berikutnya: '}</span>{nextText}</span>
+        </p>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
@@ -273,6 +284,9 @@ export default function RequestDetail() {
         </div>
 
         <div className="space-y-6">
+          <Card title="Progres request" actions={health && <Badge tone={health.tone} dot>{health.label}</Badge>}>
+            <ProgressTracker steps={stepsOf(r)} {...progressOf(r)} label="Progres request" />
+          </Card>
           {hasActions && (
             <Card title="Tindakan">
               <div className="space-y-4">

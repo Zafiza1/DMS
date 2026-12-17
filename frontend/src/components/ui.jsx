@@ -222,3 +222,42 @@ export function Segmented({ options, value, onChange, label }) {
     </div>
   )
 }
+
+const TRACK_STATE = {
+  done: { text: 'Selesai', dot: 'border-emerald-600 bg-emerald-600 text-white', label: 'text-emerald-700' },
+  current: { text: 'Tahap saat ini', dot: 'border-blue-600 bg-white text-blue-700 ring-4 ring-blue-100', label: 'text-blue-700' },
+  stopped: { text: 'Berhenti di sini', dot: 'border-red-600 bg-red-600 text-white', label: 'text-red-700' },
+  upcoming: { text: 'Berikutnya', dot: 'border-line bg-white text-slate-400', label: 'text-slate-400' },
+}
+
+/**
+ * Vertical process tracker: each step with who/what it covers, its state (done, current, upcoming,
+ * or stopped for a process that ended early) and, when known, when it happened.
+ */
+export function ProgressTracker({ steps, current, stopped = null, complete = false, label = 'Progress' }) {
+  const index = complete ? steps.length : Math.max(0, steps.findIndex((s) => s.key === current))
+  return (
+    <ol aria-label={label} className="relative">
+      {steps.map((step, i) => {
+        const state = i < index ? 'done' : i === index ? (stopped ? 'stopped' : 'current') : 'upcoming'
+        const look = TRACK_STATE[state]
+        return (
+          <li key={step.key} aria-current={state === 'current' || state === 'stopped' ? 'step' : undefined} className="relative flex gap-3 pb-5 last:pb-0">
+            {i < steps.length - 1 && <span aria-hidden="true" className={`absolute top-7 bottom-0 left-3.5 w-0.5 -translate-x-1/2 ${i < index ? 'bg-emerald-500' : 'bg-line'}`} />}
+            <span className={`relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-semibold ${look.dot}`}>
+              {state === 'done' ? <Icon name="check" className="size-3.5" /> : state === 'stopped' ? <Icon name="x" className="size-3.5" /> : i + 1}
+            </span>
+            <div className="min-w-0 flex-1 pt-0.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <p className={`text-sm font-semibold ${state === 'upcoming' ? 'text-slate-500' : 'text-slate-900'}`}>{step.label}</p>
+                <p className={`text-xs font-medium ${look.label}`}>{state === 'stopped' ? stopped : look.text}</p>
+              </div>
+              {step.description && <p className="mt-0.5 text-xs text-slate-500">{step.description}</p>}
+              {step.at && state !== 'upcoming' && <p className="mt-0.5 text-xs text-slate-400">{step.at}</p>}
+            </div>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}

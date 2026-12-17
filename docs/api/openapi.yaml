@@ -1933,6 +1933,16 @@ paths:
       responses:
         200:
           description: Success
+  /requests/summary:
+    get:
+      tags:
+        - DistributionRequest
+      operationId: distributionRequestSummary
+      summary: 'DistributionRequest: summary'
+      security: []
+      responses:
+        200:
+          description: Success
   '/requests/{distributionRequest}':
     get:
       tags:
