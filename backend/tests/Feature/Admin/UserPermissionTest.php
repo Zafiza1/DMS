@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * APR-0018: a user is created with one role and a permission list (role defaults, editable per user); the list
- * applies at once and is audited; the primary Super Admin keeps the Super Admin defaults and is locked.
+ * applies at once and is audited; the primary Super Admin holds every web permission and is locked.
  */
 class UserPermissionTest extends AdminTestCase
 {
@@ -104,12 +104,13 @@ class UserPermissionTest extends AdminTestCase
         $this->as($sa)->putJson("/api/v1/admin/users/{$sa->id}/permissions", ['permissions' => []])->assertForbidden()->assertJsonPath('error.code', 'SOD_OWN_ROLE');
     }
 
-    public function test_primary_super_admin_keeps_the_super_admin_defaults_and_is_locked(): void
+    public function test_primary_super_admin_holds_every_web_permission_and_is_locked(): void
     {
         $primary = $this->primary();
         $other = $this->userWith(Role::SUPER_ADMIN);
 
-        $this->assertEqualsCanonicalizing(PermissionCatalogue::matrix()[Role::SUPER_ADMIN], $primary->permissionCodes());
+        $this->assertEqualsCanonicalizing(PermissionCatalogue::forChannel('web'), $primary->permissionCodes());
+        $this->assertFalse($primary->hasPermission('field:checkin'), 'field codes stay with Driver and Helper');
 
         $this->as($other)->putJson("/api/v1/admin/users/{$primary->id}/permissions", ['permissions' => []])->assertForbidden()->assertJsonPath('error.code', 'PRIMARY_SUPER_ADMIN_LOCKED');
         $this->as($other)->patchJson("/api/v1/admin/users/{$primary->id}", ['is_active' => false])->assertForbidden()->assertJsonPath('error.code', 'PRIMARY_SUPER_ADMIN_LOCKED');

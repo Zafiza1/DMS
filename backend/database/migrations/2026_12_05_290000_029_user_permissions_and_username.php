@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Schema;
  * - `users.email`: now optional (the admin form no longer asks for it). The `lower(email)` unique index stays; NULLs
  *   never clash.
  * - `users.is_primary_super_admin`: the first Super Admin. At most one row (partial unique index). Back-filled with
- *   the oldest active user holding `super_admin`. That account keeps the Super Admin defaults and nobody can
+ *   the oldest active user holding `super_admin`. That account holds every web permission and nobody can
  *   change its roles, permissions, credentials or active flag through the admin API.
  * - `user_permission_overrides`: per-user deviation from the role defaults (`role_permission`). `grant` adds a code,
  *   `revoke` removes one. Effective permissions = defaults of the active roles + grants - revokes, limited to the

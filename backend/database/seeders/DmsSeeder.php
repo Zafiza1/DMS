@@ -37,6 +37,8 @@ class DmsSeeder extends Seeder
         }
 
         $demo = [
+            // An ordinary (non-primary) Super Admin: tests of the role defaults sign in with it.
+            ['name' => 'Super Admin', 'email' => 'superadmin@dms.local', 'dept' => 'MANAGEMENT', 'roles' => [Role::SUPER_ADMIN]],
             ['name' => 'Distribution Manager', 'email' => 'manager@dms.local', 'dept' => 'DISTRIBUTION', 'roles' => [Role::MANAGER]],
             ['name' => 'Supervisor', 'email' => 'supervisor@dms.local', 'dept' => 'DISTRIBUTION', 'roles' => [Role::SUPERVISOR]],
             ['name' => 'Admin Distribusi', 'email' => 'distadmin@dms.local', 'dept' => 'DISTRIBUTION', 'roles' => [Role::DIST_ADMIN]],
@@ -56,7 +58,7 @@ class DmsSeeder extends Seeder
     }
 
     /**
-     * The first Super Admin (APR-0018), username `superadmin`: holds the Super Admin defaults and cannot be edited by
+     * The first Super Admin (APR-0018), username `superadmin`: holds every web permission and cannot be edited by
      * other admins. Idempotent: does nothing once a primary Super Admin exists. Production needs
      * DMS_SUPERADMIN_PASSWORD and forces a password change at first login; elsewhere the password defaults to
      * `password`.
@@ -77,7 +79,7 @@ class DmsSeeder extends Seeder
         $user->fill([
             'name' => 'Super Admin',
             'username' => 'superadmin',
-            'email' => app()->environment('testing') ? 'superadmin@dms.local' : null,
+            'email' => null,
             'password' => Hash::make($password !== '' ? $password : 'password'),
             'department_id' => $departmentId,
             'is_active' => true,

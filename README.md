@@ -54,7 +54,7 @@ SKIP_GITLEAKS=1 bash ci/run.sh  # jika gitleaks belum terpasang (tetap jalan di 
 
 ## Akun awal (APR-0018)
 
-Seeder hanya membuat **Super Admin utama**: username `superadmin`, password `password` di development. Di production password diambil dari `DMS_SUPERADMIN_PASSWORD` dan wajib diganti saat login pertama. Pengguna lain dibuat dari menu *Pengguna & peran*: pilih peran (Super Admin, Manager, Supervisor, Admin, Driver, Helper), lalu atur izinnya (default peran bisa diubah). Akun demo per peran hanya ada di test otomatis.
+Seeder hanya membuat **Super Admin utama** (semua izin web, terkunci): username `superadmin`, password `password` di development. Di production password diambil dari `DMS_SUPERADMIN_PASSWORD` dan wajib diganti saat login pertama. Pengguna lain dibuat dari menu *Pengguna & peran*: pilih peran (Super Admin, Manager, Supervisor, Admin, Driver, Helper), lalu atur izinnya (default peran bisa diubah). Akun demo per peran hanya ada di test otomatis.
 
 ## Status Sprint 1
 

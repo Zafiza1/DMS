@@ -73,7 +73,7 @@ class User extends Authenticatable
         return $this->belongsToMany(Permission::class, 'user_permission_overrides')->withPivot(['effect', 'granted_by', 'created_at']);
     }
 
-    /** The first Super Admin (APR-0018): the Super Admin defaults, locked against admin changes. */
+    /** The first Super Admin (APR-0018): every web permission, locked against admin changes. */
     public function isPrimarySuperAdmin(): bool
     {
         return (bool) $this->is_primary_super_admin && $this->hasRole(Role::SUPER_ADMIN);
@@ -95,11 +95,16 @@ class User extends Authenticatable
         $allowed = $roles->pluck('channel')->unique()
             ->flatMap(fn (?string $channel) => PermissionCatalogue::forChannel($channel === 'field' ? 'field' : 'web'))
             ->unique()->all();
+        // The primary Super Admin holds every web permission (APR-0018 amendment); per-record separation of duties
+        // (own plan, own role, own request) is still enforced by the policies and services.
+        if ($this->isPrimarySuperAdmin()) {
+            return PermissionCatalogue::forChannel('web');
+        }
+
         $roles->loadMissing('permissions');
         $codes = $roles->flatMap(fn (Role $role) => $role->permissions->pluck('code'))->unique()->flip()->all();
-        // The primary Super Admin keeps exactly the role defaults: an override row for that account is never read.
-        $overrides = $this->isPrimarySuperAdmin() ? [] : $this->loadMissing('permissionOverrides')->permissionOverrides;
-        foreach ($overrides as $override) {
+        $this->loadMissing('permissionOverrides');
+        foreach ($this->permissionOverrides as $override) {
             if ($override->pivot->effect === 'grant') {
                 $codes[$override->code] = true;
             } else {
