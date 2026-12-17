@@ -13,6 +13,9 @@ use Illuminate\Testing\TestResponse;
 /** T-053: role administration, four-eyes (APR-0011), SOD-06/07/08/17. */
 class RoleAdminTest extends AdminTestCase
 {
+    /** These cases cover the four-eyes mode (DMS_ADMIN_FOUR_EYES=true, APR-0018). */
+    protected bool $fourEyes = true;
+
     private function request(User $actor, User $target, array $body): TestResponse
     {
         return $this->as($actor)->postJson("/api/v1/admin/users/{$target->id}/roles", $body + ['reason' => 'Penugasan baru']);

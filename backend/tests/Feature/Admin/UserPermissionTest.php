@@ -134,6 +134,21 @@ class UserPermissionTest extends AdminTestCase
         $this->assertEqualsCanonicalizing(PermissionCatalogue::matrix()[Role::SUPERVISOR], User::findOrFail($target->id)->permissionCodes());
     }
 
+    public function test_without_four_eyes_privileged_changes_apply_at_once_and_notify_oversight(): void
+    {
+        $sa = $this->userWith(Role::SUPER_ADMIN);
+        $target = $this->userWith(Role::SUPERVISOR);
+        $manager = $this->userWith(Role::MANAGER);
+
+        $this->as($sa)->postJson("/api/v1/admin/users/{$target->id}/roles", ['add' => ['manager'], 'reason' => 'Promosi kepala'])->assertOk()->assertJsonPath('status', 'applied');
+        $this->assertSame(['manager', 'supervisor'], $this->codes($target));
+        $this->assertTrue(DB::table('notifications')->where('notifiable_id', $manager->id)->where('data', 'like', '%role.change_applied%')->exists());
+
+        $this->as($sa)->patchJson("/api/v1/admin/users/{$manager->id}", ['is_active' => false])->assertOk();
+        $this->assertFalse(User::findOrFail($manager->id)->is_active);
+        $this->assertSame(0, DB::table('role_change_requests')->where('status', 'pending')->count());
+    }
+
     public function test_login_by_username_and_legacy_email(): void
     {
         $user = $this->userWith(Role::DIST_ADMIN);

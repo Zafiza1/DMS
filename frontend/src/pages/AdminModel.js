@@ -14,6 +14,9 @@ export const isPrivilegedRole = (code) => ROLES.some((r) => r.code === code && r
 export const holdsPrivileged = (roles = []) => roles.some(isPrivilegedRole)
 
 /** Minimum reason length asked on SCR-18 step 1 (design); the API itself needs 5 (`NOTE_REQUIRED`). */
+/** Mirrors the server default `admin.four_eyes` (APR-0018: off, changes apply at once). */
+export const FOUR_EYES_ENABLED = false
+
 export const FOUR_EYES_REASON_MIN = 10
 export const REASON_MIN = 5
 

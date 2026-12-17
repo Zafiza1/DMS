@@ -5,7 +5,7 @@ import { createUser, listRoleChanges, listRoles, listUsers } from '../api/admin'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError, Banner, Dialog, EmptyView, Field, firstError, QueryState } from '../components/feedback'
 import { Badge, Card, PageHeader, Pagination } from '../components/ui'
-import { goLiveShortfalls, ROLES, roleName, shortfallText } from './AdminModel'
+import { ROLES, roleName } from './AdminModel'
 import PermissionPicker from './PermissionPicker'
 import { assignableFor } from './PermissionModel'
 
@@ -25,13 +25,8 @@ export default function AdminUsers() {
 
   const users = useQuery({ queryKey: ['admin-users', applied, cursor], queryFn: () => listUsers({ ...applied, cursor, limit: 25 }) })
   const pending = useQuery({ queryKey: ['admin-role-changes', 'pending'], queryFn: () => listRoleChanges({ status: 'pending', limit: 100 }) })
-  const managers = useQuery({ queryKey: ['admin-users', 'count', 'manager'], queryFn: () => listUsers({ role: 'manager', active: true, limit: 100 }) })
-  const superAdmins = useQuery({ queryKey: ['admin-users', 'count', 'super_admin'], queryFn: () => listUsers({ role: 'super_admin', active: true, limit: 100 }) })
 
   const pendingByUser = new Map((pending.data?.data || []).filter((c) => !c.isExpired).map((c) => [c.targetUserId, c]))
-  const shortfalls = managers.data && superAdmins.data
-    ? goLiveShortfalls({ managers: managers.data.data.length, superAdmins: superAdmins.data.data.length })
-    : []
 
   const apply = (e) => {
     e.preventDefault()
@@ -43,11 +38,10 @@ export default function AdminUsers() {
 
   return (
     <div>
-      <PageHeader title="Pengguna & peran" description="Kelola akun dan peran. Perubahan Manager dan Super Admin butuh konfirmasi Super Admin lain."
+      <PageHeader title="Pengguna & peran" description="Kelola akun, peran dan izin. Perubahan langsung berlaku dan tercatat di log audit."
         actions={can('admin:users') && <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>+ Tambah pengguna</button>} />
 
       {notice && <Banner tone={notice.tone} onDismiss={() => setNotice(null)} className="mb-4">{notice.text}</Banner>}
-      {shortfalls.map((s) => <Banner key={s.role} tone="warning" className="mb-4">{shortfallText(s)}</Banner>)}
 
       <Card bodyClassName="p-0">
         <form onSubmit={apply} className="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4" role="search" aria-label="Saring pengguna">

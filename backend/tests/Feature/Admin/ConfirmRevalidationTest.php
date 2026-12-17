@@ -15,6 +15,9 @@ use PHPUnit\Framework\Attributes\Group;
  */
 class ConfirmRevalidationTest extends AdminTestCase
 {
+    /** These cases cover the four-eyes mode (DMS_ADMIN_FOUR_EYES=true, APR-0018). */
+    protected bool $fourEyes = true;
+
     private function patchUser(User $actor, User $target, array $body): TestResponse
     {
         return $this->as($actor)->patchJson("/api/v1/admin/users/{$target->id}", $body);

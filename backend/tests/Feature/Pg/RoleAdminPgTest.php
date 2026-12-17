@@ -34,6 +34,12 @@ class RoleAdminPgTest extends PgTestCase
 
     private bool $seededHere = false;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['admin.four_eyes' => true]); // these races cover the four-eyes mode (APR-0018: off by default)
+    }
+
     /** Committed data (the children need it): seed only when the roles are absent, and remove what we added afterwards. */
     private function seedRoles(): void
     {
@@ -118,6 +124,7 @@ class RoleAdminPgTest extends PgTestCase
         $env = array_merge(getenv(), [
             'APP_ENV' => 'testing', 'DB_CONNECTION' => 'pgsql', 'DB_HOST' => (string) $cfg['host'], 'DB_PORT' => (string) $cfg['port'],
             'DB_DATABASE' => (string) $cfg['database'], 'DB_USERNAME' => (string) $cfg['username'], 'DB_PASSWORD' => (string) $cfg['password'],
+            'DMS_ADMIN_FOUR_EYES' => 'true',
         ]);
         $proc = proc_open([PHP_BINARY, base_path('tests/Support/'.$script), $actorId, $changeId, $action], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), $env);
         $this->assertIsResource($proc);

@@ -109,7 +109,7 @@ describe('AdminUserDetail', () => {
     await user.click(dialog.previousSibling)
     expect(screen.queryByRole('dialog')).not.toBeNull()
     await user.type(within(dialog).getByLabelText(/^Alasan/), ' laporan')
-    await user.click(within(dialog).getByRole('button', { name: 'Kirim untuk konfirmasi' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Ubah peran' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(api.changeRoles).toHaveBeenCalledTimes(1)
     expect(screen.getAllByText('Menunggu konfirmasi Super Admin lain atau Manager.').length).toBeGreaterThan(0)

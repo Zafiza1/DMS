@@ -19,6 +19,9 @@ use Tests\Support\SuspendsHardening;
 /** T-053 security review fixes and APR-0012: SEC-T053-01, -02, -03, -04, -06, -07, -08, -09. */
 class Apr0012Test extends AdminTestCase
 {
+    /** These cases cover the four-eyes mode (DMS_ADMIN_FOUR_EYES=true, APR-0018). */
+    protected bool $fourEyes = true;
+
     use SuspendsHardening;
 
     private const NEW_PASS = 'a-very-long-new-pass-1';

@@ -170,7 +170,8 @@ class UserAdminService
             // Lock order roles, change, target (SEC-T053-05): the same as RoleChangeService::decide.
             $this->changes->lockPrivilegedRoles();
             $target = User::query()->whereKey($target->id)->lockForUpdate()->firstOrFail();
-            $privileged = $this->changes->isPrivileged($target);
+            // Four-eyes only while `admin.four_eyes` is on (APR-0018: off by default).
+            $privileged = RoleChangeService::fourEyes() && $this->changes->isPrivileged($target);
             $deactivating = $activeChanged && ! $data['is_active'];
             $reactivating = $activeChanged && $data['is_active'];
             $credentials = array_filter([

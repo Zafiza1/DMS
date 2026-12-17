@@ -2,7 +2,6 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
 import { Layout } from './components/Layout'
 import { Loading } from './components/ui'
-import AdminRoleRequests from './pages/AdminRoleRequests'
 import AdminUserDetail from './pages/AdminUserDetail'
 import AdminUsers from './pages/AdminUsers'
 import ChangePassword from './pages/ChangePassword'
@@ -62,7 +61,6 @@ export default function App() {
         <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
         <Route path="/admin/users" element={<AdminOnly><AdminUsers /></AdminOnly>} />
         <Route path="/admin/users/:id" element={<AdminOnly><AdminUserDetail /></AdminOnly>} />
-        <Route path="/admin/role-requests" element={<AdminOnly><AdminRoleRequests /></AdminOnly>} />
         <Route path="/" element={<Home />} />
         <Route path="/requests" element={<Requests />} />
         <Route path="/queue" element={<Queue />} />

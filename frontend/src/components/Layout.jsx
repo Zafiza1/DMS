@@ -63,7 +63,6 @@ export function Layout() {
       links: [
         { to: '/locations', label: 'Lokasi', icon: 'mapPin', show: can('location:view') },
         { to: '/admin/users', label: 'Pengguna & peran', icon: 'users', show: can('admin:users-view') },
-        { to: '/admin/role-requests', label: 'Permintaan peran', icon: 'checkCircle', show: can('admin:users-view') },
       ],
     },
   ].map((g) => ({ ...g, links: g.links.filter((l) => l.show !== false) })).filter((g) => g.links.length)

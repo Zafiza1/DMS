@@ -6,7 +6,7 @@ import { useAuth } from '../auth/AuthContext'
 import { ApiError, Banner, Dialog, Field, firstError, QueryState } from '../components/feedback'
 import { Badge, Card, PageHeader } from '../components/ui'
 import {
-  describeRoleDiff, diffRoles, FOUR_EYES_REASON_MIN, holdsPrivileged, isPrivilegedRole, needsFourEyes, REASON_MIN, reasonError, ROLES,
+  describeRoleDiff, diffRoles, FOUR_EYES_ENABLED, FOUR_EYES_REASON_MIN, holdsPrivileged, needsFourEyes, REASON_MIN, reasonError, ROLES,
   roleName, warningNotices,
 } from './AdminModel'
 import PermissionPicker from './PermissionPicker'
@@ -86,7 +86,6 @@ function RolesCard({ user, me, canWrite, onDone }) {
           <RoleGroup title="Peran web" roles={group('web')} selected={selected} onToggle={toggle} />
           <RoleGroup title="Peran aplikasi lapangan" roles={group('field')} selected={selected} onToggle={toggle}
             hint={user.linkedCrewMemberId ? null : 'Kru harus terhubung ke data kru.'} />
-          <p className="text-xs text-slate-500">* butuh konfirmasi Super Admin lain</p>
         </fieldset>
         {isSelf && <p className="mt-3 text-sm text-slate-600">Anda tidak dapat mengubah peran sendiri.</p>}
         {!canWrite && !isSelf && <p className="mt-3 text-sm text-slate-600">Hanya Super Admin yang dapat mengubah peran.</p>}
@@ -116,8 +115,7 @@ function RoleGroup({ title, roles, selected, onToggle, hint }) {
         {roles.map((r) => (
           <label key={r.code} className="flex items-center gap-2 text-sm text-slate-800">
             <input type="checkbox" checked={selected.includes(r.code)} onChange={() => onToggle(r.code)} />
-            {r.label}{isPrivilegedRole(r.code) && <span aria-hidden="true">*</span>}
-            {isPrivilegedRole(r.code) && <span className="sr-only">(butuh konfirmasi Super Admin lain)</span>}
+            {r.label}
           </label>
         ))}
       </div>
@@ -128,7 +126,7 @@ function RoleGroup({ title, roles, selected, onToggle, hint }) {
 
 /** SCR-18 step 1 for privileged changes, the plain confirmation dialog for the rest. */
 function RoleChangeDialog({ user, diff, onClose, onDone }) {
-  const fourEyes = needsFourEyes(user.roles, diff)
+  const fourEyes = FOUR_EYES_ENABLED && needsFourEyes(user.roles, diff)
   const min = fourEyes ? FOUR_EYES_REASON_MIN : REASON_MIN
   const [reason, setReason] = useState('')
   const [touched, setTouched] = useState(false)
@@ -181,7 +179,7 @@ function ProfileCard({ user, canWrite, isSelf, onDone }) {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   const dirty = form.name !== user.name || form.phone !== (user.phone || '')
   const fe = error?.errors
-  const privileged = holdsPrivileged(user.roles)
+  const privileged = FOUR_EYES_ENABLED && holdsPrivileged(user.roles)
 
   const save = async (e) => {
     e.preventDefault()

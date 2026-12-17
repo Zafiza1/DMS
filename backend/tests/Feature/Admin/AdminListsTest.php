@@ -10,6 +10,9 @@ use App\Models\User;
 /** QA-01: content, filters, escaping and paging of `GET /admin/users`, `GET /admin/users/{id}` and `GET /admin/role-changes`. */
 class AdminListsTest extends AdminTestCase
 {
+    /** These cases cover the four-eyes mode (DMS_ADMIN_FOUR_EYES=true, APR-0018). */
+    protected bool $fourEyes = true;
+
     private User $sa;
 
     private function person(string $name, string $email, ?string $role, bool $active = true): User
