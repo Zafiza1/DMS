@@ -5,6 +5,7 @@ namespace Tests\Feature\Readiness;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\TripReadinessWarning;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Identity\Models\Permission;
 use App\Domain\Planning\Models\Trip;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
@@ -53,11 +54,17 @@ class ReadinessWarningsApiTest extends TestCase
         $this->assertSame('CREW_DOCUMENT_EXPIRED', $next->json('data.0.code'));
     }
 
-    public function test_only_supervisor_and_manager_may_read(): void
+    /** APR-0018: the `readiness:view` permission decides, not the role. */
+    public function test_only_holders_of_readiness_view_may_read(): void
     {
-        foreach (['superadmin', 'distadmin', 'driver'] as $who) {
-            $this->as($who)->getJson('/api/v1/readiness/warnings')->assertForbidden();
+        $this->as('driver')->getJson('/api/v1/readiness/warnings')->assertForbidden();
+        foreach (['superadmin', 'distadmin', 'supervisor'] as $who) {
+            $this->as($who)->getJson('/api/v1/readiness/warnings')->assertOk();
         }
+
+        $admin = User::where('email', 'distadmin@dms.local')->firstOrFail();
+        $admin->permissionOverrides()->attach(Permission::where('code', 'readiness:view')->value('id'), ['effect' => 'revoke', 'created_at' => now()]);
+        $this->as('distadmin')->getJson('/api/v1/readiness/warnings')->assertForbidden();
         $this->as('manager')->getJson('/api/v1/readiness/warnings?status=bogus')->assertUnprocessable();
     }
 }

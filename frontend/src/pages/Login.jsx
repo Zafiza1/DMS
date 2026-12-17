@@ -7,7 +7,7 @@ import { Alert } from '../components/ui'
 export default function Login() {
   const { login } = useAuth()
   const navigate = useNavigate()
-  const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -17,7 +17,7 @@ export default function Login() {
     setBusy(true)
     setError('')
     try {
-      await login(email, password)
+      await login(username.trim(), password)
       navigate('/')
     } catch (err) {
       setError(err.status === 429 ? 'Too many attempts. Please wait a minute and try again.' : err.message || 'Sign-in failed')
@@ -48,11 +48,11 @@ export default function Login() {
       <div className="flex flex-1 items-center justify-center bg-slate-50 px-6 py-12">
         <form onSubmit={submit} className="w-full max-w-sm">
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Sign in</h1>
-          <p className="mt-1 mb-8 text-sm text-slate-500">Use your company email and password.</p>
+          <p className="mt-1 mb-8 text-sm text-slate-500">Masuk dengan nama pengguna dan kata sandi Anda.</p>
           {error && <Alert tone="error" className="mb-5">{error}</Alert>}
-          <label htmlFor="email" className="field-label">Email</label>
-          <input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)}
-            placeholder="name@company.com" className="input mb-4" />
+          <label htmlFor="username" className="field-label">Nama pengguna</label>
+          <input id="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={username} onChange={(e) => setUsername(e.target.value)}
+            className="input mb-4" />
           <label htmlFor="password" className="field-label">Password</label>
           <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)}
             className="input mb-6" />

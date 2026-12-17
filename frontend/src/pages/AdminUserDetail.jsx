@@ -1,21 +1,23 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { changeRoles, getUser, isPendingConfirmation, updateUser } from '../api/admin'
+import { changeRoles, getUser, isPendingConfirmation, listRoles, setPermissions, updateUser } from '../api/admin'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError, Banner, Dialog, Field, firstError, QueryState } from '../components/feedback'
 import { Badge, Card, PageHeader } from '../components/ui'
 import {
-  describeRoleDiff, diffRoles, FOUR_EYES_REASON_MIN, holdsPrivileged, isPrivilegedRole, needsFourEyes, REASON_MIN, reasonError, ROLES,
+  describeRoleDiff, diffRoles, FOUR_EYES_ENABLED, FOUR_EYES_REASON_MIN, holdsPrivileged, needsFourEyes, REASON_MIN, reasonError, ROLES,
   roleName, warningNotices,
 } from './AdminModel'
+import PermissionPicker from './PermissionPicker'
+import { assignableFor } from './PermissionModel'
 
 const PENDING_TEXT = 'Menunggu konfirmasi Super Admin lain atau Manager.'
 
 /** SCR-17 detail: roles, profile and status of one user. Role and status changes of privileged accounts go through SCR-18. */
 export default function AdminUserDetail() {
   const { id } = useParams()
-  const { user: me, hasRole } = useAuth()
+  const { user: me, can } = useAuth()
   const queryClient = useQueryClient()
   const query = useQuery({ queryKey: ['admin-user', id], queryFn: () => getUser(id) })
   const [notice, setNotice] = useState(null)
@@ -24,7 +26,8 @@ export default function AdminUserDetail() {
     queryClient.invalidateQueries({ queryKey: ['admin-users'] })
     queryClient.invalidateQueries({ queryKey: ['admin-role-changes'] })
   }
-  const canWrite = hasRole('super_admin')
+  const canWrite = can('admin:users')
+  const canPermissions = can('admin:roles')
   const u = query.data?.data ?? query.data
 
   /** Shows the outcome of a write: 202 four-eyes, or applied; setup-mode warnings are rendered by severity. */
@@ -52,7 +55,9 @@ export default function AdminUserDetail() {
       <QueryState query={query} isEmpty={!u}>
         {u && (
           <div className="space-y-6">
-            <RolesCard key={u.roles.join()} user={u} me={me} canWrite={canWrite} onDone={outcome} />
+            {u.isPrimarySuperAdmin && <Banner tone="info">Super Admin utama: peran, izin, kredensial dan statusnya terkunci. Kata sandi hanya bisa diganti oleh pemilik akun.</Banner>}
+            <RolesCard key={u.roles.join()} user={u} me={me} canWrite={canWrite && !u.isPrimarySuperAdmin} onDone={outcome} />
+            <PermissionsCard key={`${u.updatedAt}-${(u.permissions || []).join()}`} user={u} me={me} canWrite={canPermissions && !u.isPrimarySuperAdmin} onDone={outcome} />
             <ProfileCard key={u.updatedAt} user={u} canWrite={canWrite} isSelf={me?.id === u.id} onDone={outcome} />
           </div>
         )}
@@ -81,7 +86,6 @@ function RolesCard({ user, me, canWrite, onDone }) {
           <RoleGroup title="Peran web" roles={group('web')} selected={selected} onToggle={toggle} />
           <RoleGroup title="Peran aplikasi lapangan" roles={group('field')} selected={selected} onToggle={toggle}
             hint={user.linkedCrewMemberId ? null : 'Kru harus terhubung ke data kru.'} />
-          <p className="text-xs text-slate-500">* butuh konfirmasi Super Admin lain</p>
         </fieldset>
         {isSelf && <p className="mt-3 text-sm text-slate-600">Anda tidak dapat mengubah peran sendiri.</p>}
         {!canWrite && !isSelf && <p className="mt-3 text-sm text-slate-600">Hanya Super Admin yang dapat mengubah peran.</p>}
@@ -111,8 +115,7 @@ function RoleGroup({ title, roles, selected, onToggle, hint }) {
         {roles.map((r) => (
           <label key={r.code} className="flex items-center gap-2 text-sm text-slate-800">
             <input type="checkbox" checked={selected.includes(r.code)} onChange={() => onToggle(r.code)} />
-            {r.label}{isPrivilegedRole(r.code) && <span aria-hidden="true">*</span>}
-            {isPrivilegedRole(r.code) && <span className="sr-only">(butuh konfirmasi Super Admin lain)</span>}
+            {r.label}
           </label>
         ))}
       </div>
@@ -123,7 +126,7 @@ function RoleGroup({ title, roles, selected, onToggle, hint }) {
 
 /** SCR-18 step 1 for privileged changes, the plain confirmation dialog for the rest. */
 function RoleChangeDialog({ user, diff, onClose, onDone }) {
-  const fourEyes = needsFourEyes(user.roles, diff)
+  const fourEyes = FOUR_EYES_ENABLED && needsFourEyes(user.roles, diff)
   const min = fourEyes ? FOUR_EYES_REASON_MIN : REASON_MIN
   const [reason, setReason] = useState('')
   const [touched, setTouched] = useState(false)
@@ -169,14 +172,14 @@ function RoleChangeDialog({ user, diff, onClose, onDone }) {
 }
 
 function ProfileCard({ user, canWrite, isSelf, onDone }) {
-  const [form, setForm] = useState({ name: user.name, email: user.email, phone: user.phone || '' })
+  const [form, setForm] = useState({ name: user.name, phone: user.phone || '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [toggling, setToggling] = useState(false)
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
-  const dirty = form.name !== user.name || form.email !== user.email || form.phone !== (user.phone || '')
+  const dirty = form.name !== user.name || form.phone !== (user.phone || '')
   const fe = error?.errors
-  const privileged = holdsPrivileged(user.roles)
+  const privileged = FOUR_EYES_ENABLED && holdsPrivileged(user.roles)
 
   const save = async (e) => {
     e.preventDefault()
@@ -185,7 +188,6 @@ function ProfileCard({ user, canWrite, isSelf, onDone }) {
     try {
       const body = {}
       if (form.name !== user.name) body.name = form.name.trim()
-      if (form.email !== user.email) body.email = form.email.trim()
       if (form.phone !== (user.phone || '')) body.phone = form.phone.trim() || null
       onDone(await updateUser(user.id, body), 'Data pengguna disimpan.')
     } catch (err) {
@@ -196,7 +198,7 @@ function ProfileCard({ user, canWrite, isSelf, onDone }) {
   }
 
   return (
-    <Card title="Data akun" footer={canWrite && !isSelf ? (
+    <Card title="Data akun" footer={canWrite && !isSelf && !user.isPrimarySuperAdmin ? (
       <button type="button" className={user.isActive ? 'btn btn-danger-outline' : 'btn btn-secondary'} onClick={() => setToggling(true)}>
         {user.isActive ? 'Nonaktifkan pengguna' : 'Aktifkan kembali pengguna'}
       </button>
@@ -206,10 +208,7 @@ function ProfileCard({ user, canWrite, isSelf, onDone }) {
         <fieldset disabled={!canWrite} className="space-y-4">
           <legend className="sr-only">Data akun {user.name}</legend>
           <Field label="Nama" required error={firstError(fe, 'name')}>{(p) => <input {...p} value={form.name} onChange={set('name')} maxLength={120} className="input" />}</Field>
-          <Field label="Email" required error={firstError(fe, 'email')}
-            hint={privileged ? 'Mengubah email akun Manager atau Super Admin butuh konfirmasi Super Admin lain.' : null}>
-            {(p) => <input {...p} type="email" value={form.email} onChange={set('email')} maxLength={190} className="input" />}
-          </Field>
+          <Field label="Nama pengguna" hint="Dipakai untuk masuk; tidak dapat diubah.">{(p) => <input {...p} value={user.username || ''} readOnly className="input bg-slate-50" />}</Field>
           <Field label="Telepon" error={firstError(fe, 'phone')}>{(p) => <input {...p} type="tel" value={form.phone} onChange={set('phone')} maxLength={30} className="input" />}</Field>
         </fieldset>
         {canWrite && <button type="submit" className="btn btn-primary" disabled={busy || !dirty}>{busy ? 'Menyimpan…' : 'Simpan data'}</button>}
@@ -260,5 +259,50 @@ function StatusDialog({ user, privileged, onClose, onDone }) {
         </div>
       </form>
     </Dialog>
+  )
+}
+
+/** APR-0018: the permissions this user holds; applies at once and is audited (no four-eyes). */
+function PermissionsCard({ user, me, canWrite, onDone }) {
+  const isSelf = me?.id === user.id
+  const roles = useQuery({ queryKey: ['admin-roles'], queryFn: listRoles, staleTime: 60_000 })
+  const current = user.permissions || []
+  const [value, setValue] = useState(current)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const roleRows = roles.data?.data || []
+  const held = roleRows.filter((r) => user.roles.includes(r.code) && !r.retired)
+  const allCodes = [...new Set(roleRows.flatMap((r) => r.permissions))]
+  const channels = [...new Set(held.map((r) => (r.channel === 'field' ? 'field' : 'web')))]
+  const assignable = [...new Set(channels.flatMap((c) => assignableFor(c, allCodes)))]
+  const defaults = [...new Set(held.flatMap((r) => r.permissions))].filter((c) => assignable.includes(c))
+  const locked = !canWrite || isSelf
+  const dirty = value.length !== current.length || value.some((c) => !current.includes(c))
+
+  const save = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      onDone(await setPermissions(user.id, value), `Izin ${user.name} disimpan.`)
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card title="Izin">
+      <ApiError error={error} focus />
+      {held.length === 0 && !roles.isLoading && <p className="text-sm text-slate-600">Berikan peran dulu; izin mengikuti peran.</p>}
+      {held.length > 0 && <PermissionPicker assignable={assignable} defaults={defaults} value={value} onChange={setValue} disabled={locked || busy} idPrefix={`perm-${user.id}`} />}
+      {isSelf && <p className="mt-3 text-sm text-slate-600">Anda tidak dapat mengubah izin sendiri.</p>}
+      {!canWrite && !isSelf && !user.isPrimarySuperAdmin && <p className="mt-3 text-sm text-slate-600">Hanya Super Admin yang dapat mengubah izin.</p>}
+      {!locked && held.length > 0 && (
+        <div className="mt-4">
+          <button type="button" className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? 'Menyimpan…' : 'Simpan izin'}</button>
+        </div>
+      )}
+    </Card>
   )
 }

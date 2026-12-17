@@ -57,6 +57,10 @@ class BootstrapAdminsTest extends AdminTestCase
             $this->assertCount(1, $user->roles);
         }
         $this->assertSame(2, User::count());
+        // APR-0018: the bootstrapped Super Admin is the primary one and signs in with the e-mail local part.
+        $this->assertTrue($sa->is_primary_super_admin);
+        $this->assertFalse($mg->is_primary_super_admin);
+        $this->assertSame(['admin.satu', 'manajer.satu'], [$sa->username, $mg->username]);
 
         $audit = AuditLog::query()->where('action', BootstrapAdmins::AUDIT_ACTION)->sole();
         $this->assertNull($audit->actor_user_id);

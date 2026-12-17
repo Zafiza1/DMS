@@ -1,0 +1,99 @@
+/**
+ * Permission labels and groups for the user screens (APR-0018). The server catalogue stays the authority: a code the
+ * server sends but this list does not know is still shown (under "Lainnya", labelled with its code).
+ */
+
+export const PERMISSION_GROUPS = [
+  { title: 'Request', codes: {
+    'request:view': 'Lihat request, riwayat dan jadwal armada',
+    'request:enter': 'Input dan ubah request (Admin Distribusi)',
+    'request:validate': 'Validasi, kembalikan atau tolak request; atur prioritas',
+    'request:cancel': 'Batalkan request di status apa pun yang belum selesai',
+    'request:warnings': 'Lihat peringatan ERP dan kesiapan',
+    'request:warnings-dismiss': 'Tutup (acknowledge) peringatan',
+    'request:control-view': 'Tampilan kontrol input manual',
+  } },
+  { title: 'Perencanaan (planner)', codes: {
+    'plan:view': 'Lihat distribution plan, versi dan perubahan',
+    'plan:build': 'Susun, ubah dan ajukan plan; ajukan perubahan plan',
+    'plan:approve': 'Setujui atau tolak plan; batalkan plan aktif',
+    'plan_change:approve': 'Putuskan permintaan perubahan plan',
+    'plan_change:cancel': 'Tarik permintaan perubahan plan milik sendiri',
+    'plan:loading-check': 'Catat loading check',
+    'cargo_rules:view': 'Lihat aturan kargo',
+    'cargo_rules:manage': 'Ubah aturan kargo',
+  } },
+  { title: 'Perjalanan', codes: {
+    'trip:view': 'Lihat papan dan detail perjalanan',
+    'trip:assign': 'Atur kendaraan, kru, jadwal dan urutan stop',
+    'trip:dispatch-check': 'Periksa muatan dan dokumen, set perjalanan Ready',
+    'trip:cancel': 'Batalkan perjalanan yang belum mulai',
+    'trip:events': 'Tinjau event lapangan',
+    'trip:evidence-view': 'Lihat foto bukti dan tanda tangan',
+    'field:assist': 'Bantu input dari HP bersama (assist)',
+  } },
+  { title: 'Armada & kesiapan', codes: {
+    'fleet:view': 'Lihat kendaraan dan kru',
+    'fleet:manage': 'Tambah dan ubah kendaraan, kru, dokumen, cuti',
+    'fleet:downtime-create': 'Buat blok downtime manual',
+    'fleet:clear-downtime': 'Hapus blok downtime',
+    'fleet:pii-view': 'Lihat data pribadi kru (telepon, KTP, SIM)',
+    'readiness:view': 'Lihat status kesiapan perjalanan',
+    'readiness:record-on-behalf': 'Check-in atas nama kru tanpa perangkat',
+    'readiness:checklist-edit': 'Ubah template checklist',
+    'readiness:checklist-confirm': 'Konfirmasi perubahan item kritis checklist',
+    'location:view': 'Lihat lokasi',
+    'location:manage': 'Tambah, ubah dan nonaktifkan lokasi',
+  } },
+  { title: 'ERP & laporan', codes: {
+    'erp:sync': 'Jalankan sinkronisasi ERP',
+    'erp:log-view': 'Lihat log sinkronisasi dan karantina',
+    'erp:quarantine-retry': 'Ulangi dokumen karantina',
+    'erp:connection': 'Atur koneksi ERP',
+    'integration:outbox': 'Lihat dan kirim ulang outbox',
+    'recon:manage': 'Rekonsiliasi dan POD',
+    'kpi:view': 'Lihat KPI dan laporan',
+    'kpi:definitions': 'Lihat definisi KPI',
+    'audit:view': 'Lihat audit log',
+  } },
+  { title: 'Administrasi', codes: {
+    'admin:users-view': 'Lihat pengguna, peran dan izin',
+    'admin:users': 'Tambah, ubah dan nonaktifkan pengguna',
+    'admin:roles': 'Ubah peran dan izin pengguna',
+    'admin:role-confirm': 'Konfirmasi perubahan peran atau kredensial',
+    'admin:field-devices': 'Cabut perangkat lapangan',
+    'admin:settings': 'Ubah jenis request dan pengaturan lain',
+    'settings:request-types-read': 'Baca daftar jenis request',
+  } },
+  { title: 'Aplikasi lapangan', codes: {
+    'trip:field-read': 'Lihat perjalanan sendiri',
+    'field:checkin': 'Check-in perjalanan',
+    'field:checklist': 'Isi checklist sebelum berangkat',
+    'field:trip-start-finish': 'Mulai dan selesaikan perjalanan',
+    'field:stop-events': 'Catat tiba, selesai, berangkat dan bukti di stop',
+  } },
+]
+
+const LABELS = Object.assign({}, ...PERMISSION_GROUPS.map((g) => g.codes))
+
+export const permissionLabel = (code) => LABELS[code] || code
+
+/**
+ * Groups for a picker limited to `assignable` codes (the role's channel). Unknown assignable codes go to "Lainnya".
+ * @returns {{ title: string, codes: string[] }[]}
+ */
+export function groupsFor(assignable = []) {
+  const allowed = new Set(assignable)
+  const known = new Set(Object.keys(LABELS))
+  const groups = PERMISSION_GROUPS
+    .map((g) => ({ title: g.title, codes: Object.keys(g.codes).filter((c) => allowed.has(c)) }))
+    .filter((g) => g.codes.length > 0)
+  const other = assignable.filter((c) => !known.has(c))
+  return other.length ? [...groups, { title: 'Lainnya', codes: other }] : groups
+}
+
+/** Codes the server lets a role of this channel hold: field codes for Supir/Kernet, every other code for web roles. */
+export function assignableFor(channel, allCodes) {
+  const field = new Set(Object.keys(PERMISSION_GROUPS.find((g) => g.title === 'Aplikasi lapangan').codes))
+  return allCodes.filter((c) => (channel === 'field' ? field.has(c) : !field.has(c)))
+}

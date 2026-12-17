@@ -16,8 +16,8 @@ const SOURCE_OPTIONS = [['', 'Semua asal'], ['manual', 'Manual'], ['erp', 'ERP']
 
 /** SCR-02a daftar request: every request the role may see, newest first. Filters live in the URL. */
 export default function Requests() {
-  const { hasRole } = useAuth()
-  const canEnter = hasRole(...ENTRY_ROLES)
+  const { can } = useAuth()
+  const canEnter = can(...ENTRY_ROLES)
   const [params, setParams] = useSearchParams()
   const status = params.get('status') || ''
   const source = params.get('source') || ''

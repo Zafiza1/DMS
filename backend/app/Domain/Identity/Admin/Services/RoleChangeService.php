@@ -66,8 +66,10 @@ class RoleChangeService
                 throw AdminProblem::noChange();
             }
 
-            // SECURITY-PLAN 4.5: four-eyes when the target holds, or would receive, a privileged role (APR-0012).
-            $privileged = array_intersect(array_merge($add, $remove, $held), self::PRIVILEGED) !== [];
+            // SECURITY-PLAN 4.5: four-eyes when the target holds, or would receive, a privileged role (APR-0012), and
+            // only while `admin.four_eyes` is on (APR-0018: off by default, the change applies at once).
+            $touchesPrivileged = array_intersect(array_merge($add, $remove, $held), self::PRIVILEGED) !== [];
+            $privileged = $touchesPrivileged && self::fourEyes();
             $shortfall = $this->shortfalls($target, $remove, false);
             $warnings = $this->guardLastPrivileged($shortfall);
 
@@ -82,6 +84,9 @@ class RoleChangeService
             }
 
             $this->applyChange($change, $target, null);
+            if ($touchesPrivileged) {
+                $this->notifier->notifyOversight('role.change_applied', $this->notificationData($change, $target, $actor));
+            }
 
             return ['change' => $change->refresh(), 'applied' => true, 'warnings' => $warnings];
         });
@@ -326,6 +331,11 @@ class RoleChangeService
                         'role_change_request_id' => $change->id,
                     ]);
                 }
+                // A new role set starts from its defaults (APR-0018): per-user overrides of the old set are dropped.
+                if ($target->permissionOverrides()->exists()) {
+                    $target->permissionOverrides()->detach();
+                    AuditLogger::record('user.permissions_reset', $target, null, ['roleChangeRequestId' => $change->id]);
+                }
                 break;
 
             case RoleChangeRequest::TYPE_DEACTIVATE:
@@ -430,6 +440,9 @@ class RoleChangeService
         if ($actor->id === $target->id) {
             throw AdminProblem::ownRole();
         }
+        if ($target->is_primary_super_admin) {
+            throw AdminProblem::primaryLocked();
+        }
     }
 
     private function assertNoPending(User $target): void
@@ -458,6 +471,12 @@ class RoleChangeService
     public function heldCodes(User $user): array
     {
         return $user->roles()->whereNull('roles.retired_at')->whereIn('roles.code', Role::ACTIVE)->pluck('roles.code')->all();
+    }
+
+    /** Whether privileged user administration needs a second person (config `admin.four_eyes`, APR-0018). */
+    public static function fourEyes(): bool
+    {
+        return (bool) config('admin.four_eyes', false);
     }
 
     public function isPrivileged(User $user): bool

@@ -23,21 +23,21 @@ const networkOnly = (count, error) => !error?.status && count < 2
 export default function PlanDetail() {
   const { id } = useParams()
   const [params, setParams] = useSearchParams()
-  const { user, hasRole } = useAuth()
-  const allowed = hasRole(...VIEWERS)
+  const { user, can } = useAuth()
+  const allowed = can(...VIEWERS)
   const tab = params.get('tab') || 'plan'
 
   const planQuery = useQuery({ queryKey: ['plan', id], queryFn: () => api(`/plans/${id}`), enabled: allowed, retry: networkOnly })
   const changesQuery = useQuery({ queryKey: ['plan-changes', id], queryFn: () => api(`/plans/${id}/changes`), enabled: allowed, retry: networkOnly })
   const versionsQuery = useQuery({ queryKey: ['plan-versions', id], queryFn: () => api(`/plans/${id}/versions`), enabled: allowed, retry: networkOnly })
   const crewQuery = useQuery({
-    queryKey: ['crew', 'active=1&limit=100'], queryFn: () => api('/crew?active=1&limit=100'), enabled: hasRole(...CREW_READERS), retry: networkOnly,
+    queryKey: ['crew', 'active=1&limit=100'], queryFn: () => api('/crew?active=1&limit=100'), enabled: can(...CREW_READERS), retry: networkOnly,
   })
   // Vehicles named by change requests (plates for the approver), fetched one by one: a capped list misses some.
   const changeVehicleIds = [...new Set((changesQuery.data?.data || []).flatMap((c) => (c.proposedChange?.trips || []).map((t) => t.vehicle_id)).filter(Boolean))]
   const vehicleQueries = useQueries({
     queries: changeVehicleIds.map((vehicleId) => ({
-      queryKey: ['vehicle', vehicleId], queryFn: () => api(`/vehicles/${vehicleId}`), enabled: hasRole(...CREW_READERS), retry: networkOnly,
+      queryKey: ['vehicle', vehicleId], queryFn: () => api(`/vehicles/${vehicleId}`), enabled: can(...CREW_READERS), retry: networkOnly,
     })),
   })
 
@@ -91,7 +91,7 @@ export default function PlanDetail() {
       <Card className="mb-6" bodyClassName="px-4 py-5 sm:px-6">
         <Steps label="Plan progress" steps={PLAN_STEPS} stopped={stoppedLabel} complete={plan.status === 'active'}
           current={stoppedLabel ? (plan.approvedAt ? 'active' : plan.submittedAt ? 'pending_approval' : 'draft') : plan.status} />
-        <NextStep plan={plan} user={user} hasRole={hasRole} pendingChanges={pending} />
+        <NextStep plan={plan} user={user} can={can} pendingChanges={pending} />
       </Card>
 
       {plan.lastDecision && ['draft', 'cancelled'].includes(plan.status) && (
@@ -112,7 +112,7 @@ export default function PlanDetail() {
           ]} />
         </Card>
         <Card title="Actions">
-          <PlanActions plan={plan} user={user} hasRole={hasRole} onRequestChange={() => setChanging(true)} />
+          <PlanActions plan={plan} user={user} can={can} onRequestChange={() => setChanging(true)} />
         </Card>
       </div>
 
@@ -138,7 +138,7 @@ export default function PlanDetail() {
       <div role="tabpanel" id="plan-tabpanel" aria-labelledby={`tab-${tab}`} className="pt-6">
         {tab === 'plan' && <PlanContent plan={plan} />}
         {tab === 'changes' && (
-          <ChangeList plan={plan} changes={changes} loading={changesQuery.isLoading} error={changesQuery.error} user={user} hasRole={hasRole} vehicles={vehicles} vehiclesLoading={vehiclesLoading} crewNames={crewNames} />
+          <ChangeList plan={plan} changes={changes} loading={changesQuery.isLoading} error={changesQuery.error} user={user} can={can} vehicles={vehicles} vehiclesLoading={vehiclesLoading} crewNames={crewNames} />
         )}
         {tab === 'versions' && <VersionHistory versions={versions} loading={versionsQuery.isLoading} error={versionsQuery.error} crewNames={crewNames} />}
       </div>
@@ -146,13 +146,13 @@ export default function PlanDetail() {
   )
 }
 
-function PlanActions({ plan, user, hasRole, onRequestChange }) {
+function PlanActions({ plan, user, can, onRequestChange }) {
   const qc = useQueryClient()
   const [mode, setMode] = useState(null) // 'approve' | 'reject' | 'cancel'
   const [note, setNote] = useState('')
-  const isBuilder = hasRole(...BUILDERS)
-  const isManager = hasRole('manager')
-  const independent = isIndependentManager(plan, user, hasRole)
+  const isBuilder = can(...BUILDERS)
+  const isManager = can('plan:approve')
+  const independent = isIndependentManager(plan, user, can)
 
   const act = useMutation({
     mutationFn: (action) => api(`/plans/${plan.id}/${action}`, {
@@ -230,8 +230,8 @@ function PlanActions({ plan, user, hasRole, onRequestChange }) {
 }
 
 /** Mirrors DistributionPlanPolicy::approve: a manager who neither created nor submitted the plan. */
-function isIndependentManager(plan, user, hasRole) {
-  return hasRole('manager') && Boolean(plan.submittedById) && user?.id !== plan.createdById && user?.id !== plan.submittedById
+function isIndependentManager(plan, user, can) {
+  return can('plan:approve') && Boolean(plan.submittedById) && user?.id !== plan.createdById && user?.id !== plan.submittedById
 }
 
 const PLAN_STEPS = [
@@ -241,18 +241,18 @@ const PLAN_STEPS = [
 ]
 
 /** The sentence under the progress tracker: who acts next. */
-function NextStep({ plan, user, hasRole, pendingChanges }) {
-  const builder = hasRole(...BUILDERS)
+function NextStep({ plan, user, can, pendingChanges }) {
+  const builder = can(...BUILDERS)
   let you = false
   let text
   if (plan.status === 'draft') {
     you = builder
     text = builder ? 'open the plan in the builder, fix any problems and submit it for approval.' : 'the planner is preparing this plan.'
   } else if (plan.status === 'pending_approval') {
-    you = isIndependentManager(plan, user, hasRole)
+    you = isIndependentManager(plan, user, can)
     text = you ? 'check the trips and the constraint check below, then approve the plan or send it back.' : 'a Distribution Manager who did not build the plan reviews and approves it.'
   } else if (plan.status === 'active') {
-    you = pendingChanges > 0 && hasRole('manager')
+    you = pendingChanges > 0 && can('plan_change:approve')
     text = you
       ? `${pendingChanges} change request(s) wait for a decision — see the Change requests tab.`
       : 'the plan is approved and the trips follow it. Any change goes through a change request.'
@@ -333,7 +333,7 @@ function PlanContent({ plan }) {
   )
 }
 
-function ChangeList({ plan, changes, loading, error, user, hasRole, vehicles, vehiclesLoading, crewNames }) {
+function ChangeList({ plan, changes, loading, error, user, can, vehicles, vehiclesLoading, crewNames }) {
   if (loading) return <Loading />
   if (error) return <Alert tone="error">{error.message}</Alert>
   if (changes.length === 0) {
@@ -349,17 +349,17 @@ function ChangeList({ plan, changes, loading, error, user, hasRole, vehicles, ve
   }
   return (
     <ul className="space-y-4">
-      {changes.map((c) => <ChangeItem key={c.id} plan={plan} change={c} user={user} hasRole={hasRole} vehicles={vehicles} vehiclesLoading={vehiclesLoading} crewNames={crewNames} />)}
+      {changes.map((c) => <ChangeItem key={c.id} plan={plan} change={c} user={user} can={can} vehicles={vehicles} vehiclesLoading={vehiclesLoading} crewNames={crewNames} />)}
     </ul>
   )
 }
 
-function ChangeItem({ plan, change, user, hasRole, vehicles, vehiclesLoading, crewNames }) {
+function ChangeItem({ plan, change, user, can, vehicles, vehiclesLoading, crewNames }) {
   const qc = useQueryClient()
   const [mode, setMode] = useState(null)
   const [note, setNote] = useState('')
   const mine = change.requestedBy?.id === user?.id
-  const canDecide = change.status === 'pending' && hasRole('manager') && !mine
+  const canDecide = change.status === 'pending' && can('plan_change:approve') && !mine
   const canWithdraw = change.status === 'pending' && mine
 
   const act = useMutation({
@@ -396,7 +396,7 @@ function ChangeItem({ plan, change, user, hasRole, vehicles, vehiclesLoading, cr
           {canWithdraw && <button type="button" onClick={() => setMode('cancel')} className="btn btn-secondary btn-sm">Withdraw</button>}
         </div>
       )}
-      {change.status === 'pending' && mine && hasRole('manager') && <p className="mt-2 text-xs text-slate-500">Another Distribution Manager decides your own request.</p>}
+      {change.status === 'pending' && mine && can('plan_change:approve') && <p className="mt-2 text-xs text-slate-500">Another Distribution Manager decides your own request.</p>}
 
       {mode && (
         <form onSubmit={(e) => { e.preventDefault(); act.mutate(mode) }} aria-label={`${mode} change`} className="mt-4 space-y-3 rounded-lg bg-slate-50 p-4">

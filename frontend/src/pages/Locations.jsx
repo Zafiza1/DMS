@@ -24,8 +24,8 @@ export function LocationForbidden() {
 
 /** SCR-10: location master list (FR-008). Filters live in the URL; search waits for a pause in typing. */
 export default function Locations() {
-  const { hasRole } = useAuth()
-  const canManage = hasRole(...LOCATION_MAINTAINERS)
+  const { can } = useAuth()
+  const canManage = can(...LOCATION_MAINTAINERS)
   const [params, setParams] = useSearchParams()
   const active = params.get('active') ?? '1'
   const urlQ = params.get('q') || ''

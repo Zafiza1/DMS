@@ -20,8 +20,8 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false))
   }, [])
 
-  const login = async (email, password) => {
-    const d = await api('/auth/login', { method: 'POST', body: { email, password } })
+  const login = async (username, password) => {
+    const d = await api('/auth/login', { method: 'POST', body: { username, password } })
     setToken(d.token)
     setUser(d.user)
   }
@@ -37,9 +37,11 @@ export function AuthProvider({ children }) {
   const updateUser = (next) => setUser(next)
 
   const hasRole = (...codes) => codes.some((c) => user?.roles?.includes(c))
+  /** Effective permissions from the server (APR-0018: role defaults + per-user changes). Only hides UI; the API decides. */
+  const can = (...codes) => codes.some((c) => user?.permissions?.includes(c))
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, hasRole, updateUser }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, hasRole, can, updateUser }}>
       {children}
     </AuthContext.Provider>
   )

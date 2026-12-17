@@ -10,6 +10,9 @@ use App\Models\User;
 /** QA-01: content, filters, escaping and paging of `GET /admin/users`, `GET /admin/users/{id}` and `GET /admin/role-changes`. */
 class AdminListsTest extends AdminTestCase
 {
+    /** These cases cover the four-eyes mode (DMS_ADMIN_FOUR_EYES=true, APR-0018). */
+    protected bool $fourEyes = true;
+
     private User $sa;
 
     private function person(string $name, string $email, ?string $role, bool $active = true): User
@@ -94,7 +97,7 @@ class AdminListsTest extends AdminTestCase
         $detail = $this->as($this->sa)->getJson("/api/v1/admin/users/{$driver->id}")->assertOk();
         $row = $detail->json('data');
         $this->assertEqualsCanonicalizing(
-            ['id', 'name', 'email', 'phone', 'departmentId', 'isActive', 'roles', 'linkedCrewMemberId', 'createdAt', 'updatedAt'],
+            ['id', 'name', 'username', 'email', 'phone', 'departmentId', 'isActive', 'isPrimarySuperAdmin', 'roles', 'permissions', 'linkedCrewMemberId', 'createdAt', 'updatedAt'],
             array_keys($row),
         );
         $this->assertSame('Dewi Driver', $row['name']);

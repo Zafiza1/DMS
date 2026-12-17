@@ -18,6 +18,12 @@ class AdminProblem extends ApiProblem
         return self::of('SOD_OWN_ROLE');
     }
 
+    /** 403 APR-0018: the primary Super Admin's roles, permissions, credentials and active flag are locked. */
+    public static function primaryLocked(): self
+    {
+        return self::of('PRIMARY_SUPER_ADMIN_LOCKED');
+    }
+
     /** 403 SOD-07: the confirmer is never the requester (APR-0011: another Super Admin or a Manager confirms). */
     public static function sameUser(): self
     {

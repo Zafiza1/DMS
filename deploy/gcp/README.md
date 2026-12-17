@@ -23,6 +23,9 @@ Everything is run by a person in Cloud Shell; nothing here creates cloud resourc
 active holder. Passwords come from two temporary secrets mounted as `DMS_BOOTSTRAP_SUPER_ADMIN_PASSWORD` and
 `DMS_BOOTSTRAP_MANAGER_PASSWORD`; both must be changed at first login. Remove the bootstrap variables and delete the
 temporary secrets right after the run.
+APR-0018: that Super Admin becomes the **primary Super Admin** (every web permission, locked against other admins).
+Users sign in with their **username**: the part of the e-mail before `@` (e.g. `admin.satu`). `DmsSeeder` seeds no user
+in production unless `DMS_SUPERADMIN_PASSWORD` is set; without it, it skips with a warning and the job does not fail.
 
 ## Notes
 - `max-instances=1`: one scheduler and one queue worker; the pilot load fits one instance. Raise only after moving

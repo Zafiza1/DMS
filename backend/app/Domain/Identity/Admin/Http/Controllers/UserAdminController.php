@@ -7,6 +7,7 @@ use App\Domain\Identity\Admin\Http\Resources\UserAdminResource;
 use App\Domain\Identity\Admin\Services\UserAdminService;
 use App\Domain\Identity\Auth\PasswordPolicy;
 use App\Domain\Identity\Models\Role;
+use App\Domain\Identity\Rbac\PermissionCatalogue;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -57,23 +58,45 @@ class UserAdminController extends Controller
         return new UserAdminResource($this->users->find($user->id));
     }
 
+    /** APR-0018: the role and its permissions are chosen here; e-mail is optional, the login is the username. */
     public function store(Request $request): JsonResponse
     {
         Gate::authorize('create', User::class);
-        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
+        $request->merge(['username' => mb_strtolower(trim((string) $request->input('username')))]);
+        $email = trim((string) $request->input('email'));
+        $request->merge(['email' => $email === '' ? null : mb_strtolower($email)]);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email:rfc', 'max:190', $this->uniqueEmail()],
-            'password' => ['required', 'string', ...PasswordPolicy::rules((string) $request->input('email'))],
+            'username' => ['required', 'string', 'min:3', 'max:60', 'regex:/^[a-z0-9._-]+$/', $this->uniqueUsername()],
+            'email' => ['sometimes', 'nullable', 'email:rfc', 'max:190', $this->uniqueEmail()],
+            'password' => ['required', 'string', ...PasswordPolicy::rules((string) ($request->input('email') ?? $request->input('username')))],
             'phone' => ['sometimes', 'nullable', 'string', 'max:30'],
             'department_id' => ['sometimes', 'nullable', 'bail', 'uuid', 'exists:departments,id'],
             'is_active' => ['sometimes', 'boolean'],
+            'role' => ['required', 'string', Rule::in(Role::ACTIVE)],
+            'permissions' => ['sometimes', 'array', 'max:100'],
+            'permissions.*' => ['string', 'distinct', Rule::in(PermissionCatalogue::codes())],
         ]);
 
         $user = $this->users->create($request->user(), $data);
 
         return (new UserAdminResource($this->users->find($user->id)))->response()->setStatusCode(201);
+    }
+
+    /** APR-0018: replace the user's permission list; applies at once, audited. */
+    public function permissions(Request $request, User $user): JsonResponse
+    {
+        Gate::authorize('changePermissions', $user);
+
+        $data = $request->validate([
+            'permissions' => ['present', 'array', 'max:100'],
+            'permissions.*' => ['string', 'distinct', Rule::in(PermissionCatalogue::codes())],
+        ]);
+
+        $this->users->setPermissions($request->user(), $user, $data['permissions']);
+
+        return (new UserAdminResource($this->users->find($user->id)))->response();
     }
 
     public function update(Request $request, User $user): JsonResponse
@@ -86,7 +109,7 @@ class UserAdminController extends Controller
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:120'],
             'email' => ['sometimes', 'email:rfc', 'max:190', $this->uniqueEmail($user)],
-            'password' => ['sometimes', 'string', ...PasswordPolicy::rules((string) ($request->input('email') ?? $user->email))],
+            'password' => ['sometimes', 'string', ...PasswordPolicy::rules((string) ($request->input('email') ?? $user->email ?? $user->username))],
             'phone' => ['sometimes', 'nullable', 'string', 'max:30'],
             'department_id' => ['sometimes', 'nullable', 'bail', 'uuid', 'exists:departments,id'],
             'is_active' => ['sometimes', 'boolean'],
@@ -109,6 +132,16 @@ class UserAdminController extends Controller
         }
 
         return (new UserAdminResource($this->users->find($user->id)))->response();
+    }
+
+    /** Username is unique case-insensitively (APR-0018); the `lower(username)` unique index backs it. */
+    private function uniqueUsername(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) {
+            if (User::query()->whereRaw('lower(username) = ?', [mb_strtolower((string) $value)])->exists()) {
+                $fail(__('validation.unique', ['attribute' => $attribute]));
+            }
+        };
     }
 
     /** E-mail is unique case-insensitively (SEC-T053-07); the `lower(email)` unique index backs it. */

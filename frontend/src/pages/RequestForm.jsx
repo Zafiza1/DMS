@@ -41,7 +41,7 @@ export default function RequestForm() {
   const navigate = useNavigate()
   const routeState = useLocation().state
   const qc = useQueryClient()
-  const { user, hasRole } = useAuth()
+  const { user, can } = useAuth()
   const [form, setForm] = useState(() => newForm(user?.department?.id || ''))
   const [loadedFor, setLoadedFor] = useState(null)
   const [files, setFiles] = useState([])
@@ -129,7 +129,7 @@ export default function RequestForm() {
     if (Object.keys(found).length === 0) save.mutate({ submit })
   }
 
-  if (!hasRole(...ENTRY_ROLES)) {
+  if (!can(...ENTRY_ROLES)) {
     return <Banner tone="error" title="Tidak ada akses">Hanya Admin Distribusi yang dapat menginput request. Supervisor dan Manager memvalidasi request dari halaman detailnya.</Banner>
   }
   if (isEdit && existing.isLoading) return <LoadingState label="Memuat request…" />

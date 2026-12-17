@@ -35,7 +35,7 @@ class DemoSeeder extends Seeder
             Location::firstOrCreate(['code' => $row['code']], $row + ['address' => 'Alamat contoh (data demo)', 'is_active' => true, 'source' => 'master']);
         }
 
-        $requester = User::where('email', 'distadmin@dms.local')->first();
+        $requester = User::where('email', 'distadmin@dms.local')->first() ?? User::where('is_primary_super_admin', true)->first();
         $sales = Department::firstOrCreate(['code' => 'SALES'], ['name' => 'Sales']);
         if (! $requester) {
             return;

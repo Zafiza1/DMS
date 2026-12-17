@@ -255,6 +255,34 @@ paths:
           $ref: '#/components/responses/NotFound'
         422:
           $ref: '#/components/responses/ValidationFailed'
+  '/admin/users/{user}/permissions':
+    put:
+      tags:
+        - UserAdmin
+      operationId: userAdminPermissionsPut
+      summary: 'UserAdmin: permissions'
+      parameters:
+        -
+          name: user
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
   '/admin/users/{user}/roles':
     post:
       tags:

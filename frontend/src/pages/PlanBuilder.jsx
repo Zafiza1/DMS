@@ -18,7 +18,7 @@ import {
 } from '../components/plan/planModel'
 
 const networkOnly = (count, error) => !error?.status && count < 2
-const BUILDERS = ['supervisor', 'planner', 'manager']
+const BUILDERS = ['plan:build'] // permission code (APR-0018)
 
 /**
  * SCR-03 Distribution Plan Builder (T-032; FR-011..016; APR-0005 D-01/D-02/D-03).
@@ -29,8 +29,8 @@ const BUILDERS = ['supervisor', 'planner', 'manager']
 export default function PlanBuilder() {
   const { id } = useParams()
   const [params] = useSearchParams()
-  const { hasRole } = useAuth()
-  const allowed = hasRole(...BUILDERS)
+  const { can } = useAuth()
+  const allowed = can(...BUILDERS)
   const [reloads, setReloads] = useState(0)
   const [reloadNotice, setReloadNotice] = useState(null)
 

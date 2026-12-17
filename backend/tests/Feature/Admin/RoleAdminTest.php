@@ -13,6 +13,9 @@ use Illuminate\Testing\TestResponse;
 /** T-053: role administration, four-eyes (APR-0011), SOD-06/07/08/17. */
 class RoleAdminTest extends AdminTestCase
 {
+    /** These cases cover the four-eyes mode (DMS_ADMIN_FOUR_EYES=true, APR-0018). */
+    protected bool $fourEyes = true;
+
     private function request(User $actor, User $target, array $body): TestResponse
     {
         return $this->as($actor)->postJson("/api/v1/admin/users/{$target->id}/roles", $body + ['reason' => 'Penugasan baru']);
@@ -126,7 +129,7 @@ class RoleAdminTest extends AdminTestCase
         $this->assertSame(['supervisor'], $this->codes($target));
 
         $this->request($manager, $target, ['add' => ['manager']])->assertForbidden();
-        $this->as($manager)->postJson('/api/v1/admin/users', ['name' => 'X', 'email' => 'x@example.test', 'password' => 'a-very-long-pass-123'])->assertForbidden();
+        $this->as($manager)->postJson('/api/v1/admin/users', ['name' => 'X', 'username' => 'x', 'role' => 'dist_admin', 'email' => 'x@example.test', 'password' => 'a-very-long-pass-123'])->assertForbidden();
         $this->as($manager)->patchJson("/api/v1/admin/users/{$target->id}", ['name' => 'Y'])->assertForbidden();
         $this->as($manager)->getJson('/api/v1/admin/users')->assertOk();
         $this->as($manager)->getJson('/api/v1/admin/roles')->assertOk();
@@ -314,7 +317,7 @@ class RoleAdminTest extends AdminTestCase
             $this->assertSame(['role.applied', 'role.change_requested'], $u->notifications()->get()->pluck('data.event')->sort()->values()->all());
         }
 
-        $this->as($sa)->postJson('/api/v1/admin/users', ['name' => 'Baru', 'email' => 'baru@example.test', 'password' => 'a-very-long-pass-123'])->assertCreated();
+        $this->as($sa)->postJson('/api/v1/admin/users', ['name' => 'Baru', 'username' => 'baru', 'role' => 'dist_admin', 'email' => 'baru@example.test', 'password' => 'a-very-long-pass-123'])->assertCreated();
         $this->assertSame(3, $mg->notifications()->count());
     }
 

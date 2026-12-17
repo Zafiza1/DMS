@@ -32,7 +32,7 @@ export function crewBody(form, member) {
 
 export default function FleetCrewForm() {
   const { id } = useParams()
-  const { hasRole } = useAuth()
+  const { can } = useAuth()
   const { data, isLoading, error } = useQuery({
     queryKey: ['crew-member', id],
     queryFn: () => api(`/crew/${id}`),
@@ -40,7 +40,7 @@ export default function FleetCrewForm() {
     retry: retryNetworkOnly,
   })
 
-  if (!id && !hasRole(...FLEET_MAINTAINERS)) {
+  if (!id && !can(...FLEET_MAINTAINERS)) {
     return <NotPermitted back="/fleet/crew" label="Drivers & crew" what="add crew members" />
   }
   if (id && isLoading) return <Loading />
@@ -51,8 +51,8 @@ export default function FleetCrewForm() {
 
 function CrewEditor({ member }) {
   const creating = !member
-  const { hasRole } = useAuth()
-  const canEdit = hasRole(...FLEET_MAINTAINERS)
+  const { can } = useAuth()
+  const canEdit = can(...FLEET_MAINTAINERS)
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [form, setForm] = useState({

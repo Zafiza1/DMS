@@ -41,7 +41,9 @@ class FieldAuthController extends Controller
         $throttle = LoginThrottle::for(LoginThrottle::SCOPE_FIELD, $data['username'], $request->ip());
         $throttle->ensureAvailable();
 
-        $user = User::whereRaw('lower(email) = ?', [mb_strtolower(trim($data['username']))])->first();
+        $login = mb_strtolower(trim($data['username']));
+        // APR-0018: the username; the e-mail is still accepted for accounts and app builds from before it.
+        $user = User::whereRaw('lower(username) = ?', [$login])->first() ?? User::whereRaw('lower(email) = ?', [$login])->first();
         $passwordOk = Hash::check($data['password'], $user?->password ?? DummyPasswordHash::value());
 
         if (! $user || ! $passwordOk) {
@@ -118,7 +120,7 @@ class FieldAuthController extends Controller
         $user = $request->user();
         $data = $request->validate([
             'current_password' => ['required', 'string', 'max:'.PasswordPolicy::MAX_LENGTH],
-            'password' => ['required', 'string', 'different:current_password', ...PasswordPolicy::rules((string) $user->email)],
+            'password' => ['required', 'string', 'different:current_password', ...PasswordPolicy::rules((string) ($user->email ?? $user->username))],
         ]);
 
         $throttle = LoginThrottle::for(LoginThrottle::SCOPE_PASSWORD_CHANGE, (string) $user->id, $request->ip());

@@ -150,7 +150,7 @@ final class RbacMatrix
             // ----- T-076: supervisor assist and event reviews -----
             'POST /auth/field-assist' => self::row('public', 'field:assist', 'office', [['label' => 'anonymous', 'roles' => []]]),
             'GET /trips/{trip}/events' => self::row('office', 'trip:events', 'office', [['roles' => [self::SA, self::MG, self::SV], 'ok' => 200]]),
-            'POST /trips/{trip}/events/{clientEventId}/review' => self::row('office', 'trip:events (decide: supervisor, manager; Super Admin reads only, 403 on a real event)', 'office', [['roles' => [self::SA, self::MG, self::SV], 'ok' => 404]]),
+            'POST /trips/{trip}/events/{clientEventId}/review' => self::row('office', 'trip:events (APR-0018: every holder may decide)', 'office', [['roles' => [self::SA, self::MG, self::SV], 'ok' => 404]]),
             // ----- trip evidence (T-075, SR-47): role first, then the lookup; an unknown upload is 404 -----
             'GET /trips/{trip}/evidence/{upload}' => self::row('office', 'trip:evidence-view', 'office', [['roles' => [self::SA, self::MG, self::SV], 'ok' => 404]]),
 
@@ -248,7 +248,7 @@ final class RbacMatrix
             'GET /integrations/erp/status' => self::row('office', 'erp:log-view', 'office', [['roles' => self::WEB4, 'ok' => 200]]),
             'GET /integrations/erp/quarantine' => self::row('office', 'erp:log-view', 'office', [['roles' => self::WEB4, 'ok' => 200]]),
             'POST /integrations/erp/quarantine/{id}/retry' => self::row('office', 'erp:quarantine-retry', 'office', [['label' => 'unknown document', 'roles' => [self::SA, self::MG], 'ok' => 404]]),
-            'GET /readiness/warnings' => self::row('office', 'readiness:view (supervisor, manager)', 'planning', [['roles' => $MS, 'ok' => 200]]),
+            'GET /readiness/warnings' => self::row('office', 'readiness:view (APR-0018: the permission decides)', 'planning', [['roles' => $W4, 'ok' => 200]]),
             // T-067 review F1: Supervisor clears the checklist not_ready flag (fixture row; no note in the matrix body, so 422 once allowed).
             'POST /readiness/warnings/{warning}/clear' => self::row('office', 'fleet:clear-downtime', 'planning', [['roles' => [self::SV], 'ok' => 422]]),
             'GET /crew' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
@@ -298,6 +298,7 @@ final class RbacMatrix
             'POST /admin/users' => self::row('office', 'admin:users', 'office', [['roles' => [self::SA], 'ok' => 422]]),
             'PATCH /admin/users/{user}' => self::row('office', 'admin:users', 'office', [['roles' => [self::SA], 'ok' => 200]]),
             'POST /admin/users/{user}/roles' => self::row('office', 'admin:roles', 'office', [['roles' => [self::SA], 'ok' => 422]]),
+            'PUT /admin/users/{user}/permissions' => self::row('office', 'admin:roles', 'office', [['roles' => [self::SA], 'ok' => 422]]),
             'GET /admin/roles' => self::row('office', 'admin:users-view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
             'GET /admin/role-changes' => self::row('office', 'admin:users-view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
             'POST /admin/role-changes/{change}/confirm' => self::row('office', 'admin:role-confirm', 'office', [['roles' => [self::SA, self::MG], 'ok' => 409, 'with' => ['role_change' => ['by' => 'other']]]]),

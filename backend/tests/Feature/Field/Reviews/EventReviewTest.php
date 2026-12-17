@@ -130,13 +130,14 @@ class EventReviewTest extends FieldAssistTestCase
         $this->api($web, 'POST', $uri, null, ['decision' => 'maybe'])->assertStatus(422);
     }
 
-    public function test_review_decision_refused_for_the_plan_builder_the_uploader_and_super_admin(): void
+    /** APR-0018: a holder of `trip:events` may decide; one without it (Admin by default) may not. */
+    public function test_review_decision_refused_for_the_plan_builder_the_uploader_and_a_user_without_trip_events(): void
     {
         $uri = "/trips/{$this->trip->id}/events/{$this->cid}/review";
         [$builder, $builderToken] = $this->webToken(Role::SUPERVISOR, 'builder.sv@example.test');
         $this->plan->forceFill(['created_by' => $builder->id])->save();
         [, $uploaderToken] = [null, TokenIssuer::issueWeb($this->supervisor)->plainTextToken];
-        [, $adminToken] = $this->webToken(Role::SUPER_ADMIN, 'root@example.test');
+        [, $adminToken] = $this->webToken(Role::DIST_ADMIN, 'admin.no-events@example.test');
 
         $this->api($builderToken, 'POST', $uri, null, ['decision' => 'confirm'])->assertForbidden()->assertJsonPath('error.code', 'SOD_ASSIST_OWN_PLAN');
         $this->api($uploaderToken, 'POST', $uri, null, ['decision' => 'confirm'])->assertForbidden();

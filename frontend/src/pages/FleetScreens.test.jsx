@@ -4,8 +4,9 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { permsOf } from '../test/roleDefaults'
 
-const auth = { user: null, hasRole: () => false }
+const auth = { user: null, hasRole: () => false, can: () => false }
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('../api/fleet', () => ({
   getVehicle: vi.fn(), getCrewMember: vi.fn(), listCrewLeaves: vi.fn(), revealCrewPii: vi.fn(), getScheduleBoard: vi.fn(),
@@ -20,7 +21,7 @@ const { default: ReadinessTrip } = await import('./ReadinessTrip')
 const { crewBody } = await import('./FleetCrewForm')
 const { addDays, clashByTrip, dayRange, entriesOnDay } = await import('./FleetModel')
 
-const as = (roles) => { auth.user = { id: 1, roles }; auth.hasRole = (...r) => r.some((x) => roles.includes(x)) }
+const as = (roles) => { auth.user = { id: 1, roles, permissions: permsOf(roles) }; auth.hasRole = (...r) => r.some((x) => roles.includes(x)); auth.can = (...p) => p.some((x) => permsOf(roles).includes(x)) }
 const renderAt = (path, element, route = path) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -164,7 +165,7 @@ describe('Readiness SCR-16', () => {
     expect(await screen.findByText('Item checklist tidak kritis gagal')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Tutup peringatan' })).toBeNull()
     cleanup()
-    as(['dist_admin'])
+    as(['driver']) // no readiness:view (APR-0018: the page follows the permission, not the role)
     renderAt('/readiness', <Readiness />)
     expect(await screen.findByText(/tidak memiliki akses/)).toBeTruthy()
     expect(api.listReadinessWarnings).toHaveBeenCalledTimes(1)

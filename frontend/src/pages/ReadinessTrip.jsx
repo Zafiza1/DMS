@@ -6,7 +6,7 @@ import { useAuth } from '../auth/AuthContext'
 import { Alert, Badge, Card, Loading, PageHeader } from '../components/ui'
 import { formatDateTime } from '../format'
 import { violationTitle } from '../labels'
-import { BLOCK_LABELS, SUPERVISOR_ONLY, loadErrorMessage, retryNetworkOnly } from './FleetModel'
+import { BLOCK_LABELS, loadErrorMessage, retryNetworkOnly } from './FleetModel'
 
 const codeOf = (r) => (typeof r === 'string' ? r : r?.code)
 
@@ -20,8 +20,9 @@ export default function ReadinessTrip() {
   const { tripId } = useParams()
   const [params] = useSearchParams()
   const planId = params.get('plan')
-  const { hasRole } = useAuth()
-  const isSupervisor = hasRole(...SUPERVISOR_ONLY)
+  const { can } = useAuth()
+  const canCheckIn = can('readiness:record-on-behalf')
+  const canLoadingCheck = can('plan:loading-check')
   const { data, isLoading, error } = useQuery({
     queryKey: ['trip-readiness', tripId], queryFn: () => getTripReadiness(tripId), retry: retryNetworkOnly,
   })
@@ -57,7 +58,7 @@ export default function ReadinessTrip() {
       <Card title="Check-in kru" bodyClassName="">
         {(r.checkIns || []).length === 0 ? <p className="p-5 text-sm text-slate-500">Belum ada kru pada perjalanan ini.</p> : (
           <ul className="divide-y divide-slate-100 text-sm">
-            {r.checkIns.map((c) => <CheckInRow key={c.crewMemberId} c={c} tripId={tripId} canRecord={isSupervisor} />)}
+            {r.checkIns.map((c) => <CheckInRow key={c.crewMemberId} c={c} tripId={tripId} canRecord={canCheckIn} />)}
           </ul>
         )}
       </Card>
@@ -80,7 +81,7 @@ export default function ReadinessTrip() {
         )}
       </Card>
 
-      <LoadingCheck readiness={r} tripId={tripId} planId={planId} canRecord={isSupervisor} />
+      <LoadingCheck readiness={r} tripId={tripId} planId={planId} canRecord={canLoadingCheck} />
     </div>
   )
 }

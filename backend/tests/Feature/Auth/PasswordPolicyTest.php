@@ -40,7 +40,7 @@ class PasswordPolicyTest extends LoginTestCase
     #[DataProvider('weak')]
     public function test_admin_create_refuses_a_weak_password(string $password, string $issue): void
     {
-        $res = $this->actingAs($this->superAdmin())->postJson('/api/v1/admin/users', ['name' => 'Budi', 'email' => 'budi.new@example.test', 'password' => $password]);
+        $res = $this->actingAs($this->superAdmin())->postJson('/api/v1/admin/users', ['name' => 'Budi', 'username' => 'budi.new', 'role' => 'dist_admin', 'email' => 'budi.new@example.test', 'password' => $password]);
         $res->assertStatus(422)->assertJsonPath('error.details.0.field', 'password')->assertJsonPath('error.details.0.issue', $issue);
         $this->assertDatabaseMissing('users', ['email' => 'budi.new@example.test']);
     }
@@ -73,7 +73,7 @@ class PasswordPolicyTest extends LoginTestCase
     public function test_a_good_passphrase_is_accepted_everywhere(): void
     {
         $sa = $this->superAdmin();
-        $this->actingAs($sa)->postJson('/api/v1/admin/users', ['name' => 'Budi', 'email' => 'budi.new@example.test', 'password' => self::GOOD_A])->assertCreated();
+        $this->actingAs($sa)->postJson('/api/v1/admin/users', ['name' => 'Budi', 'username' => 'budi.new', 'role' => 'dist_admin', 'email' => 'budi.new@example.test', 'password' => self::GOOD_A])->assertCreated();
         $target = $this->account(Role::DIST_ADMIN, 'target.user@example.test');
         $this->actingAs($sa)->patchJson("/api/v1/admin/users/{$target->id}", ['password' => self::GOOD_B])->assertOk();
     }

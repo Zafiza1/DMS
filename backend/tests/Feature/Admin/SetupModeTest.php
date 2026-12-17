@@ -13,6 +13,9 @@ use PHPUnit\Framework\Attributes\Group;
 /** T-053: setup mode (SOD-08, SECURITY-PLAN 4.5). */
 class SetupModeTest extends AdminTestCase
 {
+    /** These cases cover the four-eyes mode (DMS_ADMIN_FOUR_EYES=true, APR-0018). */
+    protected bool $fourEyes = true;
+
     private function close(?string $mg, ?string $sa): int
     {
         return Artisan::call('dms:close-setup-mode', array_filter(['--manager-signoff' => $mg, '--super-admin-signoff' => $sa]));

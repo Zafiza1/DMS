@@ -14,9 +14,13 @@ abstract class AdminTestCase extends TestCase
 {
     use RefreshDatabase;
 
+    /** Four-eyes on privileged user administration (`admin.four_eyes`, off by default since APR-0018). */
+    protected bool $fourEyes = false;
+
     protected function setUp(): void
     {
         parent::setUp();
+        config(['admin.four_eyes' => $this->fourEyes]);
         $this->seed(RbacSeeder::class);
     }
 

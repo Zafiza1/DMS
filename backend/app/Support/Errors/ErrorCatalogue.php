@@ -224,6 +224,7 @@ final class ErrorCatalogue
         $add('LOCATION_CREATE_RESTRICTED', self::HTTP, 403);
         $add('CHECKLIST_ALREADY_SUBMITTED', self::HTTP, 409);
         $add('SOD_OWN_ROLE', self::HTTP, 403);
+        $add('PRIMARY_SUPER_ADMIN_LOCKED', self::HTTP, 403); // APR-0018
         $add('SOD_ASSIST_OWN_PLAN', self::HTTP, 403);
         $add('ASSIST_LIMIT_REACHED', self::HTTP, 409);
         $add('CLIENT_AT_AFTER_ASSIST', self::EVENT, null);

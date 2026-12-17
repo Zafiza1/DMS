@@ -11,7 +11,7 @@ use App\Models\User;
  *
  * Ownership (SEC-T053-09): this policy is registered for `User::class` for the whole application, so it OWNS every
  * `Gate` check on a `User` model. Another feature that authorises on a `User` must use a distinct ability name
- * (the abilities here are `viewAny`, `view`, `create`, `update`, `changeRoles`) or its own policy class, never reuse these.
+ * (the abilities here are `viewAny`, `view`, `create`, `update`, `changeRoles`, `changePermissions`) or its own policy class, never reuse these.
  */
 class UserAdminPolicy
 {
@@ -36,6 +36,12 @@ class UserAdminPolicy
     }
 
     public function changeRoles(User $user, User $target): bool
+    {
+        return $this->holds($user, 'admin:roles');
+    }
+
+    /** APR-0018: per-user permission list; same holders as a role change request. */
+    public function changePermissions(User $user, User $target): bool
     {
         return $this->holds($user, 'admin:roles');
     }

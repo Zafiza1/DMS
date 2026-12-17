@@ -5,8 +5,9 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { permsOf } from '../test/roleDefaults'
 
-const auth = { user: null, hasRole: () => false }
+const auth = { user: null, hasRole: () => false, can: () => false }
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('../api/locations', () => ({
   listLocations: vi.fn(), getLocation: vi.fn(), createLocation: vi.fn(), updateLocation: vi.fn(), createRequestLocation: vi.fn(),
@@ -16,7 +17,7 @@ const { default: Locations } = await import('./Locations')
 const { default: LocationDetail } = await import('./LocationDetail')
 const { default: LocationPicker } = await import('../components/LocationPicker')
 
-const as = (roles) => { auth.user = { id: 1, roles }; auth.hasRole = (...r) => r.some((x) => roles.includes(x)) }
+const as = (roles) => { auth.user = { id: 1, roles, permissions: permsOf(roles) }; auth.hasRole = (...r) => r.some((x) => roles.includes(x)); auth.can = (...p) => p.some((x) => permsOf(roles).includes(x)) }
 const renderAt = (path, element, route = path) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(

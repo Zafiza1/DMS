@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Validator;
  *   from arguments or output: a Cloud Run Job's arguments and output end up in Cloud Logging. They pass PasswordPolicy
  *   and both users must change them at first login (`must_change_password`).
  * - One audit row `system.admins_bootstrapped` (no actor: nobody is signed in), user agent `artisan dms:bootstrap-admins`.
+ * - APR-0018: the Super Admin becomes the primary Super Admin (every web permission, locked) when none exists yet; both
+ *   users sign in with the username derived from their e-mail (the part before `@`).
  */
 class BootstrapAdmins extends Command
 {
@@ -70,6 +72,10 @@ class BootstrapAdmins extends Command
                 $user = new User(['name' => $person['name'], 'email' => $person['email'], 'password' => $person['password'],
                     'department_id' => $departmentId, 'is_active' => true]);
                 $user->must_change_password = true;
+                // APR-0018: the bootstrapped Super Admin is the primary one (all web permissions, locked) unless one exists.
+                if ($code === Role::SUPER_ADMIN && ! User::query()->where('is_primary_super_admin', true)->exists()) {
+                    $user->is_primary_super_admin = true;
+                }
                 $user->save();
                 $user->roles()->attach($roles[$code]->id, ['granted_at' => now(), 'granted_by' => null, 'role_change_request_id' => null]);
                 $ids[$code] = $user->id;

@@ -12,10 +12,10 @@ import { planChips, planQuery } from './PlanListModel'
 /** Daftar rencana (SCR-09; T-033, T-080): filters in the URL, newest first, cursor pages; managers start on "menunggu persetujuan". */
 export default function PlanList() {
   const [params, setParams] = useSearchParams()
-  const { hasRole } = useAuth()
-  const allowed = hasRole(...VIEWERS)
+  const { can } = useAuth()
+  const allowed = can(...VIEWERS)
   const effective = new URLSearchParams(params)
-  if (!params.has('status') && hasRole('manager')) effective.set('status', 'pending_approval') // default is a visible, removable chip
+  if (!params.has('status') && can('plan:approve')) effective.set('status', 'pending_approval') // default is a visible, removable chip
   const query = planQuery(effective)
 
   const { data, isLoading, isFetching, error } = useQuery({
@@ -51,7 +51,7 @@ export default function PlanList() {
   })
 
   if (!allowed) return <Alert tone="error">Anda tidak memiliki akses ke rencana distribusi.</Alert>
-  const builder = hasRole(...BUILDERS)
+  const builder = can(...BUILDERS)
 
   return (
     <div>

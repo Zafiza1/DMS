@@ -4456,6 +4456,53 @@
                             }
                         }
                     }
+                },
+                {
+                    "name": "PUT /admin/users/{user}/permissions",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/admin/users/:user/permissions",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "admin",
+                                "users",
+                                ":user",
+                                "permissions"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "user",
+                                    "value": ""
+                                }
+                            ]
+                        },
+                        "description": "UserAdmin: permissions",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
                 }
             ]
         },

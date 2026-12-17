@@ -54,7 +54,7 @@ function vehicleBody(f) {
 export default function FleetVehicleForm() {
   const { id } = useParams()
   const creating = !id
-  const { hasRole } = useAuth()
+  const { can } = useAuth()
   const { data, isLoading, error: loadError } = useQuery({
     queryKey: ['vehicle', id],
     queryFn: () => api(`/vehicles/${id}`),
@@ -62,7 +62,7 @@ export default function FleetVehicleForm() {
     retry: retryNetworkOnly,
   })
 
-  if (creating && !hasRole(...FLEET_MAINTAINERS)) {
+  if (creating && !can(...FLEET_MAINTAINERS)) {
     return <NotPermitted back="/fleet/vehicles" label="Vehicles" what="add vehicles" />
   }
   if (!creating && isLoading) return <Loading />
@@ -83,8 +83,8 @@ export function NotPermitted({ back, label, what }) {
 
 function VehicleEditor({ vehicle }) {
   const creating = !vehicle
-  const { hasRole } = useAuth()
-  const canEdit = hasRole(...FLEET_MAINTAINERS)
+  const { can } = useAuth()
+  const canEdit = can(...FLEET_MAINTAINERS)
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [form, setForm] = useState(vehicle ? toForm(vehicle) : EMPTY)

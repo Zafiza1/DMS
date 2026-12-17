@@ -30,8 +30,8 @@ export const CARGO_FIELDS = [
 export const CARGO_RESOURCE_KEYS = { cargo_weight_kg: 'cargoWeightKg', cargo_volume_m3: 'cargoVolumeM3', cargo_area_m2: 'cargoAreaM2' }
 
 /** Roles that may enter and edit requests (`request:enter`) and that may validate them. */
-export const ENTRY_ROLES = ['dist_admin']
-export const VALIDATE_ROLES = ['supervisor', 'manager']
+export const ENTRY_ROLES = ['request:enter'] // permission codes (APR-0018)
+export const VALIDATE_ROLES = ['request:validate']
 /** Statuses in which Admin Distribusi may still edit (API-SPEC 5.1). */
 export const EDITABLE_STATUSES = ['draft', 'revision']
 

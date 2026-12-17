@@ -10,7 +10,7 @@ import NotificationBell from './NotificationBell'
  * roles can open, the signed-in user with their role, and a slide-in menu on small screens.
  */
 export function Layout() {
-  const { user, logout, hasRole } = useAuth()
+  const { user, logout, can } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -38,32 +38,31 @@ export function Layout() {
     {
       title: 'Requests',
       links: [
-        { to: '/requests/new', label: 'Input request', icon: 'filePlus', show: hasRole('dist_admin') },
-        { to: '/requests', label: 'Request', icon: 'inbox', end: true, show: hasRole('dist_admin', 'supervisor', 'manager', 'super_admin') },
+        { to: '/requests/new', label: 'Input request', icon: 'filePlus', show: can('request:enter') },
+        { to: '/requests', label: 'Request', icon: 'inbox', end: true, show: can('request:view') },
       ],
     },
     {
       title: 'Distribution',
       links: [
-        { to: '/queue', label: 'Antrean request', icon: 'queue', show: hasRole('supervisor', 'manager', 'super_admin') },
-        { to: '/schedule', label: 'Jadwal armada', icon: 'calendar', show: hasRole('supervisor', 'manager', 'super_admin', 'dist_admin') },
-        { to: '/readiness', label: 'Kesiapan perjalanan', icon: 'checkCircle', show: hasRole('supervisor', 'manager') },
-        { to: '/plans', label: 'Distribution plans', icon: 'clipboard', show: hasRole('planner', 'manager', 'admin', 'auditor', 'fleet_coordinator', 'warehouse') },
+        { to: '/queue', label: 'Antrean request', icon: 'queue', show: can('request:validate', 'request:view') },
+        { to: '/schedule', label: 'Jadwal armada', icon: 'calendar', show: can('request:view') },
+        { to: '/readiness', label: 'Kesiapan perjalanan', icon: 'checkCircle', show: can('readiness:view') },
+        { to: '/plans', label: 'Distribution plans', icon: 'clipboard', show: can('plan:view') },
       ],
     },
     {
       title: 'Fleet',
       links: [
-        { to: '/fleet/vehicles', label: 'Vehicles', icon: 'truck', show: hasRole('fleet_coordinator', 'admin', 'planner', 'manager', 'auditor', 'supervisor', 'super_admin', 'dist_admin') },
-        { to: '/fleet/crew', label: 'Drivers & crew', icon: 'users', show: hasRole('fleet_coordinator', 'admin', 'planner', 'manager', 'auditor', 'supervisor', 'super_admin', 'dist_admin') },
+        { to: '/fleet/vehicles', label: 'Vehicles', icon: 'truck', show: can('fleet:view') },
+        { to: '/fleet/crew', label: 'Drivers & crew', icon: 'users', show: can('fleet:view') },
       ],
     },
     {
       title: 'Administrasi',
       links: [
-        { to: '/locations', label: 'Lokasi', icon: 'mapPin', show: hasRole('supervisor', 'super_admin') },
-        { to: '/admin/users', label: 'Pengguna & peran', icon: 'users', show: hasRole('super_admin', 'manager') },
-        { to: '/admin/role-requests', label: 'Permintaan peran', icon: 'checkCircle', show: hasRole('super_admin', 'manager') },
+        { to: '/locations', label: 'Lokasi', icon: 'mapPin', show: can('location:view') },
+        { to: '/admin/users', label: 'Pengguna & peran', icon: 'users', show: can('admin:users-view') },
       ],
     },
   ].map((g) => ({ ...g, links: g.links.filter((l) => l.show !== false) })).filter((g) => g.links.length)

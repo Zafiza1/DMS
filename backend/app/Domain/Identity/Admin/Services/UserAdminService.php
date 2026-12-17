@@ -5,12 +5,16 @@ namespace App\Domain\Identity\Admin\Services;
 use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Identity\Admin\Exceptions\AdminProblem;
 use App\Domain\Identity\Auth\TokenRevoker;
+use App\Domain\Identity\Models\Permission;
+use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\RoleChangeRequest;
+use App\Domain\Identity\Rbac\PermissionCatalogue;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Users (API-SPEC 5.9, SECURITY-PLAN 4.5): list, create, update. Roles are never changed here.
@@ -28,13 +32,13 @@ class UserAdminService
     public function list(array $filters, int $limit): CursorPaginator
     {
         return User::query()
-            ->with('roles:id,code')
+            ->with(['roles.permissions:id,code', 'permissionOverrides:id,code'])
             ->addSelect(['users.*', 'linked_crew_member_id' => DB::table('crew_members')->select('id')->whereColumn('crew_members.user_id', 'users.id')->limit(1)])
             ->when(! empty($filters['role']), fn (Builder $q) => $q->whereHas('roles', fn ($r) => $r->whereIn('roles.code', $filters['role'])->whereNull('roles.retired_at')))
             ->when(array_key_exists('active', $filters), fn (Builder $q) => $q->where('is_active', $filters['active']))
             ->when(($filters['q'] ?? '') !== '', function (Builder $q) use ($filters) {
                 $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($filters['q'])).'%';
-                $q->where(fn ($w) => $w->whereRaw("lower(users.name) like ? escape '!'", [$like])->orWhereRaw("lower(users.email) like ? escape '!'", [$like]));
+                $q->where(fn ($w) => $w->whereRaw("lower(users.name) like ? escape '!'", [$like])->orWhereRaw("lower(users.username) like ? escape '!'", [$like])->orWhereRaw("lower(users.email) like ? escape '!'", [$like]));
             })
             ->orderBy('users.name')
             ->orderBy('users.id')
@@ -44,23 +48,36 @@ class UserAdminService
     public function find(string $id): User
     {
         return User::query()
-            ->with('roles:id,code')
+            ->with(['roles.permissions:id,code', 'permissionOverrides:id,code'])
             ->addSelect(['users.*', 'linked_crew_member_id' => DB::table('crew_members')->select('id')->whereColumn('crew_members.user_id', 'users.id')->limit(1)])
             ->whereKey($id)
             ->firstOrFail();
     }
 
-    /** @param array{name: string, email: string, password: string, phone?: ?string, department_id?: ?string, is_active?: bool} $data */
+    /**
+     * Creates the user with one role and its permissions in one step (APR-0018). `permissions` absent means the role
+     * defaults; given, it is the full list the user holds (a subset of the role's channel codes) and is stored as
+     * overrides against the defaults. Applies at once and is audited.
+     *
+     * @param  array{name: string, username: string, email?: ?string, password: string, phone?: ?string, department_id?: ?string, is_active?: bool, role: string, permissions?: list<string>}  $data
+     */
     public function create(User $actor, array $data): User
     {
         return DB::transaction(function () use ($actor, $data) {
+            $role = Role::where('code', $data['role'])->whereNull('retired_at')->firstOrFail();
+
             $user = new User;
-            $user->fill(Arr::only($data, ['name', 'email', 'password', 'phone', 'department_id']));
+            $user->fill(Arr::only($data, ['name', 'username', 'email', 'password', 'phone', 'department_id']));
             $user->is_active = $data['is_active'] ?? true;
             $user->must_change_password = true; // the admin chose the password (APR-0012)
             $user->save();
+            $user->roles()->attach($role->id, ['granted_at' => now(), 'granted_by' => $actor->id]);
+            $user->unsetRelation('roles');
 
-            AuditLogger::record('user.created', $user, null, ['isActive' => $user->is_active, 'departmentId' => $user->department_id]);
+            AuditLogger::record('user.created', $user, null, ['isActive' => $user->is_active, 'departmentId' => $user->department_id, 'role' => $role->code]);
+            if (array_key_exists('permissions', $data)) {
+                $this->writeOverrides($actor, $user, $data['permissions']);
+            }
             // T-63 / SOD-17: every user creation tells the Manager and all Super Admins.
             $this->notifier->notifyOversight('user.created', [
                 'targetUserId' => $user->id, 'targetName' => $user->name, 'actorUserId' => $actor->id, 'actorName' => $actor->name,
@@ -68,6 +85,68 @@ class UserAdminService
 
             return $user;
         });
+    }
+
+    /**
+     * Replaces the user's permission list (APR-0018): applies at once, audited, oversight notified. Never for the
+     * caller themselves (SOD-06) nor for the primary Super Admin.
+     *
+     * @param  list<string>  $codes
+     */
+    public function setPermissions(User $actor, User $target, array $codes): User
+    {
+        if ($actor->id === $target->id) {
+            throw AdminProblem::ownRole();
+        }
+
+        return DB::transaction(function () use ($actor, $target, $codes) {
+            $target = User::query()->whereKey($target->id)->lockForUpdate()->firstOrFail();
+            if ($target->is_primary_super_admin) {
+                throw AdminProblem::primaryLocked();
+            }
+            $before = $target->permissionCodes();
+            $this->writeOverrides($actor, $target, $codes);
+            $after = $target->permissionCodes();
+            sort($before);
+            sort($after);
+            if ($before !== $after) {
+                AuditLogger::record('user.permissions_changed', $target, ['permissions' => $before], ['permissions' => $after]);
+                $this->notifier->notifyOversight('user.permissions_changed', [
+                    'targetUserId' => $target->id, 'targetName' => $target->name, 'actorUserId' => $actor->id, 'actorName' => $actor->name,
+                ]);
+            }
+
+            return $target;
+        });
+    }
+
+    /** Codes the target may hold: those of the channel(s) of their active roles. @return list<string> */
+    public function assignableCodes(User $target): array
+    {
+        $channels = $target->roles->filter(fn (Role $r) => in_array($r->code, Role::ACTIVE, true) && ! $r->isRetired())
+            ->map(fn (Role $r) => $r->channel === 'field' ? 'field' : 'web')->unique();
+
+        return $channels->flatMap(fn (string $c) => PermissionCatalogue::forChannel($c))->unique()->values()->all();
+    }
+
+    /** @param  list<string>  $codes  the full list the user should hold */
+    private function writeOverrides(User $actor, User $target, array $codes): void
+    {
+        $target->load('roles.permissions');
+        $allowed = $this->assignableCodes($target);
+        $unknown = array_values(array_diff($codes, $allowed));
+        if ($unknown !== []) {
+            throw ValidationException::withMessages(['permissions' => 'Izin tidak berlaku untuk peran ini: '.implode(', ', $unknown)]);
+        }
+        $defaults = $target->roles->filter(fn (Role $r) => in_array($r->code, Role::ACTIVE, true) && ! $r->isRetired())
+            ->flatMap(fn (Role $r) => $r->permissions->pluck('code'))->intersect($allowed)->unique()->values()->all();
+
+        $effects = array_fill_keys(array_diff($codes, $defaults), 'grant') + array_fill_keys(array_diff($defaults, $codes), 'revoke');
+        $ids = Permission::whereIn('code', array_keys($effects))->pluck('id', 'code');
+        $target->permissionOverrides()->sync(collect($effects)->mapWithKeys(fn (string $effect, string $code) => [
+            $ids[$code] => ['effect' => $effect, 'granted_by' => $actor->id, 'created_at' => now()],
+        ])->all());
+        $target->unsetRelation('permissionOverrides');
     }
 
     /**
@@ -83,12 +162,16 @@ class UserAdminService
         if ($actor->id === $target->id && ($emailChanged || $passwordGiven || $activeChanged)) {
             throw AdminProblem::ownRole();
         }
+        if ($target->is_primary_super_admin && ($emailChanged || $passwordGiven || $activeChanged)) {
+            throw AdminProblem::primaryLocked();
+        }
 
         return DB::transaction(function () use ($actor, $target, $data, $emailChanged, $passwordGiven, $activeChanged) {
             // Lock order roles, change, target (SEC-T053-05): the same as RoleChangeService::decide.
             $this->changes->lockPrivilegedRoles();
             $target = User::query()->whereKey($target->id)->lockForUpdate()->firstOrFail();
-            $privileged = $this->changes->isPrivileged($target);
+            // Four-eyes only while `admin.four_eyes` is on (APR-0018: off by default).
+            $privileged = RoleChangeService::fourEyes() && $this->changes->isPrivileged($target);
             $deactivating = $activeChanged && ! $data['is_active'];
             $reactivating = $activeChanged && $data['is_active'];
             $credentials = array_filter([

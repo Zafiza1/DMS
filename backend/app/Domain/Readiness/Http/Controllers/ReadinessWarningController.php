@@ -18,7 +18,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * `GET /readiness/warnings` (API-SPEC 4a, FR-025b, UF-19): warnings written by the daily re-check, for the Supervisor and
- * the Manager (`readiness:view`, SECURITY-PLAN). Default `status=open`; cursor paginated, newest first.
+ * the Manager by default; any holder of `readiness:view` (APR-0018: per-user permissions). Default `status=open`; cursor paginated, newest first.
  * Resource names are the vehicle plate and the crew member's name only; no SIM or KTP number is ever read here.
  */
 class ReadinessWarningController extends Controller
@@ -26,7 +26,7 @@ class ReadinessWarningController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (! ($user?->is_active && $user->hasPermission('readiness:view') && ($user->hasRole(Role::SUPERVISOR) || $user->hasRole(Role::MANAGER)))) {
+        if (! ($user?->is_active && $user->hasPermission('readiness:view'))) { // APR-0018: the permission decides, not the role
             throw new AuthorizationException;
         }
 

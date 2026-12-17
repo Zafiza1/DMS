@@ -2,7 +2,6 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
 import { Layout } from './components/Layout'
 import { Loading } from './components/ui'
-import AdminRoleRequests from './pages/AdminRoleRequests'
 import AdminUserDetail from './pages/AdminUserDetail'
 import AdminUsers from './pages/AdminUsers'
 import ChangePassword from './pages/ChangePassword'
@@ -37,20 +36,19 @@ function Protected({ children, passwordScreen = false }) {
 
 /** The admin screens are for Super Admin and Manager (the server decides; this only avoids dead-end pages). */
 function AdminOnly({ children }) {
-  const { hasRole } = useAuth()
-  if (!hasRole('super_admin', 'manager')) return <Navigate to="/" replace />
+  const { can } = useAuth()
+  if (!can('admin:users-view')) return <Navigate to="/" replace />
   return children
 }
 
-/** Each role starts on the screen it works in most. */
+/** Each user starts on the screen their permissions point to (APR-0018). */
 function Home() {
-  const { hasRole } = useAuth()
-  if (hasRole('planner')) return <Navigate to="/queue" replace />
-  if (hasRole('manager')) return <Navigate to="/plans" replace />
-  if (hasRole('approver')) return <Navigate to="/queue?status=submitted" replace />
-  if (hasRole('fleet_coordinator')) return <Navigate to="/fleet/vehicles" replace />
-  if (hasRole('warehouse', 'auditor')) return <Navigate to="/plans" replace />
-  if (hasRole('super_admin')) return <Navigate to="/admin/users" replace />
+  const { can } = useAuth()
+  if (can('plan:approve')) return <Navigate to="/plans" replace />
+  if (can('request:validate')) return <Navigate to="/queue" replace />
+  if (can('request:enter', 'request:view')) return <Navigate to="/requests" replace />
+  if (can('admin:users-view')) return <Navigate to="/admin/users" replace />
+  if (can('fleet:view')) return <Navigate to="/fleet/vehicles" replace />
   return <Navigate to="/requests" replace />
 }
 
@@ -63,7 +61,6 @@ export default function App() {
         <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
         <Route path="/admin/users" element={<AdminOnly><AdminUsers /></AdminOnly>} />
         <Route path="/admin/users/:id" element={<AdminOnly><AdminUserDetail /></AdminOnly>} />
-        <Route path="/admin/role-requests" element={<AdminOnly><AdminRoleRequests /></AdminOnly>} />
         <Route path="/" element={<Home />} />
         <Route path="/requests" element={<Requests />} />
         <Route path="/queue" element={<Queue />} />
