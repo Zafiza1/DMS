@@ -1,0 +1,33 @@
+# DMS on Google Cloud (temporary go-live host, APR-0017)
+
+Cloud Run service `dms` (one container: nginx, php-fpm, queue worker, scheduler) + Cloud SQL PostgreSQL 17 `dms-db`
++ private bucket `<project>-dms-files` mounted at `backend/storage/app` + Secret Manager. Region `asia-southeast2`.
+Everything is run by a person in Cloud Shell; nothing here creates cloud resources on its own.
+
+| Piece | Name | Identity / credentials |
+|---|---|---|
+| Service | `dms` | SA `dms-run`: secrets `dms-app-key`, `dms-db-app-password` (runs as **dms_app** only; `start.sh` refuses an owner password) |
+| Job | `dms-migrate` (`deploy/gcp/migrate.sh`) | SA `dms-migrate`: also `dms-db-owner-password` (migrate, `grants.sql`, `DmsSeeder`, optional `dms:bootstrap-admins`) |
+| Job | `dms-retention` (`deploy/gcp/retention.sh`) | SA `dms-migrate`; started nightly by Cloud Scheduler (`RETENTION_IN_APP_SCHEDULER=false` in the service) |
+| Database | `dms-db` / database `dms` | roles from `deploy/db/roles.sql`, adapted for Cloud SQL (no `ALTER ROLE` attributes; `GRANT dms_owner TO postgres`) |
+
+## Every release
+1. Build: `gcloud builds submit --config deploy/gcp/cloudbuild.yaml --substitutions=_TAG=$(git rev-parse --short HEAD) .`
+2. Migrate: `gcloud run jobs update dms-migrate --image=<image:tag>` then `gcloud run jobs execute dms-migrate --wait`.
+3. Deploy: `gcloud run deploy dms --image=<image:tag>` (same flags as the first deploy are kept).
+4. Check (deploy/README.md): `/up` is 200; `/api/v1/plans/not-a-uuid` returns a plain 404 envelope without `exception`,
+   `file` or `trace`; a failed login audit row shows the real client IP.
+
+## First admins (once)
+`dms:bootstrap-admins` creates one Super Admin and one Manager (different people) only while neither role has an
+active holder. Passwords come from two temporary secrets mounted as `DMS_BOOTSTRAP_SUPER_ADMIN_PASSWORD` and
+`DMS_BOOTSTRAP_MANAGER_PASSWORD`; both must be changed at first login. Remove the bootstrap variables and delete the
+temporary secrets right after the run.
+
+## Notes
+- `max-instances=1`: one scheduler and one queue worker; the pilot load fits one instance. Raise only after moving
+  the scheduler and worker out of the service.
+- `TRUSTED_PROXIES`: set to the address nginx sees as the peer of Cloud Run's front end, after checking a login
+  failure audit row (`auth.login_failed`); never `*`.
+- Backups: Cloud SQL daily backups plus an encrypted `pg_dump` kept outside GCP (the trial ends after 90 days).
+  `APP_KEY` is kept apart from the backups (password manager).
