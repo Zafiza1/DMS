@@ -463,6 +463,11 @@ trips.trip_date
 trips.updated_at
 trips.vehicle_id
 trips.version
+user_permission_overrides.created_at
+user_permission_overrides.effect
+user_permission_overrides.granted_by
+user_permission_overrides.permission_id
+user_permission_overrides.user_id
 user_role.granted_at
 user_role.granted_by
 user_role.role_change_request_id
@@ -473,6 +478,7 @@ users.department_id
 users.email_verified_at
 users.id
 users.is_active
+users.is_primary_super_admin
 users.updated_at
 vehicle_attachments.created_at
 vehicle_attachments.id
