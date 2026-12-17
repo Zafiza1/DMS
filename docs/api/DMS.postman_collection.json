@@ -2157,6 +2157,38 @@
             ]
         },
         {
+            "name": "KpiReport",
+            "item": [
+                {
+                    "name": "GET /reports/kpis",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/reports/kpis",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "reports",
+                                "kpis"
+                            ],
+                            "variable": []
+                        },
+                        "description": "KpiReport: index",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                }
+            ]
+        },
+        {
             "name": "LoadingCheck",
             "item": [
                 {
@@ -4328,6 +4360,37 @@
                             ]
                         },
                         "description": "TripEvidence: show",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "TripMonitor",
+            "item": [
+                {
+                    "name": "GET /trips",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/trips",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "trips"
+                            ],
+                            "variable": []
+                        },
+                        "description": "TripMonitor: index",
                         "auth": {
                             "type": "noauth"
                         }

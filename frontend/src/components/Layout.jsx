@@ -21,6 +21,8 @@ const SECTIONS = {
   admin: ['Administration', '/admin/users'],
   users: ['Users & roles', '/admin/users'],
   trips: ['Trip', null],
+  monitoring: ['Live tracking', '/monitoring'],
+  reports: ['Reports & analytics', '/reports'],
 }
 const ACTIONS = { new: 'New', edit: 'Edit' }
 
@@ -105,6 +107,13 @@ export function Layout() {
       links: [
         { to: '/fleet/vehicles', label: 'Vehicles', icon: 'truck', show: can('fleet:view') },
         { to: '/fleet/crew', label: 'Drivers & crew', icon: 'users', show: can('fleet:view') },
+      ],
+    },
+    {
+      title: 'Monitoring & reports',
+      links: [
+        { to: '/monitoring', label: 'Live tracking', icon: 'activity', show: can('plan:view') },
+        { to: '/reports', label: 'Reports & analytics', icon: 'gauge', show: can('kpi:view') },
       ],
     },
     {

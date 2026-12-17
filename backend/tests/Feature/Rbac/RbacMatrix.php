@@ -108,14 +108,12 @@ final class RbacMatrix
     {
         return [
             // ST-01 routes (SECURITY-PLAN ST-01): enforced the moment each route exists (pending rows are promoted, see the coverage test).
-            'GET /trips' => ['task' => 'T-0xx trips', 'perm' => 'trip:view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web'],
             'GET /trips/{id}' => ['task' => 'T-0xx trips', 'perm' => 'trip:view', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'abilities:web; drivers use GET /field/trips/{id}'],
             'POST /trips/{id}/dispatch-check' => ['task' => 'T-0xx trips', 'perm' => 'plan:loading-check', 'roles' => [self::MG, self::SV], 'denied' => 403, 'note' => 'abilities:web'],
             'POST /trips/{id}/depart' => ['task' => 'T-0xx trips', 'perm' => 'trip correction', 'roles' => [self::SV], 'denied' => 403, 'note' => 'web correction by supervisor only; the driver departs through the field trip.start event'],
             'POST /trips/{id}/return' => ['task' => 'T-0xx trips', 'perm' => 'trip correction', 'roles' => [self::SV], 'denied' => 403, 'note' => 'web correction by supervisor only; the driver returns through the field trip.finish event'],
             'GET /audit-logs' => ['task' => 'T-0xx audit', 'perm' => 'audit:view', 'roles' => [self::SA, self::MG], 'denied' => 403, 'note' => 'abilities:web'],
             'GET /reports/kpis/definitions' => ['task' => 'T-0xx reports', 'perm' => 'kpi:definitions', 'roles' => self::WEB4, 'denied' => 403, 'note' => 'R-4: the four web roles (not "all"); field roles 403, anonymous 401'],
-            'GET /reports/kpis' => ['task' => 'T-0xx reports', 'perm' => 'kpi:view', 'roles' => [self::SA, self::MG], 'denied' => 403, 'note' => 'abilities:web'],
         ];
     }
 
@@ -188,6 +186,8 @@ final class RbacMatrix
                 ['label' => 'dist_admin on own DRAFT', 'roles' => [self::MG, self::SV, self::DA], 'ok' => 200, 'payload' => 'request_cancel', 'with' => ['request' => ['status' => 'draft', 'owner' => self::DA]]],
             ]),
             'GET /requests/summary' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'GET /trips' => self::row('office', 'plan:view', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'GET /reports/kpis' => self::row('office', 'kpi:view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
             'GET /requests/control-view' => self::row('office', 'request:control-view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
             'GET /requests/{distributionRequest}/warnings' => self::row('office', 'request:warnings', 'office', [['roles' => $W4, 'ok' => 200]]),
             'POST /requests/{distributionRequest}/attachments' => self::row('office', 'request:enter (own request or ERP draft)', 'office', [

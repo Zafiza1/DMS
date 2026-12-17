@@ -61,7 +61,12 @@ export const TRIP_STATUS = {
   planned: { label: 'Planned', tone: 'slate' },
   assigned: { label: 'Assigned', tone: 'blue' },
   in_progress: { label: 'On the road', tone: 'cyan' },
+  ready: { label: 'Ready', tone: 'indigo' },
+  in_transit: { label: 'In transit', tone: 'cyan' },
+  partially_completed: { label: 'Partially completed', tone: 'amber' },
   completed: { label: 'Completed', tone: 'emerald' },
+  returned: { label: 'Returned', tone: 'emerald' },
+  closed: { label: 'Closed', tone: 'slate' },
   cancelled: { label: 'Cancelled', tone: 'red' },
 }
 
