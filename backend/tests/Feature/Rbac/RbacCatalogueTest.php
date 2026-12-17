@@ -325,12 +325,15 @@ class RbacCatalogueTest extends TestCase
         $this->assertNotEmpty(Role::where('code', Role::SUPER_ADMIN)->firstOrFail()->permissions()->pluck('code')->all());
     }
 
-    public function test_production_seeding_refuses_without_a_super_admin_password(): void
+    /** Every deploy runs the seeder (deploy/gcp/migrate.sh): without the secret it seeds no user and does not fail. */
+    public function test_production_seeding_without_a_super_admin_password_seeds_no_user(): void
     {
         $this->app['env'] = 'production';
 
-        $this->expectExceptionMessage('DMS_SUPERADMIN_PASSWORD');
         $this->app->make(DatabaseSeeder::class)->run();
+
+        $this->assertSame(0, User::count());
+        $this->assertSame(13, Role::count());
     }
 
     public function test_no_policy_references_retired_role(): void

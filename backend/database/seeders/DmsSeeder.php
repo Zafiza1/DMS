@@ -60,8 +60,8 @@ class DmsSeeder extends Seeder
     /**
      * The first Super Admin (APR-0018), username `superadmin`: holds every web permission and cannot be edited by
      * other admins. Idempotent: does nothing once a primary Super Admin exists. Production needs
-     * DMS_SUPERADMIN_PASSWORD and forces a password change at first login; elsewhere the password defaults to
-     * `password`.
+     * DMS_SUPERADMIN_PASSWORD (without it the step is skipped with a warning, so a deploy never fails here) and forces a
+     * password change at first login; elsewhere the password defaults to `password`.
      */
     private function seedPrimarySuperAdmin(string $departmentId, string $roleId): void
     {
@@ -71,8 +71,12 @@ class DmsSeeder extends Seeder
 
         $production = app()->environment('production');
         $password = (string) env('DMS_SUPERADMIN_PASSWORD', '');
+        // Production without the secret (every deploy runs this seeder, deploy/gcp/migrate.sh): leave the first admin to
+        // `dms:bootstrap-admins` (APR-0017), which marks its Super Admin as the primary one, and never fail the job.
         if ($password === '' && $production) {
-            throw new \RuntimeException('Set DMS_SUPERADMIN_PASSWORD to seed the primary Super Admin in production.');
+            $this->command?->warn('No primary Super Admin seeded: set DMS_SUPERADMIN_PASSWORD or run dms:bootstrap-admins.');
+
+            return;
         }
 
         $user = User::whereRaw('lower(username) = ?', ['superadmin'])->first() ?? new User;
