@@ -327,8 +327,10 @@ describe('Request list', () => {
     renderAt('/requests?source=erp', <Requests />)
     expect(await screen.findByText('DR-001')).toBeTruthy()
     expect(screen.getByText('ERP', { selector: 'span' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Input request/ })).toBeTruthy()
-    expect(api.mock.calls[0][0]).toContain('source=erp')
+    expect(screen.getByRole('link', { name: /New request/ })).toBeTruthy()
+    // List and summary both carry the URL filters.
+    expect(api.mock.calls.map((c) => c[0]).filter((u) => u.startsWith('/requests')).every((u) => u.includes('source=erp'))).toBe(true)
+    expect(api.mock.calls.some((c) => c[0].startsWith('/requests/summary'))).toBe(true)
   })
 
   it('shows loading then empty with an action, and an error with retry', async () => {

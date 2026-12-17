@@ -97,6 +97,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
 
         Route::get('/requests', [DistributionRequestController::class, 'index']);
         Route::get('/requests/control-view', [DistributionRequestController::class, 'controlView']);
+        Route::get('/requests/summary', [DistributionRequestController::class, 'summary']);
         Route::post('/requests', [DistributionRequestController::class, 'store']);
         Route::get('/requests/{distributionRequest}', [DistributionRequestController::class, 'show']);
         Route::match(['patch', 'put'], '/requests/{distributionRequest}', [DistributionRequestController::class, 'update']);
