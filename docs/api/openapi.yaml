@@ -1182,6 +1182,73 @@ paths:
           $ref: '#/components/responses/NotFound'
         422:
           $ref: '#/components/responses/ValidationFailed'
+  /notifications:
+    get:
+      tags:
+        - Notification
+      operationId: notificationIndex
+      summary: 'Notification: index'
+      security: []
+      responses:
+        200:
+          description: Success
+  /notifications/read-all:
+    post:
+      tags:
+        - Notification
+      operationId: notificationReadAll
+      summary: 'Notification: read All'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  /notifications/unread-count:
+    get:
+      tags:
+        - Notification
+      operationId: notificationUnreadCount
+      summary: 'Notification: unread Count'
+      security: []
+      responses:
+        200:
+          description: Success
+  '/notifications/{notification}/read':
+    post:
+      tags:
+        - Notification
+      operationId: notificationRead
+      summary: 'Notification: read'
+      parameters:
+        -
+          name: notification
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
   '/plan-changes/{planChange}':
     get:
       tags:
