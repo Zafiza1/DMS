@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import Icon from '../../components/Icon'
 import SyncStatus from '../components/SyncStatus.jsx'
 import { Badge, TopBar } from '../components/FieldUi.jsx'
-import { groupTrips, timeOf, tripStatus, viewOf } from '../tripView'
+import { finishState, groupTrips, stopViews, timeOf, tripStatus, viewOf } from '../tripView'
 
 /** SCR-20: own trips, today and the coming days, readable offline from the device copy. */
 export default function TripsPage({ session, sync, data, actions }) {
@@ -38,7 +38,7 @@ export default function TripsPage({ session, sync, data, actions }) {
           <section key={g.label} aria-label={g.label}>
             <h2 className="mb-2 text-sm font-semibold text-slate-600">{g.label}</h2>
             <ul className="space-y-2">
-              {g.trips.map((t) => <TripCard key={t.id} trip={t} view={viewOf(t, data.outbox, user, data.now, data.template)} />)}
+              {g.trips.map((t) => <TripCard key={t.id} trip={t} view={viewOf(t, data.outbox, user, data.now, data.template)} stops={stopViews(t, data.outbox)} finished={finishState(t, data.outbox, user, []).finished} />)}
             </ul>
           </section>
         ))}
@@ -47,7 +47,7 @@ export default function TripsPage({ session, sync, data, actions }) {
   )
 }
 
-function TripCard({ trip, view }) {
+function TripCard({ trip, view, stops, finished }) {
   const status = tripStatus(trip.status)
   let next = null
   if (!view.cancelled && !view.started) {
@@ -55,6 +55,9 @@ function TripCard({ trip, view }) {
     else if (view.checkin.can) next = 'Perlu check-in'
     else if (view.checklist.can) next = 'Isi checklist kendaraan'
     else if (view.start.can) next = 'Siap dimulai'
+  } else if (view.started && !finished) {
+    const current = stops.find((s) => s.current)
+    next = current ? `Titik ${current.index}/${current.total}: ${current.label}` : 'Semua titik dicatat — selesaikan perjalanan'
   }
   return (
     <li>

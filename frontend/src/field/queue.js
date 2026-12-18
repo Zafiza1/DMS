@@ -79,7 +79,9 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
   }
 
   function toWire(r) {
-    const e = { client_event_id: r.clientEventId, trip_id: r.tripId, plan_version: r.planVersion, type: r.type, client_at: r.clientAt, payload: r.payload }
+    // `client_upload_id` only links the event to its blob on the device; the server wants the `upload_id` it issued.
+    const { client_upload_id: _local, ...payload } = r.payload || {}
+    const e = { client_event_id: r.clientEventId, trip_id: r.tripId, plan_version: r.planVersion, type: r.type, client_at: r.clientAt, payload }
     if (r.onBehalfOf) e.on_behalf_of = r.onBehalfOf
     return e
   }
@@ -95,6 +97,7 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
       const failure = (code, message) => ({ ...r, status: res.status === 'blocked' ? 'blocked' : 'rejected', lastError: { code, message }, serverResult: res })
       if (res.status === 'accepted' || (res.status === 'duplicate' && res.storedStatus !== 'rejected')) {
         await store.remove('outbox', r.seq) // acked: leaves the queue (D5)
+        if (r.payload?.client_upload_id) await store.remove('blobs', r.payload.client_upload_id) // and its photo or signature
       } else if (res.status === 'duplicate') {
         await store.put('outbox', r.seq, { ...failure(res.code, res.message), status: 'rejected' })
       } else if (res.status === 'rejected' || res.status === 'blocked') {
@@ -109,16 +112,60 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
    * One replay pass. Returns `{state}`: `idle` (nothing left to send), `retry` (+ `delayMs`), `needs-auth` (401),
    * `client-too-old` (426) or `error` (whole-batch 4xx other than 401/426/429).
    */
+  /**
+   * Upload the binaries of pending `evidence.attach` events that have no server `upload_id` yet (ADR-0006 D7).
+   * A network failure stops uploading for this pass; a refused file marks only that event rejected.
+   * Returns true when an upload failed for lack of network.
+   */
+  async function prepareUploads(all, blockedTrips, tried) {
+    for (const r of all) {
+      if (r.type !== 'evidence.attach' || r.status !== 'pending' || r.payload?.upload_id || blockedTrips.has(r.tripId) || tried.has(r.seq)) continue
+      tried.add(r.seq)
+      const blob = await store.get('blobs', r.payload.client_upload_id)
+      if (!blob) {
+        await store.put('outbox', r.seq, { ...r, status: 'rejected', lastError: { code: 'EVIDENCE_FILE_MISSING', message: 'File foto atau tanda tangan tidak ada lagi di perangkat' } })
+        continue
+      }
+      try {
+        const res = await api.upload({ clientUploadId: r.payload.client_upload_id, tripId: r.tripId, stopId: r.payload.stop_id, kind: r.payload.kind, capturedAt: blob.capturedAt, bytes: blob.bytes, type: blob.type })
+        await store.put('outbox', r.seq, { ...r, payload: { ...r.payload, upload_id: res.uploadId }, lastError: null })
+      } catch (err) {
+        const lastError = { code: err.code || (err.network ? 'NETWORK' : `HTTP_${err.status}`), message: err.message }
+        if (err.network || err.status >= 500 || err.status === 429 || err.status === 401 || err.status === 426) {
+          await store.put('outbox', r.seq, { ...r, attempts: r.attempts + 1, lastError })
+          return true
+        }
+        await store.put('outbox', r.seq, { ...r, status: 'rejected', attempts: r.attempts + 1, lastError })
+      }
+    }
+    return false
+  }
+
   function replay() {
     return locked(async () => {
+      const tried = new Set()
+      let uploadStalled = false
       for (;;) {
-        const all = await list()
-        const blockedTrips = new Set(all.filter((r) => UNRESOLVED.includes(r.status)).map((r) => r.tripId))
+        let all = await list()
+        // A refused photo or signature blocks nothing: no later event depends on it (ADR-0006 D7).
+        const blockingTrips = () => new Set(all.filter((r) => UNRESOLVED.includes(r.status) && r.type !== 'evidence.attach').map((r) => r.tripId))
+        if (all.some((r) => r.type === 'evidence.attach' && r.status === 'pending' && !r.payload?.upload_id)) {
+          uploadStalled = (await prepareUploads(all, blockingTrips(), tried)) || uploadStalled
+          all = await list()
+        }
+        const blockedTrips = blockingTrips()
         for (const r of all) {
           if (r.status === 'pending' && blockedTrips.has(r.tripId)) await store.put('outbox', r.seq, { ...r, status: 'blocked', lastError: { code: 'DEPENDS_ON_REJECTED_EVENT', message: null } })
         }
-        const batch = all.filter((r) => r.status === 'pending' && !blockedTrips.has(r.tripId)).slice(0, BATCH_SIZE)
-        if (batch.length === 0) return { state: 'idle' }
+        const ready = (r) => r.status === 'pending' && !blockedTrips.has(r.tripId) && (r.type !== 'evidence.attach' || r.payload?.upload_id)
+        const batch = all.filter(ready).slice(0, BATCH_SIZE)
+        if (batch.length === 0) {
+          if (uploadStalled) {
+            const waiting = all.filter((r) => r.type === 'evidence.attach' && r.status === 'pending')
+            return { state: 'retry', delayMs: backoffDelay(Math.max(1, ...waiting.map((r) => r.attempts))) }
+          }
+          return { state: 'idle' }
+        }
         const sending = batch.map((r) => ({ ...r, status: 'sending', attempts: r.attempts + 1 }))
         for (const r of sending) await store.put('outbox', r.seq, r)
         let data
