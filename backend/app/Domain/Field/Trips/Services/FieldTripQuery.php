@@ -6,6 +6,7 @@ use App\Domain\Field\Models\FieldEvent;
 use App\Domain\Field\Models\TripAssignmentHistory;
 use App\Domain\Planning\Enums\TripStatus;
 use App\Domain\Planning\Models\Trip;
+use App\Domain\Readiness\Models\ChecklistItem;
 use App\Domain\Readiness\Models\TripCheckIn;
 use App\Domain\Readiness\Models\TripChecklist;
 use App\Domain\Readiness\Models\TripLoadingCheck;
@@ -52,8 +53,22 @@ class FieldTripQuery
         return [
             'trips' => $query->get()->map(fn (Trip $trip) => $this->present($trip, $user, false))->all(),
             'removed' => array_values(array_map('strval', $removed)),
+            'checklistTemplate' => $this->checklistTemplate(),
             'serverTime' => $now->toIso8601String(),
         ];
+    }
+
+    /**
+     * Active pre-trip checklist items in display order (T-083): the field app keeps them offline and must answer every
+     * active item exactly once in `checklist.submit` (ChecklistSubmitService).
+     *
+     * @return list<array{key: string, label: string, critical: bool}>
+     */
+    public function checklistTemplate(): array
+    {
+        return ChecklistItem::query()->where('is_active', true)->orderBy('sort_order')->orderBy('item_key')->get()
+            ->map(fn (ChecklistItem $item) => ['key' => $item->item_key, 'label' => $item->label, 'critical' => (bool) $item->critical])
+            ->values()->all();
     }
 
     public function find(User $user, string $id): ?Trip

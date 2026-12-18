@@ -26,6 +26,10 @@ class FieldTripController extends Controller
     {
         $trip = $this->trips->find($request->user(), strtolower($id)) ?? throw ApiProblem::of('TRIP_NOT_FOUND');
 
-        return response()->json(['trip' => $this->trips->present($trip, $request->user(), true), 'serverTime' => now()->toIso8601String()]);
+        return response()->json([
+            'trip' => $this->trips->present($trip, $request->user(), true),
+            'checklistTemplate' => $this->trips->checklistTemplate(),
+            'serverTime' => now()->toIso8601String(),
+        ]);
     }
 }
