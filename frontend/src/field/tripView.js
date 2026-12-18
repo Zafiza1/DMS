@@ -109,6 +109,7 @@ export function viewOf(trip, outbox, user, now = new Date(), template = []) {
     cancelled,
     started,
     startPending,
+    finished: Boolean(trip.actualReturnAt) || ['returned', 'closed', 'completed'].includes(trip.status),
     failed,
     checkin: { done: iCheckedIn, pending: myCheckinPending && !me?.checkedIn, open: checkinOpen, opensAt, can: active && Boolean(me) && !iCheckedIn && checkinOpen },
     checklist: { done: checklistDone, pending: Boolean(checklistPending) && !trip.readiness?.checklistDone, can: active && isDriver && !checklistDone && Boolean(trip.vehicle) && checkinOpen },
@@ -132,3 +133,112 @@ export function checklistPayload(template, answers) {
 export function failedCritical(template, answers) {
   return (template || []).filter((i) => i.critical && answers[i.key]?.ok === false)
 }
+
+// --- Stops (SCR-25) -------------------------------------------------------------------------------------------------
+
+export const MAX_PHOTOS_PER_STOP = 6 // FieldUploadService::MAX_PHOTOS_PER_STOP
+const NEEDS_RESULT = ['pickup', 'delivery', 'service_point']
+export const EXCEPTION_REASONS = ['Penerima tidak ada di tempat', 'Ditolak penerima', 'Barang rusak', 'Alamat tidak ditemukan', 'Stok/muatan kurang', 'Waktu habis / lokasi tutup', 'Lainnya']
+export const RESULT_LABELS = { delivered: 'Selesai', picked_up: 'Selesai (diambil)', partial: 'Sebagian', failed: 'Gagal' }
+
+/** Result choices for a stop: "Selesai" is `picked_up` at a pickup and `delivered` elsewhere. */
+export const resultOptions = (stop) => [
+  { value: stop.role === 'pickup' ? 'picked_up' : 'delivered', label: 'Selesai' },
+  { value: 'partial', label: 'Sebagian' },
+  { value: 'failed', label: 'Gagal' },
+]
+
+/** Stops as the crew sees them now: server state plus own unsent stop events and evidence. */
+export function stopViews(trip, outbox) {
+  const mine = (outbox || []).filter((r) => r.tripId === trip.id && IN_FLIGHT.includes(r.status))
+  const at = (type, stopId) => mine.find((r) => r.type === type && r.payload?.stop_id === stopId)
+  const ordered = [...(trip.stops || [])].sort((a, b) => a.seq - b.seq)
+  const views = ordered.map((s) => {
+    const arrive = at('stop.arrive', s.id)
+    const complete = at('stop.complete', s.id)
+    const depart = at('stop.depart', s.id)
+    const evidence = mine.filter((r) => r.type === 'evidence.attach' && r.payload?.stop_id === s.id)
+    const pendingPhotos = evidence.filter((r) => r.payload.kind === 'photo')
+    const pendingSignature = evidence.find((r) => r.payload.kind === 'signature')
+    const needsResult = NEEDS_RESULT.includes(s.role) || (s.items || []).length > 0
+    const arrived = Boolean(s.arrivedAt || arrive)
+    const completion = s.completion || (complete ? { result: complete.payload.result, at: complete.clientAt, pending: true } : null)
+    const departed = Boolean(s.departedAt || depart)
+    return {
+      ...s,
+      needsResult,
+      arrived,
+      arrivedAt: s.arrivedAt || arrive?.clientAt || null,
+      arrivePending: Boolean(arrive) && !s.arrivedAt,
+      completion,
+      departed,
+      departedAt: s.departedAt || depart?.clientAt || null,
+      departPending: Boolean(depart) && !s.departedAt,
+      photos: (s.evidence?.photos || 0) + pendingPhotos.length,
+      photosPending: pendingPhotos.length,
+      signature: Boolean(s.evidence?.signature || pendingSignature),
+      signaturePending: Boolean(pendingSignature) && !s.evidence?.signature,
+      done: departed || (!needsResult && arrived && s === ordered[ordered.length - 1]) || (needsResult && Boolean(completion) && s === ordered[ordered.length - 1]),
+    }
+  })
+  const current = views.find((v) => !v.done) || null
+  return views.map((v, i) => ({ ...v, index: i + 1, total: views.length, current: v === current }))
+}
+
+/**
+ * What may be recorded at a stop now. Stop events need a started, unfinished, uncancelled trip (server: TRIP_NOT_STARTED);
+ * departure needs the arrival (server) and, where a result is expected, the result first (app rule).
+ */
+export function stopActions(stop, tripView, finishPending = false) {
+  const live = tripView.started && !tripView.cancelled && !tripView.finished && !finishPending
+  return {
+    arrive: live && !stop.arrived,
+    complete: live && stop.arrived && stop.needsResult && !stop.completion,
+    evidence: live && stop.arrived,
+    photo: live && stop.arrived && stop.photos < MAX_PHOTOS_PER_STOP,
+    signature: live && stop.arrived && !stop.signature,
+    depart: live && stop.arrived && !stop.departed && (!stop.needsResult || Boolean(stop.completion)),
+  }
+}
+
+/** Finish (driver only): every stop that expects a result has one (UI-UX SCR-24). */
+export function finishState(trip, outbox, user, stops) {
+  const pending = (outbox || []).some((r) => r.tripId === trip.id && r.type === 'trip.finish' && IN_FLIGHT.includes(r.status))
+  const finished = Boolean(trip.actualReturnAt) || pending || ['returned', 'closed', 'completed'].includes(trip.status)
+  const open = stops.filter((s) => s.needsResult && !s.completion)
+  return { finished, pending: pending && !trip.actualReturnAt, open, can: user?.role === 'driver' && !finished && open.length === 0 }
+}
+
+/**
+ * Completion form → `stop.complete` payload, or `{error}`. A quantity different from the plan needs "Sebagian" or
+ * "Gagal" and a reason (UI-UX SCR-25); cylinders (uom `tabung`) are whole numbers.
+ */
+export function completionPayload(stop, form) {
+  const items = (stop.items || []).map((i) => ({ item: i, raw: form.qty?.[i.id] ?? String(Number(i.qty)) }))
+  for (const { item, raw } of items) {
+    const n = Number(raw)
+    if (raw === '' || !Number.isFinite(n) || n < 0) return { error: `Jumlah aktual ${item.description} belum benar.` }
+    if (String(item.uom || '').toLowerCase() === 'tabung' && !Number.isInteger(n)) return { error: `Jumlah tabung ${item.description} harus bilangan bulat.` }
+  }
+  if (!form.result) return { error: 'Pilih hasil di titik ini.' }
+  const mismatch = items.find(({ item, raw }) => Number(raw) !== Number(item.qty))
+  const success = ['delivered', 'picked_up'].includes(form.result)
+  if (mismatch && success) return { error: `Jumlah aktual ${mismatch.item.description} berbeda dari rencana (${formatPlain(mismatch.item.qty)}). Pilih hasil Sebagian dan beri alasan.` }
+  const reasonParts = []
+  if (!success) {
+    if (!form.reason) return { error: 'Pilih alasan karena hasilnya bukan Selesai.' }
+    if (form.reason === 'Lainnya' && !(form.note || '').trim()) return { error: 'Tulis catatan untuk alasan Lainnya.' }
+    reasonParts.push(form.reason)
+  }
+  if ((form.note || '').trim()) reasonParts.push(form.note.trim())
+  if (form.signatureRefused) {
+    if (!(form.refusalReason || '').trim()) return { error: 'Tulis alasan penerima menolak tanda tangan.' }
+    reasonParts.push(`Penerima menolak tanda tangan: ${form.refusalReason.trim()}`)
+  }
+  const payload = { stop_id: stop.id, result: form.result }
+  if (items.length) payload.items = items.map(({ item, raw }) => ({ request_item_id: item.id, actual_qty: Number(raw) }))
+  if (reasonParts.length) payload.exception_reason = reasonParts.join(' — ').slice(0, 255)
+  return { payload }
+}
+
+const formatPlain = (q) => Number(q).toLocaleString('id-ID', { maximumFractionDigits: 3 })

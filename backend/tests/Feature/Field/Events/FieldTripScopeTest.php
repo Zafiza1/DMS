@@ -2,11 +2,15 @@
 
 namespace Tests\Feature\Field\Events;
 
+use App\Domain\Field\Models\FieldUpload;
 use App\Domain\Field\Models\TripAssignmentHistory;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Readiness\Models\ChecklistItem;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Tests\Feature\Field\FieldUploadTest;
 
 /** T-074 (SR-41, API-SPEC 5.10 `GET /field/trips`): a user sees only own trips; `since` returns changes and `removed[]`. */
 class FieldTripScopeTest extends FieldEventTestCase
@@ -38,6 +42,33 @@ class FieldTripScopeTest extends FieldEventTestCase
         $this->assertNotEmpty($expected);
         $this->assertSame($expected, $this->api($this->driverToken, 'GET', '/field/trips')->assertOk()->json('checklistTemplate'));
         $this->assertSame($expected, $this->api($this->driverToken, 'GET', '/field/trips/'.$this->trip->id)->assertOk()->json('checklistTemplate'));
+    }
+
+    public function test_stops_carry_completion_and_attached_evidence(): void
+    {
+        Storage::fake('local');
+        $this->startTrip();
+        $stopOf = fn ($res) => collect($res->json('trip.stops'))->firstWhere('id', $this->stop->id);
+        $before = $stopOf($this->api($this->driverToken, 'GET', '/field/trips/'.$this->trip->id)->assertOk());
+        $this->assertNull($before['completion']);
+        $this->assertSame(['photos' => 0, 'signature' => false], $before['evidence']);
+
+        $this->assertSame('accepted', $this->one($this->ev('stop.arrive', ['stop_id' => $this->stop->id]))['status']);
+        $clientUploadId = self::uuid();
+        $this->post('/api/v1/field/uploads', [
+            'client_upload_id' => $clientUploadId, 'trip_id' => $this->trip->id, 'stop_id' => $this->stop->id, 'kind' => 'photo',
+            'file' => UploadedFile::fake()->createWithContent('foto.jpg', FieldUploadTest::image('jpeg')),
+        ], ['Authorization' => 'Bearer '.$this->driverToken, 'X-Device-Id' => self::DEVICE, 'Accept' => 'application/json'])->assertCreated();
+        $uploadId = FieldUpload::where('client_upload_id', $clientUploadId)->value('id');
+        $this->assertSame('accepted', $this->one($this->ev('evidence.attach', ['stop_id' => $this->stop->id, 'kind' => 'photo', 'upload_id' => $uploadId]))['status']);
+        $this->assertSame('accepted', $this->one($this->ev('stop.complete', ['stop_id' => $this->stop->id, 'result' => 'delivered']))['status']);
+
+        $after = $stopOf($this->api($this->driverToken, 'GET', '/field/trips/'.$this->trip->id)->assertOk());
+        $this->assertSame('delivered', $after['completion']['result']);
+        $this->assertNotNull($after['completion']['at']);
+        $this->assertSame(['photos' => 1, 'signature' => false], $after['evidence']);
+        $listed = collect(collect($this->api($this->driverToken, 'GET', '/field/trips')->json('trips'))->firstWhere('id', $this->trip->id)['stops'])->firstWhere('id', $this->stop->id);
+        $this->assertSame('delivered', $listed['completion']['result']);
     }
 
     public function test_trip_shape_and_detail(): void

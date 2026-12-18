@@ -5,6 +5,9 @@ import { createSyncRunner } from './syncRunner'
 import LoginPage from './pages/LoginPage.jsx'
 import PinPage from './pages/PinPage.jsx'
 import QueuePage from './pages/QueuePage.jsx'
+import ReviewPage from './pages/ReviewPage.jsx'
+import StopPage from './pages/StopPage.jsx'
+import AssistPage from './pages/AssistPage.jsx'
 import ChecklistPage from './pages/ChecklistPage.jsx'
 import TripDetailPage from './pages/TripDetailPage.jsx'
 import TripsPage from './pages/TripsPage.jsx'
@@ -13,13 +16,17 @@ const TRIP_POLL_MS = 60_000 // ADR-0006 D11
 
 /**
  * Field shell (T-082). Gate order: no session -> login; no PIN -> set PIN; locked or idle 8 h -> unlock PIN;
- * then the screens: trips (SCR-20), trip detail and day-of steps (SCR-21/22), checklist; the queue is still the T-082 list.
+ * then the screens: trips (SCR-20), trip detail and day-of steps (SCR-21..24), checklist, stops with evidence (SCR-25);
+ * queue with conflict cards (SCR-26), review at login and Supervisor assist (D9/D10).
  */
 export default function FieldApp({ services }) {
-  const { session: sessions, pin, queue, trips } = services
+  const { session: sessions, pin, queue, trips, evidence, assist, api } = services
   const [boot, setBoot] = useState({ ready: false, session: null, hasPin: false, needsUnlock: false, locked: false })
   const [sync, setSync] = useState({ state: 'idle', counts: { unsent: 0 } })
   const [persisted, setPersisted] = useState(true)
+  const [assistMode, setAssistMode] = useState(false)
+  const [hasQueue, setHasQueue] = useState(false)
+  const [reviews, setReviews] = useState({ list: [], seen: false })
   const [data, setData] = useState(() => ({ trips: [], outbox: [], template: [], syncedAt: null, refreshing: false, tripError: null, now: new Date() }))
   const navigate = useNavigate()
   const runner = useRef(null)
@@ -27,8 +34,9 @@ export default function FieldApp({ services }) {
   const refresh = useCallback(async () => {
     const [session, hasPin, needsUnlock, locked] = await Promise.all([sessions.current(), pin.isSet(), pin.needsUnlock(), pin.isLocked()])
     setBoot({ ready: true, session: session || null, hasPin, needsUnlock, locked })
+    setHasQueue((await queue.list()).length > 0)
     setSync((s) => ({ ...s, counts: s.counts }))
-  }, [sessions, pin])
+  }, [sessions, pin, queue])
 
   useEffect(() => {
     refresh()
@@ -63,6 +71,8 @@ export default function FieldApp({ services }) {
     runner.current = r
     r.start()
     refreshTrips()
+    // Review at login (D10 (d)): assisted uploads for this user are shown before anything else.
+    api.getReviews().then((res) => setReviews({ list: res.reviews || [], seen: !(res.reviews || []).length })).catch(() => {})
     const poll = setInterval(() => {
       setData((d) => ({ ...d, now: new Date() })) // check-in opening time and day labels follow the clock
       refreshTrips()
@@ -73,7 +83,7 @@ export default function FieldApp({ services }) {
       clearInterval(poll)
       globalThis.window?.removeEventListener('online', refreshTrips)
     }
-  }, [unlocked, queue, reload, refreshTrips])
+  }, [unlocked, queue, reload, refreshTrips, api])
 
   const actions = useMemo(
     () => ({
@@ -105,17 +115,46 @@ export default function FieldApp({ services }) {
         await reload()
         runner.current?.run()
       },
+      /** "Coba lagi" (D9): refresh the trip first so the event carries the current plan version. */
+      async resend(record) {
+        await trips.refresh(record.tripId)
+        const trip = await trips.get(record.tripId)
+        await queue.resend(record.seq, { planVersion: trip?.planVersion })
+        await reload()
+        await runner.current?.run() // also refreshes the unsent counter
+        await reload()
+      },
+      async discard(record, input) {
+        const res = await queue.discard(record.seq, input)
+        await reload()
+        queue.counts().then((counts) => setSync((s) => ({ ...s, counts })))
+        return res
+      },
+      /** Shared phone: the Supervisor sends this user's queue and clears the device (D10). */
+      startAssist: () => setAssistMode(true),
+      confirmReview: (id) => api.confirmReview(id),
+      disputeReview: (id, reason) => api.disputeReview(id, reason),
+      /** Keep a compressed photo or a signature on the device and queue its `evidence.attach` (ADR-0006 D7). */
+      async addEvidence(trip, stopId, kind, { bytes, type }) {
+        const s = await sessions.current()
+        await evidence.add({ userId: s?.user?.id, trip, stopId, kind, bytes, type })
+        await reload()
+        runner.current?.run()
+      },
     }),
-    [sessions, pin, refresh, navigate, refreshTrips, trips, queue, reload],
+    [sessions, pin, refresh, navigate, refreshTrips, trips, queue, reload, evidence, api],
   )
 
   if (!boot.ready) return <p className="p-6 text-sm text-gray-500">Memuat...</p>
   const { session, hasPin, needsUnlock, locked } = boot
+  const startAssist = () => setAssistMode(true)
   let gate = null
-  if (!session) gate = <LoginPage actions={actions} />
+  if (assistMode) gate = <AssistPage assist={assist} onCancel={() => setAssistMode(false)} onWiped={async () => { setAssistMode(false); await refresh(); navigate('/login') }} />
+  else if (!session) gate = <LoginPage actions={actions} onAssist={hasQueue ? startAssist : undefined} />
   else if (!hasPin) gate = <PinPage mode="set" pin={pin} session={session} onDone={refresh} />
-  else if (locked) gate = <LoginPage actions={actions} lockedNotice />
-  else if (needsUnlock) gate = <PinPage mode="unlock" pin={pin} session={session} onDone={refresh} />
+  else if (locked) gate = <LoginPage actions={actions} lockedNotice onAssist={hasQueue ? startAssist : undefined} />
+  else if (needsUnlock) gate = <PinPage mode="unlock" pin={pin} session={session} onDone={refresh} onAssist={hasQueue ? startAssist : undefined} />
+  else if (!reviews.seen && reviews.list.length) gate = <ReviewPage reviews={reviews.list} actions={actions} onDone={() => setReviews((r) => ({ ...r, seen: true }))} />
   if (gate) return <main className="mx-auto max-w-sm p-6">{gate}</main>
 
   return (
@@ -125,7 +164,8 @@ export default function FieldApp({ services }) {
         <Route path="/trips" element={<TripsPage session={session} sync={sync} data={data} actions={actions} />} />
         <Route path="/trips/:id" element={<TripDetailPage session={session} data={data} actions={actions} />} />
         <Route path="/trips/:id/checklist" element={<ChecklistPage session={session} data={data} actions={actions} />} />
-        <Route path="/queue" element={<QueuePage queue={queue} sync={sync} actions={actions} session={session} />} />
+        <Route path="/trips/:id/stops/:stopId" element={<StopPage session={session} data={data} actions={actions} />} />
+        <Route path="/queue" element={<QueuePage sync={sync} data={data} actions={actions} />} />
         <Route path="*" element={<Navigate to="/trips" replace />} />
       </Routes>
     </main>
