@@ -1,9 +1,10 @@
 import { useState } from 'react'
 
-export default function LoginPage({ actions, lockedNotice = false }) {
+export default function LoginPage({ actions, lockedNotice = false, onAssist }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [otherQueue, setOtherQueue] = useState(false)
   const [busy, setBusy] = useState(false)
 
   async function submit(e) {
@@ -13,7 +14,8 @@ export default function LoginPage({ actions, lockedNotice = false }) {
     try {
       await actions.login({ username, password })
     } catch (err) {
-      setError(err.network ? 'Tidak ada koneksi. Masuk memerlukan jaringan.' : err.message)
+      setError(err.network ? 'Tidak ada koneksi. Masuk memerlukan jaringan.' : err.code === 'QUEUE_OTHER_USER' ? 'Antrean milik orang lain masih ada di perangkat ini. Minta bantuan Supervisor untuk mengirim dan mengosongkannya.' : err.message)
+      setOtherQueue(err.code === 'QUEUE_OTHER_USER')
     } finally {
       setBusy(false)
     }
@@ -31,6 +33,7 @@ export default function LoginPage({ actions, lockedNotice = false }) {
       </label>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <button className="w-full rounded bg-blue-700 p-2 text-white disabled:opacity-50" disabled={busy}>Masuk</button>
+      {otherQueue && onAssist && <button type="button" className="min-h-11 w-full rounded border border-blue-700 p-2 font-medium text-blue-700" onClick={onAssist}>Bantuan Supervisor</button>}
     </form>
   )
 }
