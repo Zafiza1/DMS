@@ -167,11 +167,13 @@ export default function RequestDetail() {
   if (!r) return <ErrorState title={tr('Request tidak ditemukan', 'Request not found')} />
 
   const isEntry = can(...ENTRY_ROLES)
-  const canValidate = can(...VALIDATE_ROLES) && r.status === 'in_review'
+  // SOD-01/02: the server names the rule when this viewer entered or submitted the request; then another validator decides.
+  const sodBlocked = can(...VALIDATE_ROLES) && r.status === 'in_review' && Boolean(r.viewerSodBlock)
+  const canValidate = can(...VALIDATE_ROLES) && r.status === 'in_review' && !sodBlocked
   const canEdit = isEntry && (EDITABLE_STATUSES.includes(r.status) || (r.source === 'erp' && r.status === 'draft'))
   const canSubmit = isEntry && EDITABLE_STATUSES.includes(r.status)
   const canCancel = (isEntry && r.status === 'draft') || (can(...VALIDATE_ROLES) && !['closed', 'cancelled', 'rejected', 'reconciliation', 'planned'].includes(r.status))
-  const hasActions = canEdit || canSubmit || canValidate || canCancel
+  const hasActions = canEdit || canSubmit || canValidate || sodBlocked || canCancel
   const origin = originInfo(r.source)
   const gaps = cargoGap(r)
   const cargoLabel = Object.fromEntries(CARGO_CLASSES)
@@ -298,6 +300,13 @@ export default function RequestDetail() {
                   </button>
                 )}
                 {canValidate && <ValidateForm r={r} onDone={refresh} />}
+                {sodBlocked && (
+                  <Banner tone="info">
+                    {r.viewerSodBlock === 'SOD_OWN_ENTRY'
+                      ? tr('Anda menginput request ini, jadi Supervisor atau Manager lain yang memvalidasinya.', 'You entered this request, so another Supervisor or Manager validates it.')
+                      : tr('Anda ikut melengkapi atau mengajukan request ini, jadi Supervisor atau Manager lain yang memvalidasinya.', 'You completed or submitted this request, so another Supervisor or Manager validates it.')}
+                  </Banner>
+                )}
                 <ApiError error={mutationError} />
                 {fileError && <Banner tone="error">{fileError}</Banner>}
                 {canCancel && !askCancel && (

@@ -4,6 +4,7 @@ namespace App\Domain\Field\Models;
 
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripStop;
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Database\Factories\FieldUploadFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -20,6 +21,8 @@ class FieldUpload extends Model
 {
     /** @use HasFactory<FieldUploadFactory> */
     use HasFactory, HasUuids;
+
+    use StoresDateTimesInUtc;
 
     public const UPDATED_AT = null;
 

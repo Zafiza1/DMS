@@ -7,10 +7,24 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class DistributionRequestResource extends JsonResource
 {
+    /** Set by the detail endpoint only: the SOD code refusing the viewer a decision, or null. */
+    private ?string $viewerSodBlock = null;
+
+    private bool $withViewerSod = false;
+
+    public function withViewerSodBlock(?string $code): static
+    {
+        $this->viewerSodBlock = $code;
+        $this->withViewerSod = true;
+
+        return $this;
+    }
+
     public function toArray(Request $request): array
     {
         return [
             'id' => $this->id,
+            'viewerSodBlock' => $this->when($this->withViewerSod, $this->viewerSodBlock),
             'code' => $this->code,
             'type' => $this->whenLoaded('requestType', fn () => [
                 'id' => $this->requestType->id,

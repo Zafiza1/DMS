@@ -4,6 +4,7 @@ namespace App\Domain\Readiness\Models;
 
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Planning\Models\Trip;
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class TripCheckIn extends Model
 {
     use HasUuids;
+    use StoresDateTimesInUtc;
 
     public $timestamps = false;
 

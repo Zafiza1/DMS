@@ -188,6 +188,19 @@ class RequestService
      */
     public function assertSeparationOfDuties(DistributionRequest $request, User $actor): void
     {
+        match ($this->separationOfDutiesBlock($request, $actor)) {
+            'SOD_OWN_ENTRY' => throw RequestProblem::ownEntry(),
+            'SOD_OWN_COMPLETION' => throw RequestProblem::ownCompletion(),
+            default => null,
+        };
+    }
+
+    /**
+     * The SOD code that would refuse `$actor` deciding this request (`SOD_OWN_ENTRY`, `SOD_OWN_COMPLETION`), or null.
+     * The detail page uses it to explain instead of offering a decision the server will refuse.
+     */
+    public function separationOfDutiesBlock(DistributionRequest $request, User $actor): ?string
+    {
         $audited = AuditLog::query()
             ->where('entity_type', $request->getMorphClass())
             ->where('entity_id', $request->getKey())
@@ -196,15 +209,14 @@ class RequestService
             ->pluck('action');
 
         if (($request->entered_by !== null && $request->entered_by === $actor->id) || $audited->contains('request.created')) {
-            throw RequestProblem::ownEntry();
+            return 'SOD_OWN_ENTRY';
         }
         $participant = $audited->isNotEmpty();
         foreach ([$request->completed_by, $request->submitted_by] as $column) {
             $participant = $participant || ($column !== null && $column === $actor->id);
         }
-        if ($participant) {
-            throw RequestProblem::ownCompletion();
-        }
+
+        return $participant ? 'SOD_OWN_COMPLETION' : null;
     }
 
     /** Cancel with a reason (API-SPEC 5.1): not for `planned` and later, cancel the plan first. */

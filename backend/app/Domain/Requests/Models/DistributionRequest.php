@@ -5,6 +5,7 @@ namespace App\Domain\Requests\Models;
 use App\Domain\Identity\Models\Department;
 use App\Domain\Requests\Enums\RequestPriority;
 use App\Domain\Requests\Enums\RequestStatus;
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Database\Factories\DistributionRequestFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -17,6 +18,8 @@ class DistributionRequest extends Model
 {
     /** @use HasFactory<DistributionRequestFactory> */
     use HasFactory, HasUuids;
+
+    use StoresDateTimesInUtc;
 
     protected static function newFactory(): DistributionRequestFactory
     {

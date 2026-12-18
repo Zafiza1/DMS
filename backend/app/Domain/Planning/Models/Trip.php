@@ -4,6 +4,7 @@ namespace App\Domain\Planning\Models;
 
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Planning\Enums\TripStatus;
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Database\Factories\TripFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -17,6 +18,8 @@ class Trip extends Model
 {
     /** @use HasFactory<TripFactory> */
     use HasFactory, HasUuids;
+
+    use StoresDateTimesInUtc;
 
     protected $fillable = [
         'code', 'plan_id', 'vehicle_id', 'driver_id', 'status', 'trip_date', 'shift',

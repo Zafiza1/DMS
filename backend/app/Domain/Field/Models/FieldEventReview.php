@@ -2,6 +2,7 @@
 
 namespace App\Domain\Field\Models;
 
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Database\Factories\FieldEventReviewFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -17,6 +18,8 @@ class FieldEventReview extends Model
 {
     /** @use HasFactory<FieldEventReviewFactory> */
     use HasFactory, HasUuids;
+
+    use StoresDateTimesInUtc;
 
     public const OUTCOMES = ['confirmed', 'dismissed', 'escalated'];
 

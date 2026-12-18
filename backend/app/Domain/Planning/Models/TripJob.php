@@ -4,6 +4,7 @@ namespace App\Domain\Planning\Models;
 
 use App\Domain\Planning\Enums\TripJobStatus;
 use App\Domain\Requests\Models\DistributionRequest;
+use App\Models\Concerns\StoresDateTimesInUtc;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class TripJob extends Model
 {
     use HasUuids;
+    use StoresDateTimesInUtc;
 
     protected $fillable = ['trip_id', 'shipment_id', 'distribution_request_id', 'seq', 'status', 'result_note', 'completed_at'];
 

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Identity\Models;
 
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Database\Factories\RoleChangeRequestFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -22,6 +23,8 @@ class RoleChangeRequest extends Model
 {
     /** @use HasFactory<RoleChangeRequestFactory> */
     use HasFactory, HasUuids;
+
+    use StoresDateTimesInUtc;
 
     public const TYPE_ROLES = 'roles';
 

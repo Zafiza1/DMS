@@ -3,6 +3,7 @@
 namespace App\Domain\Planning\Models;
 
 use App\Domain\Planning\Enums\PlanStatus;
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Database\Factories\DistributionPlanFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -16,6 +17,8 @@ class DistributionPlan extends Model
 {
     /** @use HasFactory<DistributionPlanFactory> */
     use HasFactory, HasUuids;
+
+    use StoresDateTimesInUtc;
 
     protected $fillable = [
         'code', 'status', 'version', 'notes', 'created_by',

@@ -4,3 +4,9 @@ graphify-out/cache/
 # OS/editor
 .DS_Store
 Thumbs.db
+
+# E2E (T-036): throwaway database, Playwright output and saved logins
+backend/storage/e2e.sqlite*
+frontend/test-results/
+frontend/playwright-report/
+frontend/e2e/.auth/

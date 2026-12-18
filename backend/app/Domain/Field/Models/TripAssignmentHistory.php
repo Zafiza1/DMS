@@ -4,6 +4,7 @@ namespace App\Domain\Field\Models;
 
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Planning\Models\Trip;
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Database\Factories\TripAssignmentHistoryFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -20,6 +21,8 @@ class TripAssignmentHistory extends Model
 {
     /** @use HasFactory<TripAssignmentHistoryFactory> */
     use HasFactory, HasUuids;
+
+    use StoresDateTimesInUtc;
 
     protected $table = 'trip_assignment_history';
 

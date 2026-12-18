@@ -79,6 +79,6 @@ export function capacityLines(violation) {
   const rows = violation?.context?.details || violation?.details || []
   return (Array.isArray(rows) ? rows : []).filter((d) => d && d.dimension).map((d) => {
     const [label, unit] = CAPACITY_DIMENSIONS[d.dimension] || [d.dimension, d.unit || '']
-    return `${label} ${fmtNum(d.load)} dari ${fmtNum(d.capacity)} ${d.unit || unit}`
+    return `${label} ${fmtNum(d.load)} ${tr('dari', 'of')} ${fmtNum(d.capacity)} ${d.unit || unit}`
   })
 }

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Field\Models;
 
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Database\Factories\FieldDeviceFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -18,6 +19,8 @@ class FieldDevice extends Model
 {
     /** @use HasFactory<FieldDeviceFactory> */
     use HasFactory, HasUuids;
+
+    use StoresDateTimesInUtc;
 
     public $timestamps = false;
 
