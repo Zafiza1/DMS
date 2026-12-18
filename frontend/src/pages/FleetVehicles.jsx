@@ -4,12 +4,12 @@ import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
 import { Alert, Badge, Card, EmptyState, Loading, Pagination, StatusBadge } from '../components/ui'
-import { CARGO_CLASSES } from '../constants'
+import { cargoClassLabel } from '../constants'
 import { vehicleStatus } from '../labels'
 import FleetTabs from './FleetTabs'
 import { FLEET_MAINTAINERS, OWNERSHIP, VEHICLE_STATUSES, formatNumber, retryNetworkOnly } from './FleetModel'
+import { tr } from '../i18n'
 
-const CARGO_LABELS = Object.fromEntries(CARGO_CLASSES)
 const OWNERSHIP_LABELS = Object.fromEntries(OWNERSHIP)
 
 /** Vehicle list (T-031, FR-020/022): capacity, eligible cargo and status; filters kept in the URL. */
@@ -51,52 +51,52 @@ export default function FleetVehicles() {
   return (
     <div>
       <FleetTabs action={canEdit && (
-        <Link to="/fleet/vehicles/new" className="btn btn-primary"><Icon name="plus" />Add vehicle</Link>
+        <Link to="/fleet/vehicles/new" className="btn btn-primary"><Icon name="plus" />{tr('Tambah kendaraan', 'Add vehicle')}</Link>
       )} />
 
-      <section aria-label="Filters" className="mb-4 flex flex-wrap items-end gap-3 text-sm">
+      <section aria-label={tr('Filter', 'Filters')} className="mb-4 flex flex-wrap items-end gap-3 text-sm">
         <label className="flex min-w-48 flex-col gap-1">
           <span className="text-xs font-medium text-slate-500">Status</span>
           <select value={params.get('status') || ''} onChange={(e) => setFilter('status', e.target.value)} className="border px-3 py-2">
-            <option value="">All statuses</option>
-            <option value="available,assigned">Usable now (available or assigned)</option>
+            <option value="">{tr('Semua status', 'All statuses')}</option>
+            <option value="available,assigned">{tr('Bisa dipakai sekarang (tersedia atau ditugaskan)', 'Usable now (available or assigned)')}</option>
             {VEHICLE_STATUSES.map((s) => <option key={s} value={s}>{vehicleStatus(s).label}</option>)}
           </select>
         </label>
         <label className="flex min-w-36 flex-col gap-1">
-          <span className="text-xs font-medium text-slate-500">Ownership</span>
+          <span className="text-xs font-medium text-slate-500">{tr('Kepemilikan', 'Ownership')}</span>
           <select value={params.get('ownership') || ''} onChange={(e) => setFilter('ownership', e.target.value)} className="border px-3 py-2">
-            <option value="">All</option>
+            <option value="">{tr('Semua', 'All')}</option>
             {OWNERSHIP.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
           </select>
         </label>
         <label className="flex min-w-36 flex-col gap-1">
-          <span className="text-xs font-medium text-slate-500">Vehicle type</span>
-          <input value={params.get('type') || ''} onChange={(e) => setFilter('type', e.target.value)} placeholder="e.g. Truk" maxLength={40} className="border px-3 py-2" />
+          <span className="text-xs font-medium text-slate-500">{tr('Jenis kendaraan', 'Vehicle type')}</span>
+          <input value={params.get('type') || ''} onChange={(e) => setFilter('type', e.target.value)} placeholder={tr('mis. Truk', 'e.g. Truk')} maxLength={40} className="border px-3 py-2" />
         </label>
-        {filtered && <button type="button" onClick={() => setParams({})} className="btn btn-ghost btn-sm mb-1">Clear filters</button>}
+        {filtered && <button type="button" onClick={() => setParams({})} className="btn btn-ghost btn-sm mb-1">{tr('Hapus filter', 'Clear filters')}</button>}
       </section>
 
-      {error && <Alert tone="error" className="mb-4">Could not load vehicles: {error.message}</Alert>}
-      <p aria-live="polite" className="sr-only">{isLoading ? 'Loading vehicles' : `${rows.length} vehicle(s) shown`}</p>
+      {error && <Alert tone="error" className="mb-4">{tr('Kendaraan tidak dapat dimuat', 'Could not load vehicles')}: {error.message}</Alert>}
+      <p aria-live="polite" className="sr-only">{isLoading ? tr('Memuat kendaraan', 'Loading vehicles') : tr(`${rows.length} kendaraan ditampilkan`, `${rows.length} vehicle(s) shown`)}</p>
 
       <Card bodyClassName="">
-        {isLoading ? <div className="px-5"><Loading label="Loading vehicles…" /></div> : rows.length === 0 ? (
-          <EmptyState icon="truck" title={filtered ? 'No vehicles match these filters' : 'No vehicles yet'}
-            action={canEdit && !filtered && <Link to="/fleet/vehicles/new" className="btn btn-primary"><Icon name="plus" />Add vehicle</Link>}>
-            {filtered ? 'Try another status or type.' : 'Add the trucks and vans that can be used for deliveries.'}
+        {isLoading ? <div className="px-5"><Loading label={tr('Memuat kendaraan…', 'Loading vehicles…')} /></div> : rows.length === 0 ? (
+          <EmptyState icon="truck" title={filtered ? tr('Tidak ada kendaraan yang cocok dengan filter ini', 'No vehicles match these filters') : tr('Belum ada kendaraan', 'No vehicles yet')}
+            action={canEdit && !filtered && <Link to="/fleet/vehicles/new" className="btn btn-primary"><Icon name="plus" />{tr('Tambah kendaraan', 'Add vehicle')}</Link>}>
+            {filtered ? tr('Coba status atau jenis lain.', 'Try another status or type.') : tr('Tambahkan truk dan van yang dapat dipakai untuk pengiriman.', 'Add the trucks and vans that can be used for deliveries.')}
           </EmptyState>
         ) : (
           <div className="relative overflow-x-auto">
             <table className="table">
-              <caption className="sr-only">Vehicles</caption>
+              <caption className="sr-only">{tr('Kendaraan', 'Vehicles')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Vehicle</th>
-                  <th scope="col">Ownership</th>
-                  <th scope="col" className="text-right">Max load</th>
-                  <th scope="col" className="text-right">Volume</th>
-                  <th scope="col">Can carry</th>
+                  <th scope="col">{tr('Kendaraan', 'Vehicle')}</th>
+                  <th scope="col">{tr('Kepemilikan', 'Ownership')}</th>
+                  <th scope="col" className="text-right">{tr('Muatan maks.', 'Max load')}</th>
+                  <th scope="col" className="text-right">{tr('Volume', 'Volume')}</th>
+                  <th scope="col">{tr('Dapat membawa', 'Can carry')}</th>
                   <th scope="col">Status</th>
                 </tr>
               </thead>
@@ -112,7 +112,7 @@ export default function FleetVehicles() {
                     <td className="text-right whitespace-nowrap">{v.capacityVolumeM3 ? <>{formatNumber(v.capacityVolumeM3, 2)} <span className="text-slate-400">m³</span></> : '—'}</td>
                     <td>
                       <div className="flex flex-wrap gap-1">
-                        {v.eligibleCargo.map((c) => <Badge key={c} tone="slate">{CARGO_LABELS[c] || c}</Badge>)}
+                        {v.eligibleCargo.map((c) => <Badge key={c} tone="slate">{cargoClassLabel(c)}</Badge>)}
                       </div>
                     </td>
                     <td><StatusBadge kind="vehicle" status={v.status} /></td>

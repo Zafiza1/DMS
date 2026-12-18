@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -9,7 +10,8 @@ import { ROLES, roleName } from './AdminModel'
 import PermissionPicker from './PermissionPicker'
 import { assignableFor } from './PermissionModel'
 
-const ACTIVE_FILTER = [['true', 'Aktif'], ['false', 'Nonaktif'], ['', 'Semua']]
+const option = (value, id, en) => Object.defineProperty([value], 1, { enumerable: true, get: () => tr(id, en) })
+const ACTIVE_FILTER = [option('true', 'Aktif', 'Active'), option('false', 'Nonaktif', 'Inactive'), option('', 'Semua', 'All')]
 
 /** SCR-17: users and their roles. */
 export default function AdminUsers() {
@@ -38,17 +40,17 @@ export default function AdminUsers() {
 
   return (
     <div>
-      <PageHeader title="Pengguna & peran" description="Kelola akun, peran dan izin. Perubahan langsung berlaku dan tercatat di log audit."
-        actions={can('admin:users') && <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>+ Tambah pengguna</button>} />
+      <PageHeader title={tr('Pengguna & peran', 'Users & roles')} description={tr('Kelola akun, peran dan izin. Perubahan langsung berlaku dan tercatat di log audit.', 'Manage accounts, roles and permissions. Changes apply at once and are recorded in the audit log.')}
+        actions={can('admin:users') && <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>{tr('+ Tambah pengguna', '+ Add user')}</button>} />
 
       {notice && <Banner tone={notice.tone} onDismiss={() => setNotice(null)} className="mb-4">{notice.text}</Banner>}
 
       <Card bodyClassName="p-0">
-        <form onSubmit={apply} className="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4" role="search" aria-label="Saring pengguna">
-          <Field label="Cari (nama atau nama pengguna)" id="user-q">{(p) => <input {...p} type="search" maxLength={100} value={q} onChange={(e) => setQ(e.target.value)} className="input w-64" />}</Field>
-          <Field label="Peran" id="user-role">{(p) => (
+        <form onSubmit={apply} className="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4" role="search" aria-label={tr('Saring pengguna', 'Filter users')}>
+          <Field label={tr('Cari (nama atau nama pengguna)', 'Search (name or username)')} id="user-q">{(p) => <input {...p} type="search" maxLength={100} value={q} onChange={(e) => setQ(e.target.value)} className="input w-64" />}</Field>
+          <Field label={tr('Peran', 'Role')} id="user-role">{(p) => (
             <select {...p} value={role} onChange={(e) => setRole(e.target.value)} className="input">
-              <option value="">Semua peran</option>
+              <option value="">{tr('Semua peran', 'All roles')}</option>
               {ROLES.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
             </select>
           )}</Field>
@@ -57,15 +59,15 @@ export default function AdminUsers() {
               {ACTIVE_FILTER.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           )}</Field>
-          <button type="submit" className="btn btn-secondary">Terapkan</button>
+          <button type="submit" className="btn btn-secondary">{tr('Terapkan', 'Apply')}</button>
         </form>
 
         <QueryState query={users} isEmpty={rows.length === 0}
-          empty={<EmptyView icon="users" title="Tidak ada pengguna yang cocok">Ubah kata kunci atau saringan, atau tambahkan pengguna baru.</EmptyView>}>
+          empty={<EmptyView icon="users" title={tr('Tidak ada pengguna yang cocok', 'No matching users')}>{tr('Ubah kata kunci atau saringan, atau tambahkan pengguna baru.', 'Change the keyword or filters, or add a new user.')}</EmptyView>}>
           <div className="overflow-x-auto">
             <table className="table">
-              <caption className="sr-only">Daftar pengguna dan perannya</caption>
-              <thead><tr><th scope="col">Nama</th><th scope="col">Nama pengguna</th><th scope="col">Peran</th><th scope="col">Status</th></tr></thead>
+              <caption className="sr-only">{tr('Daftar pengguna dan perannya', 'Users and their roles')}</caption>
+              <thead><tr><th scope="col">{tr('Nama', 'Name')}</th><th scope="col">{tr('Nama pengguna', 'Username')}</th><th scope="col">{tr('Peran', 'Role')}</th><th scope="col">Status</th></tr></thead>
               <tbody>
                 {rows.map((u) => {
                   const change = pendingByUser.get(u.id)
@@ -75,20 +77,20 @@ export default function AdminUsers() {
                       <td>{u.username}</td>
                       <td>
                         <span className="flex flex-wrap items-center gap-1">
-                          {u.roles.length === 0 && <Badge tone="orange">Tanpa peran{u.isActive ? ' (nonaktifkan?)' : ''}</Badge>}
+                          {u.roles.length === 0 && <Badge tone="orange">{tr('Tanpa peran', 'No role')}{u.isActive ? tr(' (nonaktifkan?)', ' (deactivate?)') : ''}</Badge>}
                           {u.roles.map((r) => <Badge key={r} tone={r === 'manager' || r === 'super_admin' ? 'indigo' : 'slate'}>{roleName(r)}</Badge>)}
-                          {u.isPrimarySuperAdmin && <Badge tone="indigo" title="Super Admin pertama: terkunci">Utama</Badge>}
-                          {change && <Badge tone="amber" title="Perubahan menunggu konfirmasi Super Admin lain atau Manager">Menunggu konfirmasi</Badge>}
+                          {u.isPrimarySuperAdmin && <Badge tone="indigo" title={tr('Super Admin pertama: terkunci', 'First Super Admin: locked')}>{tr('Utama', 'Primary')}</Badge>}
+                          {change && <Badge tone="amber" title={tr('Perubahan menunggu konfirmasi Super Admin lain atau Manager', 'Change awaiting confirmation by another Super Admin or a Manager')}>{tr('Menunggu konfirmasi', 'Awaiting confirmation')}</Badge>}
                         </span>
                       </td>
-                      <td>{u.isActive ? 'Aktif' : 'Nonaktif'}</td>
+                      <td>{u.isActive ? tr('Aktif', 'Active') : tr('Nonaktif', 'Inactive')}</td>
                     </tr>
                   )
                 })}
               </tbody>
             </table>
           </div>
-          <Pagination meta={users.data?.meta} onGo={setCursor} summary={`${rows.length} pengguna di halaman ini`} />
+          <Pagination meta={users.data?.meta} onGo={setCursor} summary={tr(`${rows.length} pengguna di halaman ini`, `${rows.length} users on this page`)} />
         </QueryState>
       </Card>
 
@@ -96,7 +98,7 @@ export default function AdminUsers() {
         <CreateUserDialog onClose={() => setCreating(false)}
           onCreated={(u) => {
             setCreating(false)
-            setNotice({ tone: 'success', text: `Pengguna ${u.name} dibuat. Pengguna wajib mengganti kata sandi saat masuk pertama kali.` })
+            setNotice({ tone: 'success', text: tr(`Pengguna ${u.name} dibuat. Pengguna wajib mengganti kata sandi saat masuk pertama kali.`, `User ${u.name} created. They must change the password at first sign-in.`) })
             queryClient.invalidateQueries({ queryKey: ['admin-users'] })
           }} />
       )}
@@ -141,35 +143,35 @@ function CreateUserDialog({ onClose, onCreated }) {
   const fe = error?.errors
 
   return (
-    <Dialog title="Tambah pengguna" onClose={onClose} busy={busy} dirty={Object.values(form).some((v) => v !== '')}>
+    <Dialog title={tr('Tambah pengguna', 'Add user')} onClose={onClose} busy={busy} dirty={Object.values(form).some((v) => v !== '')}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <ApiError error={error} focus />
-        <Field label="Nama" required error={firstError(fe, 'name')}>{(p) => <input {...p} value={form.name} onChange={set('name')} maxLength={120} className="input" autoComplete="off" />}</Field>
-        <Field label="Nama pengguna" required hint="Untuk masuk. Huruf kecil, angka, titik, garis bawah atau tanda hubung; minimal 3 karakter." error={firstError(fe, 'username')}>
+        <Field label={tr('Nama', 'Name')} required error={firstError(fe, 'name')}>{(p) => <input {...p} value={form.name} onChange={set('name')} maxLength={120} className="input" autoComplete="off" />}</Field>
+        <Field label={tr('Nama pengguna', 'Username')} required hint={tr('Untuk masuk. Huruf kecil, angka, titik, garis bawah atau tanda hubung; minimal 3 karakter.', 'Used to sign in. Lowercase letters, digits, dots, underscores or hyphens; at least 3 characters.')} error={firstError(fe, 'username')}>
           {(p) => <input {...p} value={form.username} onChange={set('username')} maxLength={60} className="input" autoComplete="off" autoCapitalize="none" spellCheck={false} />}
         </Field>
-        <Field label="Telepon" error={firstError(fe, 'phone')}>{(p) => <input {...p} type="tel" value={form.phone} onChange={set('phone')} maxLength={30} className="input" />}</Field>
-        <Field label="Kata sandi awal" required hint="Minimal 12 karakter. Pengguna wajib menggantinya saat masuk pertama kali." error={firstError(fe, 'password')}>
+        <Field label={tr('Telepon', 'Phone')} error={firstError(fe, 'phone')}>{(p) => <input {...p} type="tel" value={form.phone} onChange={set('phone')} maxLength={30} className="input" />}</Field>
+        <Field label={tr('Kata sandi awal', 'Initial password')} required hint={tr('Minimal 12 karakter. Pengguna wajib menggantinya saat masuk pertama kali.', 'At least 12 characters. The user must change it at first sign-in.')} error={firstError(fe, 'password')}>
           {(p) => <input {...p} type="password" value={form.password} onChange={set('password')} className="input" autoComplete="new-password" />}
         </Field>
-        <Field label="Peran" required error={firstError(fe, 'role')}>{(p) => (
+        <Field label={tr('Peran', 'Role')} required error={firstError(fe, 'role')}>{(p) => (
           <select {...p} value={form.role} onChange={pickRole} className="input" disabled={roles.isLoading}>
-            <option value="">Pilih peran…</option>
+            <option value="">{tr('Pilih peran…', 'Choose a role…')}</option>
             {ROLES.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
           </select>
         )}</Field>
         {roles.error && <ApiError error={roles.error} />}
         {chosen && (
           <div>
-            <p className="field-label">Izin</p>
-            <p className="mb-2 text-xs text-slate-500">Default peran sudah dicentang. Ubah sesuai tugas pengguna ini, misalnya Admin yang bertugas sebagai planner.</p>
+            <p className="field-label">{tr('Izin', 'Permissions')}</p>
+            <p className="mb-2 text-xs text-slate-500">{tr('Default peran sudah dicentang. Ubah sesuai tugas pengguna ini, misalnya Admin yang bertugas sebagai planner.', 'The role defaults are ticked. Adjust them to this user\'s duties, for example an Admin who also plans.')}</p>
             {firstError(fe, 'permissions') && <p className="mb-2 text-sm text-red-600">{firstError(fe, 'permissions')}</p>}
             <PermissionPicker assignable={assignable} defaults={defaults} value={permissions} onChange={setPermissions} idPrefix="new-perm" />
           </div>
         )}
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>Batal</button>
-          <button type="submit" className="btn btn-primary" disabled={busy || !form.role}>{busy ? 'Menyimpan…' : 'Buat pengguna'}</button>
+          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>{tr('Batal', 'Cancel')}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy || !form.role}>{busy ? tr('Menyimpan…', 'Saving…') : tr('Buat pengguna', 'Create user')}</button>
         </div>
       </form>
     </Dialog>

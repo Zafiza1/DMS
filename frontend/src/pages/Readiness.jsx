@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -8,11 +9,11 @@ import { formatDate, formatDateTime } from '../format'
 import { SUPERVISOR_ONLY, retryNetworkOnly } from './FleetModel'
 
 export const WARNING_LABELS = {
-  VEHICLE_DOCUMENT_EXPIRED: 'Dokumen kendaraan kedaluwarsa',
-  CREW_DOCUMENT_EXPIRED: 'Dokumen kru kedaluwarsa',
-  CHECKLIST_NONCRITICAL_FAILED: 'Item checklist tidak kritis gagal',
+  get VEHICLE_DOCUMENT_EXPIRED() { return tr('Dokumen kendaraan kedaluwarsa', 'Vehicle document expired') },
+  get CREW_DOCUMENT_EXPIRED() { return tr('Dokumen kru kedaluwarsa', 'Crew document expired') },
+  get CHECKLIST_NONCRITICAL_FAILED() { return tr('Item checklist tidak kritis gagal', 'Non-critical checklist item failed') },
 }
-const DOCUMENTS = { stnk: 'STNK', kir: 'KIR', insurance: 'Asuransi', license: 'SIM', checklist: 'Checklist' }
+const DOCUMENTS = { stnk: 'STNK', kir: 'KIR', get insurance() { return tr('Asuransi', 'Insurance') }, get license() { return tr('SIM', 'Licence') }, checklist: 'Checklist' }
 export const CLEARABLE = 'CHECKLIST_NONCRITICAL_FAILED'
 
 /**
@@ -35,7 +36,7 @@ export default function Readiness() {
   })
 
   if (!allowed) {
-    return <Alert tone="warning" title="Tidak ada akses">Anda tidak memiliki akses ke peringatan kesiapan. Halaman ini untuk Supervisor dan Manager.</Alert>
+    return <Alert tone="warning" title={tr('Tidak ada akses', 'No access')}>{tr('Anda tidak memiliki akses ke peringatan kesiapan. Halaman ini untuk Supervisor dan Manager.', 'You do not have access to readiness warnings. This page is for Supervisors and Managers.')}</Alert>
   }
   const rows = data?.data || []
   const next = data?.meta?.nextCursor
@@ -43,19 +44,19 @@ export default function Readiness() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Kesiapan perjalanan" description="Peringatan dari pengecekan harian untuk perjalanan yang sudah disetujui dan belum berangkat." />
+      <PageHeader title={tr('Kesiapan perjalanan', 'Trip readiness')} description={tr('Peringatan dari pengecekan harian untuk perjalanan yang sudah disetujui dan belum berangkat.', 'Warnings from the daily check for approved trips that have not left yet.')} />
       <Segmented label="Status" value={status} onChange={setStatus}
-        options={[['open', 'Terbuka'], ['resolved', 'Selesai'], ['all', 'Semua']]} />
-      {error && <Alert tone="error">Peringatan tidak dapat dimuat: {error.message}</Alert>}
+        options={[['open', tr('Terbuka', 'Open')], ['resolved', tr('Selesai', 'Resolved')], ['all', tr('Semua', 'All')]]} />
+      {error && <Alert tone="error">{tr('Peringatan tidak dapat dimuat', 'Warnings could not be loaded')}: {error.message}</Alert>}
       <Card bodyClassName="">
-        {isLoading ? <div className="px-5"><Loading label="Memuat peringatan…" /></div> : rows.length === 0 ? (
-          <EmptyState icon="checkCircle" title="Tidak ada peringatan">Semua perjalanan yang akan datang memenuhi syarat kesiapan.</EmptyState>
+        {isLoading ? <div className="px-5"><Loading label={tr('Memuat peringatan…', 'Loading warnings…')} /></div> : rows.length === 0 ? (
+          <EmptyState icon="checkCircle" title={tr('Tidak ada peringatan', 'No warnings')}>{tr('Semua perjalanan yang akan datang memenuhi syarat kesiapan.', 'All upcoming trips meet the readiness rules.')}</EmptyState>
         ) : (
           <div className="overflow-x-auto">
             <table className="table">
-              <caption className="sr-only">Peringatan kesiapan</caption>
+              <caption className="sr-only">{tr('Peringatan kesiapan', 'Readiness warnings')}</caption>
               <thead>
-                <tr><th scope="col">Perjalanan</th><th scope="col">Tanggal</th><th scope="col">Sumber daya</th><th scope="col">Peringatan</th><th scope="col">Berlaku sampai</th><th scope="col">Status</th>{canClear && <th scope="col"><span className="sr-only">Aksi</span></th>}</tr>
+                <tr><th scope="col">{tr('Perjalanan', 'Trip')}</th><th scope="col">{tr('Tanggal', 'Date')}</th><th scope="col">{tr('Sumber daya', 'Resources')}</th><th scope="col">{tr('Peringatan', 'Warning')}</th><th scope="col">{tr('Berlaku sampai', 'Valid until')}</th><th scope="col">Status</th>{canClear && <th scope="col"><span className="sr-only">{tr('Aksi', 'Action')}</span></th>}</tr>
               </thead>
               <tbody>
                 {rows.map((w) => <WarningRow key={w.id} w={w} canClear={canClear} />)}
@@ -65,8 +66,8 @@ export default function Readiness() {
         )}
         {(next || cursor) && (
           <div className="flex justify-between border-t border-slate-100 px-5 py-3">
-            <button type="button" className="btn btn-secondary" disabled={!cursor} onClick={() => setParams(status === 'open' ? {} : { status })}>Awal</button>
-            <button type="button" className="btn btn-secondary" disabled={!next} onClick={() => setParams({ ...(status !== 'open' && { status }), cursor: next })}>Berikutnya</button>
+            <button type="button" className="btn btn-secondary" disabled={!cursor} onClick={() => setParams(status === 'open' ? {} : { status })}>{tr('Awal', 'First')}</button>
+            <button type="button" className="btn btn-secondary" disabled={!next} onClick={() => setParams({ ...(status !== 'open' && { status }), cursor: next })}>{tr('Berikutnya', 'Next')}</button>
           </div>
         )}
       </Card>
@@ -80,14 +81,14 @@ function WarningRow({ w, canClear }) {
   return (
     <>
       <tr data-testid="warning-row">
-        <td><Link to={`/readiness/trips/${w.tripId}`} className="link font-mono text-xs">{w.tripCode || 'Perjalanan'}</Link></td>
+        <td><Link to={`/readiness/trips/${w.tripId}`} className="link font-mono text-xs">{w.tripCode || tr('Perjalanan', 'Trip')}</Link></td>
         <td>{formatDate(w.tripDate)}</td>
         <td>{w.resourceName || '—'} <span className="text-xs text-slate-500">({w.resourceType === 'vehicle' ? 'kendaraan' : 'kru'})</span></td>
         <td>{WARNING_LABELS[w.code] || w.code}{w.document && <span className="text-xs text-slate-500"> · {DOCUMENTS[w.document] || w.document}</span>}</td>
         <td>{formatDate(w.expiresOn)}</td>
-        <td>{w.resolvedAt ? <Badge tone="emerald" dot>Selesai {formatDateTime(w.resolvedAt)}</Badge> : <Badge tone="amber" dot>Terbuka</Badge>}</td>
+        <td>{w.resolvedAt ? <Badge tone="emerald" dot>Selesai {formatDateTime(w.resolvedAt)}</Badge> : <Badge tone="amber" dot>{tr('Terbuka', 'Open')}</Badge>}</td>
         {canClear && (
-          <td>{clearable && <button type="button" className="btn btn-secondary" aria-expanded={open} onClick={() => setOpen(!open)}>Tutup peringatan</button>}</td>
+          <td>{clearable && <button type="button" className="btn btn-secondary" aria-expanded={open} onClick={() => setOpen(!open)}>{tr('Tutup peringatan', 'Close warning')}</button>}</td>
         )}
       </tr>
       {open && clearable && <tr><td colSpan={7}><ClearForm warning={w} onDone={() => setOpen(false)} /></td></tr>}
@@ -109,15 +110,15 @@ export function ClearForm({ warning, onDone }) {
   const length = note.trim().length
   const valid = length >= 10 && length <= 500
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (valid) clear.mutate() }} className="flex flex-col gap-2 py-2 text-sm" aria-label="Tutup peringatan kesiapan">
+    <form onSubmit={(e) => { e.preventDefault(); if (valid) clear.mutate() }} className="flex flex-col gap-2 py-2 text-sm" aria-label={tr('Tutup peringatan kesiapan', 'Close readiness warning')}>
       <label className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-slate-600">Catatan penutupan (10-500 karakter) *</span>
+        <span className="text-xs font-medium text-slate-600">{tr('Catatan penutupan (10-500 karakter) *', 'Closing note (10-500 characters) *')}</span>
         <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} className="border px-3 py-2" />
       </label>
       <div className="flex items-center gap-3">
-        <button type="submit" className="btn btn-primary" disabled={!valid || clear.isPending}>{clear.isPending ? 'Menyimpan…' : 'Tutup peringatan'}</button>
+        <button type="submit" className="btn btn-primary" disabled={!valid || clear.isPending}>{clear.isPending ? tr('Menyimpan…', 'Saving…') : tr('Tutup peringatan', 'Close warning')}</button>
         <span className="text-xs text-slate-500">{length}/500</span>
-        {clear.error && <span role="alert" className="text-xs font-medium text-red-600">{clear.error.status === 409 ? 'Peringatan sudah ditutup.' : clear.error.message}</span>}
+        {clear.error && <span role="alert" className="text-xs font-medium text-red-600">{clear.error.status === 409 ? tr('Peringatan sudah ditutup.', 'The warning is closed.') : clear.error.message}</span>}
       </div>
     </form>
   )

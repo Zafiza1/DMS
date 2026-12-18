@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
+import LanguageSwitch from '../components/LanguageSwitch'
 import { Alert } from '../components/ui'
+import { tr } from '../i18n'
 
 export default function Login() {
   const { login } = useAuth()
@@ -20,7 +22,7 @@ export default function Login() {
       await login(username.trim(), password)
       navigate('/')
     } catch (err) {
-      setError(err.status === 429 ? 'Too many attempts. Please wait a minute and try again.' : err.message || 'Sign-in failed')
+      setError(err.status === 429 ? tr('Terlalu banyak percobaan. Tunggu satu menit lalu coba lagi.', 'Too many attempts. Please wait a minute and try again.') : err.message || tr('Gagal masuk', 'Sign-in failed'))
     } finally {
       setBusy(false)
     }
@@ -35,29 +37,30 @@ export default function Login() {
         </div>
         <div className="max-w-md">
           <h2 className="text-3xl leading-tight font-semibold">Distribution Management System</h2>
-          <p className="mt-3 text-blue-100">Request deliveries, plan trips and follow every shipment from request to closing — in one place.</p>
+          <p className="mt-3 text-blue-100">{tr('Ajukan pengiriman, rencanakan trip, dan pantau setiap pengiriman dari request sampai selesai — dalam satu tempat.', 'Request deliveries, plan trips and follow every shipment from request to closing — in one place.')}</p>
           <ul className="mt-8 space-y-3 text-sm text-blue-50">
-            {[['filePlus', 'Submit and track distribution requests'], ['clipboard', 'Plan loads, vehicles and crew'], ['checkCircle', 'Approve plans and controlled changes']].map(([icon, text]) => (
+            {[['filePlus', tr('Ajukan dan pantau request distribusi', 'Submit and track distribution requests')], ['clipboard', tr('Rencanakan muatan, kendaraan, dan kru', 'Plan loads, vehicles and crew')], ['checkCircle', tr('Setujui rencana dan perubahan terkendali', 'Approve plans and controlled changes')]].map(([icon, text]) => (
               <li key={text} className="flex items-center gap-3"><Icon name={icon} className="size-5 text-blue-200" />{text}</li>
             ))}
           </ul>
         </div>
-        <p className="text-xs text-blue-200">For internal use only</p>
+        <p className="text-xs text-blue-200">{tr('Hanya untuk penggunaan internal', 'For internal use only')}</p>
       </div>
 
-      <div className="flex flex-1 items-center justify-center bg-slate-50 px-6 py-12">
+      <div className="relative flex flex-1 items-center justify-center bg-slate-50 px-6 py-12">
+        <div className="absolute top-4 right-4"><LanguageSwitch /></div>
         <form onSubmit={submit} className="w-full max-w-sm">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Sign in</h1>
-          <p className="mt-1 mb-8 text-sm text-slate-500">Masuk dengan nama pengguna dan kata sandi Anda.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{tr('Masuk', 'Sign in')}</h1>
+          <p className="mt-1 mb-8 text-sm text-slate-500">{tr('Masuk dengan nama pengguna dan kata sandi Anda.', 'Sign in with your username and password.')}</p>
           {error && <Alert tone="error" className="mb-5">{error}</Alert>}
-          <label htmlFor="username" className="field-label">Nama pengguna</label>
+          <label htmlFor="username" className="field-label">{tr('Nama pengguna', 'Username')}</label>
           <input id="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={username} onChange={(e) => setUsername(e.target.value)}
             className="input mb-4" />
-          <label htmlFor="password" className="field-label">Password</label>
+          <label htmlFor="password" className="field-label">{tr('Kata sandi', 'Password')}</label>
           <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)}
             className="input mb-6" />
           <button type="submit" disabled={busy} className="btn btn-primary w-full py-2.5">
-            {busy ? 'Signing in…' : 'Sign in'}
+            {busy ? tr('Sedang masuk…', 'Signing in…') : tr('Masuk', 'Sign in')}
           </button>
         </form>
       </div>

@@ -1,14 +1,22 @@
 /** Pure helpers behind the Requests page: status tabs, summary cards, the filter query and the destination. */
+import { tr } from '../i18n'
 
 /** Status tabs; `statuses` is sent as the list's comma-separated `status` filter (none = all). */
+const tab = (key, [labelId, labelEn], [titleId, titleEn], statuses) => ({
+  key,
+  statuses,
+  get label() { return tr(labelId, labelEn) },
+  get title() { return tr(titleId, titleEn) },
+})
+
 export const STATUS_TABS = [
-  { key: 'all', label: 'Semua', title: 'All requests' },
-  { key: 'draft', label: 'Draf & revisi', title: 'Draf & perlu revisi', statuses: ['draft', 'revision'] },
-  { key: 'pending', label: 'Pending review', title: 'Pending review', statuses: ['submitted', 'in_review'] },
-  { key: 'ready', label: 'Ready to plan', title: 'Ready to plan', statuses: ['validated'] },
-  { key: 'progress', label: 'In progress', title: 'In progress', statuses: ['planned', 'in_progress', 'reconciliation'] },
-  { key: 'completed', label: 'Completed', title: 'Completed', statuses: ['closed'] },
-  { key: 'stopped', label: 'Ditolak / batal', title: 'Ditolak atau dibatalkan', statuses: ['rejected', 'cancelled'] },
+  tab('all', ['Semua', 'All'], ['Semua request', 'All requests']),
+  tab('draft', ['Draf & revisi', 'Draft & revision'], ['Draf & perlu revisi', 'Draft & needs revision'], ['draft', 'revision']),
+  tab('pending', ['Menunggu tinjauan', 'Pending review'], ['Menunggu tinjauan', 'Pending review'], ['submitted', 'in_review']),
+  tab('ready', ['Siap direncanakan', 'Ready to plan'], ['Siap direncanakan', 'Ready to plan'], ['validated']),
+  tab('progress', ['Dalam proses', 'In progress'], ['Dalam proses', 'In progress'], ['planned', 'in_progress', 'reconciliation']),
+  tab('completed', ['Selesai', 'Completed'], ['Selesai', 'Completed'], ['closed']),
+  tab('stopped', ['Ditolak / batal', 'Rejected / cancelled'], ['Ditolak atau dibatalkan', 'Rejected or cancelled'], ['rejected', 'cancelled']),
 ]
 
 /** Filters shared by the list and the summary (everything but the tab and the cursor). */
@@ -37,13 +45,13 @@ export function summaryCards(counts) {
   const v = (key) => (ok ? tabCount(counts, key) : null)
   const overdue = ok ? counts.overdue || 0 : 0
   const urgent = ok ? counts.urgent || 0 : 0
-  const attention = [overdue && `${overdue} terlambat`, urgent && `${urgent} urgent`].filter(Boolean).join(' · ')
+  const attention = [overdue && tr(`${overdue} terlambat`, `${overdue} overdue`), urgent && `${urgent} urgent`].filter(Boolean).join(' · ')
   return [
-    { key: 'total', tab: 'all', label: 'Total requests', value: v('all'), dot: 'bg-slate-400', hint: attention || null, hintTone: overdue ? 'text-red-600' : 'text-amber-700' },
-    { key: 'pending', tab: 'pending', label: 'Pending review', value: v('pending'), dot: 'bg-amber-500' },
-    { key: 'ready', tab: 'ready', label: 'Ready to plan', value: v('ready'), dot: 'bg-blue-500' },
-    { key: 'progress', tab: 'progress', label: 'In progress', value: v('progress'), dot: 'bg-indigo-500' },
-    { key: 'completed', tab: 'completed', label: 'Completed', value: v('completed'), dot: 'bg-emerald-500' },
+    { key: 'total', tab: 'all', label: tr('Total request', 'Total requests'), value: v('all'), dot: 'bg-slate-400', hint: attention || null, hintTone: overdue ? 'text-red-600' : 'text-amber-700' },
+    { key: 'pending', tab: 'pending', label: tr('Menunggu tinjauan', 'Pending review'), value: v('pending'), dot: 'bg-amber-500' },
+    { key: 'ready', tab: 'ready', label: tr('Siap direncanakan', 'Ready to plan'), value: v('ready'), dot: 'bg-blue-500' },
+    { key: 'progress', tab: 'progress', label: tr('Dalam proses', 'In progress'), value: v('progress'), dot: 'bg-indigo-500' },
+    { key: 'completed', tab: 'completed', label: tr('Selesai', 'Completed'), value: v('completed'), dot: 'bg-emerald-500' },
   ]
 }
 

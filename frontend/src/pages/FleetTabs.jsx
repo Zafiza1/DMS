@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { PageHeader } from '../components/ui'
+import { tr } from '../i18n'
 
 /** Header and tabs shared by the fleet list screens (UI-UX `/fleet`). */
 export default function FleetTabs({ action }) {
@@ -9,13 +10,13 @@ export default function FleetTabs({ action }) {
 
   return (
     <PageHeader
-      title="Fleet"
-      description="Vehicles and people available for distribution trips. Planners pick from these when they assign a trip."
+      title={tr('Armada', 'Fleet')}
+      description={tr('Kendaraan dan orang yang tersedia untuk trip distribusi. Perencana memilih dari sini saat menugaskan trip.', 'Vehicles and people available for distribution trips. Planners pick from these when they assign a trip.')}
       actions={action}
     >
-      <nav aria-label="Fleet sections" className="mt-5 flex gap-6 border-b border-slate-200">
-        <NavLink to="/fleet/vehicles" className={tab}><Icon name="truck" />Vehicles</NavLink>
-        <NavLink to="/fleet/crew" className={tab}><Icon name="users" />Drivers &amp; crew</NavLink>
+      <nav aria-label={tr('Bagian armada', 'Fleet sections')} className="mt-5 flex gap-6 border-b border-slate-200">
+        <NavLink to="/fleet/vehicles" className={tab}><Icon name="truck" />{tr('Kendaraan', 'Vehicles')}</NavLink>
+        <NavLink to="/fleet/crew" className={tab}><Icon name="users" />{tr('Sopir & kru', 'Drivers & crew')}</NavLink>
       </nav>
     </PageHeader>
   )

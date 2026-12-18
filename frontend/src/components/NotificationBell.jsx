@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { tr } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getUnreadCount, listNotifications, markAllNotificationsRead, markNotificationRead } from '../api/notifications'
@@ -45,7 +46,7 @@ export default function NotificationBell() {
   return (
     <div ref={wrapRef} className="relative">
       <button type="button" onClick={() => setOpen((v) => !v)} className="btn btn-ghost btn-sm relative"
-        aria-label={unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'} aria-expanded={open} aria-haspopup="true">
+        aria-label={unread ? tr(`Notifikasi, ${unread} belum dibaca`, `Notifications, ${unread} unread`) : tr('Notifikasi', 'Notifications')} aria-expanded={open} aria-haspopup="true">
         <Icon name="bell" className="size-5" />
         {unread > 0 && (
           <span data-testid="notification-badge" className="absolute -top-1 -right-1 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] leading-4 font-semibold text-white">
@@ -54,14 +55,14 @@ export default function NotificationBell() {
         )}
       </button>
       {open && (
-        <div role="region" aria-label="Daftar notifikasi" className="absolute right-0 z-50 mt-2 w-80 max-w-[90vw] rounded-lg border border-slate-200 bg-white shadow-lg">
+        <div role="region" aria-label={tr('Daftar notifikasi', 'Notification list')} className="absolute right-0 z-50 mt-2 w-80 max-w-[90vw] rounded-lg border border-slate-200 bg-white shadow-lg">
           <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2">
-            <p className="text-sm font-semibold text-slate-900">Notifikasi</p>
-            <button type="button" onClick={readAll} disabled={!unread} className="text-xs font-medium text-blue-600 disabled:text-slate-400">Tandai semua dibaca</button>
+            <p className="text-sm font-semibold text-slate-900">{tr('Notifikasi', 'Notifications')}</p>
+            <button type="button" onClick={readAll} disabled={!unread} className="text-xs font-medium text-blue-600 disabled:text-slate-400">{tr('Tandai semua dibaca', 'Mark all as read')}</button>
           </div>
-          {list.isLoading && <p className="px-3 py-4 text-sm text-slate-500">Memuat…</p>}
-          {list.isError && <p className="px-3 py-4 text-sm text-red-600">Gagal memuat notifikasi</p>}
-          {list.isSuccess && items.length === 0 && <p className="px-3 py-4 text-sm text-slate-500">Belum ada notifikasi</p>}
+          {list.isLoading && <p className="px-3 py-4 text-sm text-slate-500">{tr('Memuat…', 'Loading…')}</p>}
+          {list.isError && <p className="px-3 py-4 text-sm text-red-600">{tr('Gagal memuat notifikasi', 'Could not load notifications')}</p>}
+          {list.isSuccess && items.length === 0 && <p className="px-3 py-4 text-sm text-slate-500">{tr('Belum ada notifikasi', 'No notifications yet')}</p>}
           <ul className="max-h-96 divide-y divide-slate-100 overflow-y-auto">
             {items.map((n) => (
               <li key={n.id}>

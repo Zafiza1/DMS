@@ -1,14 +1,17 @@
+import { tr } from '../i18n'
 /** Shared helpers for the plan list, detail and change screens (T-033). */
 import { PLAN_TIME_ZONE, PLAN_TIME_ZONE_LABEL } from '../components/plan/planModel'
 
 export const PLAN_STATUSES = ['draft', 'pending_approval', 'active', 'superseded', 'cancelled']
 
 /** Change kinds the change form offers (split/other are API-only for now). */
+const option = (value, id, en) => Object.defineProperty([value], 1, { enumerable: true, get: () => tr(id, en) })
+
 export const CHANGE_KINDS = [
-  ['vehicle', 'Vehicle'],
-  ['crew', 'Driver / crew'],
-  ['schedule', 'Schedule'],
-  ['qty', 'Quantities'],
+  option('vehicle', 'Kendaraan', 'Vehicle'),
+  option('crew', 'Sopir / kru', 'Driver / crew'),
+  option('schedule', 'Jadwal', 'Schedule'),
+  option('qty', 'Jumlah', 'Quantities'),
 ]
 
 /** Roles: who builds plans, who views them (DistributionPlanPolicy). */

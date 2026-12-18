@@ -1,4 +1,5 @@
 import { groupsFor, permissionLabel } from './PermissionModel'
+import { tr } from '../i18n'
 
 /**
  * Grouped checkboxes of the permissions a user holds (APR-0018). `assignable` limits the list to the role's channel;
@@ -18,8 +19,8 @@ export default function PermissionPicker({ assignable, defaults = [], value, onC
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-        <span>{value.length} izin dipilih{changed ? ' (berbeda dari default peran)' : ' (default peran)'}</span>
-        {!disabled && changed && <button type="button" className="link" onClick={() => onChange([...defaults])}>Kembalikan ke default peran</button>}
+        <span>{value.length} izin dipilih{changed ? tr(' (berbeda dari default peran)', ' (differs from the role default)') : tr(' (default peran)', ' (role default)')}</span>
+        {!disabled && changed && <button type="button" className="link" onClick={() => onChange([...defaults])}>{tr('Kembalikan ke default peran', 'Reset to role defaults')}</button>}
       </div>
       {groupsFor(assignable).map((g) => (
         <fieldset key={g.title} className="rounded border border-slate-200 p-3">

@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 /**
  * Permission labels and groups for the user screens (APR-0018). The server catalogue stays the authority: a code the
  * server sends but this list does not know is still shown (under "Lainnya", labelled with its code).
@@ -76,7 +77,76 @@ export const PERMISSION_GROUPS = [
 
 const LABELS = Object.assign({}, ...PERMISSION_GROUPS.map((g) => g.codes))
 
-export const permissionLabel = (code) => LABELS[code] || code
+/** English wording per permission code; Indonesian stays in PERMISSION_GROUPS. */
+const EN_LABELS = {
+  'request:view': 'View requests, history and the fleet schedule',
+  'request:enter': 'Enter and edit requests (Distribution Admin)',
+  'request:validate': 'Validate, return or reject requests; set priority',
+  'request:cancel': 'Cancel requests in any unfinished status',
+  'request:warnings': 'View ERP and readiness warnings',
+  'request:warnings-dismiss': 'Acknowledge warnings',
+  'request:control-view': 'Manual-entry control view',
+  'plan:view': 'View distribution plans, versions and changes',
+  'plan:build': 'Build, edit and submit plans; request plan changes',
+  'plan:approve': 'Approve or reject plans; cancel active plans',
+  'plan_change:approve': 'Decide plan change requests',
+  'plan_change:cancel': 'Withdraw your own plan change requests',
+  'plan:loading-check': 'Record the loading check',
+  'cargo_rules:view': 'View cargo rules',
+  'cargo_rules:manage': 'Edit cargo rules',
+  'trip:view': 'View the trip board and trip details',
+  'trip:assign': 'Set vehicle, crew, schedule and stop order',
+  'trip:dispatch-check': 'Check cargo and documents, set trips Ready',
+  'trip:cancel': 'Cancel trips that have not started',
+  'trip:events': 'Review field events',
+  'trip:evidence-view': 'View proof photos and signatures',
+  'field:assist': 'Assist entry from a shared phone',
+  'fleet:view': 'View vehicles and crew',
+  'fleet:manage': 'Add and edit vehicles, crew, documents, leave',
+  'fleet:downtime-create': 'Create manual downtime blocks',
+  'fleet:clear-downtime': 'Clear downtime blocks',
+  'fleet:pii-view': 'View crew personal data (phone, KTP, licence)',
+  'readiness:view': 'View trip readiness',
+  'readiness:record-on-behalf': 'Check in on behalf of crew without a device',
+  'readiness:checklist-edit': 'Edit the checklist template',
+  'readiness:checklist-confirm': 'Confirm changes to critical checklist items',
+  'location:view': 'View locations',
+  'location:manage': 'Add, edit and deactivate locations',
+  'erp:sync': 'Run the ERP sync',
+  'erp:log-view': 'View sync and quarantine logs',
+  'erp:quarantine-retry': 'Retry quarantined documents',
+  'erp:connection': 'Set up the ERP connection',
+  'integration:outbox': 'View and resend the outbox',
+  'recon:manage': 'Reconciliation and POD',
+  'kpi:view': 'View KPIs and reports',
+  'kpi:definitions': 'View KPI definitions',
+  'audit:view': 'View the audit log',
+  'admin:users-view': 'View users, roles and permissions',
+  'admin:users': 'Add, edit and deactivate users',
+  'admin:roles': 'Change user roles and permissions',
+  'admin:role-confirm': 'Confirm role or credential changes',
+  'admin:field-devices': 'Revoke field devices',
+  'admin:settings': 'Edit request types and other settings',
+  'settings:request-types-read': 'Read the request type list',
+  'trip:field-read': 'View own trips',
+  'field:checkin': 'Check in to trips',
+  'field:checklist': 'Fill the pre-departure checklist',
+  'field:trip-start-finish': 'Start and finish trips',
+  'field:stop-events': 'Record arrive, complete, depart and proof at stops',
+}
+const EN_TITLES = {
+  'Request': 'Requests',
+  'Perencanaan (planner)': 'Planning (planner)',
+  'Perjalanan': 'Trips',
+  'Armada & kesiapan': 'Fleet & readiness',
+  'ERP & laporan': 'ERP & reports',
+  'Administrasi': 'Administration',
+  'Aplikasi lapangan': 'Field app',
+  'Lainnya': 'Other',
+}
+const groupTitle = (title) => tr(title, EN_TITLES[title] || title)
+
+export const permissionLabel = (code) => (LABELS[code] ? tr(LABELS[code], EN_LABELS[code] || LABELS[code]) : code)
 
 /**
  * Groups for a picker limited to `assignable` codes (the role's channel). Unknown assignable codes go to "Lainnya".
@@ -86,10 +156,10 @@ export function groupsFor(assignable = []) {
   const allowed = new Set(assignable)
   const known = new Set(Object.keys(LABELS))
   const groups = PERMISSION_GROUPS
-    .map((g) => ({ title: g.title, codes: Object.keys(g.codes).filter((c) => allowed.has(c)) }))
+    .map((g) => ({ title: groupTitle(g.title), codes: Object.keys(g.codes).filter((c) => allowed.has(c)) }))
     .filter((g) => g.codes.length > 0)
   const other = assignable.filter((c) => !known.has(c))
-  return other.length ? [...groups, { title: 'Lainnya', codes: other }] : groups
+  return other.length ? [...groups, { title: groupTitle('Lainnya'), codes: other }] : groups
 }
 
 /** Codes the server lets a role of this channel hold: field codes for Supir/Kernet, every other code for web roles. */

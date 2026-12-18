@@ -1,30 +1,35 @@
+import { tr } from '../i18n'
+
 /** Pure helpers for the Live tracking screen (GET /trips). */
 
 export const ATTENTION = {
-  late_departure: { label: 'Terlambat berangkat', tone: 'amber', icon: 'clock' },
-  late_arrival: { label: 'Terlambat tiba di stop', tone: 'red', icon: 'alert' },
-  late_return: { label: 'Terlambat kembali', tone: 'amber', icon: 'clock' },
-  job_problem: { label: 'Ada job gagal/parsial', tone: 'red', icon: 'xCircle' },
+  late_departure: { label: ['Terlambat berangkat', 'Late departure'], tone: 'amber', icon: 'clock' },
+  late_arrival: { label: ['Terlambat tiba di stop', 'Late at next stop'], tone: 'red', icon: 'alert' },
+  late_return: { label: ['Terlambat kembali', 'Late return'], tone: 'amber', icon: 'clock' },
+  job_problem: { label: ['Ada job gagal/parsial', 'Failed/partial job'], tone: 'red', icon: 'xCircle' },
 }
 
 export const PHASES = [
-  { key: 'all', label: 'Semua' },
-  { key: 'attention', label: 'Perlu perhatian' },
-  { key: 'notStarted', label: 'Belum berangkat' },
-  { key: 'onRoad', label: 'Di perjalanan' },
-  { key: 'finished', label: 'Selesai' },
+  { key: 'all', label: ['Semua', 'All'] },
+  { key: 'attention', label: ['Perlu perhatian', 'Needs attention'] },
+  { key: 'notStarted', label: ['Belum berangkat', 'Not started'] },
+  { key: 'onRoad', label: ['Di perjalanan', 'On the road'] },
+  { key: 'finished', label: ['Selesai', 'Finished'] },
 ]
 
 const EVENT_LABELS = {
-  'checklist.submit': 'Checklist dikirim',
-  'trip.start': 'Berangkat',
-  'trip.finish': 'Trip selesai',
-  'stop.arrive': 'Tiba di stop',
-  'stop.complete': 'Stop selesai',
-  'stop.depart': 'Meninggalkan stop',
+  'checklist.submit': ['Checklist dikirim', 'Checklist sent'],
+  'trip.start': ['Berangkat', 'Departed'],
+  'trip.finish': ['Trip selesai', 'Trip finished'],
+  'stop.arrive': ['Tiba di stop', 'Arrived at stop'],
+  'stop.complete': ['Stop selesai', 'Stop completed'],
+  'stop.depart': ['Meninggalkan stop', 'Left stop'],
 }
 
-export const eventLabel = (type) => EVENT_LABELS[type] || (type ? type.replace(/[._]/g, ' ') : '—')
+export const eventLabel = (type) => (EVENT_LABELS[type] ? tr(...EVENT_LABELS[type]) : type ? type.replace(/[._]/g, ' ') : '—')
+
+/** Attention flag with its label in the current language. */
+export const attentionOf = (code) => (ATTENTION[code] ? { ...ATTENTION[code], label: tr(...ATTENTION[code].label) } : null)
 
 /** Trips of the selected phase tab; attention sorts the late ones first by departure. */
 export function filterTrips(trips, phase) {

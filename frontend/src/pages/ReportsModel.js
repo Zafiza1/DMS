@@ -1,15 +1,17 @@
+import { locale, tr } from '../i18n'
+
 /** Pure helpers for the Reports & analytics screen (GET /reports/kpis). */
 
 export const PERIODS = [
-  { value: '7', label: '7 hari' },
-  { value: '30', label: '30 hari' },
-  { value: '90', label: '90 hari' },
+  { value: '7', label: ['7 hari', '7 days'] },
+  { value: '30', label: ['30 hari', '30 days'] },
+  { value: '90', label: ['90 hari', '90 days'] },
 ]
 
 export const SERIES = [
-  { value: 'requests', label: 'Request masuk' },
-  { value: 'trips', label: 'Trip' },
-  { value: 'jobsDone', label: 'Job selesai' },
+  { value: 'requests', label: ['Request masuk', 'New requests'] },
+  { value: 'trips', label: ['Trip', 'Trips'] },
+  { value: 'jobsDone', label: ['Job selesai', 'Jobs done'] },
 ]
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -21,16 +23,16 @@ export function periodRange(days, today = new Date()) {
   return { from: iso(from), to: iso(today) }
 }
 
-export const pct = (rate) => (rate === null || rate === undefined ? '–' : `${Number(rate).toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`)
+export const pct = (rate) => (rate === null || rate === undefined ? '–' : `${Number(rate).toLocaleString(locale(), { maximumFractionDigits: 1 })}%`)
 
 /** Headline KPI tiles, in the order of SCR-08 (OTD, OTP, utilisation, success rate). */
 export function kpiTiles(data) {
   if (!data) return []
   return [
-    { key: 'otd', label: 'On-Time Delivery', value: pct(data.onTimeDelivery?.rate), hint: `${data.onTimeDelivery?.onTime ?? 0} dari ${data.onTimeDelivery?.measured ?? 0} stop pengiriman` },
-    { key: 'otp', label: 'On-Time Pickup', value: pct(data.onTimePickup?.rate), hint: `${data.onTimePickup?.onTime ?? 0} dari ${data.onTimePickup?.measured ?? 0} stop pickup` },
-    { key: 'util', label: 'Utilisasi armada', value: pct(data.utilisation?.rate), hint: `${data.utilisation?.vehicleDaysUsed ?? 0} hari-kendaraan · ${data.utilisation?.activeVehicles ?? 0} kendaraan aktif` },
-    { key: 'success', label: 'Keberhasilan job', value: pct(data.jobs?.successRate), hint: `${data.jobs?.done ?? 0} selesai · ${data.jobs?.problem ?? 0} bermasalah` },
+    { key: 'otd', label: 'On-Time Delivery', value: pct(data.onTimeDelivery?.rate), hint: tr(`${data.onTimeDelivery?.onTime ?? 0} dari ${data.onTimeDelivery?.measured ?? 0} stop pengiriman`, `${data.onTimeDelivery?.onTime ?? 0} of ${data.onTimeDelivery?.measured ?? 0} delivery stops`) },
+    { key: 'otp', label: 'On-Time Pickup', value: pct(data.onTimePickup?.rate), hint: tr(`${data.onTimePickup?.onTime ?? 0} dari ${data.onTimePickup?.measured ?? 0} stop pickup`, `${data.onTimePickup?.onTime ?? 0} of ${data.onTimePickup?.measured ?? 0} pickup stops`) },
+    { key: 'util', label: tr('Utilisasi armada', 'Fleet utilisation'), value: pct(data.utilisation?.rate), hint: tr(`${data.utilisation?.vehicleDaysUsed ?? 0} hari-kendaraan · ${data.utilisation?.activeVehicles ?? 0} kendaraan aktif`, `${data.utilisation?.vehicleDaysUsed ?? 0} vehicle-days · ${data.utilisation?.activeVehicles ?? 0} active vehicles`) },
+    { key: 'success', label: tr('Keberhasilan job', 'Job success'), value: pct(data.jobs?.successRate), hint: tr(`${data.jobs?.done ?? 0} selesai · ${data.jobs?.problem ?? 0} bermasalah`, `${data.jobs?.done ?? 0} done · ${data.jobs?.problem ?? 0} with problems`) },
   ]
 }
 

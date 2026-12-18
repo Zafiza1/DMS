@@ -1,21 +1,30 @@
 /** Pure logic of the request form SCR-01 and detail SCR-02a (T-078; CR-0001 intake, CR-0002 cargo dimensions). */
 
+import { tr } from '../i18n'
+
+/** Option tuple whose text cells ([id, en] pairs) are read in the current language when accessed. */
+const option = (value, ...cells) => {
+  const row = [value]
+  cells.forEach((c, i) => Object.defineProperty(row, i + 1, { enumerable: true, get: () => (Array.isArray(c) ? tr(...c) : c) }))
+  return row
+}
+
 export const CHANNELS = [
-  ['memo', 'Memo'],
-  ['email', 'Email'],
-  ['whatsapp', 'WhatsApp'],
-  ['phone', 'Telepon'],
-  ['other', 'Lainnya'],
+  option('memo', 'Memo'),
+  option('email', 'Email'),
+  option('whatsapp', 'WhatsApp'),
+  option('phone', ['Telepon', 'Phone']),
+  option('other', ['Lainnya', 'Other']),
 ]
 /** Channels whose evidence file is mandatory to submit (API-SPEC 5.1 `EVIDENCE_REQUIRED`). */
 export const EVIDENCE_CHANNELS = ['memo', 'email']
 export const channelLabel = (c) => CHANNELS.find(([v]) => v === c)?.[1] || c || '—'
 
 export const PRIORITY_OPTIONS = [
-  ['low', 'Rendah', 'Boleh menunggu; dijadwalkan bila ada ruang.'],
-  ['normal', 'Normal', 'Dijadwalkan dalam urutan biasa.'],
-  ['high', 'Tinggi', 'Dijadwalkan sebelum request normal.'],
-  ['urgent', 'Urgent', 'Dibutuhkan secepatnya. Alasan wajib diisi.'],
+  option('low', ['Rendah', 'Low'], ['Boleh menunggu; dijadwalkan bila ada ruang.', 'Can wait; scheduled when there is room.']),
+  option('normal', 'Normal', ['Dijadwalkan dalam urutan biasa.', 'Scheduled in the usual order.']),
+  option('high', ['Tinggi', 'High'], ['Dijadwalkan sebelum request normal.', 'Scheduled before normal requests.']),
+  option('urgent', 'Urgent', ['Dibutuhkan secepatnya. Alasan wajib diisi.', 'Needed as soon as possible. A reason is required.']),
 ]
 
 export const URGENT_REASON_MIN = 10
@@ -23,9 +32,9 @@ export const URGENT_REASON_MAX = 500
 
 /** Cargo dimensions of CR-0002: API key (body), form key, label, unit. */
 export const CARGO_FIELDS = [
-  { key: 'cargo_weight_kg', label: 'Berat total', unit: 'kg', short: 'berat' },
-  { key: 'cargo_volume_m3', label: 'Volume total', unit: 'm³', short: 'volume' },
-  { key: 'cargo_area_m2', label: 'Luas permukaan total', unit: 'm²', short: 'luas permukaan' },
+  { key: 'cargo_weight_kg', get label() { return tr('Berat total', 'Total weight') }, unit: 'kg', get short() { return tr('berat', 'weight') } },
+  { key: 'cargo_volume_m3', get label() { return tr('Volume total', 'Total volume') }, unit: 'm³', get short() { return tr('volume', 'volume') } },
+  { key: 'cargo_area_m2', get label() { return tr('Luas permukaan total', 'Total surface area') }, unit: 'm²', get short() { return tr('luas permukaan', 'surface area') } },
 ]
 export const CARGO_RESOURCE_KEYS = { cargo_weight_kg: 'cargoWeightKg', cargo_volume_m3: 'cargoVolumeM3', cargo_area_m2: 'cargoAreaM2' }
 
@@ -151,25 +160,25 @@ export const missingCargo = (values) => CARGO_FIELDS.filter((f) => !(Number(valu
  */
 export function checkForm(form, { submit, evidenceCount = 0 }) {
   const e = {}
-  if (!form.request_type_id) e.request_type_id = 'Jenis request wajib dipilih.'
-  if (!form.department_id) e.department_id = 'Departemen pemohon wajib ada.'
-  if (!form.requester_name.trim()) e.requester_name = 'Nama pemohon wajib diisi.'
-  if (!form.channel) e.channel = 'Saluran permintaan wajib dipilih.'
+  if (!form.request_type_id) e.request_type_id = tr('Jenis request wajib dipilih.', 'Choose a request type.')
+  if (!form.department_id) e.department_id = tr('Departemen pemohon wajib ada.', 'The requester department is required.')
+  if (!form.requester_name.trim()) e.requester_name = tr('Nama pemohon wajib diisi.', 'Enter the requester name.')
+  if (!form.channel) e.channel = tr('Saluran permintaan wajib dipilih.', 'Choose the request channel.')
   if (form.priority === 'urgent') {
     const len = form.urgent_reason.trim().length
-    if (len < URGENT_REASON_MIN || len > URGENT_REASON_MAX) e.urgent_reason = `Alasan urgent wajib diisi, ${URGENT_REASON_MIN}-${URGENT_REASON_MAX} karakter.`
+    if (len < URGENT_REASON_MIN || len > URGENT_REASON_MAX) e.urgent_reason = tr(`Alasan urgent wajib diisi, ${URGENT_REASON_MIN}-${URGENT_REASON_MAX} karakter.`, `An urgent reason is required, ${URGENT_REASON_MIN}-${URGENT_REASON_MAX} characters.`)
   }
   // A row with a quantity, unit or weight but no description would be dropped by toPayload: say so instead (QA T-078 F2).
   const orphan = form.items.findIndex((i) => !i.description.trim() && [i.qty, i.uom, i.weight_kg].some((v) => String(v ?? '').trim() !== ''))
-  if (orphan >= 0) e.items = `Item ${orphan + 1}: deskripsi wajib diisi bila jumlah, satuan atau berat diisi.`
+  if (orphan >= 0) e.items = tr(`Item ${orphan + 1}: deskripsi wajib diisi bila jumlah, satuan atau berat diisi.`, `Item ${orphan + 1}: a description is required when quantity, unit or weight is filled in.`)
   for (const f of CARGO_FIELDS) {
     const v = form[f.key]
-    if (v !== '' && !(Number(v) >= 0)) e[f.key] = `${f.label} harus berupa angka, 0 atau lebih.`
+    if (v !== '' && !(Number(v) >= 0)) e[f.key] = tr(`${f.label} harus berupa angka, 0 atau lebih.`, `${f.label} must be a number, 0 or more.`)
   }
   if (submit) {
-    if (EVIDENCE_CHANNELS.includes(form.channel) && evidenceCount === 0) e.evidence = 'Lampirkan bukti permintaan (memo atau email) sebelum diajukan.'
-    if (!e.items && !form.items.some((i) => i.description.trim())) e.items = 'Tambahkan minimal satu item muatan.'
-    if (form.stops.filter((s) => s.location).length < 2) e.stops = 'Pilih minimal dua lokasi: titik ambil dan titik tujuan.'
+    if (EVIDENCE_CHANNELS.includes(form.channel) && evidenceCount === 0) e.evidence = tr('Lampirkan bukti permintaan (memo atau email) sebelum diajukan.', 'Attach the request evidence (memo or email) before submitting.')
+    if (!e.items && !form.items.some((i) => i.description.trim())) e.items = tr('Tambahkan minimal satu item muatan.', 'Add at least one cargo item.')
+    if (form.stops.filter((s) => s.location).length < 2) e.stops = tr('Pilih minimal dua lokasi: titik ambil dan titik tujuan.', 'Choose at least two locations: a pickup point and a destination.')
   }
   return e
 }
@@ -185,7 +194,7 @@ export function apiFieldErrors(err) {
   if (Array.isArray(details)) {
     for (const d of details) {
       const field = typeof d === 'string' ? d : d?.field
-      if (field && !out[field]) out[field] = d?.message || 'Wajib diisi.'
+      if (field && !out[field]) out[field] = d?.message || tr('Wajib diisi.', 'Required.')
     }
   }
   return out
@@ -196,21 +205,21 @@ export function fieldLabel(key) {
   const cargo = CARGO_FIELDS.find((f) => f.key === key)
   if (cargo) return cargo.label
   const known = {
-    request_type_id: 'Jenis request', department_id: 'Departemen', requester_name: 'Nama pemohon', requester_contact: 'Kontak pemohon',
-    channel: 'Saluran', channel_ref: 'Referensi saluran', priority: 'Prioritas', urgent_reason: 'Alasan urgent', needed_by: 'Dibutuhkan pada',
-    business_ref_type: 'Jenis referensi', business_ref_no: 'Nomor referensi', description: 'Deskripsi', special_requirements: 'Persyaratan khusus',
-    evidence: 'Bukti', items: 'Item muatan', stops: 'Rute', locations: 'Rute',
+    request_type_id: ['Jenis request', 'Request type'], department_id: ['Departemen', 'Department'], requester_name: ['Nama pemohon', 'Requester name'], requester_contact: ['Kontak pemohon', 'Requester contact'],
+    channel: ['Saluran', 'Channel'], channel_ref: ['Referensi saluran', 'Channel reference'], priority: ['Prioritas', 'Priority'], urgent_reason: ['Alasan urgent', 'Urgent reason'], needed_by: ['Dibutuhkan pada', 'Needed by'],
+    business_ref_type: ['Jenis referensi', 'Reference type'], business_ref_no: ['Nomor referensi', 'Reference number'], description: ['Deskripsi', 'Description'], special_requirements: ['Persyaratan khusus', 'Special requirements'],
+    evidence: ['Bukti', 'Evidence'], items: ['Item muatan', 'Cargo items'], stops: ['Rute', 'Route'], locations: ['Rute', 'Route'],
   }
-  if (known[key]) return known[key]
+  if (known[key]) return tr(...known[key])
   const m = /^(items|locations)\.(\d+)(?:\.(\w+))?$/.exec(key)
-  if (m) return `${m[1] === 'items' ? 'Item' : 'Titik'} ${Number(m[2]) + 1}${m[3] ? ` · ${m[3].replace(/_/g, ' ')}` : ''}`
+  if (m) return `${m[1] === 'items' ? 'Item' : tr('Titik', 'Point')} ${Number(m[2]) + 1}${m[3] ? ` · ${m[3].replace(/_/g, ' ')}` : ''}`
   return key.replace(/_/g, ' ')
 }
 
 /** Origin of a request for the badge: ERP pulls and manual entries look different (FR-009). */
 export const originInfo = (source) => (source === 'erp'
-  ? { label: 'ERP', tone: 'indigo', hint: 'Ditarik dari ERP' }
-  : { label: 'Manual', tone: 'slate', hint: 'Diinput Admin Distribusi' })
+  ? { label: 'ERP', tone: 'indigo', hint: tr('Ditarik dari ERP', 'Pulled from the ERP') }
+  : { label: 'Manual', tone: 'slate', hint: tr('Diinput Admin Distribusi', 'Entered by Distribution Admin') })
 
 /** "Kurang: berat, volume" for a request that cannot be validated yet. */
 export function cargoGap(r) {

@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { cancelChange, confirmChange, listRoleChanges, rejectChange } from '../api/admin'
@@ -6,7 +7,8 @@ import { ApiError, Banner, Dialog, EmptyView, QueryState } from '../components/f
 import { Badge, Card, PageHeader, Pagination } from '../components/ui'
 import { changeActions, changeStatus, describeChange, roleName } from './AdminModel'
 
-const STATUSES = [['pending', 'Menunggu'], ['applied', 'Diterapkan'], ['rejected', 'Ditolak'], ['cancelled', 'Dibatalkan'], ['expired', 'Kedaluwarsa'], ['', 'Semua']]
+const option = (value, id, en) => Object.defineProperty([value], 1, { enumerable: true, get: () => tr(id, en) })
+const STATUSES = [option('pending', 'Menunggu', 'Pending'), option('applied', 'Diterapkan', 'Applied'), option('rejected', 'Ditolak', 'Rejected'), option('cancelled', 'Dibatalkan', 'Cancelled'), option('expired', 'Kedaluwarsa', 'Expired'), option('', 'Semua', 'All')]
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-')
 
@@ -17,13 +19,13 @@ function dialogCopy(action, change) {
     if (change.changeType === 'roles') {
       const add = (change.addRoles || []).map(roleName).join(', ')
       const rem = (change.removeRoles || []).map(roleName).join(', ')
-      const text = [add && `Berikan peran ${add} kepada ${target}`, rem && `Cabut peran ${rem} dari ${target}`].filter(Boolean).join(' dan ')
-      return { title: `${text}?`, body: 'Manager dan semua Super Admin akan diberi tahu.', button: 'Konfirmasi perubahan', done: 'Perubahan dikonfirmasi dan diterapkan.' }
+      const text = [add && tr(`Berikan peran ${add} kepada ${target}`, `Give ${target} the ${add} role`), rem && tr(`Cabut peran ${rem} dari ${target}`, `Remove the ${rem} role from ${target}`)].filter(Boolean).join(tr(' dan ', ' and '))
+      return { title: `${text}?`, body: tr('Manager dan semua Super Admin akan diberi tahu.', 'The Manager and every Super Admin will be notified.'), button: tr('Konfirmasi perubahan', 'Confirm change'), done: tr('Perubahan dikonfirmasi dan diterapkan.', 'Change confirmed and applied.') }
     }
-    return { title: `${describeChange(change)}: ${target}?`, body: 'Sesi aktif pengguna dicabut. Manager dan semua Super Admin akan diberi tahu.', button: 'Konfirmasi perubahan', done: 'Perubahan dikonfirmasi dan diterapkan.' }
+    return { title: `${describeChange(change)}: ${target}?`, body: tr('Sesi aktif pengguna dicabut. Manager dan semua Super Admin akan diberi tahu.', 'The user\'s active sessions are revoked. The Manager and every Super Admin will be notified.'), button: tr('Konfirmasi perubahan', 'Confirm change'), done: tr('Perubahan dikonfirmasi dan diterapkan.', 'Change confirmed and applied.') }
   }
-  if (action === 'reject') return { title: `Tolak perubahan untuk ${target}?`, body: 'Perubahan tidak akan diterapkan.', button: 'Tolak', done: 'Perubahan ditolak.' }
-  return { title: 'Batalkan permintaan Anda?', body: `Permintaan untuk ${target} dibatalkan.`, button: 'Batalkan permintaan', done: 'Permintaan dibatalkan.' }
+  if (action === 'reject') return { title: tr(`Tolak perubahan untuk ${target}?`, `Reject the change for ${target}?`), body: tr('Perubahan tidak akan diterapkan.', 'The change will not be applied.'), button: tr('Tolak', 'Reject'), done: tr('Perubahan ditolak.', 'Change rejected.') }
+  return { title: tr('Batalkan permintaan Anda?', 'Cancel your request?'), body: tr(`Permintaan untuk ${target} dibatalkan.`, `The request for ${target} is cancelled.`), button: tr('Batalkan permintaan', 'Cancel request'), done: tr('Permintaan dibatalkan.', 'Request cancelled.') }
 }
 
 const CALLS = { confirm: confirmChange, reject: rejectChange, cancel: cancelChange }
@@ -44,7 +46,7 @@ export default function AdminRoleRequests() {
 
   return (
     <div>
-      <PageHeader title="Permintaan perubahan peran" description="Perubahan peran, kredensial, dan status akun Manager atau Super Admin berlaku setelah orang kedua mengonfirmasi." />
+      <PageHeader title={tr('Permintaan perubahan peran', 'Role change requests')} description={tr('Perubahan peran, kredensial, dan status akun Manager atau Super Admin berlaku setelah orang kedua mengonfirmasi.', 'Role, credential and status changes for Manager or Super Admin accounts apply after a second person confirms them.')} />
       {notice && <div ref={noticeRef} tabIndex={-1} className="mb-4 outline-none"><Banner tone={notice.tone} onDismiss={() => setNotice(null)}>{notice.text}</Banner></div>}
       <Card bodyClassName="p-0">
         <div className="flex items-end gap-3 border-b border-slate-100 p-4">
@@ -56,7 +58,7 @@ export default function AdminRoleRequests() {
           </div>
         </div>
         <QueryState query={query} isEmpty={rows.length === 0}
-          empty={<EmptyView icon="checkCircle" title={status === 'pending' ? 'Tidak ada permintaan yang menunggu' : 'Tidak ada permintaan'}>Permintaan baru muncul di sini setelah Super Admin mengajukannya.</EmptyView>}>
+          empty={<EmptyView icon="checkCircle" title={status === 'pending' ? tr('Tidak ada permintaan yang menunggu', 'No pending requests') : tr('Tidak ada permintaan', 'No requests')}>{tr('Permintaan baru muncul di sini setelah Super Admin mengajukannya.', 'New requests appear here once a Super Admin submits them.')}</EmptyView>}>
           <ul className="divide-y divide-slate-100">
             {rows.map((c) => <ChangeItem key={c.id} change={c} me={me} onAct={(action) => setActing({ action, change: c })} />)}
           </ul>
@@ -85,16 +87,16 @@ function ChangeItem({ change, me, onAct }) {
   return (
     <li className="space-y-2 px-4 py-4">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="font-medium text-slate-900">{change.targetName || 'Pengguna'}: {describeChange(change)}</p>
+        <p className="font-medium text-slate-900">{change.targetName || tr('Pengguna', 'User')}: {describeChange(change)}</p>
         <Badge tone={st.tone}>{st.label}</Badge>
       </div>
-      <p className="text-sm text-slate-600">Diminta oleh {change.requestedByName || '-'}, {fmt(change.createdAt)}. {change.status === 'pending' && `Berlaku sampai ${fmt(change.expiresAt)}.`}</p>
-      {change.reason && <p className="text-sm text-slate-700">Alasan: &ldquo;{change.reason}&rdquo;</p>}
+      <p className="text-sm text-slate-600">{tr('Diminta oleh', 'Requested by')} {change.requestedByName || '-'}, {fmt(change.createdAt)}. {change.status === 'pending' && tr(`Berlaku sampai ${fmt(change.expiresAt)}.`, `Valid until ${fmt(change.expiresAt)}.`)}</p>
+      {change.reason && <p className="text-sm text-slate-700">{tr('Alasan', 'Reason')}: &ldquo;{change.reason}&rdquo;</p>}
       {act.pending && (
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <button type="button" className="btn btn-secondary btn-sm" disabled={!act.canDecide} aria-describedby={act.decideBlockedReason ? blockedId : undefined} onClick={() => onAct('reject')}>Tolak</button>
-          <button type="button" className="btn btn-primary btn-sm" disabled={!act.canDecide} aria-describedby={act.decideBlockedReason ? blockedId : undefined} onClick={() => onAct('confirm')}>Konfirmasi perubahan</button>
-          {act.canCancel && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onAct('cancel')}>Batalkan permintaan</button>}
+          <button type="button" className="btn btn-secondary btn-sm" disabled={!act.canDecide} aria-describedby={act.decideBlockedReason ? blockedId : undefined} onClick={() => onAct('reject')}>{tr('Tolak', 'Reject')}</button>
+          <button type="button" className="btn btn-primary btn-sm" disabled={!act.canDecide} aria-describedby={act.decideBlockedReason ? blockedId : undefined} onClick={() => onAct('confirm')}>{tr('Konfirmasi perubahan', 'Confirm change')}</button>
+          {act.canCancel && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onAct('cancel')}>{tr('Batalkan permintaan', 'Cancel request')}</button>}
           {act.decideBlockedReason && <p id={blockedId} className="w-full text-sm text-slate-600">{act.decideBlockedReason}</p>}
         </div>
       )}
@@ -109,7 +111,7 @@ function ActionDialog({ action, change, onClose, onDone, onStale }) {
     <Dialog title={copy.title} onClose={onClose} busy={mutation.isPending}
       footer={(
         <>
-          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={mutation.isPending}>Batal</button>
+          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={mutation.isPending}>{tr('Batal', 'Cancel')}</button>
           <button type="button" className={action === 'confirm' ? 'btn btn-primary' : 'btn btn-danger'} disabled={mutation.isPending} onClick={() => mutation.mutate()}>
             {mutation.isPending ? 'Memproses…' : copy.button}
           </button>

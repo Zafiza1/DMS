@@ -9,23 +9,24 @@ import { Badge, Card, PageHeader } from '../components/ui'
 import { retryNetworkOnly } from './FleetModel'
 import { EMPTY_LOCATION, LOCATION_MAINTAINERS, mapUrl, toForm } from './LocationModel'
 import { LocationForbidden } from './Locations'
+import { tr } from '../i18n'
 
 function DeactivateDialog({ location, onClose, onDone }) {
   const mutation = useMutation({ mutationFn: () => updateLocation(location.id, { is_active: false }), onSuccess: onDone })
   const used = location.usedByRequests ?? 0
   return (
-    <Dialog title="Nonaktifkan lokasi?" onClose={onClose} busy={mutation.isPending}
+    <Dialog title={tr('Nonaktifkan lokasi?', 'Deactivate location?')} onClose={onClose} busy={mutation.isPending}
       footer={(
         <>
-          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={mutation.isPending}>Batal</button>
+          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={mutation.isPending}>{tr('Batal', 'Cancel')}</button>
           <button type="button" className="btn btn-danger" onClick={() => mutation.mutate()} disabled={mutation.isPending}>
-            {mutation.isPending ? 'Memproses…' : 'Nonaktifkan lokasi'}
+            {mutation.isPending ? 'Memproses…' : tr('Nonaktifkan lokasi', 'Deactivate location')}
           </button>
         </>
       )}>
       <ApiError error={mutation.error} focus />
       <p>
-        {used > 0 ? `Lokasi ini dipakai oleh ${used} request. ` : 'Lokasi ini belum dipakai request mana pun. '}
+        {used > 0 ? tr(`Lokasi ini dipakai oleh ${used} request. `, `This location is used by ${used} request(s). `) : tr('Lokasi ini belum dipakai request mana pun. ', 'This location is not used by any request yet.')}
         Lokasi nonaktif tidak bisa dipilih di request baru; request lama tidak berubah.
       </p>
     </Dialog>
@@ -40,7 +41,7 @@ export default function LocationDetail() {
   const canManage = can(...LOCATION_MAINTAINERS)
   const navigate = useNavigate()
   const client = useQueryClient()
-  const [notice, setNotice] = useState(useLocation().state?.created ? 'Lokasi dibuat.' : '')
+  const [notice, setNotice] = useState(useLocation().state?.created ? tr('Lokasi dibuat.', 'Location created.') : '')
   const [confirmOff, setConfirmOff] = useState(false)
 
   const query = useQuery({
@@ -57,15 +58,15 @@ export default function LocationDetail() {
   }
 
   if (!canManage) {
-    return <div><PageHeader title="Lokasi" back={{ to: '/locations', label: 'Lokasi' }} /><LocationForbidden /></div>
+    return <div><PageHeader title={tr('Lokasi', 'Locations')} back={{ to: '/locations', label: tr('Lokasi', 'Locations') }} /><LocationForbidden /></div>
   }
 
   if (isNew) {
     return (
       <div className="mx-auto max-w-3xl">
-        <PageHeader title="Tambah lokasi" back={{ to: '/locations', label: 'Lokasi' }} description="Kode harus unik dan tidak bisa diubah setelah disimpan." />
+        <PageHeader title={tr('Tambah lokasi', 'Add location')} back={{ to: '/locations', label: tr('Lokasi', 'Locations') }} description={tr('Kode harus unik dan tidak bisa diubah setelah disimpan.', 'The code must be unique and cannot be changed once saved.')} />
         <Card>
-          <LocationForm initial={EMPTY_LOCATION} withCode save={createLocation} submitLabel="Simpan lokasi"
+          <LocationForm initial={EMPTY_LOCATION} withCode save={createLocation} submitLabel={tr('Simpan lokasi', 'Save location')}
             onCancel={() => navigate('/locations')}
             onSaved={(saved) => { refresh(saved); navigate(`/locations/${saved.id}`, { state: { created: true } }) }} />
         </Card>
@@ -73,33 +74,33 @@ export default function LocationDetail() {
     )
   }
 
-  if (query.isLoading) return <LoadingState label="Memuat lokasi…" />
+  if (query.isLoading) return <LoadingState label={tr('Memuat lokasi…', 'Loading locations…')} />
   if (query.error) {
-    return <ErrorState error={query.error} onRetry={() => query.refetch()} title={query.error.status === 404 ? 'Lokasi tidak ditemukan' : 'Lokasi tidak dapat dimuat'} />
+    return <ErrorState error={query.error} onRetry={() => query.refetch()} title={query.error.status === 404 ? tr('Lokasi tidak ditemukan', 'Location not found') : tr('Lokasi tidak dapat dimuat', 'Locations could not be loaded')} />
   }
 
   const map = mapUrl(location)
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title={location.name} back={{ to: '/locations', label: 'Lokasi' }}
-        meta={<><span className="font-mono text-sm text-slate-500">{location.code}</span><Badge tone={location.isActive ? 'emerald' : 'gray'} dot>{location.isActive ? 'Aktif' : 'Nonaktif'}</Badge></>}
-        actions={location.isActive && <button type="button" className="btn btn-danger-outline" onClick={() => setConfirmOff(true)}>Nonaktifkan</button>} />
+      <PageHeader title={location.name} back={{ to: '/locations', label: tr('Lokasi', 'Locations') }}
+        meta={<><span className="font-mono text-sm text-slate-500">{location.code}</span><Badge tone={location.isActive ? 'emerald' : 'gray'} dot>{location.isActive ? tr('Aktif', 'Active') : tr('Nonaktif', 'Inactive')}</Badge></>}
+        actions={location.isActive && <button type="button" className="btn btn-danger-outline" onClick={() => setConfirmOff(true)}>{tr('Nonaktifkan', 'Deactivate')}</button>} />
       {notice && <Banner tone="success" onDismiss={() => setNotice('')} className="mb-4">{notice}</Banner>}
-      {!location.isActive && <Banner tone="warning" className="mb-4">Lokasi nonaktif tidak bisa dipilih di request baru. Aktifkan kembali dengan mencentang &quot;Lokasi aktif&quot; lalu simpan.</Banner>}
+      {!location.isActive && <Banner tone="warning" className="mb-4">{tr('Lokasi nonaktif tidak bisa dipilih di request baru. Aktifkan kembali dengan mencentang &quot;Lokasi aktif&quot; lalu simpan.', 'An inactive location cannot be picked in new requests. Reactivate it by ticking &quot;Active location&quot; and saving.')}</Banner>}
 
       <div className="space-y-4">
-        <Card title="Pemakaian" description="Jumlah request yang memakai lokasi ini.">
+        <Card title={tr('Pemakaian', 'Usage')} description={tr('Jumlah request yang memakai lokasi ini.', 'Number of requests using this location.')}>
           <p className="text-sm text-slate-800"><span className="text-2xl font-semibold" data-testid="used-by">{location.usedByRequests ?? 0}</span> request</p>
-          {map && <p className="mt-2 text-sm"><a href={map} target="_blank" rel="noopener noreferrer" className="link">Buka di peta<span className="sr-only"> (tab baru)</span></a></p>}
+          {map && <p className="mt-2 text-sm"><a href={map} target="_blank" rel="noopener noreferrer" className="link">{tr('Buka di peta', 'Open in map')}<span className="sr-only"> {tr('(tab baru)', '(new tab)')}</span></a></p>}
         </Card>
-        <Card title="Ubah lokasi">
-          <LocationForm key={location.updatedAt} initial={toForm(location)} withActive save={(body) => updateLocation(id, body)} submitLabel="Simpan perubahan"
-            onSaved={(saved) => { refresh(saved); setNotice('Perubahan lokasi disimpan.') }} />
+        <Card title={tr('Ubah lokasi', 'Edit location')}>
+          <LocationForm key={location.updatedAt} initial={toForm(location)} withActive save={(body) => updateLocation(id, body)} submitLabel={tr('Simpan perubahan', 'Save changes')}
+            onSaved={(saved) => { refresh(saved); setNotice(tr('Perubahan lokasi disimpan.', 'Location changes saved.')) }} />
         </Card>
       </div>
       {confirmOff && (
         <DeactivateDialog location={location} onClose={() => setConfirmOff(false)}
-          onDone={(res) => { setConfirmOff(false); refresh(res?.data); setNotice('Lokasi dinonaktifkan.') }} />
+          onDone={(res) => { setConfirmOff(false); refresh(res?.data); setNotice(tr('Lokasi dinonaktifkan.', 'Location deactivated.')) }} />
       )}
     </div>
   )

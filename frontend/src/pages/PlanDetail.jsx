@@ -9,8 +9,9 @@ import { Alert, Badge, Card, Details, EmptyState, Loading, PageHeader, StatusBad
 import { changeStatus, titleCase } from '../labels'
 import PlanChangeForm from './PlanChangeForm'
 import { BUILDERS, CHANGE_KINDS, CREW_READERS, VIEWERS, formatWib, qtySummary, snapshotDiff } from './PlanModel'
+import { tr } from '../i18n'
 
-const KIND_LABELS = { ...Object.fromEntries(CHANGE_KINDS), split: 'Split', other: 'Other' }
+const kindLabel = (kind) => ({ ...Object.fromEntries(CHANGE_KINDS), split: tr('Pecah', 'Split'), other: tr('Lainnya', 'Other') })[kind]
 
 const networkOnly = (count, error) => !error?.status && count < 2
 
@@ -46,9 +47,9 @@ export default function PlanDetail() {
     queryKey: ['vehicles', 'usable'], queryFn: () => api('/vehicles?status=available,assigned&limit=100'), enabled: changing, retry: networkOnly,
   })
 
-  if (!allowed) return <Alert tone="error">You do not have access to distribution plans.</Alert>
+  if (!allowed) return <Alert tone="error">{tr('Anda tidak memiliki akses ke rencana distribusi.', 'You do not have access to distribution plans.')}</Alert>
   if (planQuery.error) {
-    return <Alert tone="error" title={planQuery.error.status === 404 ? 'Plan not found.' : 'Could not load the plan'}>{planQuery.error.status === 404 ? 'It may have been removed, or the link is wrong.' : planQuery.error.message}</Alert>
+    return <Alert tone="error" title={planQuery.error.status === 404 ? tr('Rencana tidak ditemukan.', 'Plan not found.') : tr('Rencana tidak dapat dimuat', 'Could not load the plan')}>{planQuery.error.status === 404 ? tr('Mungkin sudah dihapus, atau tautannya salah.', 'It may have been removed, or the link is wrong.') : planQuery.error.message}</Alert>
   }
   if (!planQuery.data) return <Loading />
 
@@ -66,8 +67,8 @@ export default function PlanDetail() {
   const pending = changes.filter((c) => c.status === 'pending').length
   const setTab = (next) => setParams({ tab: next }, { replace: true })
   const latest = versions[0]
-  const tabs = [['plan', 'Rencana', null], ['changes', 'Permintaan perubahan', pending || null], ['versions', 'Versi', versions.length || null]]
-  const stoppedLabel = plan.status === 'cancelled' ? 'Cancelled' : plan.status === 'superseded' ? 'Superseded' : null
+  const tabs = [['plan', tr('Rencana', 'Plan'), null], ['changes', tr('Permintaan perubahan', 'Change requests'), pending || null], ['versions', tr('Versi', 'Versions'), versions.length || null]]
+  const stoppedLabel = plan.status === 'cancelled' ? tr('Dibatalkan', 'Cancelled') : plan.status === 'superseded' ? tr('Digantikan', 'Superseded') : null
 
   const onTabKeys = (e) => {
     const keys = tabs.map(([k]) => k)
@@ -82,36 +83,36 @@ export default function PlanDetail() {
   return (
     <div>
       <PageHeader
-        back={{ to: '/plans', label: 'Distribution plans' }}
-        title={<>Plan <span className="font-mono">{plan.code}</span></>}
-        meta={<><StatusBadge kind="plan" status={plan.status} /><Badge tone="slate">Version {plan.version}</Badge></>}
-        description={`${plan.trips.length} trip(s) · ${plan.shipments.length} shipment(s) · built by ${plan.createdBy || '—'}`}
+        back={{ to: '/plans', label: tr('Rencana distribusi', 'Distribution plans') }}
+        title={<>{tr('Rencana', 'Plan')} <span className="font-mono">{plan.code}</span></>}
+        meta={<><StatusBadge kind="plan" status={plan.status} /><Badge tone="slate">{tr('Versi', 'Version')} {plan.version}</Badge></>}
+        description={tr(`${plan.trips.length} trip · ${plan.shipments.length} shipment · disusun ${plan.createdBy || '—'}`, `${plan.trips.length} trip(s) · ${plan.shipments.length} shipment(s) · built by ${plan.createdBy || '—'}`)}
       />
 
       <Card className="mb-6" bodyClassName="px-4 py-5 sm:px-6">
-        <Steps label="Plan progress" steps={PLAN_STEPS} stopped={stoppedLabel} complete={plan.status === 'active'}
+        <Steps label={tr('Progres rencana', 'Plan progress')} steps={PLAN_STEPS} stopped={stoppedLabel} complete={plan.status === 'active'}
           current={stoppedLabel ? (plan.approvedAt ? 'active' : plan.submittedAt ? 'pending_approval' : 'draft') : plan.status} />
         <NextStep plan={plan} user={user} can={can} pendingChanges={pending} />
       </Card>
 
       {plan.lastDecision && ['draft', 'cancelled'].includes(plan.status) && (
         <Alert tone={plan.lastDecision.action === 'rejected' ? 'warning' : 'error'} className="mb-6"
-          title={plan.lastDecision.action === 'rejected' ? 'Sent back by the Distribution Manager' : 'Plan cancelled'}>
-          “{plan.lastDecision.note || 'no note'}” — {plan.lastDecision.by}, {formatWib(plan.lastDecision.at)}
+          title={plan.lastDecision.action === 'rejected' ? tr('Dikembalikan oleh Manager Distribusi', 'Sent back by the Distribution Manager') : tr('Rencana dibatalkan', 'Plan cancelled')}>
+          “{plan.lastDecision.note || tr('tanpa catatan', 'no note')}” — {plan.lastDecision.by}, {formatWib(plan.lastDecision.at)}
         </Alert>
       )}
 
       <div className="mb-6 grid gap-6 lg:grid-cols-3">
-        <Card title="Who did what" className="min-w-0 lg:col-span-2">
+        <Card title={tr('Siapa melakukan apa', 'Who did what')} className="min-w-0 lg:col-span-2">
           <Details columns="sm:grid-cols-2" items={[
-            ['Built by', `${plan.createdBy || '—'} · ${formatWib(plan.createdAt)}`],
-            ['Submitted by', plan.submittedBy ? `${plan.submittedBy} · ${formatWib(plan.submittedAt)}` : 'Not submitted yet'],
-            [plan.version > 1 ? 'First approved by' : 'Approved by', plan.approvedBy ? `${plan.approvedBy} · ${formatWib(plan.approvedAt)}` : 'Not approved yet'],
-            latest && latest.version > 1 && [`Version ${latest.version} approved by`, `${latest.createdBy || '—'} · ${formatWib(latest.createdAt)}`],
-            plan.notes && ['Notes', plan.notes, true],
+            [tr('Disusun oleh', 'Built by'), `${plan.createdBy || '—'} · ${formatWib(plan.createdAt)}`],
+            [tr('Diajukan oleh', 'Submitted by'), plan.submittedBy ? `${plan.submittedBy} · ${formatWib(plan.submittedAt)}` : tr('Belum diajukan', 'Not submitted yet')],
+            [plan.version > 1 ? tr('Pertama disetujui oleh', 'First approved by') : tr('Disetujui oleh', 'Approved by'), plan.approvedBy ? `${plan.approvedBy} · ${formatWib(plan.approvedAt)}` : tr('Belum disetujui', 'Not approved yet')],
+            latest && latest.version > 1 && [tr(`Versi ${latest.version} disetujui oleh`, `Version ${latest.version} approved by`), `${latest.createdBy || '—'} · ${formatWib(latest.createdAt)}`],
+            plan.notes && [tr('Catatan', 'Notes'), plan.notes, true],
           ]} />
         </Card>
-        <Card title="Actions">
+        <Card title={tr('Tindakan', 'Actions')}>
           <PlanActions plan={plan} user={user} can={can} onRequestChange={() => setChanging(true)} />
         </Card>
       </div>
@@ -125,7 +126,7 @@ export default function PlanDetail() {
         </div>
       )}
 
-      <div role="tablist" aria-label="Bagian rencana" onKeyDown={onTabKeys} className="flex gap-6 border-b border-slate-200">
+      <div role="tablist" aria-label={tr('Bagian rencana', 'Plan sections')} onKeyDown={onTabKeys} className="flex gap-6 border-b border-slate-200">
         {tabs.map(([key, label, count]) => (
           <button key={key} type="button" role="tab" id={`tab-${key}`} aria-controls="plan-tabpanel" aria-selected={tab === key} tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}
             className={`-mb-px inline-flex items-center gap-2 border-b-2 px-1 pb-3 text-sm font-medium transition-colors ${
@@ -179,52 +180,52 @@ function PlanActions({ plan, user, can, onRequestChange }) {
   if (['approve', 'reject', 'cancel'].includes(mode)) {
     return (
       <form onSubmit={(e) => { e.preventDefault(); act.mutate(mode) }} aria-label={`${mode} plan`} className="space-y-3 text-sm">
-        <p className="font-medium text-slate-900">{mode === 'approve' ? `Setujui versi ${plan.version}` : mode === 'reject' ? 'Kembalikan ke penyusun' : 'Batalkan rencana ini'}</p>
+        <p className="font-medium text-slate-900">{mode === 'approve' ? tr(`Setujui versi ${plan.version}`, `Approve version ${plan.version}`) : mode === 'reject' ? tr('Kembalikan ke penyusun', 'Send back to planner') : tr('Batalkan rencana ini', 'Cancel this plan')}</p>
         {mode === 'approve' && (
           <>
-            <p className="text-slate-600">The plan becomes active: its requests are marked <em>planned</em> and its trips are scheduled.</p>
-            {plan.validation?.warnings > 0 && <Alert tone="warning">The plan has {plan.validation.warnings} warning(s) — check the Plan tab first.</Alert>}
+            <p className="text-slate-600">{tr('Rencana menjadi aktif: request-nya ditandai ', 'The plan becomes active: its requests are marked ')}<em>{tr('direncanakan', 'planned')}</em>{tr(' dan trip-nya dijadwalkan.', ' and its trips are scheduled.')}</p>
+            {plan.validation?.warnings > 0 && <Alert tone="warning">{tr(`Rencana memiliki ${plan.validation.warnings} peringatan — periksa tab Rencana dulu.`, `The plan has ${plan.validation.warnings} warning(s) — check the Plan tab first.`)}</Alert>}
           </>
         )}
-        {mode === 'reject' && <p className="text-slate-600">The plan goes back to draft so the planner can fix it.</p>}
-        {mode === 'cancel' && plan.status === 'active' && <p className="text-slate-600">Its requests go back to the queue. Not possible once a trip is on the road.</p>}
+        {mode === 'reject' && <p className="text-slate-600">{tr('Rencana kembali ke draf agar penyusun dapat memperbaikinya.', 'The plan goes back to draft so the planner can fix it.')}</p>}
+        {mode === 'cancel' && plan.status === 'active' && <p className="text-slate-600">{tr('Request-nya kembali ke antrean. Tidak bisa dilakukan bila ada trip yang sudah berjalan.', 'Its requests go back to the queue. Not possible once a trip is on the road.')}</p>}
         <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-slate-600">{mode === 'approve' ? 'Note (optional)' : 'Reason (shown to the planner, at least 5 characters)'}</span>
+          <span className="text-xs font-medium text-slate-600">{mode === 'approve' ? tr('Catatan (opsional)', 'Note (optional)') : tr('Alasan (ditampilkan ke penyusun, minimal 5 karakter)', 'Reason (shown to the planner, at least 5 characters)')}</span>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} required={mode !== 'approve'} minLength={mode === 'approve' ? undefined : 5} maxLength={1000} rows={3} className="border px-3 py-2" />
         </label>
         {act.error && (
           <Alert tone="error">
             <p>{act.error.message}</p>
-            {act.error.status === 409 && <button type="button" onClick={refresh} className="mt-1 font-medium underline">Muat ulang rencana</button>}
+            {act.error.status === 409 && <button type="button" onClick={refresh} className="mt-1 font-medium underline">{tr('Muat ulang rencana', 'Reload plan')}</button>}
             {act.error.body?.validation && <div className="mt-2"><ViolationList violations={act.error.body.validation.violations} /></div>}
           </Alert>
         )}
         <div className="flex flex-col gap-2">
           <button type="submit" disabled={act.isPending} className={`btn ${mode === 'approve' ? 'btn-success' : 'btn-danger'}`}>
-            {act.isPending ? 'Memproses…' : mode === 'approve' ? `Setujui v${plan.version}` : mode === 'reject' ? 'Kembalikan ke penyusun' : 'Batalkan rencana'}
+            {act.isPending ? tr('Memproses…', 'Processing…') : mode === 'approve' ? tr(`Setujui v${plan.version}`, `Approve v${plan.version}`) : mode === 'reject' ? tr('Kembalikan ke penyusun', 'Send back to planner') : tr('Batalkan rencana', 'Cancel plan')}
           </button>
-          <button type="button" onClick={() => setMode(null)} className="btn btn-secondary">Back</button>
+          <button type="button" onClick={() => setMode(null)} className="btn btn-secondary">{tr('Kembali', 'Back')}</button>
         </div>
       </form>
     )
   }
 
   return (
-    <section aria-label="Plan actions" className="flex flex-col gap-2 text-sm">
-      {plan.status === 'draft' && isBuilder && <Link to={`/plans/${plan.id}/edit`} className="btn btn-primary"><Icon name="pencil" />Open in builder</Link>}
+    <section aria-label={tr('Tindakan rencana', 'Plan actions')} className="flex flex-col gap-2 text-sm">
+      {plan.status === 'draft' && isBuilder && <Link to={`/plans/${plan.id}/edit`} className="btn btn-primary"><Icon name="pencil" />{tr('Buka di penyusun', 'Open in builder')}</Link>}
       {plan.status === 'pending_approval' && independent && (
         <>
-          <button type="button" onClick={() => open('approve')} className="btn btn-success"><Icon name="check" />Setujui</button>
-          <button type="button" onClick={() => open('reject')} className="btn btn-danger-outline">Kembalikan ke penyusun</button>
+          <button type="button" onClick={() => open('approve')} className="btn btn-success"><Icon name="check" />{tr('Setujui', 'Approve')}</button>
+          <button type="button" onClick={() => open('reject')} className="btn btn-danger-outline">{tr('Kembalikan ke penyusun', 'Send back to planner')}</button>
         </>
       )}
       {plan.status === 'active' && isBuilder && (
-        <button type="button" onClick={onRequestChange} className="btn btn-primary"><Icon name="pencil" />Request change</button>
+        <button type="button" onClick={onRequestChange} className="btn btn-primary"><Icon name="pencil" />{tr('Ajukan perubahan', 'Request change')}</button>
       )}
-      {canCancel && <button type="button" onClick={() => open('cancel')} className="btn btn-ghost text-red-600 hover:bg-red-50 hover:text-red-700">Batalkan rencana</button>}
-      {waitingOnOthers && <p className="text-slate-600">You built or submitted this plan, so another Distribution Manager must approve it — nobody approves their own plan.</p>}
-      {plan.status === 'pending_approval' && !isManager && <p className="text-slate-600">Awaiting approval by the Distribution Manager.</p>}
-      {nothing && !waitingOnOthers && plan.status !== 'pending_approval' && <p className="text-slate-500">Nothing for you to do on this plan.</p>}
+      {canCancel && <button type="button" onClick={() => open('cancel')} className="btn btn-ghost text-red-600 hover:bg-red-50 hover:text-red-700">{tr('Batalkan rencana', 'Cancel plan')}</button>}
+      {waitingOnOthers && <p className="text-slate-600">{tr('Anda menyusun atau mengajukan rencana ini, jadi Manager Distribusi lain yang harus menyetujuinya — tidak ada yang menyetujui rencananya sendiri.', 'You built or submitted this plan, so another Distribution Manager must approve it — nobody approves their own plan.')}</p>}
+      {plan.status === 'pending_approval' && !isManager && <p className="text-slate-600">{tr('Menunggu persetujuan Manager Distribusi.', 'Awaiting approval by the Distribution Manager.')}</p>}
+      {nothing && !waitingOnOthers && plan.status !== 'pending_approval' && <p className="text-slate-500">{tr('Tidak ada yang perlu Anda lakukan pada rencana ini.', 'Nothing for you to do on this plan.')}</p>}
     </section>
   )
 }
@@ -235,9 +236,9 @@ function isIndependentManager(plan, user, can) {
 }
 
 const PLAN_STEPS = [
-  { key: 'draft', label: 'Draft' },
-  { key: 'pending_approval', label: 'Manager approval' },
-  { key: 'active', label: 'Active' },
+  { key: 'draft', get label() { return tr('Draf', 'Draft') } },
+  { key: 'pending_approval', get label() { return tr('Persetujuan manager', 'Manager approval') } },
+  { key: 'active', get label() { return tr('Aktif', 'Active') } },
 ]
 
 /** The sentence under the progress tracker: who acts next. */
@@ -247,22 +248,22 @@ function NextStep({ plan, user, can, pendingChanges }) {
   let text
   if (plan.status === 'draft') {
     you = builder
-    text = builder ? 'open the plan in the builder, fix any problems and submit it for approval.' : 'the planner is preparing this plan.'
+    text = builder ? tr('buka rencana di penyusun, perbaiki masalah yang ada, lalu ajukan untuk persetujuan.', 'open the plan in the builder, fix any problems and submit it for approval.') : tr('penyusun sedang menyiapkan rencana ini.', 'the planner is preparing this plan.')
   } else if (plan.status === 'pending_approval') {
     you = isIndependentManager(plan, user, can)
-    text = you ? 'check the trips and the constraint check below, then approve the plan or send it back.' : 'a Distribution Manager who did not build the plan reviews and approves it.'
+    text = you ? tr('periksa trip dan pemeriksaan batasan di bawah, lalu setujui rencana atau kembalikan.', 'check the trips and the constraint check below, then approve the plan or send it back.') : tr('Manager Distribusi yang tidak menyusun rencana meninjau dan menyetujuinya.', 'a Distribution Manager who did not build the plan reviews and approves it.')
   } else if (plan.status === 'active') {
     you = pendingChanges > 0 && can('plan_change:approve')
     text = you
-      ? `${pendingChanges} change request(s) wait for a decision — see the Change requests tab.`
-      : 'the plan is approved and the trips follow it. Any change goes through a change request.'
+      ? tr(`${pendingChanges} permintaan perubahan menunggu keputusan — lihat tab Permintaan perubahan.`, `${pendingChanges} change request(s) wait for a decision — see the Change requests tab.`)
+      : tr('rencana sudah disetujui dan trip mengikutinya. Setiap perubahan melalui permintaan perubahan.', 'the plan is approved and the trips follow it. Any change goes through a change request.')
   } else {
-    text = plan.status === 'cancelled' ? 'this plan was cancelled; its requests are back in the queue.' : 'this plan was replaced by a newer one.'
+    text = plan.status === 'cancelled' ? tr('rencana ini dibatalkan; request-nya kembali ke antrean.', 'this plan was cancelled; its requests are back in the queue.') : tr('rencana ini sudah digantikan oleh yang lebih baru.', 'this plan was replaced by a newer one.')
   }
   return (
     <div className={`mt-5 flex gap-3 rounded-lg px-4 py-3 text-sm ${you ? 'bg-blue-50 text-blue-900' : 'bg-slate-50 text-slate-700'}`}>
       <Icon name={you ? 'arrowRight' : 'info'} className={`mt-0.5 size-4 ${you ? 'text-blue-600' : 'text-slate-400'}`} />
-      <p><span className="font-semibold">{you ? 'Your turn: ' : 'Status: '}</span>{text}</p>
+      <p><span className="font-semibold">{you ? tr('Giliran Anda: ', 'Your turn: ') : 'Status: '}</span>{text}</p>
     </div>
   )
 }
@@ -273,15 +274,15 @@ function PlanContent({ plan }) {
   return (
     <div className="space-y-6 text-sm">
       {validation && (
-        <Card title="Constraint check" description="Automatic checks of capacity, cargo, crew, schedule and quantities."
-          actions={clean ? <Badge tone="emerald"><Icon name="check" className="size-3" />All clear</Badge>
+        <Card title={tr('Pemeriksaan batasan', 'Constraint check')} description={tr('Pemeriksaan otomatis kapasitas, muatan, kru, jadwal, dan jumlah.', 'Automatic checks of capacity, cargo, crew, schedule and quantities.')}
+          actions={clean ? <Badge tone="emerald"><Icon name="check" className="size-3" />{tr('Semua aman', 'All clear')}</Badge>
             : <span className="flex gap-1.5">{validation.errors > 0 && <Badge tone="red">{validation.errors} error(s)</Badge>}{validation.warnings > 0 && <Badge tone="amber">{validation.warnings} warning(s)</Badge>}</span>}>
-          {clean ? <p className="text-slate-600">No problems found.</p> : <ViolationList violations={validation.violations} />}
+          {clean ? <p className="text-slate-600">{tr('Tidak ditemukan masalah.', 'No problems found.')}</p> : <ViolationList violations={validation.violations} />}
         </Card>
       )}
 
       <section aria-labelledby="trips-title">
-        <h2 id="trips-title" className="mb-3 text-base font-semibold text-slate-900">Trips</h2>
+        <h2 id="trips-title" className="mb-3 text-base font-semibold text-slate-900">{tr('Trip', 'Trips')}</h2>
         <div className="grid gap-4 lg:grid-cols-2">
           {plan.trips.map((t) => (
             <article key={t.id} aria-label={`Trip ${t.code}`} data-testid="plan-trip" className="card p-5">
@@ -289,32 +290,32 @@ function PlanContent({ plan }) {
                 <span className="flex size-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icon name="truck" className="size-5" /></span>
                 <div className="mr-auto">
                   <p className="font-mono font-semibold text-slate-900">{t.code}</p>
-                  <p className="text-xs text-slate-500">{t.vehicle ? `${t.vehicle.plateNo} · ${t.vehicle.type}` : 'No vehicle assigned'}</p>
+                  <p className="text-xs text-slate-500">{t.vehicle ? `${t.vehicle.plateNo} · ${t.vehicle.type}` : tr('Belum ada kendaraan', 'No vehicle assigned')}</p>
                 </div>
                 <StatusBadge kind="trip" status={t.status} />
               </header>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-                <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="calendar" className="size-3.5" />When</dt>
-                <dd>{formatWib(t.scheduledDepartAt)}{t.shift ? ` · shift ${t.shift}` : ''}{t.plannedReturnAt && <span className="text-slate-500"> · back {formatWib(t.plannedReturnAt)}</span>}</dd>
-                <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="users" className="size-3.5" />Crew</dt>
+                <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="calendar" className="size-3.5" />{tr('Waktu', 'When')}</dt>
+                <dd>{formatWib(t.scheduledDepartAt)}{t.shift ? ` · shift ${t.shift}` : ''}{t.plannedReturnAt && <span className="text-slate-500"> · {tr('kembali', 'back')} {formatWib(t.plannedReturnAt)}</span>}</dd>
+                <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="users" className="size-3.5" />{tr('Kru', 'Crew')}</dt>
                 <dd>{t.crew.length ? t.crew.map((c) => `${c.name} (${c.role})`).join(', ') : '—'}</dd>
-                <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="package" className="size-3.5" />Carries</dt>
+                <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="package" className="size-3.5" />{tr('Membawa', 'Carries')}</dt>
                 <dd>{t.jobs.map((j) => `${j.requestCode} · ${j.shipmentCode}`).join(', ') || '—'}</dd>
-                <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="route" className="size-3.5" />Route</dt>
+                <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="route" className="size-3.5" />{tr('Rute', 'Route')}</dt>
                 <dd>{t.stops.map((s) => s.label).join(' → ') || '—'}</dd>
               </dl>
             </article>
           ))}
-          {plan.trips.length === 0 && <p className="text-slate-500">No trips.</p>}
+          {plan.trips.length === 0 && <p className="text-slate-500">{tr('Tidak ada trip.', 'No trips.')}</p>}
         </div>
       </section>
 
-      <Card title="Shipments" description="What each request sends, and how much." bodyClassName="">
+      <Card title={tr('Shipment', 'Shipments')} description={tr('Apa yang dikirim setiap request, dan berapa banyak.', 'What each request sends, and how much.')} bodyClassName="">
         <div className="relative overflow-x-auto">
           <table className="table">
-            <caption className="sr-only">Shipments</caption>
+            <caption className="sr-only">{tr('Shipment', 'Shipments')}</caption>
             <thead>
-              <tr><th scope="col">Shipment</th><th scope="col">Request</th><th scope="col">Planned quantity</th><th scope="col">Status</th></tr>
+              <tr><th scope="col">{tr('Shipment', 'Shipments')}</th><th scope="col">{tr('Request', 'Request')}</th><th scope="col">{tr('Jumlah direncanakan', 'Planned quantity')}</th><th scope="col">Status</th></tr>
             </thead>
             <tbody>
               {plan.shipments.map((s) => (
@@ -339,10 +340,10 @@ function ChangeList({ plan, changes, loading, error, user, can, vehicles, vehicl
   if (changes.length === 0) {
     return (
       <Card bodyClassName="">
-        <EmptyState icon="pencil" title="No change requests">
+        <EmptyState icon="pencil" title={tr('Belum ada permintaan perubahan', 'No change requests')}>
           {plan.status === 'active'
-            ? 'An approved plan is changed through a change request: use “Request change” above. A Distribution Manager then approves it.'
-            : 'Change requests are possible once the plan is approved.'}
+            ? tr('Rencana yang sudah disetujui diubah melalui permintaan perubahan: gunakan “Ajukan perubahan” di atas. Manager Distribusi lalu menyetujuinya.', 'An approved plan is changed through a change request: use “Request change” above. A Distribution Manager then approves it.')
+            : tr('Permintaan perubahan dapat dibuat setelah rencana disetujui.', 'Change requests are possible once the plan is approved.')}
         </EmptyState>
       </Card>
     )
@@ -377,31 +378,31 @@ function ChangeItem({ plan, change, user, can, vehicles, vehiclesLoading, crewNa
   return (
     <li data-testid="change-item" className={`card p-5 text-sm ${change.status === 'pending' ? 'border-amber-200' : ''}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold text-slate-900">{KIND_LABELS[change.kind] || titleCase(change.kind)} change</span>
+        <span className="font-semibold text-slate-900">{kindLabel(change.kind) || titleCase(change.kind)} {tr('perubahan', 'change')}</span>
         <StatusBadge kind="change" status={change.status} />
-        <span className="text-xs text-slate-500">on v{change.baseVersion}{change.resultingPlanVersion ? ` → v${change.resultingPlanVersion}` : ''}</span>
-        <span className="ml-auto text-xs text-slate-500">by {change.requestedBy?.name} · {formatWib(change.requestedAt)}</span>
+        <span className="text-xs text-slate-500">{tr('pada', 'on')} v{change.baseVersion}{change.resultingPlanVersion ? ` → v${change.resultingPlanVersion}` : ''}</span>
+        <span className="ml-auto text-xs text-slate-500">{tr('oleh', 'by')} {change.requestedBy?.name} · {formatWib(change.requestedAt)}</span>
       </div>
       <p className="mt-2 text-slate-700">“{change.reason}”</p>
       <ChangeSummary plan={plan} change={change} vehicles={vehicles} vehiclesLoading={vehiclesLoading} crewNames={crewNames} />
       {change.decidedBy && (
-        <p className="mt-3 text-xs text-slate-500">{changeStatus(change.status).label} by {change.decidedBy.name} · {formatWib(change.decidedAt)}{change.decisionNote ? ` — “${change.decisionNote}”` : ''}</p>
+        <p className="mt-3 text-xs text-slate-500">{changeStatus(change.status).label} {tr('oleh', 'by')} {change.decidedBy.name} · {formatWib(change.decidedAt)}{change.decisionNote ? ` — “${change.decisionNote}”` : ''}</p>
       )}
-      {stale && <Alert tone="warning" className="mt-3">The plan is now v{plan.version}; this request was made on v{change.baseVersion}, so it can only be rejected or withdrawn.</Alert>}
+      {stale && <Alert tone="warning" className="mt-3">{tr(`Rencana sekarang v${plan.version}; permintaan ini dibuat pada v${change.baseVersion}, jadi hanya dapat ditolak atau ditarik.`, `The plan is now v${plan.version}; this request was made on v${change.baseVersion}, so it can only be rejected or withdrawn.`)}</Alert>}
 
       {(canDecide || canWithdraw) && !mode && (
         <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-          {canDecide && !stale && <button type="button" onClick={() => setMode('approve')} className="btn btn-success btn-sm">Setujui</button>}
-          {canDecide && <button type="button" onClick={() => setMode('reject')} className="btn btn-danger-outline btn-sm">Kembalikan ke penyusun</button>}
-          {canWithdraw && <button type="button" onClick={() => setMode('cancel')} className="btn btn-secondary btn-sm">Withdraw</button>}
+          {canDecide && !stale && <button type="button" onClick={() => setMode('approve')} className="btn btn-success btn-sm">{tr('Setujui', 'Approve')}</button>}
+          {canDecide && <button type="button" onClick={() => setMode('reject')} className="btn btn-danger-outline btn-sm">{tr('Kembalikan ke penyusun', 'Send back to planner')}</button>}
+          {canWithdraw && <button type="button" onClick={() => setMode('cancel')} className="btn btn-secondary btn-sm">{tr('Tarik kembali', 'Withdraw')}</button>}
         </div>
       )}
-      {change.status === 'pending' && mine && can('plan_change:approve') && <p className="mt-2 text-xs text-slate-500">Another Distribution Manager decides your own request.</p>}
+      {change.status === 'pending' && mine && can('plan_change:approve') && <p className="mt-2 text-xs text-slate-500">{tr('Manager Distribusi lain yang memutuskan permintaan Anda sendiri.', 'Another Distribution Manager decides your own request.')}</p>}
 
       {mode && (
         <form onSubmit={(e) => { e.preventDefault(); act.mutate(mode) }} aria-label={`${mode} change`} className="mt-4 space-y-3 rounded-lg bg-slate-50 p-4">
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-slate-600">{mode === 'reject' ? 'Reason (at least 5 characters)' : 'Note (optional)'}</span>
+            <span className="text-xs font-medium text-slate-600">{mode === 'reject' ? tr('Alasan (minimal 5 karakter)', 'Reason (at least 5 characters)') : tr('Catatan (opsional)', 'Note (optional)')}</span>
             <textarea value={note} onChange={(e) => setNote(e.target.value)} required={mode === 'reject'} minLength={mode === 'reject' ? 5 : undefined} maxLength={1000} rows={2} className="border px-3 py-2" />
           </label>
           {act.error && (
@@ -412,9 +413,9 @@ function ChangeItem({ plan, change, user, can, vehicles, vehiclesLoading, crewNa
           )}
           <div className="flex gap-2">
             <button type="submit" disabled={act.isPending} className={`btn btn-sm ${mode === 'approve' ? 'btn-success' : mode === 'reject' ? 'btn-danger' : 'btn-primary'}`}>
-              {act.isPending ? 'Memproses…' : mode === 'approve' ? `Setujui → v${plan.version + 1}` : mode === 'reject' ? 'Kembalikan ke penyusun' : 'Tarik kembali'}
+              {act.isPending ? tr('Memproses…', 'Processing…') : mode === 'approve' ? tr(`Setujui → v${plan.version + 1}`, `Approve → v${plan.version + 1}`) : mode === 'reject' ? tr('Kembalikan ke penyusun', 'Send back to planner') : tr('Tarik kembali', 'Withdraw')}
             </button>
-            <button type="button" onClick={() => { setMode(null); act.reset() }} className="btn btn-secondary btn-sm">Back</button>
+            <button type="button" onClick={() => { setMode(null); act.reset() }} className="btn btn-secondary btn-sm">{tr('Kembali', 'Back')}</button>
           </div>
         </form>
       )}
@@ -427,33 +428,33 @@ function ChangeSummary({ plan, change, vehicles, vehiclesLoading, crewNames }) {
   const p = change.proposedChange || {}
   const trip = (id) => plan.trips.find((t) => t.id === id)
   const shipment = (id) => plan.shipments.find((s) => s.id === id)
-  const plate = (id) => vehicles.find((v) => v.id === id)?.plateNo || plan.trips.find((t) => t.vehicle?.id === id)?.vehicle?.plateNo || (vehiclesLoading ? '…' : 'another vehicle')
-  const crewList = (rows) => rows.map((c) => `${crewNames[c.crew_member_id ?? c.crewMemberId] || 'crew member'} (${c.role})`).join(', ') || 'none'
+  const plate = (id) => vehicles.find((v) => v.id === id)?.plateNo || plan.trips.find((t) => t.vehicle?.id === id)?.vehicle?.plateNo || (vehiclesLoading ? '…' : tr('kendaraan lain', 'another vehicle'))
+  const crewList = (rows) => rows.map((c) => `${crewNames[c.crew_member_id ?? c.crewMemberId] || tr('anggota kru', 'crew member')} (${c.role})`).join(', ') || tr('tidak ada', 'none')
   const lines = []
   for (const t of p.trips || []) {
     const current = trip(t.trip_id)
     const parts = []
     // Pending changes compare with the plan as it is now; decided ones only state what was proposed.
     const now = change.status === 'pending' && current
-    if (t.vehicle_id) parts.push(`vehicle → ${plate(t.vehicle_id)}${now ? ` (now ${current.vehicle?.plateNo || 'none'})` : ''}`)
-    if (t.crew) parts.push(`crew → ${crewList(t.crew)}${now ? ` (now ${crewList(current.crew)})` : ''}`)
-    if (t.trip_date) parts.push(`date ${t.trip_date}`)
+    if (t.vehicle_id) parts.push(`${tr('kendaraan', 'vehicle')} → ${plate(t.vehicle_id)}${now ? ` (${tr('kini', 'now')} ${current.vehicle?.plateNo || tr('tidak ada', 'none')})` : ''}`)
+    if (t.crew) parts.push(`${tr('kru', 'crew')} → ${crewList(t.crew)}${now ? ` (${tr('kini', 'now')} ${crewList(current.crew)})` : ''}`)
+    if (t.trip_date) parts.push(`${tr('tanggal', 'date')} ${t.trip_date}`)
     if ('shift' in t) parts.push(`shift ${t.shift || '—'}`)
-    if (t.scheduled_depart_at) parts.push(`depart ${formatWib(t.scheduled_depart_at)}`)
-    if (t.planned_arrival_at) parts.push(`arrival ${formatWib(t.planned_arrival_at)}`)
-    if (t.planned_return_at) parts.push(`return ${formatWib(t.planned_return_at)}`)
-    if (t.stops) parts.push(`${t.stops.length} stops`)
+    if (t.scheduled_depart_at) parts.push(`${tr('berangkat', 'depart')} ${formatWib(t.scheduled_depart_at)}`)
+    if (t.planned_arrival_at) parts.push(`${tr('tiba', 'arrival')} ${formatWib(t.planned_arrival_at)}`)
+    if (t.planned_return_at) parts.push(`${tr('kembali', 'return')} ${formatWib(t.planned_return_at)}`)
+    if (t.stops) parts.push(`${t.stops.length} stop`)
     if (t.shipments) parts.push(`jobs: ${t.shipments.length}`)
-    if (t.cancel) parts.push('cancel trip')
-    lines.push(`${current?.code || 'trip'}: ${parts.join(', ') || 'changes'}`)
+    if (t.cancel) parts.push(tr('batalkan trip', 'cancel trip'))
+    lines.push(`${current?.code || 'trip'}: ${parts.join(', ') || tr('perubahan', 'changes')}`)
   }
   for (const s of p.shipments || []) {
     const current = shipment(s.shipment_id)
-    const now = change.status === 'pending' && current ? ` (now ${qtySummary(current.plannedQty)})` : ''
+    const now = change.status === 'pending' && current ? ` (${tr('kini', 'now')} ${qtySummary(current.plannedQty)})` : ''
     lines.push(`${current?.code || 'shipment'}: qty ${qtySummary(s.planned_qty)}${now}`)
   }
-  for (const s of p.new_shipments || []) lines.push(`new shipment: qty ${qtySummary(s.planned_qty)}`)
-  for (const t of p.new_trips || []) lines.push(`new trip on ${t.trip_date}`)
+  for (const s of p.new_shipments || []) lines.push(`${tr('shipment baru', 'new shipment')}: qty ${qtySummary(s.planned_qty)}`)
+  for (const t of p.new_trips || []) lines.push(tr(`trip baru pada ${t.trip_date}`, `new trip on ${t.trip_date}`))
   if (!lines.length) return null
   return (
     <ul className="mt-3 space-y-1 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-700">
@@ -469,11 +470,11 @@ function VersionHistory({ versions, loading, error, crewNames }) {
   if (versions.length === 0) {
     return (
       <Card bodyClassName="">
-        <EmptyState icon="history" title="No approved version yet">Version 1 is recorded when a Distribution Manager approves the plan. Every approved change adds a new version.</EmptyState>
+        <EmptyState icon="history" title={tr('Belum ada versi yang disetujui', 'No approved version yet')}>{tr('Versi 1 dicatat saat Manager Distribusi menyetujui rencana. Setiap perubahan yang disetujui menambah versi baru.', 'Version 1 is recorded when a Distribution Manager approves the plan. Every approved change adds a new version.')}</EmptyState>
       </Card>
     )
   }
-  const crewName = (id) => crewNames[id] || 'crew member'
+  const crewName = (id) => crewNames[id] || tr('anggota kru', 'crew member')
 
   return (
     <ol className="relative space-y-4 border-l-2 border-slate-200 pl-6 text-sm">
@@ -486,27 +487,27 @@ function VersionHistory({ versions, loading, error, crewNames }) {
             <span className={`absolute top-6 -left-[33px] size-3.5 rounded-full border-2 border-white ${i === 0 ? 'bg-blue-600' : 'bg-slate-300'}`} aria-hidden="true" />
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-slate-900">v{v.version}</span>
-              {i === 0 && <Badge tone="blue">Current</Badge>}
-              <span className="text-xs text-slate-500">approved by {v.createdBy || '—'} · {formatWib(v.createdAt)}</span>
-              {v.change ? <Badge tone="indigo">{(KIND_LABELS[v.change.kind] || titleCase(v.change.kind)).toLowerCase()} change: “{v.change.reason}”</Badge>
-                : <Badge tone="slate">initial approval</Badge>}
+              {i === 0 && <Badge tone="blue">{tr('Saat ini', 'Current')}</Badge>}
+              <span className="text-xs text-slate-500">{tr('disetujui oleh', 'approved by')} {v.createdBy || '—'} · {formatWib(v.createdAt)}</span>
+              {v.change ? <Badge tone="indigo">{(kindLabel(v.change.kind) || titleCase(v.change.kind)).toLowerCase()} {tr('perubahan', 'change')}: “{v.change.reason}”</Badge>
+                : <Badge tone="slate">{tr('persetujuan awal', 'initial approval')}</Badge>}
               <button type="button" onClick={() => setOpenVersion(openVersion === v.version ? null : v.version)} aria-expanded={openVersion === v.version}
-                className="btn btn-ghost btn-sm ml-auto">{openVersion === v.version ? 'Hide' : 'Show'} snapshot</button>
+                className="btn btn-ghost btn-sm ml-auto">{openVersion === v.version ? tr('Sembunyikan snapshot', 'Hide snapshot') : tr('Tampilkan snapshot', 'Show snapshot')}</button>
             </div>
             {changed.length > 0 && (
-              <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">Changed from v{previous.version}: {changed.map(([code, d]) => `${code} (${d.join(', ')})`).join('; ')}</p>
+              <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">{tr('Berubah dari', 'Changed from')} v{previous.version}: {changed.map(([code, d]) => `${code} (${d.join(', ')})`).join('; ')}</p>
             )}
             {openVersion === v.version && (
               <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-700">
                 {trips.map((t) => (
                   <p key={t.code}>
-                    <span className="font-mono font-medium">{t.code}</span> · {t.vehicle || 'no vehicle'} · {t.trip_date}{t.shift ? ` ${t.shift}` : ''} · depart {formatWib(t.scheduled_depart_at)}
-                    {' · '}crew: {(t.crew || []).map((c) => `${crewName(c.crew_member_id)} (${c.role})`).join(', ') || '—'}
-                    {' · '}carries: {(t.jobs || []).map((j) => j.shipment).join(', ') || '—'}
+                    <span className="font-mono font-medium">{t.code}</span> · {t.vehicle || tr('tanpa kendaraan', 'no vehicle')} · {t.trip_date}{t.shift ? ` ${t.shift}` : ''} · {tr('berangkat', 'depart')} {formatWib(t.scheduled_depart_at)}
+                    {' · '}{tr('kru', 'crew')}: {(t.crew || []).map((c) => `${crewName(c.crew_member_id)} (${c.role})`).join(', ') || '—'}
+                    {' · '}{tr('membawa', 'carries')}: {(t.jobs || []).map((j) => j.shipment).join(', ') || '—'}
                   </p>
                 ))}
                 {(v.snapshot.shipments || []).map((s) => (
-                  <p key={s.code} className="text-slate-500"><span className="font-mono">{s.code}</span> · {s.request} · quantity {qtySummary(s.planned_qty)} · {titleCase(s.status)}</p>
+                  <p key={s.code} className="text-slate-500"><span className="font-mono">{s.code}</span> · {s.request} · {tr('jumlah', 'quantity')} {qtySummary(s.planned_qty)} · {titleCase(s.status)}</p>
                 ))}
                 {v.snapshot.violations_at_approval?.length > 0 && <div className="pt-1"><ViolationList violations={v.snapshot.violations_at_approval} /></div>}
               </div>

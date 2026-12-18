@@ -5,8 +5,9 @@ import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
 import { Card, PageHeader, PriorityBadge, StatusBadge } from '../components/ui'
 import { formatDate } from '../format'
+import { locale, tr } from '../i18n'
 import { alertsOf, fleetOf, focusOf, pipelineOf } from './DashboardModel'
-import { ATTENTION, filterTrips, progressOf } from './MonitoringModel'
+import { attentionOf, filterTrips, progressOf } from './MonitoringModel'
 import { kpiTiles, periodRange } from './ReportsModel'
 import { summaryCards } from './RequestListModel'
 
@@ -41,11 +42,11 @@ export default function Dashboard() {
   const pipeline = pipelineOf(counts)
   const fleet = fleetOf(vehicles.data)
   const alerts = alertsOf(overdue.data, urgent.data)
-  const today = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())
+  const today = new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())
 
   return (
     <div>
-      <PageHeader title={`Selamat datang, ${(user?.name || '').split(' ')[0] || 'pengguna'}`} description={`${today} · ${focus.text}`}
+      <PageHeader title={tr(`Selamat datang, ${(user?.name || '').split(' ')[0] || 'pengguna'}`, `Welcome, ${(user?.name || '').split(' ')[0] || 'there'}`)} description={`${today} · ${focus.text}`}
         actions={<QuickActions can={can} />} />
 
       {seeRequests && (
@@ -63,9 +64,9 @@ export default function Dashboard() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
           {seeRequests && (
-            <Card title="Request pipeline" description="Sebaran request menurut tahap proses."
-              actions={<Link to="/requests" className="text-sm font-medium text-blue-600 hover:text-blue-800">Semua request</Link>}>
-              {pipeline.total === 0 ? <p className="text-sm text-slate-500">{summary.isLoading ? 'Memuat…' : 'Belum ada request.'}</p> : (
+            <Card title={tr('Alur request', 'Request pipeline')} description={tr('Sebaran request menurut tahap proses.', 'Requests by process stage.')}
+              actions={<Link to="/requests" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Semua request', 'All requests')}</Link>}>
+              {pipeline.total === 0 ? <p className="text-sm text-slate-500">{summary.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada request.', 'No requests yet.')}</p> : (
                 <>
                   <div className="flex h-3 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={pipeline.stages.map((s) => `${s.label} ${s.value}`).join(', ')}>
                     {pipeline.stages.filter((s) => s.value).map((s) => <span key={s.key} className={s.color} style={{ width: `${s.share * 100}%` }} />)}
@@ -86,10 +87,10 @@ export default function Dashboard() {
           )}
 
           {seeRequests && (
-            <Card title="Priority alerts" description="Request terlambat atau urgent yang belum selesai." bodyClassName="">
+            <Card title={tr('Peringatan prioritas', 'Priority alerts')} description={tr('Request terlambat atau urgent yang belum selesai.', 'Overdue or urgent requests that are still open.')} bodyClassName="">
               {alerts.length === 0 ? (
                 <p className="flex items-center gap-2 px-5 py-5 text-sm text-slate-500"><Icon name="checkCircle" className="size-4 text-emerald-500" />
-                  {overdue.isLoading || urgent.isLoading ? 'Memuat…' : 'Tidak ada request terlambat atau urgent.'}</p>
+                  {overdue.isLoading || urgent.isLoading ? tr('Memuat…', 'Loading…') : tr('Tidak ada request terlambat atau urgent.', 'No overdue or urgent requests.')}</p>
               ) : (
                 <ul className="divide-y divide-line">
                   {alerts.map((r) => (
@@ -102,7 +103,7 @@ export default function Dashboard() {
                         <p className="truncate text-xs text-slate-500">{r.type?.name || '—'} · {r.requesterName || r.requester?.name || '—'}</p>
                       </div>
                       <span className={`text-xs font-medium ${r.alert === 'overdue' ? 'text-red-600' : 'text-slate-600'}`}>
-                        {r.alert === 'overdue' ? 'Terlambat sejak ' : 'Dibutuhkan '}{r.neededBy ? formatDate(r.neededBy) : '—'}
+                        {r.alert === 'overdue' ? tr('Terlambat sejak ', 'Overdue since ') : tr('Dibutuhkan ', 'Needed ')}{r.neededBy ? formatDate(r.neededBy) : '—'}
                       </span>
                       <PriorityBadge priority={r.priority} />
                       <StatusBadge status={r.status} />
@@ -114,19 +115,19 @@ export default function Dashboard() {
           )}
 
           {seePlans && (
-            <Card title="Active trips" description={trips.data?.meta ? `${trips.data.meta.counts.onRoad} di perjalanan · ${trips.data.meta.counts.attention} perlu perhatian hari ini` : 'Trip hari ini.'} bodyClassName=""
+            <Card title={tr('Trip aktif', 'Active trips')} description={trips.data?.meta ? tr(`${trips.data.meta.counts.onRoad} di perjalanan · ${trips.data.meta.counts.attention} perlu perhatian hari ini`, `${trips.data.meta.counts.onRoad} on the road · ${trips.data.meta.counts.attention} need attention today`) : tr('Trip hari ini.', 'Today\'s trips.')} bodyClassName=""
               actions={<Link to="/monitoring" className="text-sm font-medium text-blue-600 hover:text-blue-800">Live tracking</Link>}>
-              {activeTrips.length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{trips.isLoading ? 'Memuat…' : 'Tidak ada trip aktif hari ini.'}</p> : (
+              {activeTrips.length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{trips.isLoading ? tr('Memuat…', 'Loading…') : tr('Tidak ada trip aktif hari ini.', 'No active trips today.')}</p> : (
                 <ul className="divide-y divide-line">
                   {activeTrips.map((t) => {
                     const progress = Math.round(progressOf(t) * 100)
-                    const attention = t.attention ? ATTENTION[t.attention] : null
+                    const attention = attentionOf(t.attention)
                     return (
                       <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
                         <Icon name="truck" className={`size-4 ${attention ? 'text-red-500' : 'text-slate-400'}`} />
                         <div className="min-w-0 flex-1">
                           <span className="font-mono text-sm font-semibold text-slate-900">{t.code}</span>
-                          <p className="truncate text-xs text-slate-500">{t.vehicle?.plateNo || '—'} · {attention ? <span className="text-red-600">{attention.label}</span> : t.nextStop ? `Berikutnya ${t.nextStop.label}` : 'Stop terakhir'}</p>
+                          <p className="truncate text-xs text-slate-500">{t.vehicle?.plateNo || '—'} · {attention ? <span className="text-red-600">{attention.label}</span> : t.nextStop ? tr(`Berikutnya ${t.nextStop.label}`, `Next ${t.nextStop.label}`) : tr('Stop terakhir', 'Last stop')}</p>
                         </div>
                         <span className="w-24"><span className="block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-blue-600" style={{ width: `${progress}%` }} /></span></span>
                         <span className="w-9 text-right text-xs font-medium text-slate-700 tabular-nums">{progress}%</span>
@@ -140,17 +141,17 @@ export default function Dashboard() {
           )}
 
           {seePlans && (
-            <Card title={can('plan:approve') ? 'Distribution plans' : 'Plan aktif'} description="Plan yang menunggu persetujuan dan plan yang sedang berjalan." bodyClassName=""
-              actions={<Link to="/plans" className="text-sm font-medium text-blue-600 hover:text-blue-800">Semua plan</Link>}>
-              {(plans.data || []).length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{plans.isLoading ? 'Memuat…' : 'Belum ada plan yang menunggu atau aktif.'}</p> : (
+            <Card title={can('plan:approve') ? tr('Rencana distribusi', 'Distribution plans') : tr('Rencana aktif', 'Active plans')} description={tr('Rencana yang menunggu persetujuan dan yang sedang berjalan.', 'Plans awaiting approval and plans in progress.')} bodyClassName=""
+              actions={<Link to="/plans" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Semua rencana', 'All plans')}</Link>}>
+              {(plans.data || []).length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{plans.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada rencana yang menunggu atau aktif.', 'No plans waiting or active.')}</p> : (
                 <ul className="divide-y divide-line">
                   {plans.data.map((p) => (
                     <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
                       <Icon name="clipboard" className="size-4 text-slate-400" />
                       <Link to={`/plans/${p.id}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{p.code}</Link>
-                      <span className="flex-1 truncate text-xs text-slate-500">{p.createdBy ? `oleh ${p.createdBy}` : ''}{p.submittedAt ? ` · diajukan ${formatDate(p.submittedAt)}` : ''}</span>
+                      <span className="flex-1 truncate text-xs text-slate-500">{p.createdBy ? tr(`oleh ${p.createdBy}`, `by ${p.createdBy}`) : ''}{p.submittedAt ? tr(` · diajukan ${formatDate(p.submittedAt)}`, ` · submitted ${formatDate(p.submittedAt)}`) : ''}</span>
                       <StatusBadge status={p.status} kind="plan" />
-                      {p.status === 'pending_approval' && can('plan:approve') && <Link to={`/plans/${p.id}`} className="btn btn-secondary btn-sm">Tinjau</Link>}
+                      {p.status === 'pending_approval' && can('plan:approve') && <Link to={`/plans/${p.id}`} className="btn btn-secondary btn-sm">{tr('Tinjau', 'Review')}</Link>}
                     </li>
                   ))}
                 </ul>
@@ -161,8 +162,8 @@ export default function Dashboard() {
 
         <div className="space-y-6">
           {can('request:enter') && (
-            <Card title="Perlu dilengkapi" description="Draf dan request yang dikembalikan untuk revisi." bodyClassName="">
-              {(mine.data || []).length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{mine.isLoading ? 'Memuat…' : 'Tidak ada draf atau revisi.'}</p> : (
+            <Card title={tr('Perlu dilengkapi', 'To complete')} description={tr('Draf dan request yang dikembalikan untuk revisi.', 'Drafts and requests returned for revision.')} bodyClassName="">
+              {(mine.data || []).length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{mine.isLoading ? tr('Memuat…', 'Loading…') : tr('Tidak ada draf atau revisi.', 'No drafts or revisions.')}</p> : (
                 <ul className="divide-y divide-line">
                   {mine.data.map((r) => (
                     <li key={r.id} className="flex items-center gap-3 px-5 py-3">
@@ -179,9 +180,9 @@ export default function Dashboard() {
           )}
 
           {seeFleet && (
-            <Card title="Fleet availability" description={fleet.total ? `${Math.round(fleet.availableShare * 100)}% kendaraan tersedia` : 'Status kendaraan saat ini.'}
-              actions={<Link to="/fleet/vehicles" className="text-sm font-medium text-blue-600 hover:text-blue-800">Kendaraan</Link>}>
-              {fleet.total === 0 ? <p className="text-sm text-slate-500">{vehicles.isLoading ? 'Memuat…' : 'Belum ada kendaraan aktif.'}</p> : (
+            <Card title={tr('Ketersediaan armada', 'Fleet availability')} description={fleet.total ? tr(`${Math.round(fleet.availableShare * 100)}% kendaraan tersedia`, `${Math.round(fleet.availableShare * 100)}% of vehicles available`) : tr('Status kendaraan saat ini.', 'Current vehicle status.')}
+              actions={<Link to="/fleet/vehicles" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Kendaraan', 'Vehicles')}</Link>}>
+              {fleet.total === 0 ? <p className="text-sm text-slate-500">{vehicles.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada kendaraan aktif.', 'No active vehicles yet.')}</p> : (
                 <ul className="space-y-3">
                   {fleet.rows.map((f) => (
                     <li key={f.key}>
@@ -198,9 +199,9 @@ export default function Dashboard() {
           )}
 
           {seeKpi && (
-            <Card title="Delivery performance" description="30 hari terakhir."
-              actions={<Link to="/reports" className="text-sm font-medium text-blue-600 hover:text-blue-800">Reports</Link>}>
-              {!kpis.data ? <p className="text-sm text-slate-500">{kpis.isLoading ? 'Memuat…' : 'Data KPI tidak tersedia.'}</p> : (
+            <Card title={tr('Kinerja pengiriman', 'Delivery performance')} description={tr('30 hari terakhir.', 'Last 30 days.')}
+              actions={<Link to="/reports" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Laporan', 'Reports')}</Link>}>
+              {!kpis.data ? <p className="text-sm text-slate-500">{kpis.isLoading ? tr('Memuat…', 'Loading…') : tr('Data KPI tidak tersedia.', 'KPI data not available.')}</p> : (
                 <dl className="grid grid-cols-2 gap-4">
                   {kpiTiles(kpis.data.data).map((k) => (
                     <div key={k.key}>
@@ -213,13 +214,14 @@ export default function Dashboard() {
             </Card>
           )}
 
-          <Card title="Akses cepat" bodyClassName="p-2">
+          <Card title={tr('Akses cepat', 'Quick access')} bodyClassName="p-2">
             <ul>
               {[
-                can('request:validate') && ['/queue', 'queue', 'Request queue', 'Tinjau dan validasi request'],
-                can('plan:build') && ['/plans/new', 'clipboard', 'Susun plan', 'Buat distribution plan baru'],
-                can('request:view') && ['/schedule', 'calendar', 'Trips & schedule', 'Jadwal armada dan kru'],
-                can('readiness:view') && ['/readiness', 'checkCircle', 'Trip readiness', 'Kesiapan perjalanan hari ini'],
+                can('request:validate') && ['/queue', 'queue', tr('Antrean request', 'Request queue'), tr('Tinjau dan validasi request', 'Review and validate requests')],
+                can('plan:build') && ['/plans/new', 'clipboard', tr('Susun rencana', 'Build a plan'), tr('Buat rencana distribusi baru', 'Create a new distribution plan')],
+                can('request:view') && ['/schedule', 'calendar', tr('Trip & jadwal', 'Trips & schedule'), tr('Jadwal armada dan kru', 'Fleet and crew schedule')],
+                can('plan:view') && ['/monitoring', 'activity', 'Live tracking', tr('Pantau trip hari ini', 'Follow today\'s trips')],
+                can('readiness:view') && ['/readiness', 'checkCircle', tr('Kesiapan trip', 'Trip readiness'), tr('Kesiapan perjalanan hari ini', 'Today\'s trip readiness')],
               ].filter(Boolean).map(([to, icon, label, hint]) => (
                 <li key={to}>
                   <Link to={to} className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 hover:bg-canvas">
@@ -239,5 +241,5 @@ export default function Dashboard() {
 
 function QuickActions({ can }) {
   if (!can('request:enter')) return null
-  return <Link to="/requests/new" className="btn btn-primary"><Icon name="plus" />New request</Link>
+  return <Link to="/requests/new" className="btn btn-primary"><Icon name="plus" />{tr('Request baru', 'New request')}</Link>
 }

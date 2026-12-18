@@ -7,6 +7,7 @@ import { Alert, Badge, Card, Loading, PageHeader } from '../components/ui'
 import { formatDateTime } from '../format'
 import { violationTitle } from '../labels'
 import { BLOCK_LABELS, loadErrorMessage, retryNetworkOnly } from './FleetModel'
+import { tr } from '../i18n'
 
 const codeOf = (r) => (typeof r === 'string' ? r : r?.code)
 
@@ -27,52 +28,52 @@ export default function ReadinessTrip() {
     queryKey: ['trip-readiness', tripId], queryFn: () => getTripReadiness(tripId), retry: retryNetworkOnly,
   })
 
-  if (isLoading) return <Loading label="Memuat kesiapan…" />
-  if (error) return <Alert tone="error" title="Kesiapan tidak dapat dibuka">{loadErrorMessage(error)}</Alert>
+  if (isLoading) return <Loading label={tr('Memuat kesiapan…', 'Loading readiness…')} />
+  if (error) return <Alert tone="error" title={tr('Kesiapan tidak dapat dibuka', 'Readiness could not be opened')}>{loadErrorMessage(error)}</Alert>
   const r = data.data
 
   return (
     <div className="space-y-5">
       <PageHeader
-        back={{ to: '/schedule', label: 'Jadwal armada' }}
-        title={`Kesiapan ${r.tripCode || 'perjalanan'}`}
-        meta={r.startable ? <Badge tone="emerald" dot>Siap berangkat</Badge> : <Badge tone="red" dot>Belum siap</Badge>}
+        back={{ to: '/schedule', label: tr('Jadwal armada', 'Fleet schedule') }}
+        title={tr(`Kesiapan ${r.tripCode || 'perjalanan'}`, `Readiness ${r.tripCode || 'trip'}`)}
+        meta={r.startable ? <Badge tone="emerald" dot>{tr('Siap berangkat', 'Ready to depart')}</Badge> : <Badge tone="red" dot>{tr('Belum siap', 'Not ready')}</Badge>}
       />
 
       {(r.reasons || []).length > 0 && (
-        <Alert tone="error" title="Penghalang keberangkatan">
+        <Alert tone="error" title={tr('Penghalang keberangkatan', 'Departure blockers')}>
           <ul className="list-inside list-disc">{r.reasons.map((x, i) => <li key={i}>{violationTitle(codeOf(x))}</li>)}</ul>
         </Alert>
       )}
       {(r.warnings || []).length > 0 && (
-        <Alert tone="warning" title="Peringatan">
+        <Alert tone="warning" title={tr('Peringatan', 'Warning')}>
           <ul className="list-inside list-disc">{r.warnings.map((x, i) => <li key={i}>{violationTitle(codeOf(x))}</li>)}</ul>
         </Alert>
       )}
       {(r.blocks || []).length > 0 && (
-        <Alert tone="warning" title="Kendaraan sedang diblokir">
+        <Alert tone="warning" title={tr('Kendaraan sedang diblokir', 'Vehicle is blocked')}>
           <ul className="list-inside list-disc">{r.blocks.map((b) => <li key={b.id}>{BLOCK_LABELS[b.type] || b.type}{b.reason ? `: ${b.reason}` : ''}</li>)}</ul>
         </Alert>
       )}
 
-      <Card title="Check-in kru" bodyClassName="">
-        {(r.checkIns || []).length === 0 ? <p className="p-5 text-sm text-slate-500">Belum ada kru pada perjalanan ini.</p> : (
+      <Card title={tr('Check-in kru', 'Crew check-in')} bodyClassName="">
+        {(r.checkIns || []).length === 0 ? <p className="p-5 text-sm text-slate-500">{tr('Belum ada kru pada perjalanan ini.', 'No crew on this trip yet.')}</p> : (
           <ul className="divide-y divide-slate-100 text-sm">
             {r.checkIns.map((c) => <CheckInRow key={c.crewMemberId} c={c} tripId={tripId} canRecord={canCheckIn} />)}
           </ul>
         )}
       </Card>
 
-      <Card title="Checklist kendaraan" bodyClassName="">
-        {!r.checklist ? <p className="p-5 text-sm text-slate-500">Checklist belum dikirim oleh pengemudi.</p> : (
+      <Card title={tr('Checklist kendaraan', 'Vehicle checklist')} bodyClassName="">
+        {!r.checklist ? <p className="p-5 text-sm text-slate-500">{tr('Checklist belum dikirim oleh pengemudi.', 'The driver has not sent the checklist yet.')}</p> : (
           <table className="table">
-            <caption className="sr-only">Hasil checklist</caption>
-            <thead><tr><th scope="col">Item</th><th scope="col">Hasil</th><th scope="col">Catatan</th></tr></thead>
+            <caption className="sr-only">{tr('Hasil checklist', 'Checklist results')}</caption>
+            <thead><tr><th scope="col">{tr('Item', 'Item')}</th><th scope="col">{tr('Hasil', 'Result')}</th><th scope="col">{tr('Catatan', 'Note')}</th></tr></thead>
             <tbody>
               {r.checklist.results.map((i) => (
                 <tr key={i.key}>
-                  <td>{i.label}{i.critical && <Badge tone="red" className="ml-2">Kritis</Badge>}</td>
-                  <td>{i.ok ? <Badge tone="emerald" dot>OK</Badge> : <Badge tone="red" dot>Gagal</Badge>}</td>
+                  <td>{i.label}{i.critical && <Badge tone="red" className="ml-2">{tr('Kritis', 'Critical')}</Badge>}</td>
+                  <td>{i.ok ? <Badge tone="emerald" dot>OK</Badge> : <Badge tone="red" dot>{tr('Gagal', 'Failed')}</Badge>}</td>
                   <td>{i.note || '—'}</td>
                 </tr>
               ))}
@@ -97,10 +98,10 @@ function CheckInRow({ c, tripId, canRecord }) {
       <span className="font-medium text-slate-800">{c.name}</span>
       <span className="text-xs text-slate-500">{c.role}</span>
       {c.checkedIn
-        ? <Badge tone="emerald" dot>Check-in {formatDateTime(c.receivedAt)}{c.onBehalf ? ' (diwakilkan)' : ''}</Badge>
-        : <Badge tone="amber" dot>Belum check-in</Badge>}
+        ? <Badge tone="emerald" dot>Check-in {formatDateTime(c.receivedAt)}{c.onBehalf ? tr(' (diwakilkan)', ' (by proxy)') : ''}</Badge>
+        : <Badge tone="amber" dot>{tr('Belum check-in', 'Not checked in')}</Badge>}
       {!c.checkedIn && canRecord && (
-        <button type="button" className="btn btn-secondary" disabled={checkIn.isPending} onClick={() => checkIn.mutate()}>Catat check-in</button>
+        <button type="button" className="btn btn-secondary" disabled={checkIn.isPending} onClick={() => checkIn.mutate()}>{tr('Catat check-in', 'Record check-in')}</button>
       )}
       {checkIn.error && <span role="alert" className="text-xs font-medium text-red-600">{checkIn.error.message}</span>}
     </li>
@@ -118,33 +119,33 @@ function LoadingCheck({ readiness: r, tripId, planId, canRecord }) {
   if (!r.loadingCheckRequired && !r.loadingCheck) return null
   const done = r.loadingCheck
   return (
-    <Card title="Pengecekan muatan" description="Wajib untuk muatan berbahaya (tabung gas, B3).">
+    <Card title={tr('Pengecekan muatan', 'Loading check')} description={tr('Wajib untuk muatan berbahaya (tabung gas, B3).', 'Required for dangerous goods (gas cylinders, B3).')}>
       {done && (
         <p className="mb-3 text-sm">
-          {done.result === 'ok' ? <Badge tone="emerald" dot>Muatan sesuai</Badge> : <Badge tone="red" dot>Muatan tidak sesuai</Badge>}
+          {done.result === 'ok' ? <Badge tone="emerald" dot>{tr('Muatan sesuai', 'Load matches')}</Badge> : <Badge tone="red" dot>{tr('Muatan tidak sesuai', 'Load does not match')}</Badge>}
           <span className="ml-2 text-slate-500">{formatDateTime(done.checkedAt)}{done.note ? ` · ${done.note}` : ''}</span>
         </p>
       )}
       {canRecord ? (
-        !planId ? <Alert tone="info">Buka halaman ini dari jadwal armada atau rencana agar pengecekan muatan dapat dicatat.</Alert> : (
-          <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} aria-label="Pengecekan muatan" className="flex max-w-xl flex-col gap-3 text-sm">
+        !planId ? <Alert tone="info">{tr('Buka halaman ini dari jadwal armada atau rencana agar pengecekan muatan dapat dicatat.', 'Open this page from the fleet schedule or a plan so the loading check can be recorded.')}</Alert> : (
+          <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} aria-label={tr('Pengecekan muatan', 'Loading check')} className="flex max-w-xl flex-col gap-3 text-sm">
             <fieldset className="flex gap-4">
-              <legend className="mb-1 text-xs font-medium text-slate-600">Hasil</legend>
-              <label className="flex items-center gap-2"><input type="radio" name="result" checked={result === 'ok'} onChange={() => setResult('ok')} />Sesuai</label>
-              <label className="flex items-center gap-2"><input type="radio" name="result" checked={result === 'not_ok'} onChange={() => setResult('not_ok')} />Tidak sesuai</label>
+              <legend className="mb-1 text-xs font-medium text-slate-600">{tr('Hasil', 'Result')}</legend>
+              <label className="flex items-center gap-2"><input type="radio" name="result" checked={result === 'ok'} onChange={() => setResult('ok')} />{tr('Sesuai', 'Matches')}</label>
+              <label className="flex items-center gap-2"><input type="radio" name="result" checked={result === 'not_ok'} onChange={() => setResult('not_ok')} />{tr('Tidak sesuai', 'Does not match')}</label>
             </fieldset>
             <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-slate-600">Catatan</span>
+              <span className="text-xs font-medium text-slate-600">{tr('Catatan', 'Note')}</span>
               <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} className="border px-3 py-2" />
             </label>
             <div className="flex items-center gap-3">
-              <button type="submit" className="btn btn-primary" disabled={save.isPending}>{done ? 'Perbarui pengecekan' : 'Simpan pengecekan'}</button>
-              {save.isSuccess && <span role="status" className="font-medium text-emerald-700">Tersimpan</span>}
-              {save.error && <span role="alert" className="text-xs font-medium text-red-600">{save.error.status === 403 ? 'Anda tidak boleh mengecek rencana yang Anda buat, ajukan, atau setujui.' : save.error.message}</span>}
+              <button type="submit" className="btn btn-primary" disabled={save.isPending}>{done ? tr('Perbarui pengecekan', 'Update check') : tr('Simpan pengecekan', 'Save check')}</button>
+              {save.isSuccess && <span role="status" className="font-medium text-emerald-700">{tr('Tersimpan', 'Saved')}</span>}
+              {save.error && <span role="alert" className="text-xs font-medium text-red-600">{save.error.status === 403 ? tr('Anda tidak boleh mengecek rencana yang Anda buat, ajukan, atau setujui.', 'You may not check a plan you built, submitted or approved.') : save.error.message}</span>}
             </div>
           </form>
         )
-      ) : !done && <p className="text-sm text-slate-500">Menunggu pengecekan oleh Supervisor.</p>}
+      ) : !done && <p className="text-sm text-slate-500">{tr('Menunggu pengecekan oleh Supervisor.', 'Waiting for the Supervisor\'s check.')}</p>}
     </Card>
   )
 }

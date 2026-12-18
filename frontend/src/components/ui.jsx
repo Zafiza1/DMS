@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { tr } from '../i18n'
 import { changeStatus, planStatus, priority as priorityInfo, requestStatus, tripStatus, vehicleStatus } from '../labels'
 import Icon from './Icon'
 
@@ -46,7 +47,7 @@ export function PriorityBadge({ priority, emergency = false, emergencyReason }) 
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       <Badge tone={info.tone}>{info.label}</Badge>
-      {emergency && <Badge tone="solidRed" title={emergencyReason || 'Emergency request'}><Icon name="zap" className="size-3" />Emergency</Badge>}
+      {emergency && <Badge tone="solidRed" title={emergencyReason || tr('Request darurat', 'Emergency request')}><Icon name="zap" className="size-3" />{tr('Darurat', 'Emergency')}</Badge>}
     </span>
   )
 }
@@ -131,11 +132,11 @@ export function EmptyState({ icon = 'inbox', title, children, action }) {
   )
 }
 
-export function Loading({ label = 'Loading…' }) {
+export function Loading({ label }) {
   return (
     <div role="status" className="flex items-center gap-2 py-10 text-sm text-slate-500">
       <span className="size-4 animate-spin rounded-full border-2 border-slate-300 border-t-blue-600" aria-hidden="true" />
-      {label}
+      {label ?? tr('Memuat…', 'Loading…')}
     </div>
   )
 }
@@ -149,10 +150,10 @@ export function Pagination({ meta, onGo, summary }) {
       {(meta?.prev_cursor || meta?.next_cursor) && (
         <div className="flex gap-2">
           <button type="button" onClick={() => onGo(meta?.prev_cursor)} disabled={!meta?.prev_cursor} className="btn btn-secondary btn-sm">
-            <Icon name="chevronLeft" className="size-3.5" />Previous
+            <Icon name="chevronLeft" className="size-3.5" />{tr('Sebelumnya', 'Previous')}
           </button>
           <button type="button" onClick={() => onGo(meta?.next_cursor)} disabled={!meta?.next_cursor} className="btn btn-secondary btn-sm">
-            Next<Icon name="chevronRight" className="size-3.5" />
+            {tr('Berikutnya', 'Next')}<Icon name="chevronRight" className="size-3.5" />
           </button>
         </div>
       )}
@@ -164,10 +165,10 @@ export function Pagination({ meta, onGo, summary }) {
  * Where something stands in its process: done steps, the current step and what is still ahead.
  * `stopped` marks a process that ended early (rejected, cancelled) at the current step.
  */
-export function Steps({ steps, current, stopped = null, complete = false, label = 'Progress' }) {
+export function Steps({ steps, current, stopped = null, complete = false, label }) {
   const index = complete ? steps.length : Math.max(0, steps.findIndex((s) => s.key === current))
   return (
-    <ol aria-label={label} className="flex flex-wrap items-start gap-y-3">
+    <ol aria-label={label ?? tr('Progres', 'Progress')} className="flex flex-wrap items-start gap-y-3">
       {steps.map((step, i) => {
         const done = i < index
         const here = i === index
@@ -185,7 +186,7 @@ export function Steps({ steps, current, stopped = null, complete = false, label 
               </div>
               <span className={`mt-1.5 px-1 text-xs ${here ? (failed ? 'font-semibold text-red-700' : 'font-semibold text-slate-900') : done ? 'text-slate-600' : 'text-slate-500'}`}>
                 {failed ? stopped : step.label}
-                <span className="sr-only">{failed ? ' (stopped here)' : done ? ' (done)' : here ? ' (current step)' : ' (not yet)'}</span>
+                <span className="sr-only">{failed ? tr(' (berhenti di sini)', ' (stopped here)') : done ? tr(' (selesai)', ' (done)') : here ? tr(' (tahap saat ini)', ' (current step)') : tr(' (belum)', ' (not yet)')}</span>
               </span>
             </div>
           </li>
@@ -224,20 +225,20 @@ export function Segmented({ options, value, onChange, label }) {
 }
 
 const TRACK_STATE = {
-  done: { text: 'Selesai', dot: 'border-emerald-600 bg-emerald-600 text-white', label: 'text-emerald-700' },
-  current: { text: 'Tahap saat ini', dot: 'border-blue-600 bg-white text-blue-700 ring-4 ring-blue-100', label: 'text-blue-700' },
-  stopped: { text: 'Berhenti di sini', dot: 'border-red-600 bg-red-600 text-white', label: 'text-red-700' },
-  upcoming: { text: 'Berikutnya', dot: 'border-line bg-white text-slate-400', label: 'text-slate-400' },
+  done: { text: ['Selesai', 'Done'], dot: 'border-emerald-600 bg-emerald-600 text-white', label: 'text-emerald-700' },
+  current: { text: ['Tahap saat ini', 'Current stage'], dot: 'border-blue-600 bg-white text-blue-700 ring-4 ring-blue-100', label: 'text-blue-700' },
+  stopped: { text: ['Berhenti di sini', 'Stopped here'], dot: 'border-red-600 bg-red-600 text-white', label: 'text-red-700' },
+  upcoming: { text: ['Berikutnya', 'Upcoming'], dot: 'border-line bg-white text-slate-400', label: 'text-slate-400' },
 }
 
 /**
  * Vertical process tracker: each step with who/what it covers, its state (done, current, upcoming,
  * or stopped for a process that ended early) and, when known, when it happened.
  */
-export function ProgressTracker({ steps, current, stopped = null, complete = false, label = 'Progress' }) {
+export function ProgressTracker({ steps, current, stopped = null, complete = false, label }) {
   const index = complete ? steps.length : Math.max(0, steps.findIndex((s) => s.key === current))
   return (
-    <ol aria-label={label} className="relative">
+    <ol aria-label={label ?? tr('Progres', 'Progress')} className="relative">
       {steps.map((step, i) => {
         const state = i < index ? 'done' : i === index ? (stopped ? 'stopped' : 'current') : 'upcoming'
         const look = TRACK_STATE[state]
@@ -250,7 +251,7 @@ export function ProgressTracker({ steps, current, stopped = null, complete = fal
             <div className="min-w-0 flex-1 pt-0.5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                 <p className={`text-sm font-semibold ${state === 'upcoming' ? 'text-slate-500' : 'text-slate-900'}`}>{step.label}</p>
-                <p className={`text-xs font-medium ${look.label}`}>{state === 'stopped' ? stopped : look.text}</p>
+                <p className={`text-xs font-medium ${look.label}`}>{state === 'stopped' ? stopped : tr(...look.text)}</p>
               </div>
               {step.description && <p className="mt-0.5 text-xs text-slate-500">{step.description}</p>}
               {step.at && state !== 'upcoming' && <p className="mt-0.5 text-xs text-slate-400">{step.at}</p>}

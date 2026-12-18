@@ -6,6 +6,7 @@ import Icon from '../components/Icon'
 import { Alert, Badge, Card, EmptyState, Loading, Pagination, Segmented } from '../components/ui'
 import FleetTabs from './FleetTabs'
 import { CREW_ROLES, FLEET_MAINTAINERS, PII_VIEWERS, documentStatus, retryNetworkOnly } from './FleetModel'
+import { tr } from '../i18n'
 
 /**
  * Drivers and crew (T-031, FR-021). Phone and licence are PII: the API returns them only to fleet
@@ -51,35 +52,35 @@ export default function FleetCrew() {
   return (
     <div>
       <FleetTabs action={canEdit && (
-        <Link to="/fleet/crew/new" className="btn btn-primary"><Icon name="plus" />Add crew member</Link>
+        <Link to="/fleet/crew/new" className="btn btn-primary"><Icon name="plus" />{tr('Tambah anggota kru', 'Add crew member')}</Link>
       )} />
 
-      <section aria-label="Filters" className="mb-4 flex flex-wrap items-end gap-4 text-sm">
-        <Segmented label="Role" value={params.get('role') || ''} onChange={(v) => setFilter('role', v)}
-          options={[['', 'Everyone'], ...CREW_ROLES.map(([v, label]) => [v, `${label}s`])]} />
-        <Segmented label="Active" value={active} onChange={(v) => setFilter('active', v)}
-          options={[['1', 'Active'], ['0', 'Inactive'], ['', 'All']]} />
+      <section aria-label={tr('Filter', 'Filters')} className="mb-4 flex flex-wrap items-end gap-4 text-sm">
+        <Segmented label={tr('Peran', 'Role')} value={params.get('role') || ''} onChange={(v) => setFilter('role', v)}
+          options={[['', tr('Semua orang', 'Everyone')], ...CREW_ROLES.map(([v, label]) => [v, `${label}s`])]} />
+        <Segmented label={tr('Aktif', 'Active')} value={active} onChange={(v) => setFilter('active', v)}
+          options={[['1', tr('Aktif', 'Active')], ['0', tr('Nonaktif', 'Inactive')], ['', tr('Semua', 'All')]]} />
       </section>
 
-      {error && <Alert tone="error" className="mb-4">Could not load crew: {error.message}</Alert>}
-      <p aria-live="polite" className="sr-only">{isLoading ? 'Loading crew' : `${rows.length} crew member(s) shown`}</p>
+      {error && <Alert tone="error" className="mb-4">{tr('Kru tidak dapat dimuat', 'Could not load crew')}: {error.message}</Alert>}
+      <p aria-live="polite" className="sr-only">{isLoading ? tr('Memuat kru', 'Loading crew') : tr(`${rows.length} anggota kru ditampilkan`, `${rows.length} crew member(s) shown`)}</p>
 
       <Card bodyClassName="">
-        {isLoading ? <div className="px-5"><Loading label="Loading crew…" /></div> : rows.length === 0 ? (
-          <EmptyState icon="users" title="No one here" action={canEdit && <Link to="/fleet/crew/new" className="btn btn-primary"><Icon name="plus" />Add crew member</Link>}>
-            No drivers or crew match these filters.
+        {isLoading ? <div className="px-5"><Loading label={tr('Memuat kru…', 'Loading crew…')} /></div> : rows.length === 0 ? (
+          <EmptyState icon="users" title={tr('Tidak ada orang di sini', 'No one here')} action={canEdit && <Link to="/fleet/crew/new" className="btn btn-primary"><Icon name="plus" />{tr('Tambah anggota kru', 'Add crew member')}</Link>}>
+            {tr('Tidak ada sopir atau kru yang cocok dengan filter ini.', 'No drivers or crew match these filters.')}
           </EmptyState>
         ) : (
           <div className="relative overflow-x-auto">
             <table className="table">
-              <caption className="sr-only">Drivers and crew</caption>
+              <caption className="sr-only">{tr('Sopir dan kru', 'Drivers and crew')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Role</th>
-                  {canSeePhone && <th scope="col">Phone</th>}
+                  <th scope="col">{tr('Nama', 'Name')}</th>
+                  <th scope="col">{tr('Peran', 'Role')}</th>
+                  {canSeePhone && <th scope="col">{tr('Telepon', 'Phone')}</th>}
                   <th scope="col">SIM</th>
-                  <th scope="col">Driver app</th>
+                  <th scope="col">{tr('Aplikasi pengemudi', 'Driver app')}</th>
                   <th scope="col">Status</th>
                 </tr>
               </thead>
@@ -97,8 +98,8 @@ export default function FleetCrew() {
                     <td>{roleLabel[c.role] || c.role}</td>
                     {canSeePhone && <td>{c.phone || '—'}</td>}
                     <td><Badge tone={documentStatus(c.licenseStatus).tone} dot>{documentStatus(c.licenseStatus).label}</Badge></td>
-                    <td>{c.hasLogin ? <Badge tone="blue">Linked</Badge> : <span className="text-slate-400">Not linked</span>}</td>
-                    <td>{c.isActive ? <Badge tone="emerald" dot>Active</Badge> : <Badge tone="slate" dot>Inactive</Badge>}</td>
+                    <td>{c.hasLogin ? <Badge tone="blue">{tr('Tertaut', 'Linked')}</Badge> : <span className="text-slate-400">{tr('Belum tertaut', 'Not linked')}</span>}</td>
+                    <td>{c.isActive ? <Badge tone="emerald" dot>{tr('Aktif', 'Active')}</Badge> : <Badge tone="slate" dot>{tr('Nonaktif', 'Inactive')}</Badge>}</td>
                   </tr>
                 ))}
               </tbody>
