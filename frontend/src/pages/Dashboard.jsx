@@ -1,12 +1,12 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
 import { Card, PageHeader, PriorityBadge, StatusBadge } from '../components/ui'
-import { formatDate } from '../format'
+import { formatDate, formatDateTime } from '../format'
 import { locale, tr } from '../i18n'
-import { alertsOf, fleetOf, focusOf, pipelineOf } from './DashboardModel'
+import { alertsOf, fleetOf, focusOf, pipelineOf, upcomingDates, upcomingOf } from './DashboardModel'
 import { attentionOf, filterTrips, progressOf } from './MonitoringModel'
 import { kpiTiles, periodRange } from './ReportsModel'
 import { summaryCards } from './RequestListModel'
@@ -35,8 +35,13 @@ export default function Dashboard() {
   const seeKpi = can('kpi:view')
   const kpiRange = periodRange(30)
   const kpis = useQuery({ queryKey: ['reports', 'kpis', kpiRange.from, kpiRange.to], queryFn: () => api(`/reports/kpis?from=${kpiRange.from}&to=${kpiRange.to}`), enabled: seeKpi })
-  const activeTrips = filterTrips(trips.data?.data, 'all').filter((t) => t.phase !== 'finished' || t.attention)
+  const [, ...laterDays] = upcomingDates(3)
+  const later = useQueries({ queries: laterDays.map((date) => ({ queryKey: ['trips', 'monitor', 'dash', date], queryFn: () => api(`/trips?date=${date}`), enabled: seePlans, staleTime: 120_000 })) })
+  // Trips still to leave go to Upcoming deliveries, unless they are already late.
+  const activeTrips = filterTrips(trips.data?.data, 'all').filter((t) => t.phase === 'onRoad' || t.attention)
     .sort((a, b) => Number(Boolean(b.attention)) - Number(Boolean(a.attention))).slice(0, 6)
+  const upcoming = upcomingOf([trips.data?.data, ...later.map((q) => q.data?.data)])
+  const upcomingLoading = trips.isLoading || later.some((q) => q.isLoading)
 
   const counts = summary.data?.data
   const pipeline = pipelineOf(counts)
@@ -135,6 +140,29 @@ export default function Dashboard() {
                       </li>
                     )
                   })}
+                </ul>
+              )}
+            </Card>
+          )}
+
+          {seePlans && (
+            <Card title={tr('Pengiriman mendatang', 'Upcoming deliveries')} description={tr('Trip yang belum berangkat, hari ini sampai lusa.', 'Trips yet to leave, today to the day after tomorrow.')} bodyClassName=""
+              actions={<Link to="/schedule" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Trip & jadwal', 'Trips & schedule')}</Link>}>
+              {upcoming.length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{upcomingLoading ? tr('Memuat…', 'Loading…') : tr('Tidak ada trip terjadwal dalam 3 hari ke depan.', 'No trips scheduled in the next 3 days.')}</p> : (
+                <ul className="divide-y divide-line">
+                  {upcoming.map((t) => (
+                    <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+                      <Icon name="calendar" className="size-4 text-slate-400" />
+                      <div className="min-w-0 flex-1">
+                        <Link to={`/plans/${t.planId}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{t.code}</Link>
+                        <p className="truncate text-xs text-slate-500">
+                          {t.vehicle?.plateNo || tr('Kendaraan belum ditentukan', 'No vehicle yet')} · {t.driver?.name || tr('Sopir belum ditentukan', 'No driver yet')} · {tr(`${t.stops?.total ?? 0} stop`, `${t.stops?.total ?? 0} stop${t.stops?.total === 1 ? '' : 's'}`)}
+                        </p>
+                      </div>
+                      <span className="text-xs font-medium text-slate-700 tabular-nums">{t.scheduledDepartAt ? formatDateTime(t.scheduledDepartAt, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : tr('Jam belum ditentukan', 'No time set')}</span>
+                      <StatusBadge status={t.status} kind="trip" />
+                    </li>
+                  ))}
                 </ul>
               )}
             </Card>

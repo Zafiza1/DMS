@@ -7,7 +7,7 @@ import { ApiError, Banner, ErrorState, Field, LoadingState } from '../components
 import Icon from '../components/Icon'
 import { Badge, Card, Details, PageHeader, PriorityBadge, ProgressTracker, StatusBadge } from '../components/ui'
 import { CARGO_CLASSES } from '../constants'
-import { formatDateTime } from '../format'
+import { formatDateTime, formatQty } from '../format'
 import { tr } from '../i18n'
 import { APPROVAL_ACTIONS, DIRECTIONS, LOCATION_ROLES, REQUEST_NEXT, pick, priority as priorityInfo } from '../labels'
 import {
@@ -255,8 +255,8 @@ export default function RequestDetail() {
                     <tr key={i.id}>
                       <td className="text-slate-400">{i.lineNo}</td>
                       <td className="font-medium text-slate-800">{i.description}</td>
-                      <td className="text-right whitespace-nowrap">{i.qty ?? '—'} <span className="text-slate-500">{i.uom}</span></td>
-                      <td className="text-right whitespace-nowrap">{i.weightKg != null ? `${Number(i.weightKg)} kg` : '—'}</td>
+                      <td className="text-right whitespace-nowrap tabular-nums">{formatQty(i.qty)} <span className="text-slate-500">{i.uom}</span></td>
+                      <td className="text-right whitespace-nowrap tabular-nums">{i.weightKg != null ? `${formatQty(i.weightKg)} kg` : '—'}</td>
                       <td className="text-slate-600">{pick(DIRECTIONS, i.direction)}</td>
                       <td className="text-slate-600">{cargoLabel[i.cargoClass] || i.cargoClass}</td>
                     </tr>
