@@ -29,6 +29,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: TrustedProxies::fromEnv(env('TRUSTED_PROXIES')));
         $middleware->append(CorrelationId::class);
         $middleware->api(append: [RejectMalformedJson::class]);
+        // An API guest gets the 401 envelope, never a redirect: there is no `login` route (the SPA owns /login), and
+        // building that redirect threw "Route [login] not defined" (500) for requests without `Accept: application/json`.
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/login');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
