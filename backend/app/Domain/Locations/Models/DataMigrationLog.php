@@ -2,6 +2,7 @@
 
 namespace App\Domain\Locations\Models;
 
+use App\Models\Concerns\StoresDateTimesInUtc;
 use Database\Factories\DataMigrationLogFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,8 @@ class DataMigrationLog extends Model
 {
     /** @use HasFactory<DataMigrationLogFactory> */
     use HasFactory, HasUuids;
+
+    use StoresDateTimesInUtc;
 
     protected $table = 'data_migration_log';
 

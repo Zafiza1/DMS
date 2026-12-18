@@ -3,6 +3,7 @@
 namespace App\Domain\Field\Models;
 
 use App\Domain\Planning\Models\Trip;
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Database\Factories\FieldEventDiscardFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -18,6 +19,8 @@ class FieldEventDiscard extends Model
 {
     /** @use HasFactory<FieldEventDiscardFactory> */
     use HasFactory, HasUuids;
+
+    use StoresDateTimesInUtc;
 
     public $timestamps = false;
 

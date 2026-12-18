@@ -39,9 +39,14 @@ function fieldPwa() {
   }
 }
 
+// The API the dev and preview servers proxy /api to. The E2E suite points it at its own backend (T-036).
+const apiTarget = process.env.DMS_API_PROXY || 'http://localhost:8000'
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), fieldPwa()],
+  // Vitest: unit and component tests only; e2e/ holds the Playwright suite (`npm run e2e`).
+  test: { exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**'] },
   build: {
     rollupOptions: {
       input: {
@@ -52,7 +57,12 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api': 'http://localhost:8000',
+      '/api': apiTarget,
+    },
+  },
+  preview: {
+    proxy: {
+      '/api': apiTarget,
     },
   },
 })

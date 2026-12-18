@@ -214,7 +214,7 @@ export default function RequestForm() {
 
             <div className="sm:col-span-2">
               <label htmlFor="evidence" className="field-label">
-                Bukti permintaan{evidenceRequired && <span className="text-red-600"> {tr('(wajib untuk diajukan)', '(required to submit)')}</span>}
+                {tr('Bukti permintaan', 'Request evidence')}{evidenceRequired && <span className="text-red-600"> {tr('(wajib untuk diajukan)', '(required to submit)')}</span>}
               </label>
               <input id="evidence" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" className="input" aria-describedby="evidence-hint evidence-error"
                 onChange={(e) => { addFiles([...e.target.files]); e.target.value = '' }} />
@@ -346,7 +346,7 @@ export default function RequestForm() {
                     <span className="field-label text-xs" id={`stop-${i}-window`}>{tr('Jam layanan (opsional)', 'Service hours (optional)')}</span>
                     <div className="flex items-center gap-2" role="group" aria-labelledby={`stop-${i}-window`}>
                       <input type="time" aria-label={tr(`Titik ${i + 1} buka`, `Point ${i + 1} opens`)} className="input max-w-36" value={stop.time_window_start} onChange={(e) => setStop(i, { time_window_start: e.target.value })} />
-                      <span className="text-sm text-slate-400">sampai</span>
+                      <span className="text-sm text-slate-400">{tr('sampai', 'to')}</span>
                       <input type="time" aria-label={tr(`Titik ${i + 1} tutup`, `Point ${i + 1} closes`)} className="input max-w-36" value={stop.time_window_end} onChange={(e) => setStop(i, { time_window_end: e.target.value })} />
                     </div>
                     {(err(`locations.${i}.time_window_end`) || err(`locations.${i}.time_window_start`)) && <p className="field-error">{err(`locations.${i}.time_window_end`) || err(`locations.${i}.time_window_start`)}</p>}

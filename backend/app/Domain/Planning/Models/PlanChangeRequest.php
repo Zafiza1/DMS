@@ -5,6 +5,7 @@ namespace App\Domain\Planning\Models;
 use App\Domain\Planning\Enums\PlanChangeKind;
 use App\Domain\Planning\Enums\PlanChangeSource;
 use App\Domain\Planning\Enums\PlanChangeStatus;
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class PlanChangeRequest extends Model
 {
     use HasUuids;
+    use StoresDateTimesInUtc;
 
     protected $fillable = [
         'plan_id', 'shipment_id', 'trip_id', 'kind', 'source', 'reason', 'proposed_change',

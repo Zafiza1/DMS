@@ -56,6 +56,21 @@ class RequestValidationSodTest extends TestCase
         $this->assertFalse($user->can('validate', $request), 'the policy answers the same for can() checks');
     }
 
+    public function test_the_detail_tells_a_blocked_validator_why_and_others_get_null(): void
+    {
+        $user = $this->adminSupervisor();
+        $request = $this->submitted($user);
+        $url = "/api/v1/requests/{$request->id}";
+
+        $this->actingAs($user)->getJson($url)->assertOk()->assertJsonPath('data.viewerSodBlock', 'SOD_OWN_ENTRY');
+
+        $other = $this->userWithRoles([Role::SUPERVISOR]);
+        $this->actingAs($other)->getJson($url)->assertOk()->assertJsonPath('data.viewerSodBlock', null);
+
+        $this->actingAs($other)->postJson("{$url}/validate", $this->body('validate'))->assertOk();
+        $this->actingAs($user)->getJson($url)->assertOk()->assertJsonPath('data.viewerSodBlock', null);
+    }
+
     public function test_completer_of_erp_draft_cannot_validate(): void
     {
         $erp = $this->erpDraft();

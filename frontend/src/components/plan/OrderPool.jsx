@@ -155,7 +155,7 @@ function OrderRow({ order, trips, canMove, blockedReason, open, onToggle, onMove
             <div>
               <p className="text-slate-700">{others.map((i) => `${fmtNum(i.qty ?? 0)} ${unitWord(i)} ${i.description}`).join(', ')} ({tr('satu kuantitas', 'one quantity')})</p>
               <button type="button" onClick={() => onAdd(order.id)} disabled={!onAdd} className="btn btn-secondary btn-sm mt-2">
-                <Icon name="plus" className="size-3.5" />Tambah order ke rencana
+                <Icon name="plus" className="size-3.5" />{tr('Tambah order ke rencana', 'Add order to the plan')}
               </button>
             </div>
           )}
@@ -214,13 +214,13 @@ export function CylinderGroup({ order, item, trips, canMove, blockedReason, onMo
     <div role="group" aria-label={label} ref={groupRef} onKeyDown={onKeyDown} className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-medium text-slate-900">
-          {fmtNum(item.qty ?? 0)} {word} {item.description}, sisa {fmtNum(remaining)}
+          {fmtNum(item.qty ?? 0)} {word} {item.description}, {tr('sisa', 'left')} {fmtNum(remaining)}
           {cards.length === 0 && remaining > 0 && <span className="font-normal text-slate-600"> {tr('(tanpa kartu)', '(no cards)')}</span>}
         </p>
         {item.weightKg == null && <span className="text-xs text-amber-800">{tr('Berat belum diisi', 'Weight not filled in')}</span>}
         {cards.length > 0 && (
           <label className="inline-flex items-center gap-2 text-slate-700">
-            <input type="checkbox" checked={allSelected} onChange={() => setSelected(allSelected ? [] : cards.map((c) => c.index))} />Pilih semua sisa
+            <input type="checkbox" checked={allSelected} onChange={() => setSelected(allSelected ? [] : cards.map((c) => c.index))} />{tr('Pilih semua sisa', 'Select all remaining')}
           </label>
         )}
       </div>
@@ -240,7 +240,7 @@ export function CylinderGroup({ order, item, trips, canMove, blockedReason, onMo
 
       <form onSubmit={(e) => { e.preventDefault(); run(count, tripKey) }} className="flex flex-wrap items-end gap-2">
         <label className="block">
-          <span className="field-label">Jumlah {word}</span>
+          <span className="field-label">{tr(`Jumlah ${word}`, `Number of ${word}`)}</span>
           <input id={`${id}-n`} type="text" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} disabled={disabled}
             aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-err` : undefined} className="input w-28" />
         </label>

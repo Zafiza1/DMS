@@ -2,6 +2,7 @@
 
 namespace App\Domain\Integrations\Models;
 
+use App\Models\Concerns\StoresDateTimesInUtc;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class ErpSyncCursor extends Model
 {
+    use StoresDateTimesInUtc;
+
     public const CREATED_AT = null;
 
     protected $primaryKey = 'system';

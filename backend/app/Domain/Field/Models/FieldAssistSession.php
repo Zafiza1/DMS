@@ -2,6 +2,7 @@
 
 namespace App\Domain\Field\Models;
 
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Database\Factories\FieldAssistSessionFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -20,6 +21,8 @@ class FieldAssistSession extends Model
 {
     /** @use HasFactory<FieldAssistSessionFactory> */
     use HasFactory, HasUuids;
+
+    use StoresDateTimesInUtc;
 
     public const UPDATED_AT = null;
 

@@ -6,6 +6,7 @@ use App\Domain\Identity\Models\Department;
 use App\Domain\Identity\Models\Permission;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Rbac\PermissionCatalogue;
+use App\Models\Concerns\StoresDateTimesInUtc;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -24,6 +25,8 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasUuids, Notifiable;
+
+    use StoresDateTimesInUtc;
 
     protected function casts(): array
     {

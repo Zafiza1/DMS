@@ -5,6 +5,7 @@ namespace App\Domain\Field\Models;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripStop;
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Database\Factories\FieldEventFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -27,6 +28,8 @@ class FieldEvent extends Model
 {
     /** @use HasFactory<FieldEventFactory> */
     use HasFactory, HasUuids;
+
+    use StoresDateTimesInUtc;
 
     public const UPDATED_AT = null;
 

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Identity\Models;
 
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Database\Factories\RoleMigrationBatchFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -15,6 +16,8 @@ class RoleMigrationBatch extends Model
 {
     /** @use HasFactory<RoleMigrationBatchFactory> */
     use HasFactory, HasUuids;
+
+    use StoresDateTimesInUtc;
 
     public const STATUS_TAKEN = 'taken';
 

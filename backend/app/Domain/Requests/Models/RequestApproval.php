@@ -2,6 +2,7 @@
 
 namespace App\Domain\Requests\Models;
 
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class RequestApproval extends Model
 {
     use HasUuids;
+    use StoresDateTimesInUtc;
 
     public $timestamps = false;
 

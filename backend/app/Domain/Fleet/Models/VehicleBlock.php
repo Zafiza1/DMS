@@ -4,6 +4,7 @@ namespace App\Domain\Fleet\Models;
 
 use App\Domain\Fleet\Enums\VehicleBlockOrigin;
 use App\Domain\Fleet\Enums\VehicleBlockType;
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Database\Factories\VehicleBlockFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,6 +22,8 @@ class VehicleBlock extends Model
 {
     /** @use HasFactory<VehicleBlockFactory> */
     use HasFactory, HasUuids;
+
+    use StoresDateTimesInUtc;
 
     protected $fillable = ['vehicle_id', 'block_type', 'starts_at', 'ends_at', 'reason', 'origin', 'trip_checklist_id', 'created_by'];
 

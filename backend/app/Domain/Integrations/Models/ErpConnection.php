@@ -3,6 +3,7 @@
 namespace App\Domain\Integrations\Models;
 
 use App\Domain\Integrations\Erp\Security\ErpUrlPolicy;
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class ErpConnection extends Model
 {
     use HasUuids;
+    use StoresDateTimesInUtc;
 
     public const AUTH_TYPES = ['api_key', 'bearer'];
 

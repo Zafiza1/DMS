@@ -4,6 +4,7 @@ namespace App\Domain\Readiness\Models;
 
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Trip;
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class TripLoadingCheck extends Model
 {
     use HasUuids;
+    use StoresDateTimesInUtc;
 
     public $timestamps = false;
 

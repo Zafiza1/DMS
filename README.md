@@ -52,6 +52,19 @@ SKIP_GITLEAKS=1 bash ci/run.sh  # jika gitleaks belum terpasang (tetap jalan di 
 - Job `backend-pgsql` (migrate → reset → migrate → seed + semua test di PostgreSQL 17) hanya jalan di GitHub Actions; lokal memakai SQLite.
 - PHPStan belum dipasang (perlu persetujuan penambahan dependency).
 
+## Tes E2E (Playwright, T-016 / T-036)
+
+```bash
+cd frontend
+npx playwright install chromium   # sekali saja; versi @playwright/test dikunci 1.65.1
+npm run e2e                      # atau: npm run e2e:headed
+```
+
+- Suite menyalakan backend dan frontend **sendiri** (SQLite sementara `backend/storage/e2e.sqlite`, API :8092, web :5792), jadi server dev di 8000/5173 tidak tersentuh. Butuh `backend/.env` dengan `APP_KEY`.
+- Akun uji dibuat oleh suite (`distadmin`, `supervisor`, `manager`, `manager2`, `adminsup`; sandi `password`); UI dijalankan dalam bahasa Inggris, zona waktu `Asia/Jakarta`.
+- Jangan jalankan bersamaan dengan PHPUnit di checkout yang sama: beberapa tes memakai `artisan down`, sehingga server E2E menjawab 503.
+- Cakupan: `e2e/requests` (input Admin Distribusi → validasi Supervisor, alasan urgent, kembalikan untuk revisi, SOD-01) dan `e2e/plans` (split/konsolidasi, constraint dan blok kesiapan, pindah tabung, ajukan → setujui, kembalikan, perubahan rencana, konflik 409).
+
 ## Akun awal (APR-0018)
 
 Seeder hanya membuat **Super Admin utama** (semua izin web, terkunci): username `superadmin`, password `password` di development. Di production password diambil dari `DMS_SUPERADMIN_PASSWORD` dan wajib diganti saat login pertama. Pengguna lain dibuat dari menu *Pengguna & peran*: pilih peran (Super Admin, Manager, Supervisor, Admin, Driver, Helper), lalu atur izinnya (default peran bisa diubah). Akun demo per peran hanya ada di test otomatis.

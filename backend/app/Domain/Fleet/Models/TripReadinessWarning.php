@@ -4,6 +4,7 @@ namespace App\Domain\Fleet\Models;
 
 use App\Domain\Fleet\Enums\ReadinessResourceType;
 use App\Domain\Planning\Models\Trip;
+use App\Models\Concerns\StoresDateTimesInUtc;
 use Database\Factories\TripReadinessWarningFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,6 +19,8 @@ class TripReadinessWarning extends Model
 {
     /** @use HasFactory<TripReadinessWarningFactory> */
     use HasFactory, HasUuids;
+
+    use StoresDateTimesInUtc;
 
     public $timestamps = false;
 

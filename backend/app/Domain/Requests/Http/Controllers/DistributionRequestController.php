@@ -2,6 +2,7 @@
 
 namespace App\Domain\Requests\Http\Controllers;
 
+use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Exceptions\RequestProblem;
 use App\Domain\Requests\Http\Queries\ManualIntakeControlQuery;
 use App\Domain\Requests\Http\Queries\RequestListQuery;
@@ -78,7 +79,14 @@ class DistributionRequestController extends Controller
     {
         $this->authorize('view', $distributionRequest);
 
-        return new DistributionRequestResource($distributionRequest->load(self::DETAIL));
+        // A validator who entered or submitted this request is told why they cannot decide it (SOD-01/02), only
+        // while a decision is due; others get null.
+        $viewer = request()->user();
+        $sodBlock = $distributionRequest->status === RequestStatus::InReview && $viewer?->hasPermission('request:validate')
+            ? $this->requests->separationOfDutiesBlock($distributionRequest, $viewer)
+            : null;
+
+        return (new DistributionRequestResource($distributionRequest->load(self::DETAIL)))->withViewerSodBlock($sodBlock);
     }
 
     public function update(UpdateDistributionRequest $request, DistributionRequest $distributionRequest): DistributionRequestResource

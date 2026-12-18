@@ -2,6 +2,7 @@
 
 namespace App\Domain\Integrations\Models;
 
+use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class ErpSyncRun extends Model
 {
     use HasUuids;
+    use StoresDateTimesInUtc;
 
     public $timestamps = false;
 
