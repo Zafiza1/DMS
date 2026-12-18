@@ -184,7 +184,7 @@ export default function Requests() {
                           {gaps.length > 0 && <p className="text-xs text-amber-700">{tr('Belum lengkap', 'Incomplete')}: {gaps.join(', ')}</p>}
                         </td>
                         <td>
-                          <p className="text-slate-800">{r.requesterName || r.requester?.name || '—'}</p>
+                          <p className="whitespace-nowrap text-slate-800">{r.requesterName || r.requester?.name || '—'}</p>
                           {r.department && <p className="text-xs text-slate-500">{r.department}</p>}
                         </td>
                         <td>

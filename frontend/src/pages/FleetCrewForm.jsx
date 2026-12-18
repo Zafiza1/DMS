@@ -11,8 +11,8 @@ import { tr } from '../i18n'
 
 /**
  * Crew member detail, create and edit (T-031, FR-021). Crew are deactivated, never deleted. A driver
- * needs a licence number (the API enforces it). Linking a driver-app login is not offered here yet;
- * an existing link is kept because PATCH only sends the fields of this form.
+ * needs a licence number (the API enforces it). A maintainer links the record to a field-app login of the
+ * same role (driver ↔ driver, helper ↔ helper); without a link the person cannot sign in to the field app.
  */
 const LICENSE_CLASSES = ['A', 'B1', 'B2', 'C', 'D', 'A Umum', 'B1 Umum', 'B2 Umum']
 
@@ -28,6 +28,9 @@ export function crewBody(form, member) {
   if (form.idNumber.trim()) body.id_number = form.idNumber.trim()
   if (!member || form.licenseClass !== (member.licenseClass || '')) body.license_class = form.licenseClass || null
   if (!member || form.licenseExpiresOn !== (member.licenseExpiresOn || '')) body.license_expires_on = form.licenseExpiresOn || null
+  // The field-app login link is sent only when chosen (create) or changed (edit), so an untouched form keeps it.
+  const userId = form.userId || ''
+  if (member ? userId !== (member.userId || '') : userId) body.user_id = userId || null
   return body
 }
 
@@ -65,12 +68,22 @@ function CrewEditor({ member }) {
     licenseClass: member?.licenseClass || '',
     licenseExpiresOn: member?.licenseExpiresOn || '',
     isActive: member ? member.isActive : true,
+    userId: member?.userId || '',
   })
   const [saved, setSaved] = useState(false)
   const set = (key) => (e) => {
     setSaved(false)
-    setForm((f) => ({ ...f, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
+    const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value
+    // A login only fits its own role: changing the role drops the chosen login.
+    setForm((f) => ({ ...f, [key]: value, ...(key === 'role' && value !== f.role ? { userId: '' } : {}) }))
   }
+  const fieldRole = ['driver', 'helper'].includes(form.role)
+  const candidates = useQuery({
+    queryKey: ['crew-login-candidates', form.role, member?.id],
+    queryFn: () => api(`/crew/login-candidates?role=${form.role}${member ? `&crewMember=${member.id}` : ''}`),
+    enabled: canEdit && fieldRole,
+    retry: retryNetworkOnly,
+  })
 
   const save = useMutation({
     mutationFn: () => api(creating ? '/crew' : `/crew/${member.id}`, {
@@ -144,6 +157,19 @@ function CrewEditor({ member }) {
                 <input type="date" value={form.licenseExpiresOn} onChange={set('licenseExpiresOn')} className={input} />
                 {err('license_expires_on')}
               </label>
+              <label className="flex flex-col gap-1 sm:col-span-2">
+                <span className="text-xs text-gray-500">{tr('Akun aplikasi lapangan', 'Field app login')}</span>
+                <select value={form.userId} onChange={set('userId')} disabled={!fieldRole || candidates.isLoading} className={input}>
+                  <option value="">{tr('— Tanpa akun (kru eksternal / vendor) —', '— No login (external / vendor crew) —')}</option>
+                  {(candidates.data?.data || []).map((u) => <option key={u.id} value={u.id}>{u.name} (@{u.username})</option>)}
+                </select>
+                <span className="text-xs text-slate-500">
+                  {candidates.isError
+                    ? tr('Daftar akun tidak dapat dimuat.', 'Could not load the logins.')
+                    : tr('Hanya akun aktif dengan peran yang sama dan belum tertaut ke kru lain. Tanpa akun, orang ini tidak bisa masuk aplikasi lapangan.', 'Only active logins with the same role not linked to other crew. Without a login this person cannot sign in to the field app.')}
+                </span>
+                {err('user_id')}
+              </label>
             </>
           )}
           {!creating && (
@@ -153,7 +179,7 @@ function CrewEditor({ member }) {
             </label>
           )}
         </fieldset>
-        {member && <p className="text-xs text-slate-500 sm:col-span-2">{tr('Login aplikasi sopir', 'Driver app login')}: {member.hasLogin ? tr('tertaut', 'linked') : tr('belum tertaut', 'not linked')}</p>}
+        {member && !canEdit && <p className="text-xs text-slate-500 sm:col-span-2">{tr('Akun aplikasi lapangan', 'Field app login')}: {member.hasLogin ? tr('tertaut', 'linked') : tr('belum tertaut', 'not linked')}</p>}
 
         {canEdit ? (
           <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4 sm:col-span-2">

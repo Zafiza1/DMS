@@ -53,6 +53,7 @@ export default function FleetVehicleDetail() {
       </Card>
 
       <Card title={tr('Dokumen', 'Documents')} description={tr(`Peringatan ${v.warningWindowDays ?? 30} hari sebelum kedaluwarsa.`, `Warning ${v.warningWindowDays ?? 30} days before expiry.`)} bodyClassName="">
+        <div className="overflow-x-auto">
         <table className="table">
           <caption className="sr-only">{tr('Dokumen kendaraan', 'Vehicle documents')}</caption>
           <thead><tr><th scope="col">{tr('Dokumen', 'Documents')}</th><th scope="col">{tr('Nomor', 'Number')}</th><th scope="col">{tr('Berlaku sampai', 'Valid until')}</th><th scope="col">Status</th><th scope="col">{tr('Lampiran', 'Attachment')}</th></tr></thead>
@@ -74,6 +75,7 @@ export default function FleetVehicleDetail() {
             })}
           </tbody>
         </table>
+        </div>
       </Card>
 
       <Card title={tr('Kapasitas', 'Capacity')}>

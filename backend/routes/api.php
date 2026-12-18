@@ -148,6 +148,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::post('/readiness/warnings/{warning}/clear', [ReadinessWarningController::class, 'clear'])->whereUuid('warning')->middleware('throttle:30,1');
         Route::get('/crew', [CrewMemberController::class, 'index']);
         Route::post('/crew', [CrewMemberController::class, 'store']);
+        Route::get('/crew/login-candidates', [CrewMemberController::class, 'loginCandidates']);
         Route::get('/crew/{crewMember}', [CrewMemberController::class, 'show']);
         Route::patch('/crew/{crewMember}', [CrewMemberController::class, 'update']);
         // Crew PII reveal (T-065, PC-03): one field of one record, audited, 30 per hour per user. POST so the value never rides in a URL.

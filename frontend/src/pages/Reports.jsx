@@ -8,6 +8,9 @@ import { tr } from '../i18n'
 import { PRIORITY, REQUEST_STATUS, TRIP_STATUS, VEHICLE_STATUS } from '../labels'
 import { PERIODS, SERIES, breakdown, dailyBars, kpiTiles, periodRange } from './ReportsModel'
 
+/** Priorities from most to least urgent, the order a reader scans them in. */
+const PRIORITY_ORDER = ['urgent', 'high', 'normal', 'low']
+
 const labelsOf = (map) => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v.label]))
 
 /**
@@ -24,6 +27,9 @@ export default function Reports() {
   const data = q.data?.data
   const bars = dailyBars(data?.daily, series)
   const seriesLabel = tr(...SERIES.find((s) => s.value === series).label)
+  // Type names for the by-type breakdown (the report counts by code); codes stay as the fallback.
+  const types = useQuery({ queryKey: ['request-types'], queryFn: () => api('/request-types'), staleTime: 300000 })
+  const typeNames = Object.fromEntries((Array.isArray(types.data) ? types.data : []).map((t) => [t.code, t.name]))
 
   return (
     <div>
@@ -49,11 +55,11 @@ export default function Reports() {
         </Card>
 
         <Card title={tr('Request menurut tipe', 'Requests by type')} description={data ? tr(`${data.requests.total} request dibuat`, `${data.requests.total} requests created`) : undefined}>
-          <BarList rows={breakdown(data?.requests.byType)} empty={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada request.', 'No requests yet.')} />
+          <BarList rows={breakdown(data?.requests.byType, typeNames)}empty={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada request.', 'No requests yet.')} />
         </Card>
 
         <Card title={tr('Request menurut prioritas', 'Requests by priority')}>
-          <BarList rows={breakdown(data?.requests.byPriority, labelsOf(PRIORITY))} empty={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada request.', 'No requests yet.')} />
+          <BarList rows={breakdown(data?.requests.byPriority, labelsOf(PRIORITY), PRIORITY_ORDER)} empty={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada request.', 'No requests yet.')} />
         </Card>
 
         <Card title={tr('Request menurut status', 'Requests by status')}>

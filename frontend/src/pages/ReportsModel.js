@@ -43,10 +43,15 @@ export function dailyBars(daily, key) {
   return { max, total: rows.reduce((s, r) => s + r.value, 0), rows: rows.map((r) => ({ ...r, share: max ? r.value / max : 0 })) }
 }
 
-/** `{code: n}` as rows sorted by count, largest first, with share of the largest. */
-export function breakdown(map, labels = {}) {
+/**
+ * `{code: n}` as rows sorted by count, largest first (or in a fixed `order` of codes, such as priorities
+ * from most to least urgent), with share of the largest.
+ */
+export function breakdown(map, labels = {}, order = null) {
+  const rank = (key) => (order?.includes(key) ? order.indexOf(key) : Number.MAX_SAFE_INTEGER)
   const rows = Object.entries(map || {}).map(([key, value]) => ({ key, label: labels[key] || key, value: Number(value) || 0 }))
-    .filter((r) => r.value > 0).sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
-  const max = rows[0]?.value || 0
+    .filter((r) => r.value > 0)
+    .sort((a, b) => (order ? rank(a.key) - rank(b.key) : 0) || b.value - a.value || a.label.localeCompare(b.label))
+  const max = Math.max(0, ...rows.map((r) => r.value))
   return rows.map((r) => ({ ...r, share: max ? r.value / max : 0 }))
 }

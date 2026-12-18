@@ -38,10 +38,11 @@ class FleetSeeder extends Seeder
         }
 
         $crew = [
-            ['name' => 'Driver Satu', 'role' => 'driver', 'license_no' => 'SIM-B2-0001'],
-            ['name' => 'Driver Dua', 'role' => 'driver', 'license_no' => 'SIM-B2-0002'],
-            ['name' => 'Driver Tiga', 'role' => 'driver', 'license_no' => 'SIM-B1-0003'],
-            ['name' => 'Driver Vendor', 'role' => 'driver', 'license_no' => 'SIM-B2-0004'],
+            // A driver needs a SIM class (CrewMemberRequest), else the seeded record cannot be edited in the form.
+            ['name' => 'Driver Satu', 'role' => 'driver', 'license_no' => 'SIM-B2-0001', 'license_class' => 'B2'],
+            ['name' => 'Driver Dua', 'role' => 'driver', 'license_no' => 'SIM-B2-0002', 'license_class' => 'B2'],
+            ['name' => 'Driver Tiga', 'role' => 'driver', 'license_no' => 'SIM-B1-0003', 'license_class' => 'B1'],
+            ['name' => 'Driver Vendor', 'role' => 'driver', 'license_no' => 'SIM-B2-0004', 'license_class' => 'B2'],
             ['name' => 'Helper Satu', 'role' => 'helper'],
             ['name' => 'Helper Dua', 'role' => 'helper'],
             ['name' => 'Helper Tiga', 'role' => 'helper'],

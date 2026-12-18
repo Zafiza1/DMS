@@ -70,4 +70,9 @@ describe('ReportsModel', () => {
     ])
     expect(breakdown(undefined)).toEqual([])
   })
+
+  it('keeps a fixed order when one is given, with share of the largest', () => {
+    expect(breakdown({ normal: 5, low: 1, urgent: 1, high: 2 }, {}, ['urgent', 'high', 'normal', 'low']).map((r) => [r.key, r.share]))
+      .toEqual([['urgent', 0.2], ['high', 0.4], ['normal', 1], ['low', 0.2]])
+  })
 })

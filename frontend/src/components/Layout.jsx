@@ -206,8 +206,9 @@ export function Layout() {
           <ol className="flex items-center gap-1.5 truncate text-sm">
             <li className="hidden text-slate-400 sm:block">DMS</li>
             {crumbs.map((c, i) => (
-              <li key={c.label + i} className="flex min-w-0 items-center gap-1.5">
-                <Icon name="chevronRight" className={`size-3.5 text-slate-300 ${i === 0 ? 'hidden sm:block' : ''}`} />
+              // Phones show only the current page; the full trail from `sm` up.
+              <li key={c.label + i} className={`${i < crumbs.length - 1 ? 'hidden sm:flex' : 'flex'} min-w-0 items-center gap-1.5`}>
+                <Icon name="chevronRight" className="hidden size-3.5 text-slate-300 sm:block" />
                 {c.to && i < crumbs.length - 1
                   ? <Link to={c.to} className="truncate text-slate-500 hover:text-slate-900">{c.label}</Link>
                   : <span aria-current={i === crumbs.length - 1 ? 'page' : undefined} className="truncate font-medium text-slate-900">{c.label}</span>}

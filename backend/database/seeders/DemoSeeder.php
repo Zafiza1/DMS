@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Identity\Models\Department;
 use App\Domain\Locations\Enums\LocationType;
 use App\Domain\Locations\Models\Location;
@@ -16,11 +17,28 @@ use Illuminate\Database\Seeder;
  */
 class DemoSeeder extends Seeder
 {
+    /** Demo field logins (testing seed only) and the FleetSeeder crew record each one drives the field app as. */
+    private const FIELD_LOGINS = ['driver@dms.local' => 'Driver Satu', 'helper@dms.local' => 'Helper Satu'];
+
+    /** Link the demo driver/helper logins to a crew record so they can sign in to the field app; skips what is missing or taken. */
+    private function linkFieldLogins(): void
+    {
+        foreach (self::FIELD_LOGINS as $email => $crewName) {
+            $user = User::where('email', $email)->first();
+            if (! $user || CrewMember::where('user_id', $user->id)->exists()) {
+                continue;
+            }
+            CrewMember::where('name', $crewName)->whereNull('user_id')->update(['user_id' => $user->id]);
+        }
+    }
+
     public function run(): void
     {
         if (app()->environment('production')) {
             return;
         }
+
+        $this->linkFieldLogins();
 
         $locations = [
             ['code' => 'DEP-JKT', 'name' => 'Depo Jakarta (DEMO)', 'type' => LocationType::Warehouse->value, 'city' => 'Jakarta', 'region' => 'DKI Jakarta', 'latitude' => -6.1200, 'longitude' => 106.9000],

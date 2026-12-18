@@ -9,6 +9,8 @@ use App\Domain\Fleet\Crew\Http\Resources\CrewMemberResource;
 use App\Domain\Fleet\Enums\CrewRole;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Vehicles\Support\DocumentStatus;
+use App\Domain\Identity\Models\Role;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -78,6 +80,42 @@ class CrewMemberController extends Controller
                 ->orWhereNull('license_expires_on')->orWhereDate('license_expires_on', '>=', $today->toDateString()));
 
         $readiness === 'ready' ? $ready($query) : $query->whereNot(fn ($q) => $ready($q));
+    }
+
+    /**
+     * Logins a crew record may be linked to (field app access): active users holding the driver or helper role
+     * that no other crew record uses. `crewMember` keeps that record's own current link in the list.
+     */
+    public function loginCandidates(Request $request): JsonResponse
+    {
+        $this->authorize('create', CrewMember::class);
+
+        $filters = $request->validate([
+            'role' => ['nullable', Rule::in(Role::FIELD)],
+            'crewMember' => ['nullable', 'uuid'],
+        ]);
+        $roles = isset($filters['role']) ? [$filters['role']] : Role::FIELD;
+
+        $users = User::query()
+            ->with('roles')
+            ->where('is_active', true)
+            ->whereHas('roles', fn ($q) => $q->whereIn('code', $roles))
+            ->whereNotIn('id', CrewMember::query()->whereNotNull('user_id')
+                ->when(isset($filters['crewMember']), fn ($q) => $q->whereKeyNot($filters['crewMember']))
+                ->select('user_id'))
+            ->orderBy('name')
+            ->limit(200)
+            ->get()
+            ->filter(fn (User $u) => $u->hasAnyRole($roles))
+            ->map(fn (User $u) => [
+                'id' => $u->id,
+                'name' => $u->name,
+                'username' => $u->username,
+                'role' => $u->hasRole(Role::DRIVER) ? Role::DRIVER : Role::HELPER,
+            ])
+            ->values();
+
+        return response()->json(['data' => $users]);
     }
 
     public function store(CrewMemberRequest $request): JsonResponse
