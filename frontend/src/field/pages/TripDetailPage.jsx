@@ -3,13 +3,14 @@ import { Link, useParams } from 'react-router-dom'
 import Icon from '../../components/Icon'
 import { formatQty } from '../../format'
 import { Badge, BigButton, Section, TopBar } from '../components/FieldUi.jsx'
-import { STOP_ROLES, dayLabel, reasonText, timeOf, tripStatus, viewOf } from '../tripView'
+import { RESULT_LABELS, STOP_ROLES, dayLabel, finishState, reasonText, stopViews, timeOf, tripStatus, viewOf } from '../tripView'
 
 /** SCR-21/22: trip detail with the day-of steps (check-in, checklist, start) and the ordered stops with cargo. */
 export default function TripDetailPage({ session, data, actions }) {
   const { id } = useParams()
   const trip = data.trips.find((t) => t.id === id)
   const [confirmStart, setConfirmStart] = useState(false)
+  const [confirmFinish, setConfirmFinish] = useState(false)
   const [busy, setBusy] = useState(null)
   const refreshTrip = actions.refreshTrip
 
@@ -25,6 +26,9 @@ export default function TripDetailPage({ session, data, actions }) {
   }
 
   const view = viewOf(trip, data.outbox, session.user, data.now, data.template)
+  const stops = stopViews(trip, data.outbox)
+  const finish = finishState(trip, data.outbox, session.user, stops)
+  const unsent = data.outbox.filter((r) => r.tripId === trip.id && ['pending', 'sending'].includes(r.status)).length
   const status = tripStatus(trip.status)
   const record = async (key, type) => {
     setBusy(key)
@@ -82,12 +86,41 @@ export default function TripDetailPage({ session, data, actions }) {
           </Section>
         )}
 
-        <Section title={`Titik singgah (${view.stops.length})`}>
+        <Section title={`Titik singgah (${stops.length})`}>
           <ol className="space-y-4">
-            {view.stops.map((s) => <Stop key={s.id} stop={s} />)}
+            {stops.map((s) => <Stop key={s.id} stop={s} tripId={trip.id} live={view.started && !view.cancelled} />)}
           </ol>
         </Section>
+
+        {view.started && !view.cancelled && (
+          <Section title="Selesaikan perjalanan">
+            {finish.finished ? (
+              <p className="flex items-center gap-2 text-sm text-slate-700"><Icon name="checkCircle" className="size-5 text-emerald-500" />Perjalanan selesai{finish.pending && <Badge tone="amber">Menunggu terkirim</Badge>}</p>
+            ) : !view.isDriver ? (
+              <p className="text-sm text-slate-600">Hanya sopir yang dapat menyelesaikan perjalanan.</p>
+            ) : (
+              <div className="space-y-2">
+                {finish.open.length > 0 && <p className="text-sm text-slate-600">Belum ada hasil di: {finish.open.map((s) => s.label).join(', ')}.</p>}
+                <BigButton tone="success" onClick={() => setConfirmFinish(true)} disabled={!finish.can || busy !== null}><Icon name="checkCircle" className="size-5" />Selesaikan perjalanan</BigButton>
+              </div>
+            )}
+          </Section>
+        )}
       </div>
+
+      {confirmFinish && (
+        <div role="alertdialog" aria-modal="true" aria-labelledby="finish-title" className="fixed inset-0 z-20 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center">
+          <div className="card w-full max-w-sm p-5">
+            <h2 id="finish-title" className="text-lg font-semibold text-slate-900">Selesaikan perjalanan?</h2>
+            <p className="mt-1 text-sm text-slate-600">Semua titik singgah sudah dicatat.</p>
+            {unsent > 0 && <p className="mt-2 text-sm text-amber-800">Masih ada {unsent} data belum terkirim. Perjalanan ditandai selesai di perangkat dan dikirim saat tersambung.</p>}
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <BigButton tone="secondary" onClick={() => setConfirmFinish(false)}>Belum</BigButton>
+              <BigButton tone="success" onClick={async () => { setConfirmFinish(false); await record('finish', 'trip.finish') }}>Selesaikan</BigButton>
+            </div>
+          </div>
+        </div>
+      )}
 
       {confirmStart && (
         <div role="alertdialog" aria-modal="true" aria-labelledby="start-title" className="fixed inset-0 z-20 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center">
@@ -123,10 +156,10 @@ function Step({ n, title, done, pending, hint, children }) {
   )
 }
 
-function Stop({ stop }) {
+function Stop({ stop, tripId, live }) {
   const window = stop.window?.start || stop.window?.end ? `${(stop.window.start || '').slice(0, 5)}–${(stop.window.end || '').slice(0, 5)}` : null
   return (
-    <li className="border-l-2 border-line pl-3">
+    <li className={`border-l-2 pl-3 ${stop.current && live ? 'border-blue-600' : stop.done ? 'border-emerald-400' : 'border-line'}`}>
       <p className="text-xs font-medium text-slate-500">{stop.seq}. {STOP_ROLES[stop.role] || stop.role}{window ? ` · jam buka ${window}` : ''}</p>
       <p className="font-medium text-slate-900">{stop.label}</p>
       {stop.address && <p className="text-sm text-slate-600">{stop.address}</p>}
@@ -139,7 +172,16 @@ function Stop({ stop }) {
         {stop.contactPhone && <a href={`tel:${stop.contactPhone}`} className="btn btn-secondary min-h-11"><Icon name="user" className="size-4" />{stop.contactName ? `Telepon ${stop.contactName}` : 'Telepon'}</a>}
         {stop.mapUrl && <a href={stop.mapUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary min-h-11"><Icon name="mapPin" className="size-4" />Buka peta</a>}
       </div>
-      {stop.arrivedAt && <p className="mt-1 text-xs text-emerald-700">Tiba {timeOf(stop.arrivedAt)}{stop.departedAt ? ` · berangkat ${timeOf(stop.departedAt)}` : ''}</p>}
+      {stop.arrivedAt && (
+        <p className="mt-1 text-xs text-emerald-700">Tiba {timeOf(stop.arrivedAt)}{stop.departedAt ? ` · berangkat ${timeOf(stop.departedAt)}` : ''}
+          {stop.completion ? ` · ${RESULT_LABELS[stop.completion.result] || stop.completion.result}` : ''}{stop.photos ? ` · ${stop.photos} foto` : ''}{stop.signature ? ' · ttd' : ''}
+          {(stop.arrivePending || stop.departPending || stop.completion?.pending || stop.photosPending > 0 || stop.signaturePending) && <span className="text-amber-700"> · belum terkirim</span>}</p>
+      )}
+      {live && (
+        <Link to={`/trips/${tripId}/stops/${stop.id}`} className={`btn mt-2 min-h-12 w-full text-base ${stop.current ? 'btn-primary' : 'btn-secondary'}`}>
+          {stop.done ? 'Lihat catatan titik ini' : stop.current ? 'Catat di titik ini' : 'Buka titik ini'}<Icon name="chevronRight" className="size-4" />
+        </Link>
+      )}
     </li>
   )
 }

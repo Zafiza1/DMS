@@ -3,6 +3,7 @@
 namespace App\Domain\Field\Trips\Services;
 
 use App\Domain\Field\Models\FieldEvent;
+use App\Domain\Field\Models\FieldUpload;
 use App\Domain\Field\Models\TripAssignmentHistory;
 use App\Domain\Planning\Enums\TripStatus;
 use App\Domain\Planning\Models\Trip;
@@ -92,7 +93,7 @@ class FieldTripQuery
             'crew' => $trip->crew->map(fn ($c) => [
                 'id' => $c->crew_member_id, 'name' => $c->member?->name, 'role' => $c->role->value, 'checkedIn' => in_array($c->crew_member_id, $checkedIn, true),
             ])->values()->all(),
-            'stops' => $trip->stops->map(fn ($s) => $this->stop($s))->values()->all(),
+            'stops' => $this->stops($trip),
             'readiness' => [
                 'checklistDone' => $trip->vehicle_id !== null && TripChecklist::query()->where('trip_id', $trip->id)->where('vehicle_id', $trip->vehicle_id)->exists(),
                 'loadingCheck' => $loading?->result ?? ($gate->loadingCheckRequired ? 'missing' : 'not_required'),
@@ -111,6 +112,30 @@ class FieldTripQuery
         }
 
         return $out;
+    }
+
+    /**
+     * Stops with what the crew already did there (T-083): the accepted `stop.complete` (result and time) and the
+     * attached evidence counts. One query each per trip.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function stops(Trip $trip): array
+    {
+        $completions = FieldEvent::query()->where('trip_id', $trip->id)->where('type', 'stop.complete')
+            ->where('status', FieldEvent::STATUS_ACCEPTED)->get(['stop_id', 'payload', 'client_at'])->keyBy('stop_id');
+        $evidence = FieldUpload::query()->where('trip_id', $trip->id)->whereNotNull('attached_event_id')
+            ->selectRaw('stop_id, kind, count(*) as n')->groupBy('stop_id', 'kind')->get();
+
+        return $trip->stops->map(function ($stop) use ($completions, $evidence) {
+            $done = $completions->get($stop->id);
+            $count = fn (string $kind) => (int) ($evidence->first(fn ($e) => $e->stop_id === $stop->id && $e->kind === $kind)?->n ?? 0);
+
+            return $this->stop($stop) + [
+                'completion' => $done === null ? null : ['result' => $done->payload['result'] ?? null, 'at' => $done->client_at->toIso8601String()],
+                'evidence' => ['photos' => $count(FieldUpload::KIND_PHOTO), 'signature' => $count(FieldUpload::KIND_SIGNATURE) > 0],
+            ];
+        })->values()->all();
     }
 
     /** @return array<string, mixed> */

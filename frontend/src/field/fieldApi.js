@@ -15,19 +15,19 @@ export class FieldApiError extends Error {
  * Every request is `cache: 'no-store'`; the token and X-Device-Id come from the session store.
  */
 export function createFieldApi({ store, fetchFn = (...a) => globalThis.fetch(...a) }) {
-  async function request(path, { method = 'GET', body, session } = {}) {
+  async function request(path, { method = 'GET', body, form, session } = {}) {
     const s = session === undefined ? await store.get('session', 'current') : session
     const headers = { Accept: 'application/json', 'X-Client-Version': CLIENT_VERSION }
     if (s?.token) headers.Authorization = `Bearer ${s.token}`
     if (s?.deviceId) headers['X-Device-Id'] = s.deviceId
-    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    if (body !== undefined) headers['Content-Type'] = 'application/json' // a FormData body sets its own multipart boundary
     let res
     try {
       res = await fetchFn(`${API_BASE}${path}`, {
         method,
         headers,
         cache: 'no-store',
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: form ?? (body === undefined ? undefined : JSON.stringify(body)),
       })
     } catch {
       throw new FieldApiError('Tidak ada koneksi', { network: true })
@@ -50,5 +50,16 @@ export function createFieldApi({ store, fetchFn = (...a) => globalThis.fetch(...
     getSession: () => request('/field/session'),
     getTrips: (since) => request(`/field/trips${since ? `?since=${encodeURIComponent(since)}` : ''}`),
     getTrip: (id) => request(`/field/trips/${encodeURIComponent(id)}`),
+    /** Photo or signature (ADR-0006 D7); idempotent by `clientUploadId`. Answers `{uploadId, size}`. */
+    upload: ({ clientUploadId, tripId, stopId, kind, capturedAt, bytes, type }) => {
+      const form = new FormData()
+      form.append('client_upload_id', clientUploadId)
+      form.append('trip_id', tripId)
+      form.append('stop_id', stopId)
+      form.append('kind', kind)
+      if (capturedAt) form.append('captured_at', capturedAt)
+      form.append('file', new Blob([bytes], { type }), kind === 'signature' ? 'tanda-tangan.png' : 'foto.jpg')
+      return request('/field/uploads', { method: 'POST', form })
+    },
   }
 }

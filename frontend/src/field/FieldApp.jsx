@@ -5,6 +5,7 @@ import { createSyncRunner } from './syncRunner'
 import LoginPage from './pages/LoginPage.jsx'
 import PinPage from './pages/PinPage.jsx'
 import QueuePage from './pages/QueuePage.jsx'
+import StopPage from './pages/StopPage.jsx'
 import ChecklistPage from './pages/ChecklistPage.jsx'
 import TripDetailPage from './pages/TripDetailPage.jsx'
 import TripsPage from './pages/TripsPage.jsx'
@@ -13,10 +14,11 @@ const TRIP_POLL_MS = 60_000 // ADR-0006 D11
 
 /**
  * Field shell (T-082). Gate order: no session -> login; no PIN -> set PIN; locked or idle 8 h -> unlock PIN;
- * then the screens: trips (SCR-20), trip detail and day-of steps (SCR-21/22), checklist; the queue is still the T-082 list.
+ * then the screens: trips (SCR-20), trip detail and day-of steps (SCR-21..24), checklist, stops with evidence (SCR-25);
+ * the queue is still the T-082 list.
  */
 export default function FieldApp({ services }) {
-  const { session: sessions, pin, queue, trips } = services
+  const { session: sessions, pin, queue, trips, evidence } = services
   const [boot, setBoot] = useState({ ready: false, session: null, hasPin: false, needsUnlock: false, locked: false })
   const [sync, setSync] = useState({ state: 'idle', counts: { unsent: 0 } })
   const [persisted, setPersisted] = useState(true)
@@ -105,8 +107,15 @@ export default function FieldApp({ services }) {
         await reload()
         runner.current?.run()
       },
+      /** Keep a compressed photo or a signature on the device and queue its `evidence.attach` (ADR-0006 D7). */
+      async addEvidence(trip, stopId, kind, { bytes, type }) {
+        const s = await sessions.current()
+        await evidence.add({ userId: s?.user?.id, trip, stopId, kind, bytes, type })
+        await reload()
+        runner.current?.run()
+      },
     }),
-    [sessions, pin, refresh, navigate, refreshTrips, trips, queue, reload],
+    [sessions, pin, refresh, navigate, refreshTrips, trips, queue, reload, evidence],
   )
 
   if (!boot.ready) return <p className="p-6 text-sm text-gray-500">Memuat...</p>
@@ -125,6 +134,7 @@ export default function FieldApp({ services }) {
         <Route path="/trips" element={<TripsPage session={session} sync={sync} data={data} actions={actions} />} />
         <Route path="/trips/:id" element={<TripDetailPage session={session} data={data} actions={actions} />} />
         <Route path="/trips/:id/checklist" element={<ChecklistPage session={session} data={data} actions={actions} />} />
+        <Route path="/trips/:id/stops/:stopId" element={<StopPage session={session} data={data} actions={actions} />} />
         <Route path="/queue" element={<QueuePage queue={queue} sync={sync} actions={actions} session={session} />} />
         <Route path="*" element={<Navigate to="/trips" replace />} />
       </Routes>
