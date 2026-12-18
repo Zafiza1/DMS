@@ -15,3 +15,6 @@ ace9c76b6d2a8b4996a197aacca3c06b7e9e6d31:frontend/src/pages/RequestModel.js:gene
 152622f2db140fda8ca3cbb67407a1195def3128:backend/tests/Feature/Admin/UserPermissionTest.php:generic-api-key:144
 # APR-0017 (PR #84): fake password in the dms:bootstrap-admins test.
 b7985f73e6845b7e5d81d79f2a877c9556c1cbd6:backend/tests/Feature/Admin/BootstrapAdminsTest.php:generic-api-key:17
+# PR #90 (bilingual UI): the cargo volume field name in RequestModel.js is not a secret (also the old wording of this comment).
+241c79e3801837406c3e8d1f77ca2938de95ac16:frontend/src/pages/RequestModel.js:generic-api-key:36
+20b6a385462f651970328fcd2bc14c3ea6287a29:.gitleaksignore:generic-api-key:18

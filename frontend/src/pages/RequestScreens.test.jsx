@@ -4,6 +4,8 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CARGO_CLASSES } from '../constants'
+import { setLanguageForTests } from '../i18n'
 import { permsOf } from '../test/roleDefaults'
 
 const auth = { user: null, hasRole: () => false, can: () => false }
@@ -325,12 +327,28 @@ describe('Request list', () => {
     as(['dist_admin'])
     api.mockImplementation(async () => ({ data: [{ id: 'r1', code: 'DR-001', status: 'draft', source: 'erp', priority: 'normal', type: { name: 'Pengiriman' }, requesterName: 'Budi', cargoWeightKg: null, cargoVolumeM3: null, cargoAreaM2: null }], meta: {} }))
     renderAt('/requests?source=erp', <Requests />)
-    expect(await screen.findByText('DR-001')).toBeTruthy()
+    // Rendered twice: the mobile card list and the desktop table (CSS decides which one shows).
+    expect(await screen.findAllByText('DR-001')).toHaveLength(2)
     expect(screen.getByText('ERP', { selector: 'span' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /New request/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Request baru/ })).toBeTruthy()
     // List and summary both carry the URL filters.
     expect(api.mock.calls.map((c) => c[0]).filter((u) => u.startsWith('/requests')).every((u) => u.includes('source=erp'))).toBe(true)
     expect(api.mock.calls.some((c) => c[0].startsWith('/requests/summary'))).toBe(true)
+  })
+
+  it('renders in English when English is chosen, and shared labels follow the language', async () => {
+    setLanguageForTests('en')
+    try {
+      as(['dist_admin'])
+      renderAt('/requests', <Requests />)
+      expect(await screen.findByText('No requests yet')).toBeTruthy()
+      expect(screen.getByRole('heading', { name: 'Requests' })).toBeTruthy()
+      expect(screen.getAllByRole('link', { name: /New request/ }).length).toBeGreaterThan(0)
+      expect(CARGO_CLASSES[0][1]).toBe('General')
+    } finally {
+      setLanguageForTests('id')
+    }
+    expect(CARGO_CLASSES[0][1]).toBe('Umum')
   })
 
   it('shows loading then empty with an action, and an error with retry', async () => {

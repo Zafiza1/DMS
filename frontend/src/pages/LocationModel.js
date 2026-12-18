@@ -1,15 +1,17 @@
+import { tr } from '../i18n'
 /** Pure helpers of the location master screens and the picker (FR-008, SCR-10/11). */
 
+const option = (value, id, en) => Object.defineProperty([value], 1, { enumerable: true, get: () => tr(id, en) })
+
 export const LOCATION_TYPES = [
-  ['customer', 'Pelanggan'],
-  ['supplier', 'Pemasok'],
-  ['warehouse', 'Gudang/depot'],
-  ['project_site', 'Lokasi proyek'],
-  ['vendor', 'Vendor'],
-  ['other', 'Lainnya'],
+  option('customer', 'Pelanggan', 'Customer'),
+  option('supplier', 'Pemasok', 'Supplier'),
+  option('warehouse', 'Gudang/depot', 'Warehouse/depot'),
+  option('project_site', 'Lokasi proyek', 'Project site'),
+  option('vendor', 'Vendor', 'Vendor'),
+  option('other', 'Lainnya', 'Other'),
 ]
-const TYPE_LABELS = Object.fromEntries(LOCATION_TYPES)
-export const typeLabel = (t) => TYPE_LABELS[t] || t || '—'
+export const typeLabel = (t) => LOCATION_TYPES.find(([v]) => v === t)?.[1] || t || '—'
 
 /** Who maintains the master (API-SPEC 5.4a): Supervisor and Super Admin. Admin Distribusi only adds from the request form. */
 export const LOCATION_MAINTAINERS = ['location:manage'] // permission codes (APR-0018)
@@ -54,7 +56,7 @@ export function toPayload(form, { withCode = false, withActive = false, confirmD
 }
 
 /** "08:00-16:00" or "24 jam" when no window is set. */
-export const formatWindow = (l) => (l?.timeWindowStart && l?.timeWindowEnd ? `${l.timeWindowStart}-${l.timeWindowEnd}` : '24 jam')
+export const formatWindow = (l) => (l?.timeWindowStart && l?.timeWindowEnd ? `${l.timeWindowStart}-${l.timeWindowEnd}` : tr('24 jam', '24 hours'))
 
 export const mapUrl = (l) => (l?.latitude != null && l?.longitude != null
   ? `https://www.openstreetmap.org/?mlat=${l.latitude}&mlon=${l.longitude}#map=17/${l.latitude}/${l.longitude}`

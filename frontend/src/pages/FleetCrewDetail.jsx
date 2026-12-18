@@ -7,6 +7,7 @@ import Icon from '../components/Icon'
 import { Alert, Badge, Card, Details, Loading, PageHeader } from '../components/ui'
 import { formatDate } from '../format'
 import { CREW_ROLES, FLEET_MAINTAINERS, PII_FIELDS, PII_VIEWERS, documentStatus, loadErrorMessage, retryNetworkOnly } from './FleetModel'
+import { tr } from '../i18n'
 
 /** The revealed value is hidden again after this long (PC-03: shortest possible exposure). */
 export const REVEAL_SECONDS = 30
@@ -28,8 +29,8 @@ export default function FleetCrewDetail() {
     queryKey: ['crew-leaves', id], queryFn: () => listCrewLeaves(id), retry: retryNetworkOnly,
   })
 
-  if (isLoading) return <Loading label="Memuat data kru…" />
-  if (error) return <Alert tone="error" title="Data kru tidak dapat dibuka">{loadErrorMessage(error)}</Alert>
+  if (isLoading) return <Loading label={tr('Memuat data kru…', 'Loading crew data…')} />
+  if (error) return <Alert tone="error" title={tr('Data kru tidak dapat dibuka', 'Crew data could not be opened')}>{loadErrorMessage(error)}</Alert>
   const m = data.data
   const license = documentStatus(m.licenseStatus)
   const roleLabel = Object.fromEntries(CREW_ROLES)[m.role] || m.role
@@ -37,43 +38,43 @@ export default function FleetCrewDetail() {
   return (
     <div className="space-y-5">
       <PageHeader
-        back={{ to: '/fleet/crew', label: 'Pengemudi & kru' }}
+        back={{ to: '/fleet/crew', label: tr('Pengemudi & kru', 'Drivers & crew') }}
         title={m.name}
-        meta={m.isActive ? <Badge tone="emerald" dot>Aktif</Badge> : <Badge tone="slate" dot>Nonaktif</Badge>}
-        actions={canEdit && <Link to={`/fleet/crew/${m.id}/edit`} className="btn btn-secondary">Ubah</Link>}
+        meta={m.isActive ? <Badge tone="emerald" dot>{tr('Aktif', 'Active')}</Badge> : <Badge tone="slate" dot>{tr('Nonaktif', 'Inactive')}</Badge>}
+        actions={canEdit && <Link to={`/fleet/crew/${m.id}/edit`} className="btn btn-secondary">{tr('Ubah', 'Edit')}</Link>}
       />
 
-      <Card title="Identitas">
+      <Card title={tr('Identitas', 'Identity')}>
         <Details items={[
-          ['Peran', roleLabel],
-          ['Aplikasi pengemudi', m.hasLogin ? 'Tertaut' : 'Belum tertaut'],
-          ['Status SIM', <Badge key="s" tone={license.tone} dot>{license.label}</Badge>],
-          m.licenseClass !== undefined && ['Golongan SIM', m.licenseClass || '—'],
-          m.licenseExpiresOn !== undefined && ['SIM berlaku sampai', formatDate(m.licenseExpiresOn)],
-          canSeePii && ['Telepon', m.phone || '—'],
+          [tr('Peran', 'Role'), roleLabel],
+          [tr('Aplikasi pengemudi', 'Driver app'), m.hasLogin ? tr('Tertaut', 'Linked') : tr('Belum tertaut', 'Not linked')],
+          [tr('Status SIM', 'Licence status'), <Badge key="s" tone={license.tone} dot>{license.label}</Badge>],
+          m.licenseClass !== undefined && [tr('Golongan SIM', 'Licence class'), m.licenseClass || '—'],
+          m.licenseExpiresOn !== undefined && [tr('SIM berlaku sampai', 'Licence valid until'), formatDate(m.licenseExpiresOn)],
+          canSeePii && [tr('Telepon', 'Phone'), m.phone || '—'],
         ]} />
       </Card>
 
       {canSeePii ? (
-        <Card title="Data pribadi" description="Disamarkan. Setiap penayangan dicatat dalam jejak audit.">
+        <Card title={tr('Data pribadi', 'Personal data')} description={tr('Disamarkan. Setiap penayangan dicatat dalam jejak audit.', 'Masked. Every reveal is recorded in the audit trail.')}>
           <ul className="space-y-3 text-sm">
             <PiiRow crewId={m.id} field="id_number" masked={m.idNumberMasked} />
             <PiiRow crewId={m.id} field="license_no" masked={m.licenseNoMasked} />
           </ul>
         </Card>
       ) : (
-        <Alert tone="info">Nomor KTP, SIM, dan telepon hanya tersedia untuk Supervisor dan Super Admin.</Alert>
+        <Alert tone="info">{tr('Nomor KTP, SIM, dan telepon hanya tersedia untuk Supervisor dan Super Admin.', 'KTP, licence and phone numbers are only available to Supervisors and Super Admins.')}</Alert>
       )}
 
-      <Card title="Cuti dan ketidaktersediaan" bodyClassName="">
+      <Card title={tr('Cuti dan ketidaktersediaan', 'Leave and unavailability')} bodyClassName="">
         {leaves.isLoading ? <div className="px-5"><Loading /></div> : leaves.error ? (
-          <p className="p-5 text-sm text-slate-500">Cuti tidak dapat dimuat.</p>
+          <p className="p-5 text-sm text-slate-500">{tr('Cuti tidak dapat dimuat.', 'Leave could not be loaded.')}</p>
         ) : (leaves.data?.data || []).length === 0 ? (
-          <p className="p-5 text-sm text-slate-500">Tidak ada cuti tercatat.</p>
+          <p className="p-5 text-sm text-slate-500">{tr('Tidak ada cuti tercatat.', 'No leave recorded.')}</p>
         ) : (
           <table className="table">
-            <caption className="sr-only">Daftar cuti</caption>
-            <thead><tr><th scope="col">Dari</th><th scope="col">Sampai</th><th scope="col">Keterangan</th></tr></thead>
+            <caption className="sr-only">{tr('Daftar cuti', 'Leave list')}</caption>
+            <thead><tr><th scope="col">{tr('Dari', 'From')}</th><th scope="col">{tr('Sampai', 'To')}</th><th scope="col">{tr('Keterangan', 'Notes')}</th></tr></thead>
             <tbody>
               {leaves.data.data.map((l) => (
                 <tr key={l.id}><td>{formatDate(l.from)}</td><td>{formatDate(l.to)}</td><td>{canSeePii && l.reason ? l.reason : l.label}</td></tr>
@@ -108,18 +109,18 @@ export function PiiRow({ crewId, field, masked }) {
       <span className="font-mono" data-testid={`pii-${field}`}>{value ?? masked ?? '—'}</span>
       {value == null ? (
         <button type="button" className="btn btn-secondary" disabled={reveal.isPending} onClick={() => reveal.mutate()}
-          aria-label={`Tampilkan nomor ${label}`}>
-          <Icon name="eye" />{reveal.isPending ? 'Memuat…' : 'Tampilkan'}
+          aria-label={tr(`Tampilkan nomor ${label}`, `Show ${label} number`)}>
+          <Icon name="eye" />{reveal.isPending ? tr('Memuat…', 'Loading…') : tr('Tampilkan', 'Show')}
         </button>
       ) : (
-        <button type="button" className="btn btn-secondary" onClick={hide} aria-label={`Sembunyikan nomor ${label}`}>
-          Sembunyikan
+        <button type="button" className="btn btn-secondary" onClick={hide} aria-label={tr(`Sembunyikan nomor ${label}`, `Hide ${label} number`)}>
+          {tr('Sembunyikan', 'Hide')}
         </button>
       )}
-      {value != null && <span className="text-xs text-slate-500">Disembunyikan otomatis dalam {REVEAL_SECONDS} detik.</span>}
+      {value != null && <span className="text-xs text-slate-500">{tr(`Disembunyikan otomatis dalam ${REVEAL_SECONDS} detik.`, `Hidden again in ${REVEAL_SECONDS} seconds.`)}</span>}
       {reveal.error && (
         <span role="alert" className="text-xs font-medium text-red-600">
-          {limited ? 'Batas penayangan per jam tercapai. Coba lagi nanti.' : reveal.error.status === 403 ? 'Anda tidak berhak menampilkan data ini.' : 'Data tidak dapat ditampilkan.'}
+          {limited ? tr('Batas penayangan per jam tercapai. Coba lagi nanti.', 'Hourly reveal limit reached. Try again later.') : reveal.error.status === 403 ? tr('Anda tidak berhak menampilkan data ini.', 'You are not allowed to reveal this data.') : tr('Data tidak dapat ditampilkan.', 'The data could not be shown.')}
         </span>
       )}
     </li>

@@ -6,6 +6,7 @@ import { EMPTY_LOCATION, LOCATION_MAINTAINERS, REQUEST_ENTRY_ROLES, formatWindow
 import { Dialog, InlineError } from './feedback'
 import Icon from './Icon'
 import LocationForm from './LocationForm'
+import { tr } from '../i18n'
 
 /** Debounced copy of a value, so typing does not fire a request per key. */
 function useDebounced(value, ms = 250) {
@@ -19,9 +20,9 @@ function useDebounced(value, ms = 250) {
 
 function AddLocationDialog({ requestId, asAdmin, onClose, onCreated }) {
   return (
-    <Dialog title="Tambah lokasi" onClose={onClose} dirty>
-      <p className="text-slate-500">Lokasi baru langsung aktif dan bisa dipilih untuk stop ini.{asAdmin ? ' Setelah dibuat, hanya Supervisor yang dapat mengubahnya.' : ''}</p>
-      <LocationForm idPrefix="picker-new" initial={EMPTY_LOCATION} withCode={!asAdmin} submitLabel="Simpan lokasi" onCancel={onClose}
+    <Dialog title={tr('Tambah lokasi', 'Add location')} onClose={onClose} dirty>
+      <p className="text-slate-500">{tr('Lokasi baru langsung aktif dan bisa dipilih untuk stop ini.', 'A new location is active at once and can be picked for this stop.')}{asAdmin ? tr(' Setelah dibuat, hanya Supervisor yang dapat mengubahnya.', ' Once created, only a Supervisor can change it.') : ''}</p>
+      <LocationForm idPrefix="picker-new" initial={EMPTY_LOCATION} withCode={!asAdmin} submitLabel={tr('Simpan lokasi', 'Save location')} onCancel={onClose}
         save={(body) => (asAdmin ? createRequestLocation(requestId, body) : createLocation(body))} onSaved={onCreated} />
     </Dialog>
   )
@@ -33,7 +34,7 @@ function AddLocationDialog({ requestId, asAdmin, onClose, onCreated }) {
  * Admin Distribusi gets "Tambah lokasi" (needs `requestId`, uses POST /requests/{id}/locations); Supervisor and
  * Super Admin create through POST /locations. Combobox keyboard model: arrows move, Enter picks, Escape closes.
  */
-export default function LocationPicker({ value, onChange, requestId, label = 'Lokasi', required = false, error, disabled = false, id }) {
+export default function LocationPicker({ value, onChange, requestId, label = tr('Lokasi', 'Locations'), required = false, error, disabled = false, id }) {
   const auto = useId()
   const base = id || auto
   const listId = `${base}-list`
@@ -68,7 +69,7 @@ export default function LocationPicker({ value, onChange, requestId, label = 'Lo
     else if (e.key === 'Enter' && open && active >= 0 && rows[active] && !result.isPlaceholderData) { e.preventDefault(); pick(rows[active]) }
     else if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false) }
   }
-  const status = !open || value ? '' : result.isLoading ? 'Memuat lokasi' : result.error ? 'Lokasi tidak dapat dimuat' : `${rows.length} lokasi ditemukan`
+  const status = !open || value ? '' : result.isLoading ? 'Memuat lokasi' : result.error ? tr('Lokasi tidak dapat dimuat', 'Locations could not be loaded') : tr(`${rows.length} lokasi ditemukan`, `${rows.length} locations found`)
   const errId = `${base}-error`
 
   return (
@@ -85,13 +86,13 @@ export default function LocationPicker({ value, onChange, requestId, label = 'Lo
             <p className="text-xs text-slate-500">{typeLabel(value.type)} · Jendela waktu {formatWindow(value)}</p>
           </div>
           <button type="button" id={base} className="btn btn-secondary btn-sm" disabled={disabled} onClick={() => { onChange(null); setTimeout(() => input.current?.focus(), 0) }}
-            aria-label={`Ganti lokasi ${locationLabel(value)}`}>Ganti</button>
+            aria-label={tr(`Ganti lokasi ${locationLabel(value)}`, `Change location ${locationLabel(value)}`)}>{tr('Ganti', 'Change')}</button>
         </div>
       ) : (
         <>
           <div className="relative">
             <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-            <input ref={input} id={base} type="text" role="combobox" autoComplete="off" className="input pl-9" placeholder="Cari kode, nama, alamat atau kota"
+            <input ref={input} id={base} type="text" role="combobox" autoComplete="off" className="input pl-9" placeholder={tr('Cari kode, nama, alamat atau kota', 'Search code, name, address or city')}
               aria-expanded={open} aria-controls={open ? listId : undefined} aria-autocomplete="list" aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
               aria-invalid={error ? true : undefined} aria-describedby={error ? errId : undefined} aria-required={required || undefined}
               value={text} disabled={disabled} maxLength={100}
@@ -99,13 +100,13 @@ export default function LocationPicker({ value, onChange, requestId, label = 'Lo
               onBlur={() => setTimeout(() => setOpen(false), 150)} onKeyDown={onKeyDown} />
           </div>
           {open && (
-            <ul id={listId} role="listbox" aria-label={`Hasil pencarian ${label.toLowerCase()}`}
+            <ul id={listId} role="listbox" aria-label={tr(`Hasil pencarian ${label.toLowerCase()}`, `Search results for ${label.toLowerCase()}`)}
               className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg">
-              {result.error && <li role="presentation" className="px-3 py-2 text-red-700">Lokasi tidak dapat dimuat: {result.error.message}</li>}
+              {result.error && <li role="presentation" className="px-3 py-2 text-red-700">{tr('Lokasi tidak dapat dimuat', 'Locations could not be loaded')}: {result.error.message}</li>}
               {!result.error && !result.isLoading && rows.length === 0 && (
-                <li role="presentation" className="px-3 py-2 text-slate-500">{term ? `Tidak ada lokasi aktif untuk "${term}".` : 'Belum ada lokasi aktif.'}</li>
+                <li role="presentation" className="px-3 py-2 text-slate-500">{term ? tr(`Tidak ada lokasi aktif untuk "${term}".`, `No active locations for "${term}".`) : tr('Belum ada lokasi aktif.', 'No active locations yet.')}</li>
               )}
-              {result.isLoading && <li role="presentation" className="px-3 py-2 text-slate-500">Memuat…</li>}
+              {result.isLoading && <li role="presentation" className="px-3 py-2 text-slate-500">{tr('Memuat…', 'Loading…')}</li>}
               {rows.map((l, i) => (
                 <li key={l.id} id={optionId(i)} role="option" aria-selected={i === active}
                   onMouseDown={(e) => e.preventDefault()} onClick={() => pick(l)}
@@ -122,7 +123,7 @@ export default function LocationPicker({ value, onChange, requestId, label = 'Lo
       <InlineError id={errId}>{error}</InlineError>
       {!value && canAdd && (
         <button type="button" className="btn btn-ghost btn-sm mt-2" disabled={disabled} onClick={() => setAdding(true)}>
-          <Icon name="plus" className="size-3.5" />Tambah lokasi
+          <Icon name="plus" className="size-3.5" />{tr('Tambah lokasi', 'Add location')}
         </button>
       )}
       {adding && <AddLocationDialog requestId={requestId} asAdmin={asAdmin} onClose={() => setAdding(false)} onCreated={(l) => { setAdding(false); pick(l) }} />}

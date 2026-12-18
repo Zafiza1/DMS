@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -12,7 +13,7 @@ import {
 import PermissionPicker from './PermissionPicker'
 import { assignableFor } from './PermissionModel'
 
-const PENDING_TEXT = 'Menunggu konfirmasi Super Admin lain atau Manager.'
+const pendingText = () => tr('Menunggu konfirmasi Super Admin lain atau Manager.', 'Awaiting confirmation by another Super Admin or a Manager.')
 
 /** SCR-17 detail: roles, profile and status of one user. Role and status changes of privileged accounts go through SCR-18. */
 export default function AdminUserDetail() {
@@ -33,21 +34,21 @@ export default function AdminUserDetail() {
   /** Shows the outcome of a write: 202 four-eyes, or applied; setup-mode warnings are rendered by severity. */
   const outcome = (res, appliedText) => {
     const warnings = warningNotices(res?.warnings)
-    setNotice({ tone: isPendingConfirmation(res) ? 'info' : 'success', text: isPendingConfirmation(res) ? PENDING_TEXT : appliedText, warnings })
+    setNotice({ tone: isPendingConfirmation(res) ? 'info' : 'success', text: isPendingConfirmation(res) ? pendingText() : appliedText, warnings })
     refresh()
   }
 
   return (
     <div>
-      <PageHeader title={u?.name || 'Pengguna'} back={{ to: '/admin/users', label: 'Pengguna & peran' }}
-        meta={u && <Badge tone={u.isActive ? 'emerald' : 'gray'}>{u.isActive ? 'Aktif' : 'Nonaktif'}</Badge>} />
+      <PageHeader title={u?.name || tr('Pengguna', 'User')} back={{ to: '/admin/users', label: tr('Pengguna & peran', 'Users & roles') }}
+        meta={u && <Badge tone={u.isActive ? 'emerald' : 'gray'}>{u.isActive ? tr('Aktif', 'Active') : tr('Nonaktif', 'Inactive')}</Badge>} />
       {notice && (
         <div className="mb-4 space-y-2">
           <Banner tone={notice.tone} onDismiss={() => setNotice(null)}>{notice.text}</Banner>
           {notice.warnings.map((w) => (
             <Banner key={w.code + w.roles.join()} tone={w.tone} title={w.title}>
               <p>{w.text}</p>
-              {w.roles.length > 0 && <p>Peran terdampak: {w.roles.join(', ')}.</p>}
+              {w.roles.length > 0 && <p>{tr('Peran terdampak', 'Affected roles')}: {w.roles.join(', ')}.</p>}
             </Banner>
           ))}
         </div>
@@ -55,7 +56,7 @@ export default function AdminUserDetail() {
       <QueryState query={query} isEmpty={!u}>
         {u && (
           <div className="space-y-6">
-            {u.isPrimarySuperAdmin && <Banner tone="info">Super Admin utama: peran, izin, kredensial dan statusnya terkunci. Kata sandi hanya bisa diganti oleh pemilik akun.</Banner>}
+            {u.isPrimarySuperAdmin && <Banner tone="info">{tr('Super Admin utama: peran, izin, kredensial dan statusnya terkunci. Kata sandi hanya bisa diganti oleh pemilik akun.', 'Primary Super Admin: role, permissions, credentials and status are locked. Only the account owner can change the password.')}</Banner>}
             <RolesCard key={u.roles.join()} user={u} me={me} canWrite={canWrite && !u.isPrimarySuperAdmin} onDone={outcome} />
             <PermissionsCard key={`${u.updatedAt}-${(u.permissions || []).join()}`} user={u} me={me} canWrite={canPermissions && !u.isPrimarySuperAdmin} onDone={outcome} />
             <ProfileCard key={u.updatedAt} user={u} canWrite={canWrite} isSelf={me?.id === u.id} onDone={outcome} />
@@ -79,20 +80,20 @@ function RolesCard({ user, me, canWrite, onDone }) {
   const group = (name) => ROLES.filter((r) => r.group === name)
 
   return (
-    <Card title="Peran">
+    <Card title={tr('Peran', 'Role')}>
       <form onSubmit={(e) => { e.preventDefault(); if (changed) setAsking(true) }}>
         <fieldset disabled={locked} className="space-y-4">
-          <legend className="sr-only">Peran {user.name}</legend>
-          <RoleGroup title="Peran web" roles={group('web')} selected={selected} onToggle={toggle} />
-          <RoleGroup title="Peran aplikasi lapangan" roles={group('field')} selected={selected} onToggle={toggle}
-            hint={user.linkedCrewMemberId ? null : 'Kru harus terhubung ke data kru.'} />
+          <legend className="sr-only">{tr('Peran', 'Roles of')} {user.name}</legend>
+          <RoleGroup title={tr('Peran web', 'Web roles')} roles={group('web')} selected={selected} onToggle={toggle} />
+          <RoleGroup title={tr('Peran aplikasi lapangan', 'Field app roles')} roles={group('field')} selected={selected} onToggle={toggle}
+            hint={user.linkedCrewMemberId ? null : tr('Kru harus terhubung ke data kru.', 'Crew must be linked to a crew record.')} />
         </fieldset>
-        {isSelf && <p className="mt-3 text-sm text-slate-600">Anda tidak dapat mengubah peran sendiri.</p>}
-        {!canWrite && !isSelf && <p className="mt-3 text-sm text-slate-600">Hanya Super Admin yang dapat mengubah peran.</p>}
-        {user.roles.length === 0 && <p className="mt-3 text-sm text-amber-700">Tanpa peran. Pertimbangkan menonaktifkan akun ini.</p>}
+        {isSelf && <p className="mt-3 text-sm text-slate-600">{tr('Anda tidak dapat mengubah peran sendiri.', 'You cannot change your own role.')}</p>}
+        {!canWrite && !isSelf && <p className="mt-3 text-sm text-slate-600">{tr('Hanya Super Admin yang dapat mengubah peran.', 'Only a Super Admin can change roles.')}</p>}
+        {user.roles.length === 0 && <p className="mt-3 text-sm text-amber-700">{tr('Tanpa peran. Pertimbangkan menonaktifkan akun ini.', 'No role. Consider deactivating this account.')}</p>}
         <div className="mt-4">
-          <button type="submit" className="btn btn-primary" disabled={locked || !changed || awaiting}>Simpan perubahan peran</button>
-          {awaiting && <p className="mt-2 text-sm text-slate-600">{PENDING_TEXT}</p>}
+          <button type="submit" className="btn btn-primary" disabled={locked || !changed || awaiting}>{tr('Simpan perubahan peran', 'Save role changes')}</button>
+          {awaiting && <p className="mt-2 text-sm text-slate-600">{pendingText()}</p>}
         </div>
       </form>
       {asking && (
@@ -100,7 +101,7 @@ function RolesCard({ user, me, canWrite, onDone }) {
           onDone={(res) => {
             setAsking(false)
             if (isPendingConfirmation(res)) { setSelected(user.roles); setAwaiting(true) }
-            onDone(res, `Peran ${user.name} diubah. ${describeRoleDiff(diff)}.`)
+            onDone(res, tr(`Peran ${user.name} diubah. ${describeRoleDiff(diff)}.`, `${user.name}'s roles changed. ${describeRoleDiff(diff)}.`))
           }} />
       )}
     </Card>
@@ -150,20 +151,20 @@ function RoleChangeDialog({ user, diff, onClose, onDone }) {
   }
 
   return (
-    <Dialog title={fourEyes ? 'Minta konfirmasi perubahan peran' : `Ubah peran ${user.name}?`} onClose={onClose} busy={busy} dirty={reason.trim() !== ''} initialFocus={input}>
+    <Dialog title={fourEyes ? tr('Minta konfirmasi perubahan peran', 'Ask to confirm the role change') : tr(`Ubah peran ${user.name}?`, `Change ${user.name}'s roles?`)} onClose={onClose} busy={busy} dirty={reason.trim() !== ''} initialFocus={input}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <ApiError error={error} focus />
         <p><strong>Pengguna:</strong> {user.name}. <strong>Perubahan:</strong> {describeRoleDiff(diff)}.</p>
-        <Field label="Alasan" required id="role-reason" hint={`Minimal ${min} karakter.`} error={touched ? problem : null}>
+        <Field label={tr('Alasan', 'Reason')} required id="role-reason" hint={tr(`Minimal ${min} karakter.`, `At least ${min} characters.`)} error={touched ? problem : null}>
           {(p) => <textarea {...p} ref={input} rows={3} maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} className="input" />}
         </Field>
         {fourEyes
-          ? <p>Perubahan ini baru berlaku setelah Super Admin lain atau Manager mengonfirmasi. Anda tidak dapat mengonfirmasinya sendiri.</p>
-          : <p>Perubahan dicatat di log audit dan Manager serta semua Super Admin diberi tahu.</p>}
+          ? <p>{tr('Perubahan ini baru berlaku setelah Super Admin lain atau Manager mengonfirmasi. Anda tidak dapat mengonfirmasinya sendiri.', 'This change applies only after another Super Admin or a Manager confirms it. You cannot confirm it yourself.')}</p>
+          : <p>{tr('Perubahan dicatat di log audit dan Manager serta semua Super Admin diberi tahu.', 'The change is recorded in the audit log and the Manager and every Super Admin are notified.')}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>Batal</button>
+          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>{tr('Batal', 'Cancel')}</button>
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? 'Mengirim…' : fourEyes ? 'Kirim untuk konfirmasi' : 'Ubah peran'}
+            {busy ? 'Mengirim…' : fourEyes ? tr('Kirim untuk konfirmasi', 'Send for confirmation') : tr('Ubah peran', 'Change role')}
           </button>
         </div>
       </form>
@@ -189,7 +190,7 @@ function ProfileCard({ user, canWrite, isSelf, onDone }) {
       const body = {}
       if (form.name !== user.name) body.name = form.name.trim()
       if (form.phone !== (user.phone || '')) body.phone = form.phone.trim() || null
-      onDone(await updateUser(user.id, body), 'Data pengguna disimpan.')
+      onDone(await updateUser(user.id, body), tr('Data pengguna disimpan.', 'User data saved.'))
     } catch (err) {
       setError(err)
     } finally {
@@ -198,26 +199,26 @@ function ProfileCard({ user, canWrite, isSelf, onDone }) {
   }
 
   return (
-    <Card title="Data akun" footer={canWrite && !isSelf && !user.isPrimarySuperAdmin ? (
+    <Card title={tr('Data akun', 'Account data')} footer={canWrite && !isSelf && !user.isPrimarySuperAdmin ? (
       <button type="button" className={user.isActive ? 'btn btn-danger-outline' : 'btn btn-secondary'} onClick={() => setToggling(true)}>
-        {user.isActive ? 'Nonaktifkan pengguna' : 'Aktifkan kembali pengguna'}
+        {user.isActive ? tr('Nonaktifkan pengguna', 'Deactivate user') : tr('Aktifkan kembali pengguna', 'Reactivate user')}
       </button>
     ) : null}>
       <form onSubmit={save} className="max-w-md space-y-4" noValidate>
         <ApiError error={error} focus />
         <fieldset disabled={!canWrite} className="space-y-4">
-          <legend className="sr-only">Data akun {user.name}</legend>
-          <Field label="Nama" required error={firstError(fe, 'name')}>{(p) => <input {...p} value={form.name} onChange={set('name')} maxLength={120} className="input" />}</Field>
-          <Field label="Nama pengguna" hint="Dipakai untuk masuk; tidak dapat diubah.">{(p) => <input {...p} value={user.username || ''} readOnly className="input bg-slate-50" />}</Field>
-          <Field label="Telepon" error={firstError(fe, 'phone')}>{(p) => <input {...p} type="tel" value={form.phone} onChange={set('phone')} maxLength={30} className="input" />}</Field>
+          <legend className="sr-only">{tr('Data akun', 'Account data of')} {user.name}</legend>
+          <Field label={tr('Nama', 'Name')} required error={firstError(fe, 'name')}>{(p) => <input {...p} value={form.name} onChange={set('name')} maxLength={120} className="input" />}</Field>
+          <Field label={tr('Nama pengguna', 'Username')} hint={tr('Dipakai untuk masuk; tidak dapat diubah.', 'Used to sign in; cannot be changed.')}>{(p) => <input {...p} value={user.username || ''} readOnly className="input bg-slate-50" />}</Field>
+          <Field label={tr('Telepon', 'Phone')} error={firstError(fe, 'phone')}>{(p) => <input {...p} type="tel" value={form.phone} onChange={set('phone')} maxLength={30} className="input" />}</Field>
         </fieldset>
-        {canWrite && <button type="submit" className="btn btn-primary" disabled={busy || !dirty}>{busy ? 'Menyimpan…' : 'Simpan data'}</button>}
+        {canWrite && <button type="submit" className="btn btn-primary" disabled={busy || !dirty}>{busy ? tr('Menyimpan…', 'Saving…') : tr('Simpan data', 'Save data')}</button>}
       </form>
       {toggling && (
         <StatusDialog user={user} privileged={privileged} onClose={() => setToggling(false)}
           onDone={(res) => {
             setToggling(false)
-            onDone(res, user.isActive ? `${user.name} dinonaktifkan.` : `${user.name} diaktifkan kembali.`)
+            onDone(res, user.isActive ? `${user.name} dinonaktifkan.` : tr(`${user.name} diaktifkan kembali.`, `${user.name} reactivated.`))
           }} />
       )}
     </Card>
@@ -245,16 +246,16 @@ function StatusDialog({ user, privileged, onClose, onDone }) {
   }
   const roles = user.roles.map(roleName).join(', ')
   return (
-    <Dialog title={deactivate ? `Nonaktifkan ${user.name}${privileged ? ` (${roles})` : ''}?` : `Aktifkan kembali ${user.name}?`} onClose={onClose} busy={busy}>
+    <Dialog title={deactivate ? `Nonaktifkan ${user.name}${privileged ? ` (${roles})` : ''}?` : tr(`Aktifkan kembali ${user.name}?`, `Reactivate ${user.name}?`)} onClose={onClose} busy={busy}>
       <form onSubmit={submit} className="space-y-4">
         <ApiError error={error} focus />
-        <p>{deactivate ? 'Pengguna tidak bisa masuk; sesi aktif dicabut.' : 'Pengguna dapat masuk kembali.'}</p>
-        {privileged && <p>Akun ini memegang peran Manager atau Super Admin, jadi perubahan baru berlaku setelah Super Admin lain mengonfirmasi.</p>}
-        <Field label="Alasan (opsional)" id="status-reason">{(p) => <input {...p} maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} className="input" />}</Field>
+        <p>{deactivate ? tr('Pengguna tidak bisa masuk; sesi aktif dicabut.', 'The user cannot sign in; active sessions are revoked.') : tr('Pengguna dapat masuk kembali.', 'The user can sign in again.')}</p>
+        {privileged && <p>{tr('Akun ini memegang peran Manager atau Super Admin, jadi perubahan baru berlaku setelah Super Admin lain mengonfirmasi.', 'This account holds a Manager or Super Admin role, so the change applies only after another Super Admin confirms it.')}</p>}
+        <Field label={tr('Alasan (opsional)', 'Reason (optional)')} id="status-reason">{(p) => <input {...p} maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} className="input" />}</Field>
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>Batal</button>
+          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>{tr('Batal', 'Cancel')}</button>
           <button type="submit" className={deactivate ? 'btn btn-danger' : 'btn btn-primary'} disabled={busy}>
-            {busy ? 'Memproses…' : deactivate ? 'Nonaktifkan' : 'Aktifkan kembali'}
+            {busy ? 'Memproses…' : deactivate ? tr('Nonaktifkan', 'Deactivate') : tr('Aktifkan kembali', 'Reactivate')}
           </button>
         </div>
       </form>
@@ -283,7 +284,7 @@ function PermissionsCard({ user, me, canWrite, onDone }) {
     setBusy(true)
     setError(null)
     try {
-      onDone(await setPermissions(user.id, value), `Izin ${user.name} disimpan.`)
+      onDone(await setPermissions(user.id, value), tr(`Izin ${user.name} disimpan.`, `${user.name}'s permissions saved.`))
     } catch (err) {
       setError(err)
     } finally {
@@ -292,15 +293,15 @@ function PermissionsCard({ user, me, canWrite, onDone }) {
   }
 
   return (
-    <Card title="Izin">
+    <Card title={tr('Izin', 'Permissions')}>
       <ApiError error={error} focus />
-      {held.length === 0 && !roles.isLoading && <p className="text-sm text-slate-600">Berikan peran dulu; izin mengikuti peran.</p>}
+      {held.length === 0 && !roles.isLoading && <p className="text-sm text-slate-600">{tr('Berikan peran dulu; izin mengikuti peran.', 'Give a role first; permissions follow the role.')}</p>}
       {held.length > 0 && <PermissionPicker assignable={assignable} defaults={defaults} value={value} onChange={setValue} disabled={locked || busy} idPrefix={`perm-${user.id}`} />}
-      {isSelf && <p className="mt-3 text-sm text-slate-600">Anda tidak dapat mengubah izin sendiri.</p>}
-      {!canWrite && !isSelf && !user.isPrimarySuperAdmin && <p className="mt-3 text-sm text-slate-600">Hanya Super Admin yang dapat mengubah izin.</p>}
+      {isSelf && <p className="mt-3 text-sm text-slate-600">{tr('Anda tidak dapat mengubah izin sendiri.', 'You cannot change your own permissions.')}</p>}
+      {!canWrite && !isSelf && !user.isPrimarySuperAdmin && <p className="mt-3 text-sm text-slate-600">{tr('Hanya Super Admin yang dapat mengubah izin.', 'Only a Super Admin can change permissions.')}</p>}
       {!locked && held.length > 0 && (
         <div className="mt-4">
-          <button type="button" className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? 'Menyimpan…' : 'Simpan izin'}</button>
+          <button type="button" className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? tr('Menyimpan…', 'Saving…') : tr('Simpan izin', 'Save permissions')}</button>
         </div>
       )}
     </Card>

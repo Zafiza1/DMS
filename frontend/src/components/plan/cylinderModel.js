@@ -1,3 +1,4 @@
+import { tr } from '../../i18n'
 /** Pure helpers for the order pool and per-cylinder cards (T-080; FR-016a/b/c, UI-UX 3.3). */
 
 /** Above this many units an item shows no cards, only the "Pindahkan N" form. */
@@ -5,7 +6,12 @@ export const CARD_LIMIT = 50
 
 export const POOL_FILTER_KEYS = ['q', 'type', 'department', 'priority', 'neededFrom', 'neededTo', 'region', 'locationId', 'cargoClass', 'source']
 
-export const PRIORITY_LABELS = { urgent: 'Urgent', high: 'Tinggi', normal: 'Normal', low: 'Rendah' }
+export const PRIORITY_LABELS = {
+  urgent: 'Urgent',
+  get high() { return tr('Tinggi', 'High') },
+  normal: 'Normal',
+  get low() { return tr('Rendah', 'Low') },
+}
 export const SOURCE_LABELS = { erp: 'ERP', manual: 'Manual' }
 
 export const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v))
@@ -36,9 +42,9 @@ export const unitWord = (item) => (String(item.uom || '').toLowerCase() === 'tab
 /** Validates the "Jumlah tabung" input against what is left. Returns `{ok, n}` or `{ok:false, error}`. */
 export function parseMoveCount(text, remaining, word = 'tabung') {
   const s = String(text ?? '').trim()
-  if (!/^\d+$/.test(s) || Number(s) < 1) return { ok: false, error: 'Jumlah harus bilangan bulat lebih dari 0' }
+  if (!/^\d+$/.test(s) || Number(s) < 1) return { ok: false, error: tr('Jumlah harus bilangan bulat lebih dari 0', 'Quantity must be a whole number above 0') }
   const n = Number(s)
-  if (n > remaining) return { ok: false, error: `Sisa hanya ${remaining} ${word}` }
+  if (n > remaining) return { ok: false, error: tr(`Sisa hanya ${remaining} ${word}`, `Only ${remaining} ${word} left`) }
   return { ok: true, n }
 }
 
@@ -51,10 +57,10 @@ export function buildMove(item, toTripKey, qty, fromTripKey) {
 /** Sentence for a refused move: the API's own Indonesian text (error.details[0].message, then message). */
 export function moveErrorText(err) {
   if (!err) return ''
-  if (err.status === 409) return 'Rencana diubah di tempat lain. Muat ulang versi terbaru lalu ulangi pemindahan.'
+  if (err.status === 409) return tr('Rencana diubah di tempat lain. Muat ulang versi terbaru lalu ulangi pemindahan.', 'The plan was changed elsewhere. Reload the latest version and repeat the move.')
   const detail = Array.isArray(err.body?.error?.details) ? err.body.error.details.find((d) => d?.message)?.message : null
   const field = err.errors ? Object.values(err.errors).flat()[0] : null
-  return detail || field || err.message || 'Pemindahan gagal.'
+  return detail || field || err.message || tr('Pemindahan gagal.', 'The move failed.')
 }
 
 export const fmtNum = (n) => Number(n).toLocaleString('id-ID', { maximumFractionDigits: 3 })
@@ -64,7 +70,8 @@ export function activeFilters(params, labels = {}) {
   return POOL_FILTER_KEYS.filter((k) => params.get(k)).map((k) => ({ key: k, value: params.get(k), label: labels[k] || k }))
 }
 
-export const CAPACITY_DIMENSIONS = { weight: ['Berat', 'kg'], volume: ['Volume', 'm³'], area: ['Luas dek', 'm²'] }
+const dimension = (id, en, unit) => Object.defineProperty([undefined, unit], 0, { enumerable: true, get: () => tr(id, en) })
+export const CAPACITY_DIMENSIONS = { weight: dimension('Berat', 'Weight', 'kg'), volume: dimension('Volume', 'Volume', 'm³'), area: dimension('Luas dek', 'Deck area', 'm²') }
 
 /** Capacity findings of a CAPACITY_EXCEEDED violation as the API returns them: "Berat 5.200 dari 4.000 kg". */
 export function capacityLines(violation) {

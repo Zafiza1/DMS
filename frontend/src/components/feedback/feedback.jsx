@@ -1,3 +1,4 @@
+import { tr } from '../../i18n'
 import { useEffect, useId, useRef } from 'react'
 import Icon from '../Icon'
 import { bannerRole, errorId } from './helpers'
@@ -27,7 +28,7 @@ export function Banner({ tone = 'info', title, onDismiss, className = '', childr
         {children && <div>{children}</div>}
       </div>
       {onDismiss && (
-        <button type="button" onClick={onDismiss} className="btn btn-ghost btn-sm -my-1 -mr-2" aria-label="Tutup pesan">
+        <button type="button" onClick={onDismiss} className="btn btn-ghost btn-sm -my-1 -mr-2" aria-label={tr('Tutup pesan', 'Dismiss message')}>
           <Icon name="x" className="size-4" />
         </button>
       )}
@@ -71,13 +72,13 @@ export function ApiError({ error, title, focus = false, className = '' }) {
     <div ref={ref} tabIndex={-1} className={`outline-none ${className}`}>
       <Banner tone="error" title={title}>
         <p>{error.message}</p>
-        {error.correlationId && <p className="text-xs opacity-75">Kode rujukan: {error.correlationId}</p>}
+        {error.correlationId && <p className="text-xs opacity-75">{tr('Kode rujukan', 'Reference code')}: {error.correlationId}</p>}
       </Banner>
     </div>
   )
 }
 
-export function LoadingState({ label = 'Memuat…' }) {
+export function LoadingState({ label = tr('Memuat…', 'Loading…') }) {
   return (
     <div role="status" className="flex items-center gap-2 py-10 text-sm text-slate-500">
       <span className="size-4 animate-spin rounded-full border-2 border-slate-300 border-t-blue-600" aria-hidden="true" />
@@ -100,7 +101,7 @@ export function EmptyView({ icon = 'inbox', title, children, action }) {
 }
 
 /** A screen that could not load: the server message and a retry button. */
-export function ErrorState({ error, onRetry, title = 'Data tidak dapat dimuat' }) {
+export function ErrorState({ error, onRetry, title = tr('Data tidak dapat dimuat', 'The data could not be loaded') }) {
   return (
     <div role="alert" className="flex flex-col items-center px-6 py-12 text-center">
       <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-red-50 text-red-500">
@@ -108,7 +109,7 @@ export function ErrorState({ error, onRetry, title = 'Data tidak dapat dimuat' }
       </span>
       <p className="font-medium text-slate-800">{title}</p>
       {error?.message && <p className="mt-1 max-w-md text-sm text-slate-500">{error.message}</p>}
-      {error?.correlationId && <p className="mt-1 text-xs text-slate-400">Kode rujukan: {error.correlationId}</p>}
+      {error?.correlationId && <p className="mt-1 text-xs text-slate-400">{tr('Kode rujukan', 'Reference code')}: {error.correlationId}</p>}
       {onRetry && (
         <button type="button" onClick={onRetry} className="btn btn-secondary btn-sm mt-4">
           <Icon name="refresh" className="size-3.5" />Coba lagi

@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import { api, getToken } from './client'
 
 /** Request intake API (API-SPEC 5.1). Bodies are snake_case, responses camelCase. */
@@ -26,7 +27,7 @@ export function uploadAttachment(id, file, purpose = 'evidence') {
 /** The download route needs the bearer token, so a plain link would 401: fetch and open the blob. */
 export async function openAttachment(attachment) {
   const res = await fetch(attachment.downloadUrl, { headers: { Authorization: `Bearer ${getToken()}` } })
-  if (!res.ok) throw new Error('Lampiran tidak dapat diunduh.')
+  if (!res.ok) throw new Error(tr('Lampiran tidak dapat diunduh.', 'The attachment could not be downloaded.'))
   const url = URL.createObjectURL(await res.blob())
   window.open(url, '_blank', 'noopener')
   setTimeout(() => URL.revokeObjectURL(url), 60000)

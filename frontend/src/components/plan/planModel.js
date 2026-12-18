@@ -1,3 +1,4 @@
+import { tr } from '../../i18n'
 /**
  * Pure Plan Builder logic (T-032, SCR-03, API-SPEC §5.2). The builder edits a client document and
  * saves it as a whole: POST /plans creates a draft, PATCH /plans/{id} replaces it. The server is the
@@ -13,12 +14,14 @@
  * use `new-…` keys, which can never collide with a code.
  */
 
+const role = (value, id, en) => Object.defineProperty([value], 1, { enumerable: true, get: () => tr(id, en) })
+
 export const STOP_ROLES = [
-  ['depot', 'Depot'],
-  ['pickup', 'Pickup'],
-  ['delivery', 'Delivery'],
-  ['service_point', 'Service point'],
-  ['return', 'Return'],
+  role('depot', 'Depot', 'Depot'),
+  role('pickup', 'Ambil', 'Pickup'),
+  role('delivery', 'Antar', 'Delivery'),
+  role('service_point', 'Titik layanan', 'Service point'),
+  role('return', 'Kembali', 'Return'),
 ]
 
 export const DEPOT_LABEL = 'Gudang'
@@ -183,25 +186,25 @@ export function toDocument(state) {
 /** Problems the API would reject as structural (422) — caught before saving. */
 export function structuralProblems(state, requestsById) {
   const problems = []
-  if (state.shipments.length === 0) problems.push('Load at least one request onto a trip.')
+  if (state.shipments.length === 0) problems.push(tr('Muat minimal satu request ke trip.', 'Load at least one request onto a trip.'))
   state.shipments.forEach((s, i) => {
     const code = requestsById[s.requestId]?.code || 'request'
     if (!Object.values(s.qty).some((q) => Number(q) > 0)) {
-      problems.push(`Shipment ${i + 1} (${code}) has no quantity.`)
+      problems.push(tr(`Shipment ${i + 1} (${code}) belum punya jumlah.`, `Shipment ${i + 1} (${code}) has no quantity.`))
     }
     if (Object.values(s.qty).some((q) => q !== '' && !(Number(q) >= 0))) {
-      problems.push(`Shipment ${i + 1} (${code}) has a negative or invalid quantity.`)
+      problems.push(tr(`Shipment ${i + 1} (${code}) punya jumlah negatif atau tidak valid.`, `Shipment ${i + 1} (${code}) has a negative or invalid quantity.`))
     }
   })
   state.trips.forEach((t, i) => {
-    if (!t.tripDate) problems.push(`Trip ${i + 1} needs a date.`)
-    if (t.stops.some((s) => !s.label.trim())) problems.push(`Trip ${i + 1} has a stop without a name.`)
+    if (!t.tripDate) problems.push(tr(`Trip ${i + 1} perlu tanggal.`, `Trip ${i + 1} needs a date.`))
+    if (t.stops.some((s) => !s.label.trim())) problems.push(tr(`Trip ${i + 1} punya titik tanpa nama.`, `Trip ${i + 1} has a stop without a name.`))
     // Departure on the trip date keeps the plan consistent with later controlled changes (T-028).
-    if (t.depart && t.tripDate && t.depart.slice(0, 10) !== t.tripDate) problems.push(`Trip ${i + 1}: departure must be on the trip date.`)
-    if (t.depart && t.arrive && t.arrive < t.depart) problems.push(`Trip ${i + 1}: arrival is before departure.`)
-    if (t.ret && ((t.arrive && t.ret < t.arrive) || (t.depart && t.ret < t.depart))) problems.push(`Trip ${i + 1}: return is before departure/arrival.`)
+    if (t.depart && t.tripDate && t.depart.slice(0, 10) !== t.tripDate) problems.push(tr(`Trip ${i + 1}: keberangkatan harus pada tanggal trip.`, `Trip ${i + 1}: departure must be on the trip date.`))
+    if (t.depart && t.arrive && t.arrive < t.depart) problems.push(tr(`Trip ${i + 1}: waktu tiba sebelum keberangkatan.`, `Trip ${i + 1}: arrival is before departure.`))
+    if (t.ret && ((t.arrive && t.ret < t.arrive) || (t.depart && t.ret < t.depart))) problems.push(tr(`Trip ${i + 1}: waktu kembali sebelum keberangkatan/tiba.`, `Trip ${i + 1}: return is before departure/arrival.`))
     const ids = t.crew.map((c) => c.crewMemberId).filter(Boolean)
-    if (new Set(ids).size !== ids.length) problems.push(`Trip ${i + 1} lists a crew member twice.`)
+    if (new Set(ids).size !== ids.length) problems.push(tr(`Trip ${i + 1} mencantumkan anggota kru dua kali.`, `Trip ${i + 1} lists a crew member twice.`))
   })
   return problems
 }
@@ -246,7 +249,7 @@ export function violationsFor(validation, code) {
  * Messages that repeat the raw field path get it replaced.
  */
 export function readableErrors(errors) {
-  const part = { trips: 'Trip', shipments: 'Shipment', crew: 'crew', stops: 'stop', shipment_keys: 'job', planned_qty: 'line' }
+  const part = { trips: tr('Trip', 'Trip'), shipments: tr('Shipment', 'Shipment'), crew: 'crew', stops: 'stop', shipment_keys: 'job', planned_qty: 'line' }
   return Object.entries(errors || {}).flatMap(([path, messages]) => {
     const segments = path.split('.')
     const labels = []

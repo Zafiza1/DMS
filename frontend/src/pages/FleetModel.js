@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 /** Shared constants and helpers for the fleet screens (T-031, API-SPEC §5.4). */
 
 export const VEHICLE_STATUSES = ['available', 'assigned', 'maintenance', 'downtime', 'retired']
@@ -5,16 +6,18 @@ export const VEHICLE_STATUSES = ['available', 'assigned', 'maintenance', 'downti
 /** `assigned` is set by the system when a vehicle has trips; people set only these (FR-022). */
 export const SETTABLE_STATUSES = ['available', 'maintenance', 'downtime', 'retired']
 
+const option = (value, id, en) => Object.defineProperty([value], 1, { enumerable: true, get: () => tr(id, en) })
+
 export const OWNERSHIP = [
-  ['own', 'Own'],
-  ['rental', 'Rental'],
-  ['vendor', 'Vendor'],
+  option('own', 'Milik sendiri', 'Own'),
+  option('rental', 'Sewa', 'Rental'),
+  option('vendor', 'Vendor', 'Vendor'),
 ]
 
 export const CREW_ROLES = [
-  ['driver', 'Driver'],
-  ['helper', 'Helper'],
-  ['crew', 'Crew'],
+  option('driver', 'Sopir', 'Driver'),
+  option('helper', 'Helper', 'Helper'),
+  option('crew', 'Kru', 'Crew'),
 ]
 
 export const VEHICLE_TYPE_SUGGESTIONS = ['Truk', 'Truk Box', 'Pickup', 'Van', 'Tangki']
@@ -50,9 +53,9 @@ export function retryNetworkOnly(count, error) {
 
 /** Message for a detail page that could not be loaded (no server internals such as model names). */
 export function loadErrorMessage(error) {
-  if (error?.status === 404) return 'Not found — it may have been removed or the link is wrong.'
-  if (error?.status === 403) return 'You do not have access to this record.'
-  return error?.message || 'Could not load this record.'
+  if (error?.status === 404) return tr('Tidak ditemukan — mungkin sudah dihapus atau tautannya salah.', 'Not found — it may have been removed or the link is wrong.')
+  if (error?.status === 403) return tr('Anda tidak memiliki akses ke data ini.', 'You do not have access to this record.')
+  return error?.message || tr('Data ini tidak dapat dimuat.', 'Could not load this record.')
 }
 
 /** Empty inputs become null; numeric strings become numbers. */
@@ -74,15 +77,20 @@ export function formatNumber(value, digits = 0) {
 
 /** Document status chip (`valid | expiring | expired | null`) in Indonesian. */
 export function documentStatus(status) {
-  if (status === 'valid') return { label: 'Berlaku', tone: 'emerald' }
-  if (status === 'expiring') return { label: 'Segera berakhir', tone: 'amber' }
-  if (status === 'expired') return { label: 'Kedaluwarsa', tone: 'red' }
-  return { label: 'Belum diisi', tone: 'slate' }
+  if (status === 'valid') return { label: tr('Berlaku', 'Valid'), tone: 'emerald' }
+  if (status === 'expiring') return { label: tr('Segera berakhir', 'Expiring soon'), tone: 'amber' }
+  if (status === 'expired') return { label: tr('Kedaluwarsa', 'Expired'), tone: 'red' }
+  return { label: tr('Belum diisi', 'Not filled in'), tone: 'slate' }
 }
 
-export const DOCUMENT_LABELS = { stnk: 'STNK', kir: 'KIR', insurance: 'Asuransi' }
+export const DOCUMENT_LABELS = { stnk: 'STNK', kir: 'KIR', get insurance() { return tr('Asuransi', 'Insurance') } }
 export const PII_FIELDS = { id_number: 'KTP', license_no: 'SIM' }
-export const BLOCK_LABELS = { maintenance: 'Perawatan', downtime: 'Downtime', leave: 'Cuti', not_ready: 'Dokumen kedaluwarsa' }
+export const BLOCK_LABELS = {
+  get maintenance() { return tr('Perawatan', 'Maintenance') },
+  downtime: 'Downtime',
+  get leave() { return tr('Cuti', 'Leave') },
+  get not_ready() { return tr('Dokumen kedaluwarsa', 'Documents expired') },
+}
 
 /** Inclusive list of `Y-m-d` strings between two dates (UTC arithmetic so DST never skips a day). */
 export function dayRange(from, to) {

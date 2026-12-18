@@ -7,6 +7,7 @@ import Icon from '../components/Icon'
 import { Alert, Badge, Loading, PageHeader } from '../components/ui'
 import { CREW_ROLES, FLEET_MAINTAINERS, fieldErrors, loadErrorMessage, retryNetworkOnly } from './FleetModel'
 import { NotPermitted } from './FleetVehicleForm'
+import { tr } from '../i18n'
 
 /**
  * Crew member detail, create and edit (T-031, FR-021). Crew are deactivated, never deleted. A driver
@@ -41,10 +42,10 @@ export default function FleetCrewForm() {
   })
 
   if (!id && !can(...FLEET_MAINTAINERS)) {
-    return <NotPermitted back="/fleet/crew" label="Drivers & crew" what="add crew members" />
+    return <NotPermitted back="/fleet/crew" label={tr('Pengemudi & kru', 'Drivers & crew')} what="add crew members" />
   }
   if (id && isLoading) return <Loading />
-  if (error) return <Alert tone="error" title="Could not open this person">{loadErrorMessage(error)}</Alert>
+  if (error) return <Alert tone="error" title={tr('Data orang ini tidak dapat dibuka', 'Could not open this person')}>{loadErrorMessage(error)}</Alert>
 
   return <CrewEditor key={id || 'new'} member={data?.data} />
 }
@@ -90,22 +91,22 @@ function CrewEditor({ member }) {
   return (
     <div>
       <PageHeader
-        back={{ to: creating ? '/fleet/crew' : `/fleet/crew/${member.id}`, label: creating ? 'Drivers & crew' : 'Crew detail' }}
-        title={creating ? 'Add crew member' : member.name}
-        meta={member && (member.isActive ? <Badge tone="emerald" dot>Active</Badge> : <Badge tone="slate" dot>Inactive</Badge>)}
-        description={creating ? 'Drivers need a licence number. Crew are never deleted — set them inactive instead.' : undefined}
+        back={{ to: creating ? '/fleet/crew' : `/fleet/crew/${member.id}`, label: creating ? tr('Pengemudi & kru', 'Drivers & crew') : tr('Detail kru', 'Crew detail') }}
+        title={creating ? tr('Tambah anggota kru', 'Add crew member') : member.name}
+        meta={member && (member.isActive ? <Badge tone="emerald" dot>{tr('Aktif', 'Active')}</Badge> : <Badge tone="slate" dot>{tr('Nonaktif', 'Inactive')}</Badge>)}
+        description={creating ? tr('Sopir wajib punya nomor SIM. Kru tidak pernah dihapus — nonaktifkan saja.', 'Drivers need a licence number. Crew are never deleted — set them inactive instead.') : undefined}
       />
 
-      <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} aria-label="Crew member"
+      <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} aria-label={tr('Anggota kru', 'Crew member')}
         className="card grid max-w-2xl gap-5 p-5 text-sm sm:grid-cols-2 sm:p-6">
         <fieldset disabled={!canEdit} className="contents">
           <label className="flex flex-col gap-1">
-            <span className="text-xs text-gray-500">Name *</span>
+            <span className="text-xs text-gray-500">{tr('Nama *', 'Name *')}</span>
             <input value={form.name} onChange={set('name')} required maxLength={120} className={input} />
             {err('name')}
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-xs text-gray-500">Role *</span>
+            <span className="text-xs text-gray-500">{tr('Peran *', 'Role *')}</span>
             <select value={form.role} onChange={set('role')} className={input}>
               {CREW_ROLES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
             </select>
@@ -114,24 +115,24 @@ function CrewEditor({ member }) {
           {canEdit && (
             <>
               <label className="flex flex-col gap-1">
-                <span className="text-xs text-gray-500">Phone</span>
+                <span className="text-xs text-gray-500">{tr('Telepon', 'Phone')}</span>
                 <input type="tel" value={form.phone} onChange={set('phone')} maxLength={30} className={input} />
                 {err('phone')}
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs text-gray-500">Licence no. (SIM){creating && form.role === 'driver' && ' *'}</span>
+                <span className="text-xs text-gray-500">{tr('No. SIM', 'Licence no. (SIM)')}{creating && form.role === 'driver' && ' *'}</span>
                 <input value={form.licenseNo} onChange={set('licenseNo')} required={creating && form.role === 'driver'} maxLength={40} className={`${input} font-mono`}
-                  placeholder={creating ? '' : 'Leave empty to keep the stored number'} autoComplete="off" />
+                  placeholder={creating ? '' : tr('Kosongkan untuk mempertahankan nomor tersimpan', 'Leave empty to keep the stored number')} autoComplete="off" />
                 {err('license_no')}
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs text-gray-500">KTP no. (16 digits)</span>
+                <span className="text-xs text-gray-500">{tr('No. KTP (16 digit)', 'KTP no. (16 digits)')}</span>
                 <input value={form.idNumber} onChange={set('idNumber')} inputMode="numeric" maxLength={16} className={`${input} font-mono`}
-                  placeholder={creating ? '' : 'Leave empty to keep the stored number'} autoComplete="off" />
+                  placeholder={creating ? '' : tr('Kosongkan untuk mempertahankan nomor tersimpan', 'Leave empty to keep the stored number')} autoComplete="off" />
                 {err('id_number')}
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs text-gray-500">Licence class</span>
+                <span className="text-xs text-gray-500">{tr('Golongan SIM', 'Licence class')}</span>
                 <select value={form.licenseClass} onChange={set('licenseClass')} className={input}>
                   <option value="">—</option>
                   {LICENSE_CLASSES.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -139,7 +140,7 @@ function CrewEditor({ member }) {
                 {err('license_class')}
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-xs text-gray-500">Licence valid until</span>
+                <span className="text-xs text-gray-500">{tr('SIM berlaku sampai', 'Licence valid until')}</span>
                 <input type="date" value={form.licenseExpiresOn} onChange={set('licenseExpiresOn')} className={input} />
                 {err('license_expires_on')}
               </label>
@@ -148,22 +149,22 @@ function CrewEditor({ member }) {
           {!creating && (
             <label className="flex items-center gap-2 sm:col-span-2">
               <input type="checkbox" checked={form.isActive} onChange={set('isActive')} />
-              Active (inactive crew cannot be assigned to trips)
+              {tr('Aktif (kru nonaktif tidak dapat ditugaskan ke trip)', 'Active (inactive crew cannot be assigned to trips)')}
             </label>
           )}
         </fieldset>
-        {member && <p className="text-xs text-slate-500 sm:col-span-2">Driver app login: {member.hasLogin ? 'linked' : 'not linked'}</p>}
+        {member && <p className="text-xs text-slate-500 sm:col-span-2">{tr('Login aplikasi sopir', 'Driver app login')}: {member.hasLogin ? tr('tertaut', 'linked') : tr('belum tertaut', 'not linked')}</p>}
 
         {canEdit ? (
           <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4 sm:col-span-2">
             <button type="submit" disabled={save.isPending} className="btn btn-primary">
-              <Icon name="save" />{save.isPending ? 'Saving…' : creating ? 'Add crew member' : 'Save changes'}
+              <Icon name="save" />{save.isPending ? tr('Menyimpan…', 'Saving…') : creating ? tr('Tambah anggota kru', 'Add crew member') : tr('Simpan perubahan', 'Save changes')}
             </button>
-            {saved && <span role="status" className="inline-flex items-center gap-1 font-medium text-emerald-700"><Icon name="checkCircle" />Saved</span>}
-            {save.error && <span role="alert" className="text-red-600">{Object.keys(errors).length ? 'Please fix the fields marked in red.' : save.error.message}</span>}
+            {saved && <span role="status" className="inline-flex items-center gap-1 font-medium text-emerald-700"><Icon name="checkCircle" />{tr('Tersimpan', 'Saved')}</span>}
+            {save.error && <span role="alert" className="text-red-600">{Object.keys(errors).length ? tr('Perbaiki isian yang ditandai merah.', 'Please fix the fields marked in red.') : save.error.message}</span>}
           </div>
         ) : (
-          <p className="text-xs text-slate-500 sm:col-span-2"><Icon name="info" className="mr-1 inline size-3.5" />Read only — crew data is maintained by the fleet coordinator.</p>
+          <p className="text-xs text-slate-500 sm:col-span-2"><Icon name="info" className="mr-1 inline size-3.5" />{tr('Hanya-baca — data kru dikelola oleh koordinator armada.', 'Read only — crew data is maintained by the fleet coordinator.')}</p>
         )}
       </form>
     </div>
