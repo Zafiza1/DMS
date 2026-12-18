@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 /** `mode` 'set' (first login: choose + confirm a 6-digit PIN, separate from the password) or 'unlock'. */
-export default function PinPage({ mode, pin, session, onDone }) {
+export default function PinPage({ mode, pin, session, onDone, onAssist }) {
   const [value, setValue] = useState('')
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
@@ -35,6 +35,11 @@ export default function PinPage({ mode, pin, session, onDone }) {
       {mode === 'set' && <input aria-label="Ulangi PIN" className="w-full rounded border p-2 tracking-widest" type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={confirm} onChange={(e) => setConfirm(e.target.value)} />}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <button className="w-full rounded bg-blue-700 p-2 text-white">{mode === 'set' ? 'Simpan PIN' : 'Buka'}</button>
+      {mode === 'unlock' && onAssist && (
+        <button type="button" className="min-h-11 w-full text-sm font-medium text-blue-700 underline" onClick={onAssist}>
+          Bukan {session.user?.name || 'Anda'}? Bantuan Supervisor
+        </button>
+      )}
     </form>
   )
 }

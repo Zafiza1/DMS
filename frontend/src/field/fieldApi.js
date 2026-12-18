@@ -50,6 +50,14 @@ export function createFieldApi({ store, fetchFn = (...a) => globalThis.fetch(...
     getSession: () => request('/field/session'),
     getTrips: (since) => request(`/field/trips${since ? `?since=${encodeURIComponent(since)}` : ''}`),
     getTrip: (id) => request(`/field/trips/${encodeURIComponent(id)}`),
+    // Review of events a Supervisor uploaded for the caller (PC-10), decided at the next login.
+    getReviews: () => request('/field/event-reviews?status=pending'),
+    confirmReview: (id) => request(`/field/event-reviews/${encodeURIComponent(id)}/confirm`, { method: 'POST', body: {} }),
+    disputeReview: (id, reason) => request(`/field/event-reviews/${encodeURIComponent(id)}/dispute`, { method: 'POST', body: { reason } }),
+    // Supervisor assist on a shared phone (ADR-0006 D10). `assist` is `{token, deviceId}` of the assist session.
+    assistIssue: (payload) => request('/auth/field-assist', { method: 'POST', body: payload, session: null }),
+    assistUpload: (assist, body) => request('/field/assist/upload-queue', { method: 'POST', body: { sentAt: new Date().toISOString(), ...body }, session: assist }),
+    assistWipe: (assist, body) => request('/field/assist/wipe-confirmation', { method: 'POST', body, session: assist }),
     /** Photo or signature (ADR-0006 D7); idempotent by `clientUploadId`. Answers `{uploadId, size}`. */
     upload: ({ clientUploadId, tripId, stopId, kind, capturedAt, bytes, type }) => {
       const form = new FormData()

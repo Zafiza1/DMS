@@ -18,6 +18,21 @@ export function isoWithOffset(date = new Date()) {
   )
 }
 
+/** Outbox record → wire event. `client_upload_id` only links an event to its blob on the device. */
+export function toWire(r) {
+  const { client_upload_id: _local, ...payload } = r.payload || {}
+  const e = { client_event_id: r.clientEventId, trip_id: r.tripId, plan_version: r.planVersion, type: r.type, client_at: r.clientAt, payload }
+  if (r.onBehalfOf) e.on_behalf_of = r.onBehalfOf
+  return e
+}
+
+/** Outbox record → discard notice (ADR-0006 D9). */
+export function toDiscard(r) {
+  const d = { client_event_id: r.clientEventId, type: r.type, trip_id: r.tripId, client_at: r.clientAt, reason: r.discard.reason, summary: r.discard.summary }
+  if (r.discard.reasonText) d.reason_text = r.discard.reasonText
+  return d
+}
+
 /**
  * Ordered outbox + replay (ADR-0006 D5/D6). `seq` defines order; per trip strictly in order; batches of up to 20;
  * a rejected/blocked event blocks later events of the same trip locally, other trips continue.
@@ -70,20 +85,12 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
 
   async function counts() {
     const all = await list()
-    const c = { unsent: 0, pending: 0, sending: 0, rejected: 0, blocked: 0, total: all.length }
+    const c = { unsent: 0, pending: 0, sending: 0, rejected: 0, blocked: 0, discard_pending: 0, total: all.length }
     for (const r of all) {
       if (r.status in c) c[r.status] += 1
-      if (['pending', 'sending', 'rejected', 'blocked'].includes(r.status)) c.unsent += 1
+      if (['pending', 'sending', 'rejected', 'blocked', 'discard_pending'].includes(r.status)) c.unsent += 1
     }
     return c
-  }
-
-  function toWire(r) {
-    // `client_upload_id` only links the event to its blob on the device; the server wants the `upload_id` it issued.
-    const { client_upload_id: _local, ...payload } = r.payload || {}
-    const e = { client_event_id: r.clientEventId, trip_id: r.tripId, plan_version: r.planVersion, type: r.type, client_at: r.clientAt, payload }
-    if (r.onBehalfOf) e.on_behalf_of = r.onBehalfOf
-    return e
   }
 
   async function applyResults(batch, results) {
@@ -141,7 +148,79 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
     return false
   }
 
+  /** Blocked records of the same trip after `seq`: they wait for the rejected one (D9). */
+  const dependentsOf = (all, r) => all.filter((x) => x.tripId === r.tripId && x.seq > r.seq && x.status === 'blocked')
+
+  /**
+   * "Coba lagi" (D9): the rejected record becomes a new event (new `clientEventId`, same place in the order, same
+   * `clientAt`, `resendOf` = the old id) and the events it blocked go back to pending. `planVersion` is the trip's
+   * current version after the app refreshed it.
+   */
+  function resend(seq, { planVersion } = {}) {
+    return locked(async () => {
+      const all = await list()
+      const r = all.find((x) => x.seq === seq)
+      if (!r || r.status !== 'rejected') throw new Error('Data ini tidak bisa dikirim ulang')
+      const version = planVersion ?? r.planVersion
+      await store.put('outbox', r.seq, {
+        ...r, clientEventId: uuid(), resendOf: r.clientEventId, status: 'pending', attempts: 0, lastError: null, serverResult: null, planVersion: version,
+      })
+      for (const d of dependentsOf(all, r)) await store.put('outbox', d.seq, { ...d, status: 'pending', lastError: null, planVersion: version })
+    })
+  }
+
+  /** Records a discard would remove: the record itself and the blocked records that depend on it. */
+  async function discardSet(seq) {
+    const all = await list()
+    const r = all.find((x) => x.seq === seq)
+    return r ? [r, ...dependentsOf(all, r)] : []
+  }
+
+  /**
+   * "Buang" (D9): marks the record and its dependents `discard_pending` with the reason; the notice goes out at once
+   * when online, else on the next replay. Records and blobs are deleted only after the server acknowledged the notice.
+   */
+  async function discard(seq, { reason, reasonText, summary }) {
+    const targets = await discardSet(seq)
+    if (!targets.length || !['rejected', 'blocked'].includes(targets[0].status)) throw new Error('Data ini tidak bisa dibuang')
+    await locked(async () => {
+      for (const r of targets) {
+        const text = r === targets[0] ? summary : `${summary} (ikut dibuang: ${r.type})`
+        await store.put('outbox', r.seq, { ...r, status: 'discard_pending', discard: { reason, reasonText: reasonText || null, summary: text.slice(0, 255) } })
+      }
+    })
+    return flushDiscards()
+  }
+
+  /** Send pending discard notices. Returns `{sent, offline}`. */
+  function flushDiscards() {
+    return locked(async () => {
+      const pending = (await list()).filter((r) => r.status === 'discard_pending')
+      let sent = 0
+      for (let i = 0; i < pending.length; i += 50) {
+        const chunk = pending.slice(i, i + 50)
+        try {
+          await api.postDiscards(chunk.map(toDiscard))
+        } catch (err) {
+          if (err.network || err.status >= 500 || err.status === 429 || err.status === 401) return { sent, offline: true }
+          for (const r of chunk) await store.put('outbox', r.seq, { ...r, lastError: { code: err.code || `HTTP_${err.status}`, message: err.message } })
+          return { sent, offline: false, error: err }
+        }
+        for (const r of chunk) {
+          await store.remove('outbox', r.seq)
+          if (r.payload?.client_upload_id) await store.remove('blobs', r.payload.client_upload_id)
+        }
+        sent += chunk.length
+      }
+      return { sent, offline: false }
+    })
+  }
+
   function replay() {
+    return flushDiscards().then(() => replayEvents())
+  }
+
+  function replayEvents() {
     return locked(async () => {
       const tried = new Set()
       let uploadStalled = false
@@ -184,5 +263,5 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
     })
   }
 
-  return { enqueue, replay, recover, counts, list }
+  return { enqueue, replay, recover, counts, list, resend, discard, discardSet, flushDiscards }
 }

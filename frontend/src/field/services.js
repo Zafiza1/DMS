@@ -1,3 +1,4 @@
+import { createAssist } from './assist'
 import { createEvidence } from './evidence'
 import { createFieldApi } from './fieldApi'
 import { createPinService } from './pin'
@@ -14,5 +15,6 @@ export function createServices({ store = createDefaultStore(), fetchFn, cacheSto
   const session = createSessionService({ store, api, queue, cacheStorage, deviceName })
   const trips = createTripStore({ store, api })
   const evidence = createEvidence({ store, queue })
-  return { store, api, queue, pin, session, trips, evidence }
+  const assist = createAssist({ store, api, queue, cacheStorage })
+  return { store, api, queue, pin, session, trips, evidence, assist }
 }
