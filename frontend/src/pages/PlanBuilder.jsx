@@ -16,6 +16,7 @@ import TripCard from '../components/plan/TripCard'
 import {
   assignShipment, emptyTrip, generateStops, initialState, loadOntoTrip, planToState, readableErrors, structuralProblems, toDocument, tripLoad, unloadShipment,
 } from '../components/plan/planModel'
+import { formatQty } from '../format'
 import { tr } from '../i18n'
 
 const networkOnly = (count, error) => !error?.status && count < 2
@@ -247,7 +248,7 @@ function Builder({ initialPlan, requests, vehicles, crew, notice, onReload }) {
     const request = requestsById[requestId]
     const label = tripLabels[tripKey] || tr('trip ini', 'the trip')
     const result = loadOntoTrip(state, requestId, tripKey, requestsById, vehicles)
-    const fmt = (n) => Number(n).toLocaleString('en-GB', { maximumFractionDigits: 3 })
+    const fmt = formatQty
     const unit = (item, n) => (item.uom || 'unit') + ((item.uom || 'unit') === 'unit' && n !== 1 ? 's' : '')
     // Per line, so different units are never added together: "50 of 100 tabung + 10 of 40 drum".
     const said = (pick) => result.lines.filter((l) => pick(l) > 0).map((l) => `${fmt(pick(l))} ${unit(l.item, pick(l))}`).join(' + ')

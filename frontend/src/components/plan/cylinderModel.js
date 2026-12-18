@@ -1,4 +1,5 @@
 import { tr } from '../../i18n'
+import { formatQty } from '../../format'
 /** Pure helpers for the order pool and per-cylinder cards (T-080; FR-016a/b/c, UI-UX 3.3). */
 
 /** Above this many units an item shows no cards, only the "Pindahkan N" form. */
@@ -63,7 +64,7 @@ export function moveErrorText(err) {
   return detail || field || err.message || tr('Pemindahan gagal.', 'The move failed.')
 }
 
-export const fmtNum = (n) => Number(n).toLocaleString('id-ID', { maximumFractionDigits: 3 })
+export const fmtNum = (n) => formatQty(n)
 
 /** Applied filters (key, label) for chips; the count is what "Hapus filter (N)" shows. */
 export function activeFilters(params, labels = {}) {

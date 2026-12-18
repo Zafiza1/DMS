@@ -6,6 +6,7 @@ import { cargoClassLabel } from '../../constants'
 import Icon from '../Icon'
 import { PriorityBadge } from '../ui'
 import { ViolationList } from './ConstraintPanel'
+import { formatQty } from '../../format'
 import { tr } from '../../i18n'
 
 
@@ -127,7 +128,7 @@ export default function ShipmentsSection({ state, requestsById, tripLabels, vali
                         <td className="px-3 py-2 font-medium text-slate-500">{tr('Direncanakan / diminta', 'Planned / requested')}</td>
                         {balance.map((b) => (
                           <td key={b.item.id} className={`px-3 py-2 ${b.open === 0 ? 'font-medium text-emerald-700' : 'font-semibold text-red-700'}`}>
-                            {b.planned} / {b.requested} {b.item.uom}
+                            {formatQty(b.planned)} / {formatQty(b.requested)} {b.item.uom}
                             {b.open > 0 && tr(` (${b.open} belum)`, ` (${b.open} open)`)}
                             {b.open < 0 && tr(` (${-b.open} kelebihan)`, ` (${-b.open} too many)`)}
                           </td>

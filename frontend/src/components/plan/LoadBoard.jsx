@@ -3,10 +3,11 @@ import Icon from '../Icon'
 import { PriorityBadge } from '../ui'
 import { DRAG_TYPE, linesLoad, unloadedLines } from './planModel'
 import { RequestPicker } from './ShipmentsSection'
+import { formatQty } from '../../format'
 import { tr } from '../../i18n'
 
 
-const fmt = (n) => Number(n).toLocaleString('en-GB', { maximumFractionDigits: 3 })
+const fmt = formatQty
 
 /**
  * Requests whose goods are not all on a trip yet. Drag a card onto a trip (or use "Load onto…")

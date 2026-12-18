@@ -53,3 +53,23 @@ export function focusOf(can) {
   if (can('fleet:view')) return { title: tr('Armada', 'Fleet'), text: tr('Ketersediaan kendaraan dan jadwal armada.', 'Vehicle availability and fleet schedule.') }
   return { title: 'Dashboard', text: tr('Ringkasan distribusi.', 'Distribution summary.') }
 }
+
+/** Dates (YYYY-MM-DD, local) of today and the next `days - 1` days, for the upcoming-deliveries queries. */
+export function upcomingDates(days = 3, today = new Date()) {
+  return Array.from({ length: Math.max(1, days) }, (_, i) => {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  })
+}
+
+/**
+ * Trips still to leave (`/trips?date=` per day, today first), earliest departure first, at most `max`.
+ * Late departures carry `attention` and stay in Active trips, so they are left out here.
+ */
+export function upcomingOf(tripsByDay, max = 6) {
+  const time = (t) => (t.scheduledDepartAt ? new Date(t.scheduledDepartAt).getTime() : Number.MAX_SAFE_INTEGER)
+  return (tripsByDay || []).flatMap((trips) => trips || [])
+    .filter((t) => t.phase === 'notStarted' && !t.attention)
+    .sort((a, b) => time(a) - time(b))
+    .slice(0, max)
+}

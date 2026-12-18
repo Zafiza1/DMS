@@ -3,6 +3,7 @@ import { Badge } from '../ui'
 import { ViolationList } from './ConstraintPanel'
 import { useState } from 'react'
 import { DRAG_TYPE, PLAN_TIME_ZONE_LABEL, STOP_ROLES, generateStops, moveItem, tripLoad, violationsFor } from './planModel'
+import { formatQty } from '../../format'
 import { tr } from '../../i18n'
 
 /**
@@ -36,7 +37,7 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
     const shipment = state.shipments.find((s) => s.key === key)
     const request = shipment && requestsById[shipment.requestId]
     const qty = (request?.items || []).filter((i) => Number(shipment?.qty[i.id]) > 0)
-      .map((i) => `${Number(shipment.qty[i.id]).toLocaleString('en-GB', { maximumFractionDigits: 3 })} ${i.uom || ''}`.trim()).join(' + ')
+      .map((i) => `${formatQty(shipment.qty[i.id])} ${i.uom || ''}`.trim()).join(' + ')
     return `${request?.code || '?'}${qty ? ` · ${qty}` : ''}`
   }
   const capacity = vehicle?.capacityWeightKg ? Number(vehicle.capacityWeightKg) : null
@@ -47,7 +48,7 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
   const pct = kgPct == null && m3Pct == null ? null : Math.max(kgPct ?? 0, m3Pct ?? 0)
   const free = capacity != null ? Math.max(0, Math.round((capacity - load.kg) * 10) / 10) : null
   const freeM3 = volume != null ? Math.max(0, Math.round((volume - load.m3) * 100) / 100) : null
-  const freeText = [free != null && `${free.toLocaleString('en-GB')} kg`, freeM3 != null && `${freeM3.toLocaleString('en-GB')} m³`].filter(Boolean).join(' · ')
+  const freeText = [free != null && `${formatQty(free)} kg`, freeM3 != null && `${formatQty(freeM3)} m³`].filter(Boolean).join(' · ')
   const fullNow = (free != null && free <= 0) || (freeM3 != null && freeM3 <= 0)
   const dropProps = readOnly || !onDropRequest ? {} : {
     onDragOver: (e) => {
@@ -89,10 +90,10 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
         <div className="mb-1 flex justify-between text-xs">
           <span className="font-medium text-slate-600">{tr('Muatan', 'Load')}</span>
           <span className={pct > 100 ? 'font-semibold text-red-700' : 'text-slate-600'}>
-            {!vehicle ? `${load.kg.toLocaleString('en-GB')} kg · ${tr('pilih kendaraan untuk melihat kapasitas', 'choose a vehicle to see capacity')}` : (
+            {!vehicle ? `${formatQty(load.kg)} kg · ${tr('pilih kendaraan untuk melihat kapasitas', 'choose a vehicle to see capacity')}` : (
               <>
-                {capacity != null ? `${load.kg.toLocaleString('en-GB')} / ${capacity.toLocaleString('en-GB')} kg (${kgPct}%)` : `${load.kg.toLocaleString('en-GB')} kg`}
-                {volume != null && <span className={m3Pct > 100 ? 'font-semibold text-red-700' : ''}> · {load.m3.toLocaleString('en-GB')} / {volume.toLocaleString('en-GB')} m³ ({m3Pct}%)</span>}
+                {capacity != null ? `${formatQty(load.kg)} / ${formatQty(capacity)} kg (${kgPct}%)` : `${formatQty(load.kg)} kg`}
+                {volume != null && <span className={m3Pct > 100 ? 'font-semibold text-red-700' : ''}> · {formatQty(load.m3)} / {formatQty(volume)} m³ ({m3Pct}%)</span>}
               </>
             )}
             {load.weightUnknown && <span className="text-amber-700"> {tr('· sebagian berat belum diketahui', '· some weights unknown')}</span>}
