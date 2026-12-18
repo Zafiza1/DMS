@@ -48,5 +48,7 @@ export function createFieldApi({ store, fetchFn = (...a) => globalThis.fetch(...
     postBatch: (events) => request('/field/events/batch', { method: 'POST', body: { sentAt: new Date().toISOString(), events } }),
     postDiscards: (discards) => request('/field/events/discards', { method: 'POST', body: { discards } }),
     getSession: () => request('/field/session'),
+    getTrips: (since) => request(`/field/trips${since ? `?since=${encodeURIComponent(since)}` : ''}`),
+    getTrip: (id) => request(`/field/trips/${encodeURIComponent(id)}`),
   }
 }

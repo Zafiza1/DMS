@@ -5,6 +5,7 @@ namespace Tests\Feature\Field\Events;
 use App\Domain\Field\Models\TripAssignmentHistory;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Identity\Models\Role;
+use App\Domain\Readiness\Models\ChecklistItem;
 use Illuminate\Support\Facades\DB;
 
 /** T-074 (SR-41, API-SPEC 5.10 `GET /field/trips`): a user sees only own trips; `since` returns changes and `removed[]`. */
@@ -26,6 +27,17 @@ class FieldTripScopeTest extends FieldEventTestCase
         $this->makeTrip($this->plan, [$this->driverCrew], ['status' => 'planned']);
         $this->assertCount(1, $this->api($this->helperToken, 'GET', '/field/trips', self::OTHER_DEVICE)->json('trips'));
         $this->assertCount(1, $this->api($this->driverToken, 'GET', '/field/trips')->json('trips'));
+    }
+
+    public function test_list_and_detail_carry_the_active_checklist_template(): void
+    {
+        $active = ChecklistItem::where('is_active', true)->orderBy('sort_order')->orderBy('item_key')->get();
+        ChecklistItem::where('item_key', $active->last()->item_key)->update(['is_active' => false]);
+        $expected = $active->slice(0, -1)->map(fn ($i) => ['key' => $i->item_key, 'label' => $i->label, 'critical' => (bool) $i->critical])->values()->all();
+
+        $this->assertNotEmpty($expected);
+        $this->assertSame($expected, $this->api($this->driverToken, 'GET', '/field/trips')->assertOk()->json('checklistTemplate'));
+        $this->assertSame($expected, $this->api($this->driverToken, 'GET', '/field/trips/'.$this->trip->id)->assertOk()->json('checklistTemplate'));
     }
 
     public function test_trip_shape_and_detail(): void
