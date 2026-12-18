@@ -253,6 +253,7 @@ final class RbacMatrix
             // T-067 review F1: Supervisor clears the checklist not_ready flag (fixture row; no note in the matrix body, so 422 once allowed).
             'POST /readiness/warnings/{warning}/clear' => self::row('office', 'fleet:clear-downtime', 'planning', [['roles' => [self::SV], 'ok' => 422]]),
             'GET /crew' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
+            'GET /crew/login-candidates' => self::row('office', 'fleet:manage', 'planning', [['roles' => $SS, 'ok' => 200]]),
             'GET /crew/{crewMember}' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
             'POST /crew' => self::row('office', 'fleet:manage', 'planning', [['roles' => $SS, 'ok' => 201, 'payload' => 'crew_create']]),
             'PATCH /crew/{crewMember}' => self::row('office', 'fleet:manage', 'planning', [['roles' => $SS, 'ok' => 200, 'payload' => 'crew_patch']]),

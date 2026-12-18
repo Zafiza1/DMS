@@ -81,6 +81,16 @@ describe('Crew detail SCR-13', () => {
     expect(crewBody(form, member)).toEqual({ name: 'A', role: 'driver', is_active: true })
     expect(crewBody({ ...form, phone: '0899', licenseNo: 'X1' }, member)).toMatchObject({ phone: '0899', license_no: 'X1' })
   })
+
+  it('crewBody sends the field-app login only when chosen or changed', () => {
+    const form = { name: 'A', role: 'driver', phone: '', licenseNo: 'S1', idNumber: '', licenseClass: 'B2', licenseExpiresOn: '', isActive: true }
+    expect(crewBody(form, null)).not.toHaveProperty('user_id')
+    expect(crewBody({ ...form, userId: 'u1' }, null)).toMatchObject({ user_id: 'u1' })
+    const member = { userId: 'u1', licenseClass: 'B2', licenseExpiresOn: '' }
+    expect(crewBody({ ...form, userId: 'u1' }, member)).not.toHaveProperty('user_id')
+    expect(crewBody({ ...form, userId: 'u2' }, member)).toMatchObject({ user_id: 'u2' })
+    expect(crewBody({ ...form, userId: '' }, member)).toMatchObject({ user_id: null })
+  })
 })
 
 describe('Vehicle detail SCR-12', () => {

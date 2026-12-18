@@ -383,7 +383,7 @@ function Builder({ initialPlan, requests, vehicles, crew, notice, onReload }) {
 
           <details className="group">
             <summary className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-slate-600 select-none hover:text-slate-900">
-              <Icon name="chevronRight" className="size-4 transition-transform group-open:rotate-90" />Adjust loaded quantities manually
+              <Icon name="chevronRight" className="size-4 transition-transform group-open:rotate-90" />{tr('Atur jumlah muatan secara manual', 'Adjust loaded quantities manually')}
             </summary>
             <ShipmentsSection
               state={state} requestsById={requestsById} tripLabels={tripLabels} validation={dirty ? null : validation} readOnly={readOnly}

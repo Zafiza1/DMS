@@ -188,7 +188,7 @@ export default function RequestDetail() {
         back={{ to: isEntry ? '/requests' : '/queue', label: isEntry ? tr('Daftar request', 'All requests') : tr('Antrean request', 'Request queue') }}
         title={<span className="font-mono">{r.code}</span>}
         meta={<><StatusBadge status={r.status} /><PriorityBadge priority={r.priority} /><Badge tone={origin.tone} title={origin.hint}>{origin.label}</Badge></>}
-        description={`${r.type?.name || r.type?.code || 'Request'} · ${tr('pemohon', 'requester')} ${r.requesterName || r.requester?.name || '—'} (${r.department || '—'}) · via ${channelLabel(r.channel)}`}
+        description={`${r.type?.name || r.type?.code || 'Request'} · ${tr('pemohon', 'requester')} ${r.requesterName || r.requester?.name || '—'} (${r.department || '—'})${r.channel ? ` · via ${channelLabel(r.channel)}` : ''}`}
       />
 
       {openWarnings.length > 0 && (

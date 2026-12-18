@@ -29,15 +29,17 @@ class CrewMemberRequest extends FormRequest
         $required = $this->crewMember() !== null ? 'sometimes' : 'required';
 
         return [
-            // Internal crew may be linked to one login (driver app, Phase 4). Only an active user holding
-            // the driver role may be linked, so the link can never grant driver visibility to another role.
+            // Internal crew may be linked to one login (field app). Only an active user holding the same field
+            // role as the record (driver ↔ driver, helper ↔ helper) may be linked, so the link can never grant
+            // field visibility to an office role.
             'user_id' => [
                 'nullable', 'uuid',
                 Rule::unique('crew_members', 'user_id')->ignore($this->crewMember()),
                 function (string $attribute, mixed $value, Closure $fail): void {
                     $user = User::find($value);
-                    if ($user === null || ! $user->is_active || ! $user->hasRole(Role::DRIVER)) {
-                        $fail('The linked login must be an active user with the driver role.');
+                    $role = $this->input('role', $this->crewMember()?->role?->value);
+                    if ($user === null || ! $user->is_active || ! in_array($role, Role::FIELD, true) || ! $user->hasRole($role)) {
+                        $fail('The linked login must be an active user with the same field role (driver or helper) as this record.');
                     }
                 },
             ],

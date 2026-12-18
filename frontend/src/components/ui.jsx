@@ -186,7 +186,7 @@ export function Steps({ steps, current, stopped = null, complete = false, label 
               </div>
               <span className={`mt-1.5 px-1 text-xs ${here ? (failed ? 'font-semibold text-red-700' : 'font-semibold text-slate-900') : done ? 'text-slate-600' : 'text-slate-500'}`}>
                 {failed ? stopped : step.label}
-                <span className="sr-only">{failed ? tr(' (berhenti di sini)', ' (stopped here)') : done ? tr(' (selesai)', ' (done)') : here ? tr(' (tahap saat ini)', ' (current step)') : tr(' (belum)', ' (not yet)')}</span>
+                <span className="sr-only">{failed ? tr(' (berhenti di sini)', ' (stopped here)') : done ? tr(' (selesai)', ' (done)') : here ? tr(' (tahap saat ini)', ' (current step)') : stopped ? tr(' (tidak dilanjutkan)', ' (not reached)') : tr(' (belum)', ' (not yet)')}</span>
               </span>
             </div>
           </li>
@@ -229,6 +229,8 @@ const TRACK_STATE = {
   current: { text: ['Tahap saat ini', 'Current stage'], dot: 'border-blue-600 bg-white text-blue-700 ring-4 ring-blue-100', label: 'text-blue-700' },
   stopped: { text: ['Berhenti di sini', 'Stopped here'], dot: 'border-red-600 bg-red-600 text-white', label: 'text-red-700' },
   upcoming: { text: ['Berikutnya', 'Upcoming'], dot: 'border-line bg-white text-slate-400', label: 'text-slate-400' },
+  // After a process stopped early, the later steps will never happen.
+  skipped: { text: ['Tidak dilanjutkan', 'Not reached'], dot: 'border-line bg-slate-50 text-slate-300', label: 'text-slate-400' },
 }
 
 /**
@@ -240,7 +242,7 @@ export function ProgressTracker({ steps, current, stopped = null, complete = fal
   return (
     <ol aria-label={label ?? tr('Progres', 'Progress')} className="relative">
       {steps.map((step, i) => {
-        const state = i < index ? 'done' : i === index ? (stopped ? 'stopped' : 'current') : 'upcoming'
+        const state = i < index ? 'done' : i === index ? (stopped ? 'stopped' : 'current') : stopped ? 'skipped' : 'upcoming'
         const look = TRACK_STATE[state]
         return (
           <li key={step.key} aria-current={state === 'current' || state === 'stopped' ? 'step' : undefined} className="relative flex gap-3 pb-5 last:pb-0">
@@ -250,11 +252,11 @@ export function ProgressTracker({ steps, current, stopped = null, complete = fal
             </span>
             <div className="min-w-0 flex-1 pt-0.5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-                <p className={`text-sm font-semibold ${state === 'upcoming' ? 'text-slate-500' : 'text-slate-900'}`}>{step.label}</p>
+                <p className={`text-sm font-semibold ${state === 'skipped' ? 'text-slate-400 line-through' : state === 'upcoming' ? 'text-slate-500' : 'text-slate-900'}`}>{step.label}</p>
                 <p className={`text-xs font-medium ${look.label}`}>{state === 'stopped' ? stopped : tr(...look.text)}</p>
               </div>
               {step.description && <p className="mt-0.5 text-xs text-slate-500">{step.description}</p>}
-              {step.at && state !== 'upcoming' && <p className="mt-0.5 text-xs text-slate-400">{step.at}</p>}
+              {step.at && state !== 'upcoming' && state !== 'skipped' && <p className="mt-0.5 text-xs text-slate-400">{step.at}</p>}
             </div>
           </li>
         )

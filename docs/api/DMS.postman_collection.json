@@ -583,6 +583,33 @@
                     }
                 },
                 {
+                    "name": "GET /crew/login-candidates",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/crew/login-candidates",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "crew",
+                                "login-candidates"
+                            ],
+                            "variable": []
+                        },
+                        "description": "CrewMember: login Candidates",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
                     "name": "GET /crew/{crewMember}",
                     "request": {
                         "method": "GET",

@@ -503,6 +503,16 @@ paths:
           description: Success
         422:
           $ref: '#/components/responses/ValidationFailed'
+  /crew/login-candidates:
+    get:
+      tags:
+        - CrewMember
+      operationId: crewMemberLoginCandidates
+      summary: 'CrewMember: login Candidates'
+      security: []
+      responses:
+        200:
+          description: Success
   '/crew/{crewMember}':
     get:
       tags:
