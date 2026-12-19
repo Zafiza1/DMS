@@ -8,45 +8,24 @@ import { Alert, Loading, PageHeader, StatusBadge } from '../components/ui'
 import { CARGO_CLASSES } from '../constants'
 import { vehicleStatus } from '../labels'
 import {
-  FLEET_MAINTAINERS, OWNERSHIP, SETTABLE_STATUSES, VEHICLE_TYPE_SUGGESTIONS,
-  fieldErrors, loadErrorMessage, numberOrNull, retryNetworkOnly, splitList,
+  DOCUMENT_LABELS, FLEET_MAINTAINERS, OWNERSHIP, SETTABLE_STATUSES, VEHICLE_TYPE_SUGGESTIONS,
+  fieldErrors, loadErrorMessage, retryNetworkOnly,
 } from './FleetModel'
+import { DOCUMENT_FIELDS, EMPTY_VEHICLE as EMPTY, toVehicleForm as toForm, vehicleBody } from './VehicleFormModel'
+import VehicleDocumentFiles from './VehicleDocumentFiles'
 import { tr } from '../i18n'
 
-const EMPTY = {
-  plateNo: '', type: '', ownership: 'own', capacityWeightKg: '', capacityVolumeM3: '',
-  length: '', width: '', height: '', equipment: '', eligibleCargo: ['general'],
+/** Section heading inside the two-column form grid. */
+function Section({ title, description }) {
+  return (
+    <div className="border-t border-slate-100 pt-5 sm:col-span-2">
+      <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+      {description && <p className="text-sm text-slate-500">{description}</p>}
+    </div>
+  )
 }
 
-/** API decimals arrive as strings such as "18.500"; show them as plain numbers (18.5). */
-const num = (value) => (value == null || value === '' ? '' : String(Number(value)))
-
-function toForm(v) {
-  return {
-    plateNo: v.plateNo, type: v.type, ownership: v.ownership,
-    capacityWeightKg: num(v.capacityWeightKg), capacityVolumeM3: num(v.capacityVolumeM3),
-    length: num(v.capacityDims?.length_m), width: num(v.capacityDims?.width_m), height: num(v.capacityDims?.height_m),
-    equipment: (v.equipment || []).join(', '), eligibleCargo: v.eligibleCargo || [],
-  }
-}
-
-/** Form state → API body (snake_case). Only filled dimensions are sent; none → null. */
-function vehicleBody(f) {
-  const dims = {}
-  for (const [key, value] of [['length_m', f.length], ['width_m', f.width], ['height_m', f.height]]) {
-    if (value !== '' && value != null) dims[key] = numberOrNull(value)
-  }
-  return {
-    plate_no: f.plateNo.trim().toUpperCase(),
-    type: f.type.trim(),
-    ownership: f.ownership,
-    capacity_weight_kg: numberOrNull(f.capacityWeightKg),
-    capacity_volume_m3: numberOrNull(f.capacityVolumeM3),
-    capacity_dims: Object.keys(dims).length ? dims : null,
-    equipment: splitList(f.equipment),
-    eligible_cargo: f.eligibleCargo,
-  }
-}
+const FUEL_SUGGESTIONS = ['Solar', 'Bensin', 'CNG', 'Listrik']
 
 /**
  * Vehicle detail, create and edit (T-031, FR-020/022). Fleet maintainers edit master data and set the
@@ -109,6 +88,22 @@ function VehicleEditor({ vehicle }) {
   const errors = fieldErrors(save.error)
   const err = (key) => errors[key] && <span className="text-xs font-medium text-red-600">{errors[key]}</span>
   const input = 'border px-3 py-2'
+  // Home depot: active warehouses only (the API refuses anything else).
+  const depots = useQuery({
+    queryKey: ['locations', 'warehouses'],
+    queryFn: () => api('/locations?type=warehouse&active=1&limit=100'),
+    staleTime: 300_000,
+    retry: retryNetworkOnly,
+  })
+  const depotList = depots.data?.data || []
+  const leased = form.ownership !== 'own'
+  const field = (key, apiKey, label, props = {}) => (
+    <label className="flex flex-col gap-1">
+      <span className="text-xs text-gray-500">{label}</span>
+      <input value={form[key]} onChange={set(key)} className={input} {...props} />
+      {err(apiKey)}
+    </label>
+  )
 
   return (
     <div>
@@ -158,6 +153,11 @@ function VehicleEditor({ vehicle }) {
               <input type="number" min="0.01" step="any" value={form.capacityVolumeM3} onChange={set('capacityVolumeM3')} className={input} />
               {err('capacity_volume_m3')}
             </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-xs text-gray-500">{tr('Luas dek (m²)', 'Deck area (m²)')}</span>
+              <input type="number" min="0.01" step="any" value={form.capacityDeckAreaM2} onChange={set('capacityDeckAreaM2')} className={input} />
+              {err('capacity_deck_area_m2')}
+            </label>
             <div className="flex flex-col gap-1">
               <span className="text-xs text-gray-500">Load space L × W × H (m)</span>
               <div className="flex gap-1">
@@ -183,6 +183,55 @@ function VehicleEditor({ vehicle }) {
               </div>
               {err('eligible_cargo')}
             </fieldset>
+
+            <Section title={tr('Identitas', 'Identity')} description={tr('Data sesuai STNK, untuk pencocokan di lapangan dan audit.', 'As on the registration, for field checks and audit.')} />
+            {field('brand', 'brand', tr('Merek', 'Brand'), { maxLength: 60, placeholder: tr('mis. Hino', 'e.g. Hino') })}
+            {field('model', 'model', tr('Model', 'Model'), { maxLength: 60, placeholder: tr('mis. Dutro 130 HD', 'e.g. Dutro 130 HD') })}
+            {field('year', 'year', tr('Tahun pembuatan', 'Year built'), { type: 'number', min: 1980, max: 2100, step: 1 })}
+            {field('colour', 'colour', tr('Warna', 'Colour'), { maxLength: 30 })}
+            {field('chassisNo', 'chassis_no', tr('No. rangka', 'Chassis no.'), { maxLength: 40, className: `${input} font-mono uppercase` })}
+            {field('engineNo', 'engine_no', tr('No. mesin', 'Engine no.'), { maxLength: 40, className: `${input} font-mono uppercase` })}
+            <label className="flex flex-col gap-1">
+              <span className="text-xs text-gray-500">{tr('Bahan bakar', 'Fuel')}</span>
+              <input value={form.fuelType} onChange={set('fuelType')} maxLength={20} list="vehicle-fuels" className={input} />
+              <datalist id="vehicle-fuels">{FUEL_SUGGESTIONS.map((t) => <option key={t} value={t} />)}</datalist>
+              {err('fuel_type')}
+            </label>
+
+            <Section title={tr('Dokumen & pajak', 'Documents & tax')} description={tr(`Isi nomor dan masa berlaku; status kedaluwarsa dihitung otomatis.${creating ? ' Berkas (scan/foto) dapat diunggah setelah kendaraan disimpan.' : ''}`, `Enter the number and expiry; the expiry status is computed.${creating ? ' Files (scans/photos) can be uploaded once the vehicle is saved.' : ''}`)} />
+            {DOCUMENT_FIELDS.map((d) => (
+              <div key={d.type} className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+                {field(d.no, d.type === 'insurance' ? 'insurance_policy_no' : `${d.type}_no`, tr(`No. ${DOCUMENT_LABELS[d.type]}`, `${DOCUMENT_LABELS[d.type]} no.`), { maxLength: 60 })}
+                {field(d.expires, `${d.type}_expires_on`, tr(`${DOCUMENT_LABELS[d.type]} berlaku sampai`, `${DOCUMENT_LABELS[d.type]} valid until`), { type: 'date' })}
+              </div>
+            ))}
+            {field('taxDueOn', 'tax_due_on', tr('Jatuh tempo pajak kendaraan', 'Vehicle tax due'), { type: 'date' })}
+
+            <Section title={tr('Operasional', 'Operations')} />
+            {field('odometerKm', 'odometer_km', tr('Odometer (km)', 'Odometer (km)'), { type: 'number', min: 0, step: 1 })}
+            {field('odometerReadOn', 'odometer_read_on', tr('Tanggal baca odometer', 'Odometer read on'), { type: 'date' })}
+            {field('requiredLicenseClass', 'required_license_class', tr('Kelas SIM wajib', 'Required licence class'), { maxLength: 10, placeholder: tr('mis. B1, B2 Umum', 'e.g. B1, B2 Umum') })}
+            <label className="flex flex-col gap-1">
+              <span className="text-xs text-gray-500">{tr('Depo asal', 'Home depot')}</span>
+              <select value={form.homeDepotId} onChange={set('homeDepotId')} className={input}>
+                <option value="">{tr('— tidak ada —', '— none —')}</option>
+                {form.homeDepotId && !depotList.some((l) => l.id === form.homeDepotId) && <option value={form.homeDepotId}>{tr('(depo saat ini)', '(current depot)')}</option>}
+                {depotList.map((l) => <option key={l.id} value={l.id}>{l.name}{l.code ? ` (${l.code})` : ''}</option>)}
+              </select>
+              {depots.isError && <span className="text-xs text-slate-500">{tr('Daftar gudang tidak dapat dimuat.', 'The warehouse list could not be loaded.')}</span>}
+              {err('home_depot_id')}
+            </label>
+            {field('gpsDeviceId', 'gps_device_id', tr('ID perangkat GPS', 'GPS device ID'), { maxLength: 60 })}
+
+            {leased && (
+              <>
+                <Section title={tr('Kontrak sewa / vendor', 'Rental / vendor contract')} description={tr('Wajib untuk kendaraan sewa atau vendor.', 'Required for rented or vendor vehicles.')} />
+                {field('vendorName', 'vendor_name', tr('Nama vendor', 'Vendor name'), { maxLength: 120 })}
+                {field('contractNo', 'contract_no', tr('No. kontrak', 'Contract no.'), { maxLength: 60 })}
+                {field('contractFrom', 'contract_from', tr('Kontrak mulai *', 'Contract from *'), { type: 'date', required: true })}
+                {field('contractTo', 'contract_to', tr('Kontrak sampai *', 'Contract to *'), { type: 'date', required: true, min: form.contractFrom || undefined })}
+              </>
+            )}
           </fieldset>
 
           {canEdit && (
@@ -201,6 +250,7 @@ function VehicleEditor({ vehicle }) {
         {vehicle && (
           <div className="flex flex-col gap-4">
             {canEdit && <StatusPanel vehicle={vehicle} onChanged={() => setSaved(false)} />}
+            <VehicleDocumentFiles vehicle={vehicle} canEdit={canEdit} />
             <AvailabilityPanel vehicle={vehicle} />
           </div>
         )}
