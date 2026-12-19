@@ -155,7 +155,7 @@ export default function FieldApp({ services }) {
   else if (locked) gate = <LoginPage actions={actions} lockedNotice onAssist={hasQueue ? startAssist : undefined} />
   else if (needsUnlock) gate = <PinPage mode="unlock" pin={pin} session={session} onDone={refresh} onAssist={hasQueue ? startAssist : undefined} />
   else if (!reviews.seen && reviews.list.length) gate = <ReviewPage reviews={reviews.list} actions={actions} onDone={() => setReviews((r) => ({ ...r, seen: true }))} />
-  if (gate) return <main className="mx-auto max-w-sm p-6">{gate}</main>
+  if (gate) return <main className="min-h-screen bg-canvas"><div className="mx-auto max-w-sm px-5 pt-10 pb-6">{gate}</div></main>
 
   return (
     <main className="mx-auto min-h-screen max-w-xl bg-canvas px-4 pb-8">
