@@ -5,6 +5,8 @@ import { Loading } from './components/ui'
 import AdminUserDetail from './pages/AdminUserDetail'
 import AdminUsers from './pages/AdminUsers'
 import ChangePassword from './pages/ChangePassword'
+import ErpConnection from './pages/ErpConnection'
+import ErpSync from './pages/ErpSync'
 import FleetCrew from './pages/FleetCrew'
 import FleetCrewDetail from './pages/FleetCrewDetail'
 import FleetCrewForm from './pages/FleetCrewForm'
@@ -41,6 +43,13 @@ function Protected({ children, passwordScreen = false }) {
 function AdminOnly({ children }) {
   const { can } = useAuth()
   if (!can('admin:users-view')) return <Navigate to="/" replace />
+  return children
+}
+
+/** Screens behind one permission: avoids a dead-end page; the server still decides (T-081 ERP screens). */
+function RequirePermission({ permission, children }) {
+  const { can } = useAuth()
+  if (!can(permission)) return <Navigate to="/" replace />
   return children
 }
 
@@ -87,6 +96,8 @@ export default function App() {
         <Route path="/readiness/trips/:tripId" element={<ReadinessTrip />} />
         <Route path="/monitoring" element={<Monitoring />} />
         <Route path="/reports" element={<Reports />} />
+        <Route path="/integrations/erp" element={<RequirePermission permission="erp:log-view"><ErpSync /></RequirePermission>} />
+        <Route path="/integrations/erp/connection" element={<RequirePermission permission="erp:connection"><ErpConnection /></RequirePermission>} />
         <Route path="/locations" element={<Locations />} />
         <Route path="/locations/new" element={<LocationDetail />} />
         <Route path="/locations/:id" element={<LocationDetail />} />
