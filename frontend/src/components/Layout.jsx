@@ -8,6 +8,7 @@ import { roleLabel } from '../labels'
 import LanguageSwitch from './LanguageSwitch'
 import Icon from './Icon'
 import NotificationBell from './NotificationBell'
+import ErpBanner from './ErpBanner'
 
 const SECTIONS = {
   dashboard: [['Dashboard', 'Dashboard'], '/dashboard'],
@@ -25,6 +26,9 @@ const SECTIONS = {
   trips: [['Trip', 'Trip'], null],
   monitoring: [['Live tracking', 'Live tracking'], '/monitoring'],
   reports: [['Laporan & analitik', 'Reports & analytics'], '/reports'],
+  integrations: [['Integrasi', 'Integrations'], '/integrations/erp'],
+  erp: [['ERP', 'ERP'], '/integrations/erp'],
+  connection: [['Koneksi', 'Connection'], null],
 }
 const ACTIONS = { new: ['Baru', 'New'], edit: ['Ubah', 'Edit'] }
 
@@ -123,6 +127,7 @@ export function Layout() {
       links: [
         { to: '/locations', label: tr('Lokasi', 'Locations'), icon: 'mapPin', show: can('location:view') },
         { to: '/admin/users', label: tr('Pengguna & peran', 'Users & roles'), icon: 'shield', show: can('admin:users-view') },
+        { to: '/integrations/erp', label: tr('Integrasi ERP', 'ERP integration'), icon: 'refresh', show: can('erp:log-view') },
       ],
     },
   ].map((g) => ({ ...g, links: g.links.filter((l) => l.show !== false) })).filter((g) => g.links.length)
@@ -235,6 +240,7 @@ export function Layout() {
 
       <main id="main" inert={menuOpen || undefined} className="lg:pl-64">
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          {can('erp:sync') && !location.pathname.startsWith('/integrations/erp') && <ErpBanner />}
           <Outlet />
         </div>
       </main>
