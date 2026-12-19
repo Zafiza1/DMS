@@ -2,6 +2,7 @@
 
 use App\Domain\Identity\Auth\EnforcePasswordChange;
 use App\Domain\Identity\Auth\RequireTokenAbility;
+use App\Domain\Security\Alerts\IntegrityViolations;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\ThrottlePerRoute;
 use App\Support\Errors\CorrelationId;
@@ -9,6 +10,7 @@ use App\Support\Errors\ErrorRenderer;
 use App\Support\Errors\RejectMalformedJson;
 use App\Support\Errors\SecurityDeniedLog;
 use App\Support\Http\TrustedProxies;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -61,5 +63,9 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return $response;
+        });
+        // T-084 AL-13: a write the migration 021 guards refused is counted for the alert engine (default reporting continues).
+        $exceptions->report(function (QueryException $e): void {
+            IntegrityViolations::record($e);
         });
     })->create();

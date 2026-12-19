@@ -829,6 +829,27 @@ To backend-engineer (schema ready after review): §3 to §10 are the column-leve
 All additive and nullable (existing rows unchanged); the three request columns are required (> 0) only to validate a request, enforced by the API. `capacity_volume_m3` is no longer deprecated. `request_items.weight_kg` / `volume_m3` stay informational. SQLite (tests) has no CHECK for these: `Feature/Pg/CargoDimensionsPgTest` covers them on PostgreSQL. `down()` drops the checks and columns.
 
 
+## 20b. Security alerts addendum (T-084, PC-06, APR-0010 D-S3-3, migration 030)
+
+`security_alerts`: store of the alert engine (SECURITY-PLAN §8.3, AL-01..AL-14).
+
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| rule | varchar(5) | `AL-01` .. `AL-14` |
+| severity | varchar(10) | `info`, `warning`, `critical` |
+| dedupe_key | varchar(190) | subject of the finding (`user:<uuid>`, `ip:<ip>`, `audit:<uuid>`, ...) |
+| window_start | timestamp | de-duplication window (hour; day for AL-04/AL-11/AL-13 triggers/AL-14; week for AL-12 sessions) |
+| subject_type, subject_id | varchar(60), varchar(64) null | |
+| summary | varchar(255) | plain text, no PII |
+| details | json null | ids and counts only (AL-03 may hold the IP) |
+| recipients | json | role codes notified in-app; `[]` = recorded only |
+| notified | boolean | false when the event was already notified inline or shown by the ERP banner |
+| notified_count | int | users told |
+| created_at | timestamp | |
+
+Unique `(rule, dedupe_key, window_start)` is the de-duplication (the engine's INSERT ignores a duplicate). Indexes `(rule, created_at)`, `(created_at)`. Grants: `dms_app` SI (insert-only); `dms_readonly` all columns except `dedupe_key`, `details`, `recipients`. Migration 030 also adds `audit_logs (action, created_at)` for the rules that read audit rows by action. Retention: proposal 180 days like security logs (§15), owner job; not yet in the retention commands.
+
 ## 21. Change Log
 | Version | Date | Change | By |
 |---|---|---|---|

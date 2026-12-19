@@ -19,5 +19,8 @@ return [
         'plan_change.approved' => 'Perubahan rencana :code disetujui',
         'plan_change.rejected' => 'Perubahan rencana :code ditolak',
         'plan_change.cancelled' => 'Perubahan rencana :code dibatalkan',
+        // T-084: `:code` carries the rule and its summary, or the weekly headline numbers.
+        'security.alert' => 'Peringatan keamanan :code',
+        'security.weekly_report' => 'Laporan akses mingguan :code',
     ],
 ];
