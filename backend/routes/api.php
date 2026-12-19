@@ -77,7 +77,7 @@ Route::middleware([ClientVersionGate::class, FieldAuthenticate::class.':sanctum'
 
 // `EnforcePasswordChange` guards every authenticated route; only logout, me and change-password skip it (APR-0012).
 Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(function () {
-    Route::post('/auth/logout', [AuthController::class, 'logout'])->withoutMiddleware(EnforcePasswordChange::class);
+    Route::post('/auth/logout', [AuthController::class, 'logout'])->withoutMiddleware(EnforcePasswordChange::class)->middleware('throttle:30,1,auth-logout');
     // A field token must pass device binding here too (T-073 review F8); web tokens are unaffected.
     Route::get('/auth/me', [AuthController::class, 'me'])->middleware(EnforceDeviceBinding::class.':ifField')->withoutMiddleware(EnforcePasswordChange::class);
     Route::post('/auth/change-password', [AuthController::class, 'changePassword'])->middleware(['abilities:web', 'throttle:10,1'])->withoutMiddleware(EnforcePasswordChange::class);
@@ -88,8 +88,8 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         // In-app notifications of the caller (T-010); own rows only, no permission code.
         Route::get('/notifications', [NotificationController::class, 'index']);
         Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
-        Route::post('/notifications/read-all', [NotificationController::class, 'readAll']);
-        Route::post('/notifications/{notification}/read', [NotificationController::class, 'read'])->whereUuid('notification');
+        Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->middleware('throttle:60,1,notifications');
+        Route::post('/notifications/{notification}/read', [NotificationController::class, 'read'])->whereUuid('notification')->middleware('throttle:120,1,notifications');
         Route::get('/schedule-board', [ScheduleBoardController::class, 'index'])->middleware('throttle:60,1');
         Route::get('/departments', [DepartmentController::class, 'index']);
 
@@ -108,15 +108,15 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         // Status-based trip monitoring and KPI report (UI redesign P2/P3; SECURITY-PLAN ST-01, API-SPEC §5.7).
         Route::get('/trips', [TripMonitorController::class, 'index'])->middleware('throttle:60,1');
         Route::get('/reports/kpis', [KpiReportController::class, 'index'])->middleware('throttle:30,1');
-        Route::post('/requests', [DistributionRequestController::class, 'store']);
+        Route::post('/requests', [DistributionRequestController::class, 'store'])->middleware('throttle:60,1,request-write');
         Route::get('/requests/{distributionRequest}', [DistributionRequestController::class, 'show']);
-        Route::match(['patch', 'put'], '/requests/{distributionRequest}', [DistributionRequestController::class, 'update']);
-        Route::post('/requests/{distributionRequest}/submit', [DistributionRequestController::class, 'submit']);
+        Route::match(['patch', 'put'], '/requests/{distributionRequest}', [DistributionRequestController::class, 'update'])->middleware('throttle:60,1,request-write');
+        Route::post('/requests/{distributionRequest}/submit', [DistributionRequestController::class, 'submit'])->middleware('throttle:60,1,request-write');
         // Retired by CR-0001 (department approval, emergency path): 410 ENDPOINT_RETIRED for one release.
-        Route::post('/requests/{distributionRequest}/decide', [DistributionRequestController::class, 'retired']);
-        Route::post('/requests/{distributionRequest}/validate', [DistributionRequestController::class, 'validateRequest']);
-        Route::post('/requests/{distributionRequest}/emergency-approve', [DistributionRequestController::class, 'retired']);
-        Route::post('/requests/{distributionRequest}/cancel', [DistributionRequestController::class, 'cancel']);
+        Route::post('/requests/{distributionRequest}/decide', [DistributionRequestController::class, 'retired'])->middleware('throttle:30,1,request-retired');
+        Route::post('/requests/{distributionRequest}/validate', [DistributionRequestController::class, 'validateRequest'])->middleware('throttle:60,1,request-write');
+        Route::post('/requests/{distributionRequest}/emergency-approve', [DistributionRequestController::class, 'retired'])->middleware('throttle:30,1,request-retired');
+        Route::post('/requests/{distributionRequest}/cancel', [DistributionRequestController::class, 'cancel'])->middleware('throttle:60,1,request-write');
         Route::get('/requests/{distributionRequest}/warnings', [DistributionRequestController::class, 'warnings'])->whereUuid('distributionRequest');
         Route::post('/requests/{distributionRequest}/attachments', [DistributionRequestController::class, 'storeAttachment'])->whereUuid('distributionRequest')->middleware('throttle:30,1');
         // Locations master data (T-055, API-SPEC 5.4a). No DELETE route by design (405); uuid params 404 on other input.
@@ -128,15 +128,15 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::post('/requests/{distributionRequest}/locations', [RequestLocationController::class, 'store'])->whereUuid('distributionRequest')->middleware('throttle:60,1,locations-write');
         // Fleet master data (T-024, API-SPEC §5.4) — no delete routes by design.
         Route::get('/vehicles', [VehicleController::class, 'index']);
-        Route::post('/vehicles', [VehicleController::class, 'store']);
+        Route::post('/vehicles', [VehicleController::class, 'store'])->middleware('throttle:60,1,fleet-write');
         Route::get('/vehicles/{vehicle}', [VehicleController::class, 'show'])->whereUuid('vehicle');
-        Route::patch('/vehicles/{vehicle}', [VehicleController::class, 'update'])->whereUuid('vehicle');
-        Route::post('/vehicles/{vehicle}/status', [VehicleController::class, 'changeStatus'])->whereUuid('vehicle');
+        Route::patch('/vehicles/{vehicle}', [VehicleController::class, 'update'])->whereUuid('vehicle')->middleware('throttle:60,1,fleet-write');
+        Route::post('/vehicles/{vehicle}/status', [VehicleController::class, 'changeStatus'])->whereUuid('vehicle')->middleware('throttle:60,1,fleet-write');
         Route::get('/vehicles/{vehicle}/availability', [VehicleController::class, 'availability'])->whereUuid('vehicle');
-        Route::post('/vehicles/{vehicle}/downtime/clear', [VehicleController::class, 'clearDowntime'])->whereUuid('vehicle');
-        Route::post('/vehicles/{vehicle}/documents', [VehicleDocumentController::class, 'store'])->whereUuid('vehicle');
+        Route::post('/vehicles/{vehicle}/downtime/clear', [VehicleController::class, 'clearDowntime'])->whereUuid('vehicle')->middleware('throttle:30,1,fleet-write');
+        Route::post('/vehicles/{vehicle}/documents', [VehicleDocumentController::class, 'store'])->whereUuid('vehicle')->middleware('throttle:30,1,fleet-upload');
         Route::get('/vehicles/{vehicle}/documents/{attachmentId}', [VehicleDocumentController::class, 'download'])->whereUuid(['vehicle', 'attachmentId']);
-        Route::delete('/vehicles/{vehicle}/documents/{attachmentId}', [VehicleDocumentController::class, 'destroy'])->whereUuid(['vehicle', 'attachmentId']);
+        Route::delete('/vehicles/{vehicle}/documents/{attachmentId}', [VehicleDocumentController::class, 'destroy'])->whereUuid(['vehicle', 'attachmentId'])->middleware('throttle:30,1,fleet-upload');
         // ERP connection settings, super_admin only (T-071, API-SPEC 5.8). The secret is write-only.
         Route::get('/integrations/erp/connection', [ConnectionController::class, 'show']);
         Route::put('/integrations/erp/connection', [ConnectionController::class, 'update'])->middleware('throttle:20,1,erp-connection');
@@ -152,15 +152,15 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/readiness/warnings', [ReadinessWarningController::class, 'index']);
         Route::post('/readiness/warnings/{warning}/clear', [ReadinessWarningController::class, 'clear'])->whereUuid('warning')->middleware('throttle:30,1');
         Route::get('/crew', [CrewMemberController::class, 'index']);
-        Route::post('/crew', [CrewMemberController::class, 'store']);
+        Route::post('/crew', [CrewMemberController::class, 'store'])->middleware('throttle:60,1,fleet-write');
         Route::get('/crew/login-candidates', [CrewMemberController::class, 'loginCandidates']);
         Route::get('/crew/{crewMember}', [CrewMemberController::class, 'show']);
-        Route::patch('/crew/{crewMember}', [CrewMemberController::class, 'update']);
+        Route::patch('/crew/{crewMember}', [CrewMemberController::class, 'update'])->middleware('throttle:60,1,fleet-write');
         // Crew PII reveal (T-065, PC-03): one field of one record, audited, 30 per hour per user. POST so the value never rides in a URL.
-        Route::post('/crew/{crewMember}/reveal', [CrewPiiController::class, 'reveal'])->whereUuid('crewMember');
+        Route::post('/crew/{crewMember}/reveal', [CrewPiiController::class, 'reveal'])->whereUuid('crewMember')->middleware('throttle:60,1,pii-reveal'); // above the app's 30/hour rule (audited refusal, AL-08), so that rule decides
         Route::get('/crew/{crewMember}/leaves', [CrewLeaveController::class, 'index'])->whereUuid('crewMember');
-        Route::post('/crew/{crewMember}/leaves', [CrewLeaveController::class, 'store'])->whereUuid('crewMember');
-        Route::delete('/crew/{crewMember}/leaves/{leave}', [CrewLeaveController::class, 'destroy'])->whereUuid(['crewMember', 'leave']);
+        Route::post('/crew/{crewMember}/leaves', [CrewLeaveController::class, 'store'])->whereUuid('crewMember')->middleware('throttle:60,1,fleet-write');
+        Route::delete('/crew/{crewMember}/leaves/{leave}', [CrewLeaveController::class, 'destroy'])->whereUuid(['crewMember', 'leave'])->middleware('throttle:60,1,fleet-write');
 
         // Plans: builder (T-026) and lifecycle (T-027).
         Route::get('/plans', [PlanController::class, 'index']);
@@ -202,7 +202,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
 
         // Cargo compatibility matrix (T-025) — no create/delete by design.
         Route::get('/cargo-rules', [CargoCompatibilityRuleController::class, 'index']);
-        Route::patch('/cargo-rules/{rule}', [CargoCompatibilityRuleController::class, 'update']);
+        Route::patch('/cargo-rules/{rule}', [CargoCompatibilityRuleController::class, 'update'])->middleware('throttle:30,1,fleet-write');
 
         Route::get('/requests/attachments/{attachment}/download', [DistributionRequestController::class, 'downloadAttachment'])
             ->name('requests.attachments.download');

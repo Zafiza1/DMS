@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Domain\Identity\Models\Department;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\IntakeFixtures;
@@ -59,6 +60,26 @@ class RequestFormLookupTest extends TestCase
         ]);
 
         $this->actingAs($this->manager->fresh())->getJson('/api/v1/request-types')->assertForbidden();
+    }
+
+    /** G-02 review PR100-03: the settings read alone is enough; revoking both refuses. */
+    public function test_request_types_accepts_the_settings_read_alone_and_refuses_without_both(): void
+    {
+        $this->revoke($this->admin, 'request:view'); // dist_admin keeps settings:request-types-read
+        $this->actingAs($this->admin->fresh())->getJson('/api/v1/request-types')->assertOk();
+
+        $this->revoke($this->admin, 'settings:request-types-read');
+        $this->actingAs($this->admin->fresh())->getJson('/api/v1/request-types')->assertForbidden();
+    }
+
+    private function revoke(User $user, string $code): void
+    {
+        DB::table('user_permission_overrides')->insert([
+            'user_id' => $user->id,
+            'permission_id' => DB::table('permissions')->where('code', $code)->value('id'),
+            'effect' => 'revoke',
+            'created_at' => now(),
+        ]);
     }
 
     public function test_departments_needs_authentication(): void
