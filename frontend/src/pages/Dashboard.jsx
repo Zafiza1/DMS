@@ -29,7 +29,9 @@ export default function Dashboard() {
   const overdue = useQuery({ queryKey: ['requests', 'list', 'dash-overdue'], queryFn: list('/requests?overdue=1&sort=needed_by&limit=6'), enabled: seeRequests })
   const urgent = useQuery({ queryKey: ['requests', 'list', 'dash-urgent'], queryFn: list(`/requests?priority=urgent&status=${OPEN}&sort=needed_by&limit=6`), enabled: seeRequests })
   const mine = useQuery({ queryKey: ['requests', 'list', 'dash-drafts'], queryFn: list('/requests?status=draft,revision&sort=created&limit=5'), enabled: can('request:enter') })
-  const plans = useQuery({ queryKey: ['plans', 'list', 'dash'], queryFn: list('/plans?status=pending_approval,active&limit=6'), enabled: seePlans })
+  // Planners also see their drafts: a request sitting in a draft has left the order pool, so it must be findable here.
+  const build = can('plan:build')
+  const plans = useQuery({ queryKey: ['plans', 'list', 'dash', build], queryFn: list(`/plans?status=${build ? 'draft,' : ''}pending_approval,active&limit=6`), enabled: seePlans })
   const vehicles = useQuery({ queryKey: ['vehicles', 'dash'], queryFn: list('/vehicles?limit=100'), enabled: seeFleet })
   const trips = useQuery({ queryKey: ['trips', 'monitor', 'dash'], queryFn: () => api('/trips'), enabled: seePlans, refetchInterval: 60_000 })
   const seeKpi = can('kpi:view')
@@ -169,9 +171,10 @@ export default function Dashboard() {
           )}
 
           {seePlans && (
-            <Card title={can('plan:approve') ? tr('Rencana distribusi', 'Distribution plans') : tr('Rencana aktif', 'Active plans')} description={tr('Rencana yang menunggu persetujuan dan yang sedang berjalan.', 'Plans awaiting approval and plans in progress.')} bodyClassName=""
+            <Card title={can('plan:approve') || build ? tr('Rencana distribusi', 'Distribution plans') : tr('Rencana aktif', 'Active plans')}
+              description={build ? tr('Draf yang sedang disusun, rencana yang menunggu persetujuan, dan yang sedang berjalan.', 'Drafts in progress, plans awaiting approval and plans in progress.') : tr('Rencana yang menunggu persetujuan dan yang sedang berjalan.', 'Plans awaiting approval and plans in progress.')} bodyClassName=""
               actions={<Link to="/plans" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Semua rencana', 'All plans')}</Link>}>
-              {(plans.data || []).length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{plans.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada rencana yang menunggu atau aktif.', 'No plans waiting or active.')}</p> : (
+              {(plans.data || []).length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{plans.isLoading ? tr('Memuat…', 'Loading…') : build ? tr('Belum ada draf, rencana menunggu, atau rencana aktif.', 'No drafts, waiting or active plans.') : tr('Belum ada rencana yang menunggu atau aktif.', 'No plans waiting or active.')}</p> : (
                 <ul className="divide-y divide-line">
                   {plans.data.map((p) => (
                     <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
@@ -179,6 +182,7 @@ export default function Dashboard() {
                       <Link to={`/plans/${p.id}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{p.code}</Link>
                       <span className="flex-1 truncate text-xs text-slate-500">{p.createdBy ? tr(`oleh ${p.createdBy}`, `by ${p.createdBy}`) : ''}{p.submittedAt ? tr(` · diajukan ${formatDate(p.submittedAt)}`, ` · submitted ${formatDate(p.submittedAt)}`) : ''}</span>
                       <StatusBadge status={p.status} kind="plan" />
+                      {p.status === 'draft' && build && <Link to={`/plans/${p.id}/edit`} className="btn btn-secondary btn-sm">{tr('Lanjutkan', 'Continue')}</Link>}
                       {p.status === 'pending_approval' && can('plan:approve') && <Link to={`/plans/${p.id}`} className="btn btn-secondary btn-sm">{tr('Tinjau', 'Review')}</Link>}
                     </li>
                   ))}

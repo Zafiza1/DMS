@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { fetchPool } from '../../api/plans'
 import { listDepartments, listRequestTypes } from '../../api/requests'
 import { CARGO_CLASSES } from '../../constants'
@@ -111,7 +111,12 @@ export default function OrderPool({ trips, canMove, blockedReason, onMove, onAdd
       {pool.error && <Alert tone="error">{tr('Order tidak dapat dimuat', 'Orders could not be loaded')}: {pool.error.message}</Alert>}
       {pool.isLoading ? <Loading label={tr('Memuat order…', 'Loading orders…')} /> : rows.length === 0 && !pool.error ? (
         <EmptyState icon="inbox" title={activeCount ? tr('Tidak ada order yang cocok', 'No matching orders') : tr('Tidak ada order siap direncanakan', 'No orders ready to plan')}>
-          {activeCount ? tr('Ubah atau hapus filter.', 'Change or clear the filters.') : tr('Order yang sudah divalidasi dan masih bersisa muncul di sini.', 'Validated orders with quantity left appear here.')}
+          {activeCount ? tr('Ubah atau hapus filter.', 'Change or clear the filters.') : (
+            <>
+              {tr('Order yang sudah divalidasi dan masih bersisa muncul di sini. Order yang sudah dimasukkan ke draf rencana lain tidak tampil lagi.', 'Validated orders with quantity left appear here. Orders already placed in another draft plan no longer appear.')}{' '}
+              <Link to="/plans?status=draft" className="font-medium text-blue-600 hover:text-blue-800">{tr('Lihat draf rencana', 'See draft plans')}</Link>
+            </>
+          )}
         </EmptyState>
       ) : (
         <ul className="space-y-3">
