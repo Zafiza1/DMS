@@ -66,26 +66,29 @@ class TokenAbilityMatrixTest extends TestCase
         $plain = $this->principals[Role::SUPER_ADMIN]->createToken($name, $abilities, now()->addHour())->plainTextToken;
 
         $failures = [];
-        $probes = [];
         foreach (RbacMatrix::routes() as $key => $row) {
             if (! in_array($row['kind'], ['office', 'office_any'], true)) {
                 continue;
             }
             [$method, $path] = explode(' ', $key, 2);
-            $status = $this->bearer($plain, $method, $path); // bound routes get an unknown id here
-            if ($status === 404 && str_contains($path, '{')) {
-                $probes[] = "{$key} with abilities [".implode(',', $abilities).']: 404 before the ability check';
-            } elseif ($status !== 403) {
+            // Bound routes get an unknown id here: G-06 (closed) requires 403 before any lookup, never 404.
+            $status = $this->bearer($plain, $method, $path);
+            if ($status !== 403) {
                 $failures[] = "{$key} with abilities [".implode(',', $abilities)."]: expected 403, got {$status}";
             }
         }
         $this->assertSame([], $failures, implode('
 ', $failures));
-        if ($probes !== []) {
-            $this->markTestIncomplete('G-06: '.RbacMatrix::GAPS['G-06'].'
-'.implode('
-', array_slice($probes, 0, 5)));
-        }
+    }
+
+    /** G-06: an existing id and an unknown id answer the same 403, so a non-web token cannot probe ids. */
+    public function test_a_field_token_gets_the_same_403_for_an_existing_and_an_unknown_id(): void
+    {
+        $plain = $this->principals[Role::SUPER_ADMIN]->createToken('field', ['field'], now()->addHour())->plainTextToken;
+        $existing = $this->principals[Role::MANAGER]->id;
+
+        $this->assertSame(403, $this->bearer($plain, 'GET', "/admin/users/{$existing}"));
+        $this->assertSame(403, $this->bearer($plain, 'GET', '/admin/users/{id}'));
     }
 
     public function test_a_web_token_passes_the_ability_check_on_every_office_any_route(): void
