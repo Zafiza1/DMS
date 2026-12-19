@@ -7,6 +7,7 @@ use App\Domain\Field\Models\FieldDevice;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Identity\Auth\TokenIssuer;
 use App\Domain\Identity\Models\Role;
+use App\Http\Middleware\ThrottlePerRoute;
 use App\Models\User;
 use App\Support\Errors\ApiProblem;
 use Database\Seeders\DmsSeeder;
@@ -34,7 +35,7 @@ class FieldAuthPgTest extends PgTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->withoutMiddleware([ThrottleRequests::class, ThrottlePerRoute::class]); // T086-03: the alias resolves to the subclass
         Cache::flush();
         $this->seed(DmsSeeder::class);
     }

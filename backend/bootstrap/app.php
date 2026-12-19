@@ -3,6 +3,7 @@
 use App\Domain\Identity\Auth\EnforcePasswordChange;
 use App\Domain\Identity\Auth\RequireTokenAbility;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\ThrottlePerRoute;
 use App\Support\Errors\CorrelationId;
 use App\Support\Errors\ErrorRenderer;
 use App\Support\Errors\RejectMalformedJson;
@@ -24,7 +25,13 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // `abilities:web` on office routes: exact ability, wildcard tokens refused (T-053, T-051 review).
-        $middleware->alias(['abilities' => RequireTokenAbility::class, 'password.changed' => EnforcePasswordChange::class]);
+        // T-086 review T086-03: `throttle:N,M` without a prefix counts per route, not one counter per user for all routes.
+        // One alias() call: a second call replaces the custom aliases instead of adding to them.
+        $middleware->alias([
+            'abilities' => RequireTokenAbility::class,
+            'password.changed' => EnforcePasswordChange::class,
+            'throttle' => ThrottlePerRoute::class,
+        ]);
         // G-06: the ability check runs before route-model binding, so a field/assist/wildcard token gets 403 on every
         // bound office route whether or not the id exists (no 404-vs-403 probing). It reads only the token.
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: RequireTokenAbility::class);

@@ -105,6 +105,16 @@ class HardeningTest extends TestCase
         $this->assertSame([], $missing, "Mutation routes without a throttle (SEC-05):\n".implode("\n", $missing));
     }
 
+    /** T086-03: unprefixed throttles count per route; one route's traffic never spends another route's budget. */
+    public function test_unprefixed_throttles_do_not_share_one_counter_per_user(): void
+    {
+        $this->actingAs($this->manager);
+        for ($i = 0; $i < 30; $i++) {
+            $this->getJson('/api/v1/trips')->assertOk(); // throttle:60,1
+        }
+        $this->getJson('/api/v1/reports/kpis')->assertOk(); // throttle:30,1 — a shared counter would already be at 30
+    }
+
     // ----- SEC-06 -----
 
     /** @return array<string, array{0: class-string, 1: string, 2: array<string, mixed>}> */

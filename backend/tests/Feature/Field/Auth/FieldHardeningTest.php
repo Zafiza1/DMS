@@ -119,6 +119,7 @@ class FieldHardeningTest extends FieldAuthTestCase
     public function test_f7_the_ip_limit_is_per_ip_and_username(): void
     {
         $this->app->forgetInstance('Illuminate\\Routing\\Middleware\\ThrottleRequests');
+        $this->app->forgetInstance('App\\Http\\Middleware\\ThrottlePerRoute'); // T086-03: the `throttle` alias
         $this->withMiddleware();
         $a = $this->driver(Role::DRIVER, 'a.driver@example.test');
         $b = $this->driver(Role::DRIVER, 'b.driver@example.test');

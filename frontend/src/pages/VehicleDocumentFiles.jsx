@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { api, getToken } from '../api/client'
+import { openBlob } from '../api/openBlob'
 import Icon from '../components/Icon'
 import { Card } from '../components/ui'
 import { tr } from '../i18n'
@@ -11,9 +12,7 @@ import { ATTACHMENT_ACCEPT, DOCUMENT_FIELDS, attachmentProblem } from './Vehicle
 async function openFile(vehicleId, attachment) {
   const res = await fetch(`/api/v1/vehicles/${vehicleId}/documents/${attachment.id}`, { headers: { Authorization: `Bearer ${getToken()}` } })
   if (!res.ok) throw new Error(tr('Berkas tidak dapat diunduh.', 'The file could not be downloaded.'))
-  const url = URL.createObjectURL(await res.blob())
-  window.open(url, '_blank', 'noopener')
-  setTimeout(() => URL.revokeObjectURL(url), 60000)
+  openBlob(await res.blob(), attachment.name)
 }
 
 /** Scans/photos of STNK, KIR and insurance (FR-020): list, open, upload (fleet:manage) and remove. */
