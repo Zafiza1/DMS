@@ -1,5 +1,6 @@
 import { tr } from '../i18n'
 import { api, getToken } from './client'
+import { openBlob } from './openBlob'
 
 /** Request intake API (API-SPEC 5.1). Bodies are snake_case, responses camelCase. */
 
@@ -28,7 +29,5 @@ export function uploadAttachment(id, file, purpose = 'evidence') {
 export async function openAttachment(attachment) {
   const res = await fetch(attachment.downloadUrl, { headers: { Authorization: `Bearer ${getToken()}` } })
   if (!res.ok) throw new Error(tr('Lampiran tidak dapat diunduh.', 'The attachment could not be downloaded.'))
-  const url = URL.createObjectURL(await res.blob())
-  window.open(url, '_blank', 'noopener')
-  setTimeout(() => URL.revokeObjectURL(url), 60000)
+  openBlob(await res.blob(), attachment.fileName || 'lampiran')
 }

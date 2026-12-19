@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Domain\Identity\Models\Role;
+use App\Http\Middleware\ThrottlePerRoute;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -32,7 +33,7 @@ abstract class LoginTestCase extends TestCase
     {
         parent::setUp();
         // The per-IP 10/min route throttle is covered in LoginRouteThrottleTest; these tests drive the lockout alone.
-        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->withoutMiddleware([ThrottleRequests::class, ThrottlePerRoute::class]); // T086-03: the alias resolves to the subclass
     }
 
     protected function account(?string $role = Role::DIST_ADMIN, string $email = 'sari.login@example.test'): User

@@ -50,7 +50,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\Sanctum;
 use RuntimeException;
@@ -71,6 +73,14 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         self::refuseDebugInProduction($this->app->isProduction(), (bool) config('app.debug'));
+        // T-086 SR-75: production links are always https (TLS ends at the proxy; TRUSTED_PROXIES passes the scheme).
+        // An http APP_URL is logged, not fatal: the GCP deploy sets the URL only after the first rollout.
+        if ($this->app->isProduction()) {
+            URL::forceScheme('https');
+            if (! str_starts_with((string) config('app.url'), 'https://')) {
+                Log::channel('security')->warning('APP_URL is not https in production', ['app_url' => config('app.url')]);
+            }
+        }
 
         // T-044 review F1: a guarded or unknown attribute passed to fill()/create() must fail loudly in dev and tests.
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());

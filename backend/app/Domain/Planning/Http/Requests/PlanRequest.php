@@ -43,6 +43,8 @@ class PlanRequest extends FormRequest
             'shipments.*.key' => ['required', 'string', 'max:40', 'distinct'],
             'shipments.*.distribution_request_id' => ['required', 'uuid'],
             'shipments.*.planned_qty' => ['required', 'array', 'min:1', 'max:100'],
+            // SEC-06: jsonb lines carry exactly these keys; anything else is refused, never stored.
+            'shipments.*.planned_qty.*' => ['array:request_item_id,qty'],
             'shipments.*.planned_qty.*.request_item_id' => ['required', 'uuid'],
             'shipments.*.planned_qty.*.qty' => ['required', 'numeric', 'gt:0', 'max:99999999'],
 
@@ -58,11 +60,13 @@ class PlanRequest extends FormRequest
             'trips.*.crew' => ['present', 'array', 'max:10'],
             // Uniqueness per trip is checked in after(): `distinct` on a nested wildcard spans all trips,
             // which would refuse one driver on two trips — a constraint finding (D-02), not a format error.
+            'trips.*.crew.*' => ['array:crew_member_id,role'],
             'trips.*.crew.*.crew_member_id' => ['required', 'uuid', Rule::exists('crew_members', 'id')],
             'trips.*.crew.*.role' => ['required', Rule::enum(CrewRole::class)],
             'trips.*.shipment_keys' => ['present', 'array', 'max:200'],
             'trips.*.shipment_keys.*' => ['string'],
             'trips.*.stops' => ['present', 'array', 'max:50'],
+            'trips.*.stops.*' => ['array:role,label,request_location_id,planned_arrival_at'],
             'trips.*.stops.*.role' => ['required', Rule::enum(StopRole::class)],
             'trips.*.stops.*.label' => ['required', 'string', 'max:200'],
             'trips.*.stops.*.request_location_id' => ['nullable', 'uuid'],

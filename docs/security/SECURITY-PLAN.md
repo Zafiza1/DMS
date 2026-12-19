@@ -435,7 +435,7 @@ Earlier SR-01..SR-12 stay. ASVS references use 4.0.3 numbering at L2.
 | SR-72 | PII columns (KTP, SIM number) encrypted at rest; key rotation procedure (`dms:reencrypt`) with cast-derived column list | V6.1.1, V6.2.1, V6.4.1 | ST-31, ST-82 |
 | SR-73 | Audit trail and event tables immutable: append-only triggers incl. TRUNCATE guard, role-change content immutable, owner role separate from the app role, review state in `field_event_reviews` | V7.3.3, V7.3.4 | ST-07 |
 | SR-74 | Alert rules of §8.3 implemented and tested (PC-06) | V7.1.3, V7.2.1 | ST-83 |
-| SR-75 | Boot check: `APP_DEBUG=false` and HTTPS in production | V14.3.2, V14.1.3 | ST-84 |
+| SR-75 | Boot check: `APP_DEBUG=false` in production (fatal). HTTPS in production: generated URLs forced to https, an http `APP_URL` is logged to the security channel (not fatal: the deploy sets the URL after the first rollout), HSTS over https; verified by a post-deploy header check (T-086) | V14.3.2, V14.1.3 | ST-84 |
 | SR-76 | Every plan mutation writes a `plan.*` audit row in the same transaction; SoD editor check by prefix match | V7.1.1, V4.1.3 | ST-65 |
 | SR-77 | Setup mode closed by a one-time audited command; checklist critical-flag change needs a second person | V1.4.2, V4.1.5 | ST-63, ST-66 |
 
@@ -495,7 +495,7 @@ S8 = tests written with the feature (backend/frontend engineers); S9 = independe
 | ST-81 | Reveal rate limit and alert; list endpoints carry no KTP/SIM | S8 | P2 |
 | ST-82 | KTP and SIM columns are ciphertext in the DB | S8 | P2 |
 | ST-83 | Alert rules AL-01 to AL-14 fire and de-duplicate (PC-06) | S8 | P2 |
-| ST-84 | Production boot refuses `APP_DEBUG=true`; security headers present | S8 | P2 |
+| ST-84 | Production boot refuses `APP_DEBUG=true`; security headers present (`HardeningTest`); post-deploy: https redirect and HSTS on the public URL | S8 | P2 |
 | ST-85 | Lockout does not block a trip in progress (PC-01): after 10 failed logins a token already issued still uploads events and photos; the lock is keyed on username and IP (a failure source on another IP does not lock the driver); offline recording and PIN unlock unaffected; assist upload still possible | S8 | P2 |
 | ST-90 | ZAP authenticated baseline (web and field) with no High findings | S9 | P1 |
 | ST-91 | Mass assignment and type tests on new endpoints (strict booleans like SEC-01, arbitrary JSON keys like SEC-06) | S8 | P1 |

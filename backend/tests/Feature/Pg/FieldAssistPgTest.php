@@ -13,6 +13,7 @@ use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripCrew;
 use App\Domain\Planning\Models\TripStop;
+use App\Http\Middleware\ThrottlePerRoute;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -49,7 +50,7 @@ class FieldAssistPgTest extends PgTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->withoutMiddleware([ThrottleRequests::class, ThrottlePerRoute::class]); // T086-03: the alias resolves to the subclass
         Cache::flush();
         $this->seed(DmsSeeder::class);
         $this->driver = $this->user(Role::DRIVER, 'pg.assist.driver@example.test');

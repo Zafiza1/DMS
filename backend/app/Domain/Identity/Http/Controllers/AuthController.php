@@ -89,7 +89,11 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        $request->user()->currentAccessToken()?->delete();
+        $user = $request->user();
+        $token = $user->currentAccessToken();
+        // T-086 SR-40 (SECURITY-PLAN §8.1 `auth.logout`): who ended which kind of session; never the token itself.
+        AuditLogger::record('auth.logout', $user, null, ['abilities' => $token?->abilities ?? []]);
+        $token?->delete();
 
         return response()->json(['message' => 'Logged out']);
     }

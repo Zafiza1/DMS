@@ -74,7 +74,14 @@ return [
         ],
 
         // Security events (login failures, permission denials, retention runs): 180 days (SECURITY-PLAN 8). Never PII.
+        // T-086 review T086-02: a stack, so a container sends it where its logs are read (Cloud Run: stderr).
         'security' => [
+            'driver' => 'stack',
+            'channels' => explode(',', (string) env('LOG_SECURITY_CHANNELS', 'security_file')),
+            'ignore_exceptions' => false,
+        ],
+
+        'security_file' => [
             'driver' => 'daily',
             'path' => storage_path('logs/security.log'),
             'level' => env('LOG_SECURITY_LEVEL', 'info'),

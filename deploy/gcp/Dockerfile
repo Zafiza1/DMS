@@ -39,7 +39,7 @@ RUN cp deploy/gcp/nginx.conf /etc/nginx/nginx.conf \
     && cd backend && php artisan package:discover --ansi \
     && chown -R www-data:www-data storage bootstrap/cache
 
-ENV APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stderr LOG_LEVEL=warning \
+ENV APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stderr LOG_LEVEL=warning LOG_SECURITY_CHANNELS=stderr \
     DB_CONNECTION=pgsql DB_PORT=5432 QUEUE_CONNECTION=database CACHE_STORE=database \
     SESSION_DRIVER=database SESSION_SECURE_COOKIE=true SESSION_ENCRYPT=true FILESYSTEM_DISK=local \
     RETENTION_IN_APP_SCHEDULER=false

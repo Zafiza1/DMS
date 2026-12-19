@@ -29,6 +29,8 @@ class StorePlanChangeRequest extends FormRequest
     {
         $qty = fn (string $p) => [
             "{$p}.planned_qty" => ['required', 'array', 'min:1', 'max:100'],
+            // SEC-06: each line carries exactly these keys; anything else is refused, never stored.
+            "{$p}.planned_qty.*" => ['array:request_item_id,qty'],
             "{$p}.planned_qty.*.request_item_id" => ['required', 'uuid'],
             "{$p}.planned_qty.*.qty" => ['required', 'numeric', 'gt:0', 'max:99999999'],
         ];
@@ -40,9 +42,11 @@ class StorePlanChangeRequest extends FormRequest
             "{$p}.planned_arrival_at" => ['sometimes', 'nullable', 'date'],
             "{$p}.planned_return_at" => ['sometimes', 'nullable', 'date'],
             "{$p}.crew" => [$new ? 'present' : 'sometimes', 'array', 'max:10'],
+            "{$p}.crew.*" => ['array:crew_member_id,role'],
             "{$p}.crew.*.crew_member_id" => ['required', 'uuid', Rule::exists('crew_members', 'id')],
             "{$p}.crew.*.role" => ['required', Rule::enum(CrewRole::class)],
             "{$p}.stops" => [$new ? 'present' : 'sometimes', 'array', 'max:50'],
+            "{$p}.stops.*" => ['array:role,label,request_location_id,planned_arrival_at'],
             "{$p}.stops.*.role" => ['required', Rule::enum(StopRole::class)],
             "{$p}.stops.*.label" => ['required', 'string', 'max:200'],
             "{$p}.stops.*.request_location_id" => ['nullable', 'uuid'],

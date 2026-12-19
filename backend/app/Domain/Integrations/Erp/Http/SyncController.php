@@ -46,6 +46,9 @@ class SyncController extends Controller
             throw ApiProblem::of('SYNC_IN_PROGRESS');
         }
 
+        // T-086 SR-40 (SECURITY-PLAN §8.1 `erp.sync_triggered`): the run row holds the detail, the audit row the act.
+        AuditLogger::record('erp.sync_triggered', $run, null, ['system' => $run->system, 'trigger' => $run->trigger]);
+
         try {
             ErpSyncJob::dispatch($run->id, (string) $request->user()->id);
         } catch (Throwable $e) {

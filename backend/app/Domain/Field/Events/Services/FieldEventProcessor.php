@@ -358,11 +358,48 @@ class FieldEventProcessor
         return FieldEvent::query()->forceCreate([
             'user_id' => $actor->id, 'client_event_id' => $ctx['client_event_id'], 'trip_id' => $trip->id, 'stop_id' => $stopId,
             'on_behalf_of' => $behalfId, 'on_behalf' => $behalfId !== null, 'type' => $ctx['type'], 'plan_version' => $ctx['plan_version'],
-            'payload' => $ctx['payload'], 'payload_hash' => $ctx['hash'], 'status' => $status,
+            'payload' => self::storablePayload($ctx['type'], $ctx['payload']), 'payload_hash' => $ctx['hash'], 'status' => $status,
             'code' => $problem?->errorCode, 'message' => $problem === null ? null : mb_substr($message ?? $problem->getMessage(), 0, 255),
             'client_at' => $ctx['client_at'], 'received_at' => now(), 'clock_skew_ms' => $ctx['skew'],
             'assist_session_id' => $ctx['assist']?->id, 'late_after_token_expiry' => $ctx['late'], 'token_id' => $ctx['token_id'], 'device_id' => $ctx['device_id'],
         ]);
+    }
+
+    /**
+     * Known payload keys per event type: top-level keys, and the keys of each `items` row (T-086, S5-03, ST-91).
+     *
+     * @var array<string, array{0: list<string>, 1: list<string>}>
+     */
+    private const PAYLOAD_KEYS = [
+        'checklist.submit' => [['items'], ['key', 'ok', 'note']],
+        'stop.arrive' => [['stop_id'], []],
+        'stop.depart' => [['stop_id'], []],
+        'stop.complete' => [['stop_id', 'result', 'items', 'exception_reason'], ['request_item_id', 'actual_qty']],
+        'evidence.attach' => [['stop_id', 'kind', 'upload_id'], []],
+    ];
+
+    /**
+     * What is stored and later shown to supervisors: only the keys the type defines (accepted AND rejected rows).
+     * Unknown keys a client sends are dropped, never persisted. The hash stays over the raw event, so an identical
+     * resend is still recognised as a replay.
+     *
+     * @return array<string, mixed>
+     */
+    public static function storablePayload(string $type, mixed $payload): array
+    {
+        if (! is_array($payload)) {
+            return [];
+        }
+        [$top, $item] = self::PAYLOAD_KEYS[$type] ?? [[], []];
+        $out = array_intersect_key($payload, array_flip($top));
+        if (isset($out['items']) && is_array($out['items'])) {
+            $out['items'] = array_values(array_map(
+                fn ($row) => is_array($row) ? array_intersect_key($row, array_flip($item)) : null,
+                array_slice($out['items'], 0, 200),
+            ));
+        }
+
+        return $out;
     }
 
     private function existingStopId(Trip $trip, mixed $payload): ?string

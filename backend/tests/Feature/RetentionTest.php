@@ -116,6 +116,7 @@ class RetentionTest extends TestCase
     public function test_log_rotation_settings(): void
     {
         $this->assertSame(90, (int) config('logging.channels.daily.max_files'));
-        $this->assertSame(180, (int) config('logging.channels.security.max_files'));
+        $this->assertSame(180, (int) config('logging.channels.security_file.max_files'));
+        $this->assertSame(['security_file'], config('logging.channels.security.channels')); // T086-02: stack; production image sets stderr
     }
 }
