@@ -229,7 +229,7 @@ The matrix is **authoritative (F5)**: when API-SPEC v0.8 says something else, th
 | `admin:field-devices` | Revoke a field device ‡ (API-SPEC only; no CR basis) | Y | — | Y | — | — | — | `POST /admin/field-devices/{id}/revoke` | `FieldDevicePolicy` (**new**) |
 | `field:assist` | Assist shared phone | — | — | Y | — | — | — | `POST /auth/field-assist` (issue), then `field-assist` token on `upload-queue` and `wipe-confirmation` (three routes, §4.3) | `FieldAssistPolicy` (**new**); SOD-13 |
 | `admin:settings` | Change request types and other settings | Y | — | — | — | — | — | `PUT /settings/request-types` and other settings | `SettingsPolicy` (**new**; was `admin`); Manager has **no** settings access (no CR basis) |
-| `settings:request-types-read` | Read the request type list (needed by the request form) | Y | — | — | Y | — | — | `GET /settings/request-types` | `SettingsPolicy::viewRequestTypes`; read only |
+| `settings:request-types-read` | Read the request type list (settings screen; the request-form lookup `GET /request-types` also accepts `request:view`, §5.1a) | Y | — | — | Y | — | — | `GET /settings/request-types` | `SettingsPolicy::viewRequestTypes`; read only |
 | `integration:outbox` | Outbox list and replay | Y | — | — | — | — | — | `GET /integrations/outbox`, `POST .../replay` | `OutboxPolicy` (**new**; spec said `admin`, now `super_admin`; API-SPEC to be corrected) |
 | `audit:view` | Audit log (incl. role changes, expiry edits, downtime clears, discards, assist wipes) | Y | Y | — | — | — | — | `GET /audit-logs` | `AuditPolicy::view`; no write route exists |
 | `kpi:view` | KPI and reports | Y | Y | — | — | — | — | `GET /reports/kpis`, `/reports/trips`, `/reports/cost` | `ReportPolicy` (**new**); drivers/helpers never |
@@ -253,7 +253,7 @@ Notes: (1) Dashboard "view of the audit log" for Manager and Super Admin is inte
 - Request warnings: read for SA, MG, SV, DA (also `GET /requests/warnings`); dismiss for MG, SV, DA only.
 - Locations: no hard delete for anyone; the "SA may delete an unused location" sentence goes.
 - Evidence (`GET /trips/{id}/evidence/{uploadId}`): SV, MG, SA only; DA is removed until POD exists. `GET /trips/{id}/events`: SV, MG, SA (not "the web roles").
-- Settings: `PUT` SA only; `GET /settings/request-types` SA and DA; Manager none. `integration:outbox` SA only.
+- Settings: `PUT /settings/request-types` SA only. The settings screen read `GET /settings/request-types` (not yet implemented) is SA and DA, Manager none (`settings:request-types-read`). The request-form lookup `GET /request-types` (active types: `id`, `code`, `name`, `requires_business_ref`) is a separate route used by the request form, list/queue/report filters and the order pool; it needs `request:view` OR `settings:request-types-read`, so all four web roles by default, and it is refused when both are revoked (G-02, PR #100, review `docs/audits/PR-100-SECURITY-REVIEW.md`). `integration:outbox` SA only.
 - `POST /vehicles/{id}/status`: `downtime` is SV only; other statuses SV and SA.
 - `GET /reports/kpis/definitions`: the four web roles (not "all"). `GET /cargo-rules`: the four web roles.
 - Assist: three routes (§4.3); assist session limit, device scope, issue-time cut-off and driver confirmation as in §4.6.
