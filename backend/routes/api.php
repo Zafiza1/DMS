@@ -93,7 +93,12 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/schedule-board', [ScheduleBoardController::class, 'index'])->middleware('throttle:60,1');
         Route::get('/departments', [DepartmentController::class, 'index']);
 
+        // G-02: a lookup for the request form, list/queue/report filters and the order pool, so like /departments it
+        // needs `request:view` (or the settings read). A web token alone is no longer enough.
         Route::get('/request-types', function (Request $request) {
+            $user = $request->user();
+            abort_unless($user->hasPermission('request:view') || $user->hasPermission('settings:request-types-read'), 403);
+
             return RequestType::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name', 'requires_business_ref']);
         });
 

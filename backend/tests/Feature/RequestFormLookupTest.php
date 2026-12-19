@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domain\Identity\Models\Department;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\IntakeFixtures;
 use Tests\TestCase;
 
@@ -37,6 +38,27 @@ class RequestFormLookupTest extends TestCase
         foreach ([$this->admin, $this->supervisor, $this->manager, $this->superAdmin] as $user) {
             $this->actingAs($user)->getJson('/api/v1/departments')->assertOk();
         }
+    }
+
+    /** G-02: the request-type lookup follows /departments: any of the four web roles by default. */
+    public function test_request_types_is_readable_by_the_four_web_roles(): void
+    {
+        foreach ([$this->admin, $this->supervisor, $this->manager, $this->superAdmin] as $user) {
+            $this->actingAs($user)->getJson('/api/v1/request-types')->assertOk();
+        }
+    }
+
+    /** G-02: without request:view (and without the settings read) a web user is refused. */
+    public function test_request_types_is_refused_when_request_view_is_revoked(): void
+    {
+        DB::table('user_permission_overrides')->insert([
+            'user_id' => $this->manager->id,
+            'permission_id' => DB::table('permissions')->where('code', 'request:view')->value('id'),
+            'effect' => 'revoke',
+            'created_at' => now(),
+        ]);
+
+        $this->actingAs($this->manager->fresh())->getJson('/api/v1/request-types')->assertForbidden();
     }
 
     public function test_departments_needs_authentication(): void

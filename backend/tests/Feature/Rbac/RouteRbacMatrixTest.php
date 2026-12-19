@@ -20,10 +20,9 @@ use Tests\TestCase;
  *
  * CODE VERSUS PLAN FINDINGS (documented, production code untouched; each row is markTestIncomplete until fixed):
  *  G-01 decide / emergency-approve still served instead of 410 ENDPOINT_RETIRED (T-056).
- *  G-02 GET /request-types has no permission check; the plan allows super_admin and dist_admin only (T-056).
  *  G-03 dist_admin may cancel any own non-terminal request; the plan says own draft only (T-056).
  *  G-07 attachment download is a 500 for every role (TypeError: return type Response, StreamedResponse returned).
- *  G-05, G-06 are asserted in TokenAbilityMatrixTest.
+ *  G-05 is asserted in TokenAbilityMatrixTest; G-06 (closed) is asserted there as a hard failure.
  * See RbacMatrix::GAPS for the full text.
  */
 class RouteRbacMatrixTest extends TestCase

@@ -64,12 +64,10 @@ final class RbacMatrix
      * @var array<string, string>
      */
     public const GAPS = [
-        'G-02' => 'GET /request-types has no permission check (any web token, any role). SECURITY-PLAN §5.1a: the settings read is super_admin and dist_admin only (manager none); the documented route is /settings/request-types. Owner: T-056 (settings routes).',
-        'G-06' => 'Route-model binding runs before abilities:web: a field, field-assist or wildcard token gets 404 for an unknown id and 403 for an existing one on every bound office route, so such a token can probe whether an id exists. Plan: 403 FORBIDDEN before any lookup (API-SPEC 3). Asserted in TokenAbilityMatrixTest. Owner: security follow-up of T-051 (middleware priority).',
     ];
 
     /** Gap ids that are asserted outside the route rows (the rows check only the gaps they carry). */
-    public const GAPS_OUTSIDE_ROWS = ['G-06'];
+    public const GAPS_OUTSIDE_ROWS = [];
 
     /** Routes that are not part of the API surface under test, with the reason. */
     public const IGNORED_ROUTES = [
@@ -154,8 +152,8 @@ final class RbacMatrix
 
             // ----- departments lookup (T-078 follow-up) -----
             'GET /departments' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),
-            // ----- request-types lookup (G-02) -----
-            'GET /request-types' => self::row('office', 'settings:request-types-read', 'office', [['roles' => [self::SA, self::DA], 'ok' => 200, 'gap' => 'G-02']]),
+            // ----- request-types lookup (G-02 closed: like /departments, request:view or the settings read) -----
+            'GET /request-types' => self::row('office', 'request:view | settings:request-types-read', 'office', [['roles' => $W4, 'ok' => 200]]),
 
             // ----- requests (request:*) -----
             'GET /requests' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),

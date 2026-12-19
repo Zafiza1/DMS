@@ -10,6 +10,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -22,6 +23,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // `abilities:web` on office routes: exact ability, wildcard tokens refused (T-053, T-051 review).
         $middleware->alias(['abilities' => RequireTokenAbility::class, 'password.changed' => EnforcePasswordChange::class]);
+        // G-06: the ability check runs before route-model binding, so a field/assist/wildcard token gets 403 on every
+        // bound office route whether or not the id exists (no 404-vs-403 probing). It reads only the token.
+        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: RequireTokenAbility::class);
         // T-058: X-Correlation-Id on every response (also 404s) and 400 BAD_REQUEST for undecodable JSON.
         // T-052 review F1: the client IP keys the login lockout, so forwarded headers are honoured ONLY from the proxies
         // named in TRUSTED_PROXIES (comma-separated IPs/CIDRs). Default: none. '*' trusts every peer and lets a client
