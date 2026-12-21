@@ -56,3 +56,14 @@ Counts: Medium 5, Low 9, Info 2.
 ## Verdict
 
 APPROVE WITH CHANGES. The engine design is sound: insert-only store, unique-key de-duplication that works for event rules, one failing rule does not stop the others, no PII values, grants consistent. Fix before go-live: T084-01 (AL-13 would not see the realistic attack), T084-02 (two AL-10 conditions are dead), T084-04 (engine can silently not run), and decide T084-03 and T084-05 (a missing plan case and alert fatigue). The Low items can follow.
+
+## Resolution (2026-12-21, commit 9630b49)
+
+| ID | Status | Change |
+|---|---|---|
+| T084-01 | Fixed | `IntegrityViolations` also counts SQLSTATE `42501` naming an append-only table; verified on PostgreSQL as `dms_app` (AlertRulesTest AL-13). Caught exceptions that never reach `report()` remain uncounted (accepted). |
+| T084-02 | Fixed | `ERP_ORDER_VIOLATION` read at run level; `GuardedErpHttp` writes `erp.target_refused` (reason code only) and AL-10 alerts on it (ErpSsrfTest, AlertRulesTest). |
+| T084-03 | Fixed | Crew SIM expiry edit audits `near_trip`; AL-05 notifies the Manager for the crew case (CrewExpiryNearTripTest). |
+| T084-04 | Fixed | Engine high-water mark (cache `security:alerts-last-run`, lookback 60 min to 24 h); deploy README requires `min-instances=1` and `--no-cpu-throttling`. No self-heartbeat alert yet (Low follow-up). |
+| T084-05 | Fixed | AL-07 grouped per trip and hour with a count; AL-12 disputes `notify: false`; AL-14 state checks windowed per week. |
+| T084-06..14 | Open (Low) | Follow-ups after go-live. |
