@@ -27,6 +27,24 @@ APR-0018: that Super Admin becomes the **primary Super Admin** (every web permis
 Users sign in with their **username**: the part of the e-mail before `@` (e.g. `admin.satu`). `DmsSeeder` seeds no user
 in production unless `DMS_SUPERADMIN_PASSWORD` is set; without it, it skips with a warning and the job does not fail.
 
+## Forgotten password (break-glass)
+For a user nobody else may reset (the primary Super Admin) or when no admin can sign in. Put the temporary password
+in a secret, run the migrate job once with an overridden command, then delete the secret. The user must change it at
+the next login; all of the user's tokens are revoked; the audit log gets `user.password_reset_break_glass`.
+```bash
+# 1. note the job's command and args, to restore them in step 4
+gcloud run jobs describe dms-migrate --region asia-southeast2   --format="value(spec.template.spec.template.spec.containers[0].command,spec.template.spec.template.spec.containers[0].args)"
+# 2. temporary password as a secret the job's SA may read
+printf '%s' '<temporary password>' | gcloud secrets create dms-reset-password --data-file=-
+gcloud secrets add-iam-policy-binding dms-reset-password --role=roles/secretmanager.secretAccessor   --member=serviceAccount:dms-migrate@<project>.iam.gserviceaccount.com
+# 3. point the job at the reset (execute cannot override the command), run it once
+gcloud run jobs update dms-migrate --region asia-southeast2   --update-secrets=DMS_RESET_PASSWORD=dms-reset-password:latest   --command=php --args=artisan,dms:reset-password,<username>,--force,--reason=<why>
+gcloud run jobs execute dms-migrate --region asia-southeast2 --wait
+# 4. restore the job (command/args from step 1) and delete the secret
+gcloud run jobs update dms-migrate --region asia-southeast2 --remove-secrets=DMS_RESET_PASSWORD   --command=<command from step 1> --args=<args from step 1, or "">
+gcloud secrets delete dms-reset-password
+```
+
 ## Notes
 - `max-instances=1`: one scheduler and one queue worker; the pilot load fits one instance. Raise only after moving
   the scheduler and worker out of the service.
