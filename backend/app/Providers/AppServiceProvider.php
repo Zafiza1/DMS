@@ -14,6 +14,7 @@ use App\Domain\Fleet\Policies\FleetPolicy;
 use App\Domain\Identity\Admin\Console\BootstrapAdmins;
 use App\Domain\Identity\Admin\Console\CloseSetupMode;
 use App\Domain\Identity\Admin\Console\ExpireRoleChanges;
+use App\Domain\Identity\Admin\Console\ResetPassword;
 use App\Domain\Identity\Admin\Policies\RoleChangePolicy;
 use App\Domain\Identity\Admin\Policies\UserAdminPolicy;
 use App\Domain\Identity\Auth\TokenValidity;
@@ -114,7 +115,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(PlanChangeDecided::class, fn (PlanChangeDecided $e) => $this->app->make(WorkflowNotifier::class)->changeDecided($e->change));
 
         if ($this->app->runningInConsole()) {
-            $this->commands([BootstrapAdmins::class, CloseSetupMode::class, ExpireRoleChanges::class, RunErpSync::class]);
+            $this->commands([BootstrapAdmins::class, CloseSetupMode::class, ExpireRoleChanges::class, ResetPassword::class, RunErpSync::class]);
         }
     }
 

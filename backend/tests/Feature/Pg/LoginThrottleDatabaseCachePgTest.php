@@ -37,6 +37,8 @@ class LoginThrottleDatabaseCachePgTest extends PgTestCase
 
     public function test_reserve_backoff_lock_and_clear_on_the_database_store(): void
     {
+        // The first backoff is 1 s: on a slow runner real time could pass it between two checks. Time moves only by travel().
+        $this->freezeTime();
         $this->t()->clear();
         foreach ([1, 2, 3] as $i) {
             $this->assertFalse($this->refused(), "attempt $i");
