@@ -1,6 +1,6 @@
 import { tr } from '../i18n'
 
-/** Pure helpers for the Live tracking screen (GET /trips). */
+/** Pure helpers for the Trip monitoring screen (GET /trips). */
 
 export const ATTENTION = {
   late_departure: { label: ['Terlambat berangkat', 'Late departure'], tone: 'amber', icon: 'clock' },

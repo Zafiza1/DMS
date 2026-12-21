@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
@@ -9,6 +9,7 @@ import LanguageSwitch from './LanguageSwitch'
 import Icon from './Icon'
 import NotificationBell from './NotificationBell'
 import ErpBanner from './ErpBanner'
+import { Loading } from './ui'
 
 const SECTIONS = {
   dashboard: [['Dashboard', 'Dashboard'], '/dashboard'],
@@ -24,7 +25,7 @@ const SECTIONS = {
   admin: [['Administrasi', 'Administration'], '/admin/users'],
   users: [['Pengguna & peran', 'Users & roles'], '/admin/users'],
   trips: [['Trip', 'Trip'], null],
-  monitoring: [['Live tracking', 'Live tracking'], '/monitoring'],
+  monitoring: [['Pemantauan trip', 'Trip monitoring'], '/monitoring'],
   reports: [['Laporan & analitik', 'Reports & analytics'], '/reports'],
   integrations: [['Integrasi', 'Integrations'], '/integrations/erp'],
   erp: [['ERP', 'ERP'], '/integrations/erp'],
@@ -118,7 +119,7 @@ export function Layout() {
     {
       title: tr('Monitoring & laporan', 'Monitoring & reports'),
       links: [
-        { to: '/monitoring', label: 'Live tracking', icon: 'activity', show: can('plan:view') },
+        { to: '/monitoring', label: tr('Pemantauan trip', 'Trip monitoring'), icon: 'activity', show: can('plan:view') },
         { to: '/reports', label: tr('Laporan & analitik', 'Reports & analytics'), icon: 'gauge', show: can('kpi:view') },
       ],
     },
@@ -142,7 +143,7 @@ export function Layout() {
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2.5 px-5 py-5">
+      <div className="flex items-center gap-2.5 px-5 py-4">
         <span className="flex size-9 items-center justify-center rounded-[10px] bg-navy-900 text-white">
           <Icon name="truck" className="size-5" />
         </span>
@@ -152,7 +153,7 @@ export function Layout() {
         </div>
       </div>
 
-      <nav aria-label={tr('Menu utama', 'Main')} className="flex-1 space-y-5 overflow-y-auto px-3 py-2">
+      <nav aria-label={tr('Menu utama', 'Main')} className="flex-1 space-y-4 overflow-y-auto px-3 py-1">
         {groups.map((group) => (
           <div key={group.title}>
             <p className="nav-section">{group.title}</p>
@@ -160,7 +161,7 @@ export function Layout() {
               {group.links.map((l) => (
                 <li key={l.to}>
                   <NavLink to={l.to} end={l.end}
-                    className={({ isActive }) => `flex items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-medium transition-colors ${
+                    className={({ isActive }) => `flex items-center gap-3 rounded-[10px] px-3 py-1.5 text-sm font-medium transition-colors ${
                       isActive ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
                     {({ isActive }) => (
                       <>
@@ -241,7 +242,7 @@ export function Layout() {
       <main id="main" inert={menuOpen || undefined} className="lg:pl-64">
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {can('erp:sync') && !location.pathname.startsWith('/integrations/erp') && <ErpBanner />}
-          <Outlet />
+          <Suspense fallback={<Loading />}><Outlet /></Suspense>
         </div>
       </main>
     </div>
