@@ -58,7 +58,10 @@ SKIP_GITLEAKS=1 bash ci/run.sh  # jika gitleaks belum terpasang (tetap jalan di 
 cd frontend
 npx playwright install chromium   # sekali saja; versi @playwright/test dikunci 1.65.1
 npm run e2e                      # atau: npm run e2e:headed
+npm run e2e:field                # aplikasi sopir/helper (T-087), lihat di bawah
 ```
+
+- **Suite field PWA (T-087, `e2e/field`, `playwright.field.config.js`)**: build production disajikan seperti nginx (`e2e/support/field-server.mjs`, :5793): header keamanan dibaca dari `deploy/gcp/nginx.conf`, service worker asli aktif, `/api` diteruskan ke backend :8092 dengan cache `file` (lockout login butuh cache yang bertahan antar-request). Cakupan: rekam offline → terkirim tepat sekali, penolakan server tampil sebagai kartu konflik, Cache Storage dan IndexedDB kosong setelah keluar (ST-48), CSP `/app/` = ADR-0006 D1 tanpa pelanggaran, 10 login web gagal tidak menghentikan unggah event dan foto dengan token lapangan yang sudah terbit (ST-85). Tidak dijalankan bersamaan dengan `npm run e2e` (port backend sama).
 
 - Suite menyalakan backend dan frontend **sendiri** (SQLite sementara `backend/storage/e2e.sqlite`, API :8092, web :5792), jadi server dev di 8000/5173 tidak tersentuh. Butuh `backend/.env` dengan `APP_KEY`.
 - Akun uji dibuat oleh suite (`distadmin`, `supervisor`, `manager`, `manager2`, `adminsup`; sandi `password`); UI dijalankan dalam bahasa Inggris, zona waktu `Asia/Jakarta`.

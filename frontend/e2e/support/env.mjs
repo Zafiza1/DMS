@@ -14,6 +14,12 @@ export const SQLITE_FILE = path.join(BACKEND_DIR, 'storage', 'e2e.sqlite')
 export const AUTH_DIR = path.resolve(here, '../.auth')
 export const SEED_SCRIPT = path.join(here, 'seed.php').replaceAll('\\', '/')
 
+// T-087 field PWA suite: a production build served like nginx (e2e/support/field-server.mjs).
+export const FIELD_PORT = 5793
+export const FIELD_URL = `http://localhost:${FIELD_PORT}`
+export const FIELD_DIST = path.resolve(here, '../../node_modules/.cache/field-e2e-dist')
+export const NGINX_CONF = path.resolve(here, '../../../deploy/gcp/nginx.conf')
+
 /** Environment that points every artisan process at the throwaway SQLite database. */
 export const backendEnv = () => ({
   ...process.env,
@@ -23,7 +29,8 @@ export const backendEnv = () => ({
   DB_CONNECTION: 'sqlite',
   DB_DATABASE: SQLITE_FILE,
   SESSION_DRIVER: 'array',
-  CACHE_STORE: 'array',
+  // The field suite (T-087) needs a cache that survives between requests (login lockout, throttles): `file`.
+  CACHE_STORE: process.env.E2E_CACHE_STORE || 'array',
   QUEUE_CONNECTION: 'sync',
   LOG_CHANNEL: 'stderr',
   LOG_LEVEL: 'error',

@@ -9,4 +9,5 @@ Thumbs.db
 backend/storage/e2e.sqlite*
 frontend/test-results/
 frontend/playwright-report/
+frontend/playwright-report-field/
 frontend/e2e/.auth/
