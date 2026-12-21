@@ -5,6 +5,7 @@ import { API_PORT, API_URL, WEB_PORT, WEB_URL } from './e2e/support/env.mjs'
 // (port 5792) so it never touches the developer's servers on 8000 / 5173.
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: ['field/**'], // the field PWA suite has its own config (playwright.field.config.js)
   globalSetup: './e2e/support/global-setup.mjs',
   fullyParallel: false,
   workers: 1, // one shared database

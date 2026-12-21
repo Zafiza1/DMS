@@ -15,14 +15,19 @@
 use App\Domain\Fleet\Models\CrewLeave;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Identity\Auth\TokenIssuer;
 use App\Domain\Identity\Models\Department;
 use App\Domain\Identity\Models\Role;
+use App\Domain\Planning\Models\DistributionPlan;
+use App\Domain\Planning\Models\Trip;
+use App\Domain\Planning\Models\TripCrew;
+use App\Domain\Planning\Models\TripStop;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 
 $spec = json_decode((string) getenv('E2E_SPEC'), true) ?: [];
-$out = ['vehicles' => [], 'crew' => [], 'requests' => [], 'users' => []];
+$out = ['vehicles' => [], 'crew' => [], 'requests' => [], 'users' => [], 'fieldTrips' => []];
 $tag = strtoupper(substr(md5(uniqid('', true)), 0, 5));
 
 foreach ($spec['users'] ?? [] as $u) {
@@ -88,6 +93,40 @@ foreach ($spec['requests'] ?? [] as $r) {
         'itemId' => $request->items()->value('id'),
         'locationIds' => $request->locations()->orderBy('seq')->pluck('id')->all(),
     ];
+}
+
+// T-087: a driver login linked to a crew member, on an active plan with a trip today (depot + one delivery stop) that
+// departs in two hours (check-in is open). A second, crew-less trip keeps the plan alive when the first is cancelled.
+foreach ($spec['fieldTrips'] ?? [] as $f) {
+    $user = User::where('username', $f['driver'])->first() ?? new User;
+    $user->forceFill([
+        'username' => $f['driver'], 'name' => 'Sopir '.$f['driver'], 'password' => Hash::make('password'),
+        'department_id' => Department::where('code', 'DISTRIBUTION')->value('id'), 'is_active' => true, 'must_change_password' => false,
+    ])->save();
+    $user->roles()->sync(Role::whereIn('code', [Role::DRIVER])->pluck('id'));
+    $crew = CrewMember::where('user_id', $user->id)->first() ?? CrewMember::factory()->create([
+        'name' => 'Sopir '.$f['driver'], 'role' => 'driver', 'user_id' => $user->id, 'is_active' => true,
+        'license_class' => 'B2', 'license_expires_on' => now()->addYear()->toDateString(),
+    ]);
+    $plan = DistributionPlan::factory()->active()->create();
+    $make = fn (array $attributes) => Trip::factory()->create($attributes + [
+        'plan_id' => $plan->id, 'vehicle_id' => Vehicle::factory()->create(['plate_no' => "E2E {$tag} F".random_int(100, 999)])->id,
+        'status' => 'assigned', 'trip_date' => now()->toDateString(), 'scheduled_depart_at' => now()->addHours(2),
+    ]);
+    $trip = $make(['driver_id' => $user->id]);
+    TripCrew::create(['trip_id' => $trip->id, 'crew_member_id' => $crew->id, 'role' => 'driver']);
+    $depot = TripStop::create(['trip_id' => $trip->id, 'seq' => 1, 'role' => 'depot', 'label' => 'Gudang E2E']);
+    $stop = TripStop::create(['trip_id' => $trip->id, 'seq' => 2, 'role' => 'delivery', 'label' => 'Toko E2E']);
+    $make(['driver_id' => null]);
+    $out['fieldTrips'][$f['key']] = [
+        'tripId' => $trip->id, 'tripCode' => $trip->code, 'planId' => $plan->id, 'planVersion' => $plan->version,
+        'depotStopId' => $depot->id, 'stopId' => $stop->id, 'userId' => $user->id,
+    ];
+}
+
+// T-087: office tokens issued directly, so a suite that tests the login lockout spends none of the login budget.
+foreach ($spec['tokens'] ?? [] as $username) {
+    $out['tokens'][$username] = TokenIssuer::issueWeb(User::where('username', $username)->firstOrFail(), 'e2e')->plainTextToken;
 }
 
 file_put_contents((string) getenv('E2E_OUT'), json_encode($out));
