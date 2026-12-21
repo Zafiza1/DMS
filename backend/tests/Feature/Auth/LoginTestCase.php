@@ -25,9 +25,9 @@ abstract class LoginTestCase extends TestCase
 
     protected const GOOD_B = 'fake-'.'good-'.'phrase-two';
 
-    protected const ELEVEN = 'eleven'.'chars';
+    protected const SEVEN = 'sev'.'en-7'; // one under the minimum (APR-0019: 8)
 
-    protected const TWELVE = 'twelve'.'-chars'; // exactly 12
+    protected const EIGHT = 'eig'.'ht-8x'; // exactly 8
 
     protected function setUp(): void
     {

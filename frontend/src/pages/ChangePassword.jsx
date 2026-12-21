@@ -49,7 +49,7 @@ export default function ChangePassword() {
         <Field label={tr('Kata sandi saat ini', 'Current password')} required id="pw-current_password" error={firstError(errors, 'current_password')}>
           {(p) => <input {...p} type="password" autoComplete="current-password" value={form.current} onChange={set('current')} className="input" />}
         </Field>
-        <Field label={tr('Kata sandi baru', 'New password')} required id="pw-password" hint={tr('Minimal 12 karakter, berbeda dari yang sekarang, tidak memuat email Anda.', 'At least 12 characters, different from the current one, without your email.')} error={firstError(errors, 'password')}>
+        <Field label={tr('Kata sandi baru', 'New password')} required id="pw-password" hint={tr('Minimal 8 karakter, berbeda dari yang sekarang, tidak memuat email Anda.', 'At least 8 characters, different from the current one, without your email.')} error={firstError(errors, 'password')}>
           {(p) => <input {...p} type="password" autoComplete="new-password" value={form.next} onChange={set('next')} className="input" />}
         </Field>
         <Field label={tr('Ulangi kata sandi baru', 'Repeat new password')} required id="pw-password_confirmation" error={firstError(errors, 'password_confirmation')}>

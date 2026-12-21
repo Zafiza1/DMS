@@ -41,12 +41,12 @@ class ChangePasswordTest extends AdminTestCase
         return $this->as($user)->postJson('/api/v1/auth/change-password', $body + ['current_password' => self::CURRENT]);
     }
 
-    public function test_password_needs_twelve_characters(): void
+    public function test_password_needs_eight_characters(): void
     {
         $user = $this->holder();
-        $this->change($user, ['password' => 'elevenchars'])->assertStatus(422)->assertJsonValidationErrors('password');
+        $this->change($user, ['password' => 'seven-7'])->assertStatus(422)->assertJsonValidationErrors('password');
         $this->assertTrue(Hash::check(self::CURRENT, $user->fresh()->password));
-        $this->change($user, ['password' => 'twelve-chars'])->assertOk(); // exactly 12
+        $this->change($user, ['password' => 'eight-8x'])->assertOk(); // exactly 8 (APR-0019)
     }
 
     public function test_new_password_must_differ_from_the_current_one(): void

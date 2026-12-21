@@ -34,7 +34,7 @@ class FieldPasswordChangeAndDeviceListTest extends FieldAuthTestCase
         $user = $this->driver();
         $token = $this->fieldToken($user);
 
-        $this->api($token, 'POST', '/field/change-password', self::DEVICE, ['current_password' => self::PASSWORD, 'password' => self::ELEVEN])->assertStatus(422);
+        $this->api($token, 'POST', '/field/change-password', self::DEVICE, ['current_password' => self::PASSWORD, 'password' => self::SEVEN])->assertStatus(422);
         $this->api($token, 'POST', '/field/change-password', self::DEVICE, ['current_password' => self::PASSWORD, 'password' => self::PASSWORD])->assertStatus(422);
         $this->api($token, 'POST', '/field/change-password', self::DEVICE, ['current_password' => 'wrong-password-1', 'password' => self::GOOD_A])->assertStatus(422);
         $this->api($token, 'POST', '/field/change-password', self::OTHER_DEVICE, ['current_password' => self::PASSWORD, 'password' => self::GOOD_A])->assertStatus(401);

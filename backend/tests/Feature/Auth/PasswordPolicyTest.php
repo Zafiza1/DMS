@@ -31,7 +31,7 @@ class PasswordPolicyTest extends LoginTestCase
     public static function weak(): array
     {
         return [
-            'short' => [self::ELEVEN, 'illuminate\validation\rules\password'],
+            'short' => [self::SEVEN, 'illuminate\validation\rules\password'],
             'denylisted' => ['password12345', 'PASSWORD_TOO_COMMON'],
             'denylisted word with a year' => ['Rahasia202612', 'PASSWORD_TOO_COMMON'],
         ];

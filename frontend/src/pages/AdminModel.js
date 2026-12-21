@@ -129,10 +129,10 @@ export function reasonError(reason, min) {
   return (reason || '').trim().length < min ? tr(`Alasan minimal ${min} karakter.`, `The reason needs at least ${min} characters.`) : null
 }
 
-/** Password rules the server enforces (12+ chars, different from the current one); the server message wins on submit. */
+/** Password rules the server enforces (8+ chars, APR-0019; different from the current one); the server message wins on submit. */
 export function passwordError({ current, next, confirm }) {
   if (!current) return { current_password: tr('Isi kata sandi saat ini.', 'Enter the current password.') }
-  if (next.length < 12) return { password: tr('Kata sandi baru minimal 12 karakter.', 'The new password needs at least 12 characters.') }
+  if (next.length < 8) return { password: tr('Kata sandi baru minimal 8 karakter.', 'The new password needs at least 8 characters.') }
   if (next === current) return { password: tr('Kata sandi baru harus berbeda dari yang sekarang.', 'The new password must differ from the current one.') }
   if (next !== confirm) return { password_confirmation: tr('Konfirmasi tidak sama dengan kata sandi baru.', 'The confirmation does not match the new password.') }
   return null

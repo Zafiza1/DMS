@@ -151,7 +151,7 @@ function CreateUserDialog({ onClose, onCreated }) {
           {(p) => <input {...p} value={form.username} onChange={set('username')} maxLength={60} className="input" autoComplete="off" autoCapitalize="none" spellCheck={false} />}
         </Field>
         <Field label={tr('Telepon', 'Phone')} error={firstError(fe, 'phone')}>{(p) => <input {...p} type="tel" value={form.phone} onChange={set('phone')} maxLength={30} className="input" />}</Field>
-        <Field label={tr('Kata sandi awal', 'Initial password')} required hint={tr('Minimal 12 karakter. Pengguna wajib menggantinya saat masuk pertama kali.', 'At least 12 characters. The user must change it at first sign-in.')} error={firstError(fe, 'password')}>
+        <Field label={tr('Kata sandi awal', 'Initial password')} required hint={tr('Minimal 8 karakter. Pengguna wajib menggantinya saat masuk pertama kali.', 'At least 8 characters. The user must change it at first sign-in.')} error={firstError(fe, 'password')}>
           {(p) => <input {...p} type="password" value={form.password} onChange={set('password')} className="input" autoComplete="new-password" />}
         </Field>
         <Field label={tr('Peran', 'Role')} required error={firstError(fe, 'role')}>{(p) => (

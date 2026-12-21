@@ -12,9 +12,9 @@ class LoginHardeningTest extends LoginTestCase
     public function test_short_password_refused(): void
     {
         $user = $this->account();
-        $this->actingAs($user)->postJson('/api/v1/auth/change-password', ['current_password' => self::PASSWORD, 'password' => self::ELEVEN])
+        $this->actingAs($user)->postJson('/api/v1/auth/change-password', ['current_password' => self::PASSWORD, 'password' => self::SEVEN])
             ->assertStatus(422)->assertJsonPath('error.code', 'VALIDATION_FAILED')->assertJsonPath('error.details.0.field', 'password');
-        $this->actingAs($user)->postJson('/api/v1/auth/change-password', ['current_password' => self::PASSWORD, 'password' => self::TWELVE])->assertOk();
+        $this->actingAs($user)->postJson('/api/v1/auth/change-password', ['current_password' => self::PASSWORD, 'password' => self::EIGHT])->assertOk();
     }
 
     public function test_denylist_refused(): void
