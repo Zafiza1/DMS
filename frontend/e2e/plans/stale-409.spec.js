@@ -1,5 +1,5 @@
 // T-036 scenario 5: a plan changed behind the user's back -> 409 -> reload message -> recover.
-import { draftPlan, expect, planDoc, submitPlan, test } from '../support/fixtures.mjs'
+import { draftPlan, expect, planDoc, submitPlan, test, waitForNextVersionSecond } from '../support/fixtures.mjs'
 import { statusLine, submitButton } from '../support/plan-ui.mjs'
 
 test('stale submit: the builder reloads the latest draft and the second submit succeeds', async ({ seed, open, api }) => {
@@ -56,6 +56,7 @@ test('stale approve: the manager is told to review again, reloads and then appro
   await expect(manager.getByRole('button', { name: 'Approve', exact: true })).toBeVisible()
 
   // Behind the manager's back: sent back and submitted again, so the version on screen is old.
+  await waitForNextVersionSecond(pending.updatedAt) // the resubmission must carry a new version token
   const rejected = await api('manager').post(`/plans/${plan.id}/reject`, { note: 'Please double check the stops.' })
   expect(rejected.status).toBe(200)
   const again = await submitPlan(rejected.data)

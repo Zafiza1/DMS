@@ -1,5 +1,5 @@
 // T-036 scenario 3: submit -> manager approves -> plan Active, requests Planned; separation of duties.
-import { approvePlan, createPlan, draftPlan, evidence, expect, planDate, planDoc, submitPlan, test } from '../support/fixtures.mjs'
+import { approvePlan, createPlan, draftPlan, evidence, expect, planDate, planDoc, submitPlan, test, waitForNextVersionSecond } from '../support/fixtures.mjs'
 import { submitButton } from '../support/plan-ui.mjs'
 
 const approveButton = (page) => page.getByRole('button', { name: 'Approve', exact: true })
@@ -85,6 +85,7 @@ test('an unsafe plan never reaches the manager: submit is refused with the viola
 test('a Manager who sent the plan back cannot approve the resubmission; another Manager can', async ({ seed, open, api }) => {
   const { plan } = await draftPlan(seed, api)
   const pending = await submitPlan(plan)
+  await waitForNextVersionSecond(pending.updatedAt) // the resubmission must carry a new version token
   const sentBack = await api('manager').post(`/plans/${plan.id}/reject`, { note: 'Tambahkan helper untuk bongkar muat.' })
   expect(sentBack.status, JSON.stringify(sentBack.body)).toBe(200)
   const again = await submitPlan(sentBack.data)
