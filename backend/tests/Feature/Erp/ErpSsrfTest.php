@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Erp;
 
+use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Integrations\Erp\Exceptions\ErpAdapterException;
 use App\Domain\Integrations\Erp\Security\ErpIpGuard;
 use App\Domain\Integrations\Erp\Security\ErpTargetGuard;
@@ -208,6 +209,9 @@ class ErpSsrfTest extends TestCase
             $this->assertSame(ErpAdapterException::UNREACHABLE, $e->reason);
         }
         Http::assertNothingSent();
+        // T-084 AL-10: the refusal is a security event (reason code only, no address).
+        $audit = AuditLog::query()->where('action', 'erp.target_refused')->sole();
+        $this->assertSame(['reason' => ErpUrlRejected::BLOCKED_ADDRESS], $audit->after);
     }
 
     public function test_a_redirect_to_an_internal_host_is_not_followed(): void

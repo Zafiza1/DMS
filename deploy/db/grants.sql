@@ -53,7 +53,9 @@ DECLARE
         'erp_connections=SIU', 'erp_sync_cursors=SIU', 'erp_sync_runs=SIU', 'erp_sync_failures=SIU',
         -- framework
         'cache=SIUD', 'cache_locks=SIUD', 'jobs=SIUD', 'job_batches=SIUD', 'failed_jobs=SIUD',
-        'notifications=SIUD', 'outbox_events=SIU'
+        'notifications=SIUD', 'outbox_events=SIU',
+        -- security alerts (T-084, migration 030): insert-only for the app; de-duplication is the unique key
+        'security_alerts=SI'
     ];
     entry text;
     tbl text;
@@ -145,6 +147,7 @@ DECLARE
         'role_migration_batches=id,label,taken_at,taken_by,signed_off_by_manager,signed_off_by_super_admin,signed_off_at,applied_at,status',
         'role_permission=role_id,permission_id',
         'roles=id,code,name,created_at,updated_at,channel,retired_at',
+        'security_alerts=id,rule,severity,window_start,subject_type,subject_id,summary,notified,notified_count,created_at', -- T-084: dedupe_key/details can hold an IP (AL-03), so they are not readable
         'shifts=id,code,label,starts_at,ends_at,is_active,created_at,updated_at',
         'shipments=id,code,plan_id,distribution_request_id,seq,planned_qty,actual_qty,status,created_at,updated_at',
         'trip_assignment_history=id,trip_id,crew_member_id,user_id,role,assigned_at,removed_at,removed_in_plan_version',

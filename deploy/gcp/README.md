@@ -30,6 +30,10 @@ in production unless `DMS_SUPERADMIN_PASSWORD` is set; without it, it skips with
 ## Notes
 - `max-instances=1`: one scheduler and one queue worker; the pilot load fits one instance. Raise only after moving
   the scheduler and worker out of the service.
+- `min-instances=1` and `--no-cpu-throttling` (CPU always allocated) are **required**: the scheduler (`schedule:work`)
+  runs the security alert engine every 5 minutes and the ERP pull; with request-only CPU or scale-to-zero they stop
+  between requests (T-084 review T084-04). After an outage the engine looks back to its last run, at most 24 hours.
+  Set both on the first deploy: `gcloud run services update dms --min-instances=1 --no-cpu-throttling`.
 - `TRUSTED_PROXIES`: set to the address nginx sees as the peer of Cloud Run's front end, after checking a login
   failure audit row (`auth.login_failed`); never `*`.
 - Backups: Cloud SQL daily backups plus an encrypted `pg_dump` kept outside GCP (the trial ends after 90 days).

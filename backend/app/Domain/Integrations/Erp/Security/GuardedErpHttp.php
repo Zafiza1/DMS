@@ -2,6 +2,7 @@
 
 namespace App\Domain\Integrations\Erp\Security;
 
+use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Integrations\Erp\Exceptions\ErpAdapterException;
 use App\Domain\Integrations\Models\ErpConnection;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -36,7 +37,9 @@ class GuardedErpHttp
 
         try {
             $pinned = $this->guard->pin((string) $connection->base_url);
-        } catch (ErpUrlRejected) {
+        } catch (ErpUrlRejected $e) {
+            // T-084 AL-10 "host refused": the run keeps the generic code, the refusal itself is a security event.
+            AuditLogger::record('erp.target_refused', $connection, null, ['reason' => $e->reason]);
             throw ErpAdapterException::because(ErpAdapterException::UNREACHABLE);
         }
 

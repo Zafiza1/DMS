@@ -34,3 +34,7 @@ Schedule::call(fn () => app()->call([new RecheckTripReadiness, 'handle']))
 Schedule::command('sanctum:prune-expired', ['--hours' => (int) config('retention.token_grace_hours', 168)])->dailyAt('02:10')->withoutOverlapping();
 Schedule::command('dms:retention-prune')->dailyAt('02:30')->withoutOverlapping()
     ->when(fn (): bool => (bool) config('retention.in_app_scheduler', true));
+
+// T-084 (PC-06, SECURITY-PLAN 8.3): alert rules AL-01..AL-14 every 5 minutes; weekly access report to the Manager.
+Schedule::command('dms:security-alerts')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('dms:security-weekly-report')->weeklyOn(1, '07:00')->withoutOverlapping();

@@ -357,6 +357,16 @@ roles.id
 roles.name
 roles.retired_at
 roles.updated_at
+security_alerts.created_at
+security_alerts.id
+security_alerts.notified
+security_alerts.notified_count
+security_alerts.rule
+security_alerts.severity
+security_alerts.subject_id
+security_alerts.subject_type
+security_alerts.summary
+security_alerts.window_start
 shifts.code
 shifts.created_at
 shifts.ends_at
