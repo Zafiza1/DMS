@@ -10,7 +10,7 @@ import { Badge, Card, PageHeader, Pagination, PriorityBadge, StatusBadge } from 
 import { formatDate } from '../format'
 import { tr } from '../i18n'
 import { ENTRY_ROLES, cargoGap, originInfo } from './RequestModel'
-import { STATUS_TABS, destinationOf, filterQuery, summaryCards, tabCount } from './RequestListModel'
+import { KPI_LEAD, STATUS_TABS, destinationOf, filterQuery, summaryCards, tabCount } from './RequestListModel'
 
 const priorityOptions = () => [['', tr('Semua prioritas', 'All priorities')], ['urgent', 'Urgent'], ['high', tr('Tinggi', 'High')], ['normal', 'Normal'], ['low', tr('Rendah', 'Low')]]
 const sourceOptions = () => [['', tr('Semua asal', 'All sources')], ['manual', 'Manual'], ['erp', 'ERP']]
@@ -69,9 +69,9 @@ export default function Requests() {
       <PageHeader title={tr('Request', 'Requests')} description={tr('Kelola dan pantau semua request distribusi.', 'Manage and monitor all distribution requests.')} actions={newButton} />
 
       <section aria-label={tr('Ringkasan', 'Summary')} className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {summaryCards(counts).map((c) => (
+        {summaryCards(counts).map((c, i) => (
           <button key={c.key} type="button" onClick={() => setFilter('tab', c.tab)} aria-pressed={tab === c.tab}
-            className={`kpi flex flex-col items-stretch justify-start text-left transition-colors hover:border-blue-200 ${tab === c.tab ? 'border-blue-300 ring-1 ring-blue-200' : ''}`}>
+            className={`kpi flex flex-col items-stretch justify-start text-left transition-colors hover:border-blue-200 ${i === 0 ? KPI_LEAD : ''} ${tab === c.tab ? 'border-blue-300 ring-1 ring-blue-200' : ''}`}>
             <span className="flex items-center justify-between text-xs font-medium text-slate-500">
               {c.label}<span className={`size-2 rounded-full ${c.dot}`} aria-hidden="true" />
             </span>

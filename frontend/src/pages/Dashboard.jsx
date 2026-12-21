@@ -9,7 +9,7 @@ import { locale, tr } from '../i18n'
 import { alertsOf, fleetOf, focusOf, pipelineOf, upcomingDates, upcomingOf } from './DashboardModel'
 import { attentionOf, filterTrips, progressOf } from './MonitoringModel'
 import { kpiTiles, periodRange } from './ReportsModel'
-import { summaryCards } from './RequestListModel'
+import { KPI_LEAD, summaryCards } from './RequestListModel'
 
 const OPEN = 'submitted,in_review,validated,planned,in_progress,reconciliation'
 const list = (path) => () => api(path).then((r) => r?.data || [])
@@ -58,8 +58,8 @@ export default function Dashboard() {
 
       {seeRequests && (
         <section aria-label="KPI" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-          {summaryCards(counts).map((c) => (
-            <Link key={c.key} to={c.tab === 'all' ? '/requests' : `/requests?tab=${c.tab}`} className="kpi block transition-colors hover:border-blue-200">
+          {summaryCards(counts).map((c, i) => (
+            <Link key={c.key} to={c.tab === 'all' ? '/requests' : `/requests?tab=${c.tab}`} className={`kpi block transition-colors hover:border-blue-200 ${i === 0 ? KPI_LEAD : ''}`}>
               <span className="flex items-center justify-between text-xs font-medium text-slate-500">{c.label}<span className={`size-2 rounded-full ${c.dot}`} aria-hidden="true" /></span>
               <span className="mt-2 block text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{c.value ?? '–'}</span>
               {c.hint && <span className={`mt-1 block text-xs ${c.hintTone}`}>{c.hint}</span>}
@@ -81,8 +81,8 @@ export default function Dashboard() {
                   <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
                     {pipeline.stages.map((s) => (
                       <li key={s.key}>
-                        <Link to={`/requests?tab=${s.key}`} className="block rounded-lg p-1 -m-1 hover:bg-canvas">
-                          <span className="flex items-center gap-1.5 text-xs text-slate-500"><span className={`size-2 rounded-full ${s.color}`} aria-hidden="true" />{s.label}</span>
+                        <Link to={`/requests?tab=${s.key}`} className="-m-1 block rounded-lg p-1 hover:bg-canvas">
+                          <span className="flex items-start gap-1.5 text-xs leading-tight text-slate-500 sm:min-h-8"><span className={`mt-1 size-2 shrink-0 rounded-full ${s.color}`} aria-hidden="true" />{s.label}</span>
                           <span className="mt-0.5 block text-lg font-semibold text-slate-900 tabular-nums">{s.value}</span>
                         </Link>
                       </li>
@@ -123,7 +123,7 @@ export default function Dashboard() {
 
           {seePlans && (
             <Card title={tr('Trip aktif', 'Active trips')} description={trips.data?.meta ? tr(`${trips.data.meta.counts.onRoad} di perjalanan · ${trips.data.meta.counts.attention} perlu perhatian hari ini`, `${trips.data.meta.counts.onRoad} on the road · ${trips.data.meta.counts.attention} need attention today`) : tr('Trip hari ini.', 'Today\'s trips.')} bodyClassName=""
-              actions={<Link to="/monitoring" className="text-sm font-medium text-blue-600 hover:text-blue-800">Live tracking</Link>}>
+              actions={<Link to="/monitoring" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Pemantauan trip', 'Trip monitoring')}</Link>}>
               {activeTrips.length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{trips.isLoading ? tr('Memuat…', 'Loading…') : tr('Tidak ada trip aktif hari ini.', 'No active trips today.')}</p> : (
                 <ul className="divide-y divide-line">
                   {activeTrips.map((t) => {
@@ -252,7 +252,7 @@ export default function Dashboard() {
                 can('request:validate') && ['/queue', 'queue', tr('Antrean request', 'Request queue'), tr('Tinjau dan validasi request', 'Review and validate requests')],
                 can('plan:build') && ['/plans/new', 'clipboard', tr('Susun rencana', 'Build a plan'), tr('Buat rencana distribusi baru', 'Create a new distribution plan')],
                 can('request:view') && ['/schedule', 'calendar', tr('Trip & jadwal', 'Trips & schedule'), tr('Jadwal armada dan kru', 'Fleet and crew schedule')],
-                can('plan:view') && ['/monitoring', 'activity', 'Live tracking', tr('Pantau trip hari ini', 'Follow today\'s trips')],
+                can('plan:view') && ['/monitoring', 'activity', tr('Pemantauan trip', 'Trip monitoring'), tr('Pantau trip hari ini', 'Follow today\'s trips')],
                 can('readiness:view') && ['/readiness', 'checkCircle', tr('Kesiapan trip', 'Trip readiness'), tr('Kesiapan perjalanan hari ini', 'Today\'s trip readiness')],
               ].filter(Boolean).map(([to, icon, label, hint]) => (
                 <li key={to}>

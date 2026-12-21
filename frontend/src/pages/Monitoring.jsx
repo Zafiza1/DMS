@@ -14,7 +14,7 @@ const todayIso = () => {
 }
 
 /**
- * Live tracking: the day's trips with progress from the crew app (no GPS is collected, so "live" is the latest
+ * Trip monitoring: the day's trips with progress from the crew app (no GPS is collected, so "live" is the latest
  * reported state). Refreshes every minute; trips that need attention come first in their own tab.
  */
 export default function Monitoring() {
@@ -40,7 +40,7 @@ export default function Monitoring() {
 
   return (
     <div>
-      <PageHeader title="Live tracking" description={tr('Pantau trip hari ini: progres stop dan job, laporan terakhir dari kru, dan trip yang perlu ditindaklanjuti.', 'Follow today\'s trips: stop and job progress, the crew\'s latest report, and trips that need follow-up.')}
+      <PageHeader title={tr('Pemantauan trip', 'Trip monitoring')} description={tr('Pantau trip hari ini: progres stop dan job, laporan terakhir dari kru, dan trip yang perlu ditindaklanjuti.', 'Follow today\'s trips: stop and job progress, the crew\'s latest report, and trips that need follow-up.')}
         actions={
           <div className="flex items-center gap-2">
             <label className="sr-only" htmlFor="monitor-date">{tr('Tanggal trip', 'Trip date')}</label>

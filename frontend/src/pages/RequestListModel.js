@@ -40,6 +40,9 @@ export function tabCount(counts, key) {
 }
 
 /** The five summary cards; values are null until the summary has loaded. */
+/** The first (total) KPI card spans both columns on phones, so five cards leave no lone card in the last row. */
+export const KPI_LEAD = 'col-span-2 md:col-span-1'
+
 export function summaryCards(counts) {
   const ok = Boolean(counts?.byStatus)
   const v = (key) => (ok ? tabCount(counts, key) : null)
