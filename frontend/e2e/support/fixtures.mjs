@@ -106,6 +106,16 @@ export async function approvePlan(plan, role = 'manager') {
 }
 
 /**
+ * Wait until the wall clock is past the second of `updatedAt`. `updatedAt` (the `expected_updated_at` concurrency
+ * token) has whole-second precision, so API writes within the same second as `updatedAt` keep the same token; call
+ * this before writes that must produce a new version token. The backend runs on this machine, so its clock is ours.
+ */
+export async function waitForNextVersionSecond(updatedAt) {
+  const waitMs = Date.parse(updatedAt) + 1000 - Date.now()
+  if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs + 50))
+}
+
+/**
  * Setup helper: fresh data plus a clean draft plan built through the API as `role`.
  * `vehicles: 2` also seeds a spare truck for change-request tests.
  */
