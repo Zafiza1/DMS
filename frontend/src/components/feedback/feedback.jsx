@@ -139,7 +139,9 @@ export function Dialog({ title, onClose, busy = false, dirty = false, initialFoc
   const panel = useRef(null)
   useEffect(() => {
     const opener = document.activeElement
-    ;(initialFocus?.current || panel.current?.querySelector(FOCUSABLE) || panel.current)?.focus()
+    // The first field, not the close button: the user starts typing at once.
+    const first = [...(panel.current?.querySelectorAll(FOCUSABLE) || [])].find((el) => !el.hasAttribute('data-dialog-close'))
+    ;(initialFocus?.current || first || panel.current)?.focus()
     return () => { if (opener instanceof HTMLElement) opener.focus() }
   }, [initialFocus])
   const onKeyDown = (e) => {
@@ -159,11 +161,19 @@ export function Dialog({ title, onClose, busy = false, dirty = false, initialFoc
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" onKeyDown={onKeyDown}>
       <div className="absolute inset-0 bg-slate-900/40" aria-hidden="true" onMouseDown={(e) => e.preventDefault()} onClick={() => { if (!busy && !dirty) onClose() }} />
+      {/* Never taller than the screen: the header and footer stay put, the body scrolls (a long permission list in
+          "Tambah pengguna" used to push the buttons off screen with no way to close). */}
       <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-        className="relative w-full max-w-lg rounded-t-xl bg-white p-6 shadow-xl sm:rounded-xl">
-        <h2 id={titleId} className="text-lg font-semibold text-slate-900">{title}</h2>
-        <div className="mt-3 space-y-4 text-sm text-slate-700">{children}</div>
-        {footer && <div className="mt-6 flex flex-wrap justify-end gap-2">{footer}</div>}
+        className="relative flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col rounded-t-xl bg-white shadow-xl sm:max-h-[calc(100dvh-4rem)] sm:rounded-xl">
+        <div className="flex items-start justify-between gap-3 px-6 pt-6 pb-3">
+          <h2 id={titleId} className="text-lg font-semibold text-slate-900">{title}</h2>
+          <button type="button" data-dialog-close onClick={() => { if (!busy) onClose() }} disabled={busy}
+            className="-m-1.5 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40" aria-label={tr('Tutup', 'Close')}>
+            <Icon name="x" className="size-5" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-6 text-sm text-slate-700">{children}</div>
+        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-6 py-4">{footer}</div>}
       </div>
     </div>
   )
