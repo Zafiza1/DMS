@@ -24,10 +24,21 @@ final class IntegrityViolations
         if (! $e instanceof QueryException) {
             return false;
         }
-        if ((string) $e->getCode() === 'DM001' || ($e->errorInfo[0] ?? null) === 'DM001') {
+        $state = (string) ($e->errorInfo[0] ?? $e->getCode());
+        if ($state === 'DM001' || (string) $e->getCode() === 'DM001') {
             return true;
         }
         $message = $e->getMessage();
+        // In production dms_app is refused by the grants first (42501), before any trigger runs (T-084 review T084-01).
+        if ($state === '42501') {
+            foreach (AlertRules::APPEND_ONLY as $table) {
+                if (preg_match('/permission denied for (?:table|relation) "?'.preg_quote($table, '/').'"?\b/', $message) === 1) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
         foreach (self::MARKERS as $marker) {
             if (str_contains($message, $marker)) {
                 return true;
@@ -46,7 +57,7 @@ final class IntegrityViolations
         try {
             Cache::add(self::CACHE_KEY, 0, now()->addDay());
             Cache::increment(self::CACHE_KEY);
-            Log::channel('security')->warning('audit.integrity_violation', ['event' => 'audit.integrity_violation', 'sqlstate' => (string) $e->getCode()]);
+            Log::channel('security')->warning('audit.integrity_violation', ['event' => 'audit.integrity_violation', 'sqlstate' => (string) ($e->errorInfo[0] ?? $e->getCode())]);
         } catch (Throwable) {
             // The cache or the log being down must not turn one refused write into a second failure.
         }

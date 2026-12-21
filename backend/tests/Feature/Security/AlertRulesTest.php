@@ -7,6 +7,7 @@ use App\Domain\Integrations\Erp\Sync\ErpStatusReport;
 use App\Domain\Integrations\Models\ErpConnection;
 use App\Domain\Integrations\Models\ErpSyncRun;
 use App\Domain\Security\Alerts\AlertEngine;
+use App\Domain\Security\Alerts\AlertRules;
 use App\Domain\Security\Alerts\IntegrityViolations;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -35,6 +36,7 @@ class AlertRulesTest extends TestCase
         $this->now = CarbonImmutable::parse('2026-12-21 10:30:00');
         $this->travelTo($this->now);
         Cache::forget(IntegrityViolations::CACHE_KEY);
+        Cache::forget(AlertRules::LAST_RUN_KEY);
     }
 
     private function evaluate(): array
@@ -121,14 +123,22 @@ class AlertRulesTest extends TestCase
         $this->assertSame(1, $this->told($this->supervisor));
     }
 
-    public function test_al05_expiry_edit_near_trip_is_recorded_only(): void
+    public function test_al05_vehicle_expiry_edit_is_recorded_only_and_a_crew_sim_edit_tells_the_manager(): void
     {
         $this->audit('vehicle.expiry_edited', (string) Str::uuid(), ['near_trip' => true]);
         $this->audit('vehicle.expiry_edited', (string) Str::uuid(), ['near_trip' => false]);
         $this->evaluate();
 
         $this->assertCount(1, $this->alerts('AL-05'));
-        $this->assertSame(0, $this->told($this->manager));
+        $this->assertSame(0, $this->told($this->manager), 'the vehicle case was told inline');
+
+        $this->audit('crew.updated', (string) Str::uuid(), ['near_trip' => true]);
+        $this->audit('crew.updated', (string) Str::uuid(), ['name' => 'x']);
+        $this->evaluate();
+        $this->evaluate();
+
+        $this->assertCount(2, $this->alerts('AL-05'));
+        $this->assertSame(1, $this->told($this->manager));
     }
 
     public function test_al06_downtime_clear_is_recorded_only(): void
@@ -143,12 +153,17 @@ class AlertRulesTest extends TestCase
 
     public function test_al07_a_discard_tells_the_supervisor_and_a_wipe_is_recorded(): void
     {
-        $this->audit('field.event_discarded', (string) Str::uuid(), ['trip' => 'TR-NOPE', 'type' => 'stop.arrive', 'reason' => 'rejected']);
+        foreach (['stop.arrive', 'stop.depart', 'stop.arrive'] as $type) { // one wipe discards a whole queue: one alert, with a count
+            $this->audit('field.event_discarded', (string) Str::uuid(), ['trip' => 'TR-NOPE', 'type' => $type, 'reason' => 'rejected']);
+        }
         $this->audit('field.queue_wiped_by_assist', (string) Str::uuid(), ['count' => 3]);
+        $this->evaluate();
         $this->evaluate();
 
         $rows = $this->alerts('AL-07');
         $this->assertCount(2, $rows);
+        $discard = $rows->firstWhere('dedupe_key', 'trip:TR-NOPE');
+        $this->assertSame(3, json_decode($discard->details, true)['count']);
         $this->assertSame(1, $this->told($this->supervisor));
         $this->assertSame(0, $this->told($this->manager), 'no dangerous goods on that trip, the wipe was notified inline');
     }
@@ -182,18 +197,22 @@ class AlertRulesTest extends TestCase
         $this->assertSame(0, $this->told($this->admin), 'the banner is the notification');
     }
 
-    public function test_al10_erp_auth_failure_and_order_violation(): void
+    public function test_al10_erp_auth_failure_order_violation_future_change_and_refused_target(): void
     {
         ErpConnection::forceCreate(['system' => 'ERP-A', 'base_url' => 'https://erp.example.test', 'auth_type' => 'api_key', 'is_active' => true, 'interval_minutes' => 15]);
-        $run = ErpSyncRun::forceCreate(['system' => 'ERP-A', 'trigger' => 'schedule', 'status' => 'failed', 'queued_at' => now(), 'started_at' => now(),
-            'heartbeat_at' => now(), 'finished_at' => now()->subMinutes(2), 'error_code' => 'ERP_AUTH_FAILED']);
-        DB::table('erp_sync_run_items')->insert(['id' => (string) Str::uuid(), 'run_id' => $run->id, 'doc_type' => 'SO', 'doc_no' => 'SO-1',
-            'revision' => 1, 'outcome' => 'failed', 'reason_code' => 'ERP_ORDER_VIOLATION', 'created_at' => now()->subMinutes(2)]);
+        $run = fn (string $code) => ErpSyncRun::forceCreate(['system' => 'ERP-A', 'trigger' => 'schedule', 'status' => 'failed', 'queued_at' => now(), 'started_at' => now(),
+            'heartbeat_at' => now(), 'finished_at' => now()->subMinutes(2), 'error_code' => $code]);
+        $run('ERP_AUTH_FAILED');
+        $ordered = $run('ERP_ORDER_VIOLATION'); // run level, as ErpSyncService stores it
+        $run('ERP_TIMEOUT'); // not an anomaly
+        DB::table('erp_sync_run_items')->insert(['id' => (string) Str::uuid(), 'run_id' => $ordered->id, 'doc_type' => 'SO', 'doc_no' => 'SO-1',
+            'revision' => 1, 'outcome' => 'failed', 'reason_code' => 'CHANGED_AT_IN_FUTURE', 'created_at' => now()->subMinutes(2)]);
+        $this->audit('erp.target_refused', (string) Str::uuid(), ['reason' => 'BLOCKED_ADDRESS']); // written by GuardedErpHttp (ErpSsrfTest)
         $this->evaluate();
         $this->evaluate();
 
-        $this->assertCount(2, $this->alerts('AL-10'));
-        $this->assertSame(2, $this->told($this->superAdmin));
+        $this->assertCount(4, $this->alerts('AL-10'));
+        $this->assertSame(4, $this->told($this->superAdmin));
     }
 
     public function test_al11_mock_driver_only_in_production(): void
@@ -231,7 +250,7 @@ class AlertRulesTest extends TestCase
         $this->evaluate();
 
         $this->assertEqualsCanonicalizing(["supervisor:{$this->supervisor->id}", 'audit:'], array_map(fn ($k) => str_starts_with($k, 'audit:') ? 'audit:' : $k, $this->alerts('AL-12')->pluck('dedupe_key')->all()));
-        $this->assertSame(2, $this->told($this->manager));
+        $this->assertSame(1, $this->told($this->manager), 'the dispute was told inline by FieldEventReviewService');
     }
 
     public function test_al13_a_healthy_trail_is_quiet_and_a_missing_guard_or_a_violation_fires(): void
@@ -242,20 +261,54 @@ class AlertRulesTest extends TestCase
         $this->audit('request.validated', (string) Str::uuid());
         $refused = false;
         try {
-            DB::table('audit_logs')->update(['action' => 'tampered']); // refused by the append-only guard
+            // Refused by the append-only trigger (SQLite) or, as dms_app on PostgreSQL, by the grants first (42501).
+            // The savepoint keeps a PostgreSQL test transaction usable after the refusal.
+            DB::transaction(fn () => DB::table('audit_logs')->update(['action' => 'tampered']));
         } catch (QueryException $e) {
             $refused = true;
-            $this->assertTrue(IntegrityViolations::isViolation($e));
+            $this->assertTrue(IntegrityViolations::isViolation($e), 'not recognised: '.($e->errorInfo[0] ?? $e->getCode()));
             IntegrityViolations::record($e);
         }
         $this->assertTrue($refused, 'the guard must refuse the update');
-        DB::statement('DROP TRIGGER dms_audit_logs_update');
+        $expected = ['violations'];
+        if (DB::getDriverName() === 'sqlite') { // dropping a trigger needs the owner on PostgreSQL; the app role cannot
+            DB::statement('DROP TRIGGER dms_audit_logs_update');
+            $expected[] = 'trigger:dms_audit_logs_update';
+        }
         $this->evaluate();
         $this->evaluate();
 
-        $this->assertEqualsCanonicalizing(['trigger:dms_audit_logs_update', 'violations'], $this->alerts('AL-13')->pluck('dedupe_key')->all());
+        $this->assertEqualsCanonicalizing($expected, $this->alerts('AL-13')->pluck('dedupe_key')->all());
         $this->assertSame('critical', $this->alerts('AL-13')[0]->severity);
-        $this->assertSame(2, $this->told($this->superAdmin));
+        $this->assertSame(count($expected), $this->told($this->superAdmin));
+    }
+
+    public function test_al13_a_grant_refusal_of_the_app_role_counts_but_other_permission_errors_do_not(): void
+    {
+        $refused = fn (string $message) => new QueryException('pgsql', 'update audit_logs set action = ?', [], new \PDOException($message));
+        $grant = $refused('SQLSTATE[42501]: Insufficient privilege: 7 ERROR:  permission denied for table audit_logs');
+        $grant->errorInfo = ['42501', 7, 'ERROR:  permission denied for table audit_logs'];
+        $other = $refused('SQLSTATE[42501]: Insufficient privilege: 7 ERROR:  permission denied for table vehicles');
+        $other->errorInfo = ['42501', 7, 'ERROR:  permission denied for table vehicles'];
+
+        $this->assertTrue(IntegrityViolations::isViolation($grant));
+        $this->assertFalse(IntegrityViolations::isViolation($other));
+    }
+
+    public function test_after_an_outage_the_engine_looks_back_to_its_last_run_at_most_a_day(): void
+    {
+        $this->audit('crew.pii_reveal_alert', (string) Str::uuid(), ['count' => 21], $this->supervisor->id, null, 180);
+        $this->evaluate();
+        $this->assertCount(0, $this->alerts('AL-08'), 'first run: default 60-minute lookback');
+
+        Cache::put(AlertRules::LAST_RUN_KEY, $this->now->subHours(4)->toIso8601String());
+        $this->evaluate();
+        $this->assertCount(1, $this->alerts('AL-08'), 'the 3-hour-old event is in the gap since the last run');
+
+        $this->audit('crew.pii_reveal_alert', (string) Str::uuid(), ['count' => 21], $this->supervisor->id, null, 60 * 30);
+        Cache::put(AlertRules::LAST_RUN_KEY, $this->now->subDays(3)->toIso8601String());
+        $this->evaluate();
+        $this->assertCount(1, $this->alerts('AL-08'), 'capped at 24 hours');
     }
 
     public function test_al14_role_anomalies(): void

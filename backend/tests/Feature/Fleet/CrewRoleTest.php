@@ -64,6 +64,7 @@ class CrewRoleTest extends CrewTestCase
         $row = AuditLog::where('action', 'crew.updated')->sole();
         $this->assertSame('2028-01-31', $row->after['license_expires_on']);
         $this->assertSame('B2', $row->before['license_class']);
-        $this->assertSame(['license_class', 'license_expires_on', 'pii_changed', 'pii_fields'], array_keys($row->after));
+        $this->assertSame(['license_class', 'license_expires_on', 'pii_changed', 'pii_fields', 'near_trip'], array_keys($row->after));
+        $this->assertFalse($row->after['near_trip'], 'T-084 AL-05: no trip in the next 7 days');
     }
 }

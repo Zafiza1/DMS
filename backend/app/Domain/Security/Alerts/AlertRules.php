@@ -34,11 +34,30 @@ class AlertRules
         'trip_checklist_results', 'trip_check_ins',
     ];
 
-    public const ERP_ANOMALY_ITEMS = ['ERP_ORDER_VIOLATION', 'CHANGED_AT_IN_FUTURE'];
+    public const ERP_ANOMALY_ITEMS = ['CHANGED_AT_IN_FUTURE'];
 
-    public const ERP_ANOMALY_RUNS = ['ERP_AUTH_FAILED', 'HOST_NOT_ALLOWED', 'PORT_NOT_ALLOWED', 'URL_INSECURE'];
+    /** Run-level codes (`erp_sync_runs.error_code`); a refused target is the `erp.target_refused` audit row. */
+    public const ERP_ANOMALY_RUNS = ['ERP_AUTH_FAILED', 'ERP_ORDER_VIOLATION'];
+
+    /** High-water mark: after an outage the next run looks back to the last run, at most a day (review T084-04). */
+    public const LAST_RUN_KEY = 'security:alerts-last-run';
+
+    public const MAX_LOOKBACK_MINUTES = 1440;
+
+    private int $lookback = self::LOOKBACK_MINUTES;
 
     public function __construct(private readonly ErpStatusReport $erpStatus) {}
+
+    /** Set by the engine before a run: minutes since the last completed run, between 60 and 1440. */
+    public function useLookback(int $minutes): void
+    {
+        $this->lookback = max(self::LOOKBACK_MINUTES, min(self::MAX_LOOKBACK_MINUTES, $minutes));
+    }
+
+    public function lookback(): int
+    {
+        return $this->lookback;
+    }
 
     /** @return array<string, callable(CarbonImmutable): list<Finding>> */
     public function all(): array
@@ -119,12 +138,14 @@ class AlertRules
         return $out;
     }
 
-    /** AL-05 Expiry edit near a trip (vehicle; told inline as EXPIRY_EDIT_NEAR_TRIP). */
+    /** AL-05 Expiry edit near a trip: vehicle (told inline as EXPIRY_EDIT_NEAR_TRIP) and driver SIM (told here). */
     public function al05(CarbonImmutable $now): array
     {
-        return $this->audits(['vehicle.expiry_edited'], $now)->filter(fn ($a) => (bool) ($a->after['near_trip'] ?? false))
-            ->map(fn ($a) => $this->event('AL-05', $a, 'Masa berlaku dokumen kendaraan diubah dekat jadwal trip', [Role::MANAGER],
-                [], 'vehicle', $a->entity_id, notify: false))
+        return $this->audits(['vehicle.expiry_edited', 'crew.updated'], $now)->filter(fn ($a) => (bool) ($a->after['near_trip'] ?? false))
+            ->map(fn ($a) => $a->action === 'crew.updated'
+                ? $this->event('AL-05', $a, 'Masa berlaku SIM kru diubah dekat jadwal trip', [Role::MANAGER], [], 'crew_member', $a->entity_id)
+                : $this->event('AL-05', $a, 'Masa berlaku dokumen kendaraan diubah dekat jadwal trip', [Role::MANAGER],
+                    [], 'vehicle', $a->entity_id, notify: false))
             ->values()->all();
     }
 
@@ -140,12 +161,19 @@ class AlertRules
     public function al07(CarbonImmutable $now): array
     {
         $out = [];
-        foreach ($this->audits(['field.event_discarded'], $now) as $a) {
-            $trip = (string) ($a->after['trip'] ?? '');
+        // One finding per trip and hour with a count: a wipe or forced logout discards a whole queue at once (T084-05).
+        $groups = $this->audits(['field.event_discarded'], $now)
+            ->groupBy(fn ($a) => ((string) ($a->after['trip'] ?? '')).'|'.CarbonImmutable::parse($a->created_at)->startOfHour()->toIso8601String());
+        foreach ($groups as $group) {
+            $first = $group->first();
+            $trip = (string) ($first->after['trip'] ?? '');
             $hazardous = $trip !== '' && $this->tripCarriesHazardousCargo($trip);
-            $out[] = $this->event('AL-07', $a, "Kejadian lapangan dibuang (trip {$trip})",
+            $out[] = new Finding('AL-07', "trip:{$trip}", "{$group->count()} kejadian lapangan dibuang (trip {$trip})",
                 $hazardous ? [Role::SUPERVISOR, Role::MANAGER] : [Role::SUPERVISOR],
-                ['trip' => $trip, 'type' => $a->after['type'] ?? null, 'reason' => $a->after['reason'] ?? null, 'hazardous' => $hazardous], 'field_event_discard', $a->entity_id);
+                CarbonImmutable::parse($first->created_at)->startOfHour(), 'warning',
+                ['trip' => $trip, 'count' => $group->count(), 'types' => $group->pluck('after.type')->filter()->unique()->values()->all(),
+                    'reasons' => $group->pluck('after.reason')->filter()->unique()->values()->all(), 'hazardous' => $hazardous, 'auditId' => $first->id],
+                'field_event_discard', $first->entity_id === null ? null : (string) $first->entity_id);
         }
         foreach ($this->audits(['field.queue_wiped_by_assist'], $now) as $a) {
             $out[] = $this->event('AL-07', $a, 'Antrean perangkat sopir dikosongkan lewat bantuan Supervisor', [Role::MANAGER],
@@ -179,7 +207,7 @@ class AlertRules
     /** AL-10 ERP anomaly: order violation, change time in the future, authentication failure, host refused. */
     public function al10(CarbonImmutable $now): array
     {
-        $since = $now->subMinutes(self::LOOKBACK_MINUTES);
+        $since = $now->subMinutes($this->lookback);
         $out = [];
         $items = DB::table('erp_sync_run_items')->whereIn('reason_code', self::ERP_ANOMALY_ITEMS)->where('created_at', '>=', $since)
             ->select('run_id', 'reason_code', DB::raw('count(*) as n'))->groupBy('run_id', 'reason_code')->get();
@@ -191,6 +219,10 @@ class AlertRules
         foreach ($runs as $r) {
             $out[] = new Finding('AL-10', "run:{$r->id}", "Sinkronisasi ERP ditolak ({$r->error_code})", [Role::SUPER_ADMIN],
                 $now->startOfHour(), 'critical', ['runId' => $r->id, 'code' => $r->error_code], 'erp_sync_run', $r->id);
+        }
+        foreach ($this->audits(['erp.target_refused'], $now) as $a) {
+            $out[] = $this->event('AL-10', $a, 'Alamat ERP ditolak pengaman koneksi ('.($a->after['reason'] ?? '-').')', [Role::SUPER_ADMIN],
+                ['code' => $a->after['reason'] ?? null], 'erp_connection', $a->entity_id);
         }
 
         return $out;
@@ -219,7 +251,8 @@ class AlertRules
             }
         }
         foreach ($this->audits(['field.event_disputed'], $now) as $a) {
-            $out[] = $this->event('AL-12', $a, 'Sopir membantah data yang dikirim lewat bantuan Supervisor', [Role::MANAGER], [], 'field_event_review', $a->entity_id);
+            // Told inline by FieldEventReviewService (Supervisors and Managers): recorded for the weekly report only.
+            $out[] = $this->event('AL-12', $a, 'Sopir membantah data yang dikirim lewat bantuan Supervisor', [Role::MANAGER], [], 'field_event_review', $a->entity_id, notify: false);
         }
 
         return $out;
@@ -251,12 +284,13 @@ class AlertRules
             ->whereHas('roles', fn ($q) => $active($q)->where('code', Role::DIST_ADMIN))
             ->whereHas('roles', fn ($q) => $active($q)->where('code', Role::SUPERVISOR))->pluck('id');
         foreach ($combo as $id) {
+            // State checks: once a week per user while it persists, not every day (T084-05).
             $out[] = new Finding('AL-14', "combo:{$id}", 'Satu pengguna memegang peran Admin Distribusi dan Supervisor', [Role::MANAGER],
-                $now->startOfDay(), 'warning', [], 'user', $id);
+                $now->startOfWeek(), 'warning', [], 'user', $id);
         }
         $noRole = User::query()->where('is_active', true)->whereDoesntHave('roles', $active)->pluck('id');
         foreach ($noRole as $id) {
-            $out[] = new Finding('AL-14', "norole:{$id}", 'Pengguna aktif tanpa peran aktif', [Role::MANAGER], $now->startOfDay(), 'info', [], 'user', $id);
+            $out[] = new Finding('AL-14', "norole:{$id}", 'Pengguna aktif tanpa peran aktif', [Role::MANAGER], $now->startOfWeek(), 'info', [], 'user', $id);
         }
         foreach ($this->audits(['user.created'], $now) as $a) {
             $out[] = $this->event('AL-14', $a, 'Pengguna baru dengan peran '.($a->after['role'] ?? '-'), [Role::MANAGER],
@@ -269,9 +303,9 @@ class AlertRules
     // --- helpers ------------------------------------------------------------------------------------------------
 
     /** @return Collection<int, object> audit rows with `after` decoded */
-    private function audits(array $actions, CarbonImmutable $now, int $minutes = self::LOOKBACK_MINUTES): Collection
+    private function audits(array $actions, CarbonImmutable $now, ?int $minutes = null): Collection
     {
-        return DB::table('audit_logs')->whereIn('action', $actions)->where('created_at', '>=', $now->subMinutes($minutes))
+        return DB::table('audit_logs')->whereIn('action', $actions)->where('created_at', '>=', $now->subMinutes($minutes ?? $this->lookback))
             ->where('created_at', '<=', $now)->orderBy('created_at')->orderBy('id')
             ->get(['id', 'actor_user_id', 'action', 'entity_type', 'entity_id', 'after', 'ip', 'created_at'])
             ->each(function ($row) {

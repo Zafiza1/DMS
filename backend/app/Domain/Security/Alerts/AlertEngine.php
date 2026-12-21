@@ -5,6 +5,7 @@ namespace App\Domain\Security\Alerts;
 use App\Domain\Notifications\Services\Notifier;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -28,6 +29,7 @@ class AlertEngine
         $notified = 0;
         $failed = [];
         $evaluated = 0;
+        $this->rules->useLookback($this->minutesSinceLastRun($now));
 
         foreach ($this->rules->all() as $rule => $evaluate) {
             try {
@@ -45,7 +47,28 @@ class AlertEngine
             }
         }
 
+        try {
+            Cache::forever(AlertRules::LAST_RUN_KEY, $now->utc()->toIso8601String());
+        } catch (Throwable) {
+            // Without the mark the next run falls back to the default lookback.
+        }
+
         return ['evaluated' => $evaluated, 'stored' => $stored, 'notified' => $notified, 'failedRules' => $failed];
+    }
+
+    /** Minutes since the last completed run (+5 overlap); the default lookback when unknown (review T084-04). */
+    private function minutesSinceLastRun(CarbonImmutable $now): int
+    {
+        try {
+            $last = Cache::get(AlertRules::LAST_RUN_KEY);
+        } catch (Throwable) {
+            $last = null;
+        }
+        if (! is_string($last) || $last === '') {
+            return AlertRules::LOOKBACK_MINUTES;
+        }
+
+        return (int) ceil(CarbonImmutable::parse($last)->diffInMinutes($now, true)) + 5;
     }
 
     /** @return array{0: bool, 1: int} whether the finding was new, and how many users were notified */

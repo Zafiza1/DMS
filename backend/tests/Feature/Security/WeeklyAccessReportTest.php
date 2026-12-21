@@ -37,6 +37,8 @@ class WeeklyAccessReportTest extends TestCase
 
     public function test_the_report_counts_the_last_seven_days(): void
     {
+        // Deltas against a baseline: on PostgreSQL other tests' committed audit rows may fall in the same week.
+        $base = app(WeeklyAccessReport::class)->build($this->now);
         $this->audit('role.applied');
         $this->audit('user.credentials_changed');
         $this->audit('role.applied', null, [], 9); // older than a week
@@ -53,14 +55,14 @@ class WeeklyAccessReportTest extends TestCase
 
         $r = app(WeeklyAccessReport::class)->build($this->now);
 
-        $this->assertSame(2, $r['privilegedChanges']);
-        $this->assertSame(4, $r['piiReveals']['total']);
-        $this->assertSame(['userId' => $this->supervisor->id, 'count' => 3], $r['piiReveals']['topUsers'][0]);
-        $this->assertSame(1, $r['discards']);
-        $this->assertSame(1, $r['disputes']);
-        $this->assertSame(1, $r['roleAnomalies']['distAdminAndSupervisor']);
+        $this->assertSame(2, $r['privilegedChanges'] - $base['privilegedChanges']);
+        $this->assertSame(4, $r['piiReveals']['total'] - $base['piiReveals']['total']);
+        $this->assertContains(['userId' => $this->supervisor->id, 'count' => 3], $r['piiReveals']['topUsers']);
+        $this->assertSame(1, $r['discards'] - $base['discards']);
+        $this->assertSame(1, $r['disputes'] - $base['disputes']);
+        $this->assertSame(1, $r['roleAnomalies']['distAdminAndSupervisor'] - $base['roleAnomalies']['distAdminAndSupervisor']);
         $this->assertGreaterThanOrEqual(1, $r['roleAnomalies']['activeWithoutRole']);
-        $this->assertSame(['AL-03' => 1], $r['alertsByRule']);
+        $this->assertSame(1, ($r['alertsByRule']['AL-03'] ?? 0) - ($base['alertsByRule']['AL-03'] ?? 0));
         $this->assertStringNotContainsString('id_number', json_encode($r), 'counts and ids only');
     }
 

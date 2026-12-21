@@ -8,8 +8,12 @@ use App\Domain\Fleet\Crew\Http\Resources\CrewMemberDetailResource;
 use App\Domain\Fleet\Crew\Http\Resources\CrewMemberResource;
 use App\Domain\Fleet\Enums\CrewRole;
 use App\Domain\Fleet\Models\CrewMember;
+use App\Domain\Fleet\Vehicles\Services\VehicleExpiryService;
 use App\Domain\Fleet\Vehicles\Support\DocumentStatus;
 use App\Domain\Identity\Models\Role;
+use App\Domain\Planning\Enums\PlanStatus;
+use App\Domain\Planning\Enums\TripStatus;
+use App\Domain\Planning\Models\Trip;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -143,11 +147,28 @@ class CrewMemberController extends Controller
             $data = $request->validated();
             $tracked = array_values(array_intersect(array_keys($data), self::AUDITED));
             $before = $this->audited($crewMember->only($tracked));
+            $oldExpiry = $crewMember->license_expires_on?->toDateString();
             $crewMember->update($data);
-            AuditLogger::record('crew.updated', $crewMember, $before, $this->audited(collect($data)->only($tracked)->all()) + $this->piiMarker($data));
+            $expiryChanged = array_key_exists('license_expires_on', $data) && $oldExpiry !== $crewMember->fresh()->license_expires_on?->toDateString();
+            // T-084 AL-05 (review T084-03): a SIM expiry edit close to one of the crew member's trips is a security signal.
+            $nearTrip = $expiryChanged ? ['near_trip' => $this->hasTripWithin($crewMember)] : [];
+            AuditLogger::record('crew.updated', $crewMember, $before, $this->audited(collect($data)->only($tracked)->all()) + $this->piiMarker($data) + $nearTrip);
         });
 
         return new CrewMemberDetailResource($crewMember->fresh());
+    }
+
+    /** A live trip in the next 7 days with this crew member on it (trip_crew, or as the trip's driver login). */
+    private function hasTripWithin(CrewMember $crew): bool
+    {
+        return Trip::query()
+            ->where(fn ($q) => $q->whereIn('id', DB::table('trip_crew')->where('crew_member_id', $crew->id)->select('trip_id'))
+                ->when($crew->user_id !== null, fn ($q) => $q->orWhere('driver_id', $crew->user_id)))
+            ->whereDate('trip_date', '>=', now()->toDateString())
+            ->whereDate('trip_date', '<=', now()->addDays(VehicleExpiryService::NEAR_TRIP_DAYS)->toDateString())
+            ->whereNotIn('status', [TripStatus::Cancelled->value, TripStatus::Closed->value])
+            ->whereHas('plan', fn ($q) => $q->whereIn('status', [PlanStatus::Draft->value, PlanStatus::PendingApproval->value, PlanStatus::Active->value]))
+            ->exists();
     }
 
     /** Names of PII fields in the write, never their values. @param array<string, mixed> $data @return array{pii_changed: bool, pii_fields: list<string>} */
