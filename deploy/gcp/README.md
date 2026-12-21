@@ -45,6 +45,15 @@ gcloud run jobs update dms-migrate --region asia-southeast2 --remove-secrets=DMS
 gcloud secrets delete dms-reset-password
 ```
 
+## Rename a login (operator)
+Usernames are fixed in the admin screens; `dms:rename-user` changes one, audited as `user.username_changed`. Same
+job pattern as the reset, without a secret:
+```bash
+gcloud run jobs update dms-migrate --region asia-southeast2   --command=php --args="/var/www/backend/artisan,dms:rename-user,<old>,<new>,--force,--reason=<why>"
+gcloud run jobs execute dms-migrate --region asia-southeast2 --wait
+gcloud run jobs update dms-migrate --region asia-southeast2 --command=/var/www/deploy/gcp/migrate.sh --args=""
+```
+
 ## Notes
 - `max-instances=1`: one scheduler and one queue worker; the pilot load fits one instance. Raise only after moving
   the scheduler and worker out of the service.
