@@ -124,7 +124,7 @@ export default function ScheduleBoard() {
                 <ClashTag severity={c.severity} />
                 <span>{rows.find((r) => r.resourceId === c.resourceId)?.label || c.resourceType}:</span>
                 <span className="font-mono text-xs">{c.a.tripCode || '(disembunyikan)'}</span>
-                <span className="text-slate-400">vs</span>
+                <span className="text-slate-500">vs</span>
                 <span className="font-mono text-xs">{c.b.tripCode || '(disembunyikan)'}</span>
                 {c.a.tripId && <Link className="link text-xs" to={`/plans/${c.a.planId}`}>{tr('Buka rencana', 'Open plan')}</Link>}
               </li>

@@ -31,7 +31,7 @@ export default function PermissionPicker({ assignable, defaults = [], value, onC
                 <input id={`${idPrefix}-${code}`} type="checkbox" className="mt-0.5" checked={selected.has(code)} disabled={disabled} onChange={() => toggle(code)} />
                 <span>
                   {permissionLabel(code)}
-                  {isDefault.has(code) && <span className="ml-1 text-xs text-slate-400">· default</span>}
+                  {isDefault.has(code) && <span className="ml-1 text-xs text-slate-500">· default</span>}
                 </span>
               </label>
             ))}

@@ -87,7 +87,7 @@ function DailyChart({ bars, label, loading }) {
   return (
     <div>
       <div className="mb-2 h-5 text-xs text-slate-600" aria-live="polite">
-        {active ? <><span className="font-medium text-slate-900">{formatDate(active.date)}</span> · {label}: <span className="font-semibold tabular-nums">{active.value}</span></> : <span className="text-slate-400">{tr(`Arahkan ke batang untuk melihat nilai · maks ${bars.max}`, `Hover a bar to see its value · max ${bars.max}`)}</span>}
+        {active ? <><span className="font-medium text-slate-900">{formatDate(active.date)}</span> · {label}: <span className="font-semibold tabular-nums">{active.value}</span></> : <span className="text-slate-500">{tr(`Arahkan ke batang untuk melihat nilai · maks ${bars.max}`, `Hover a bar to see its value · max ${bars.max}`)}</span>}
       </div>
       <div className="relative h-44 border-b border-line" onMouseLeave={() => setHover(null)}>
         <div className="flex h-full items-end gap-[2px]">
@@ -100,7 +100,7 @@ function DailyChart({ bars, label, loading }) {
           ))}
         </div>
       </div>
-      <div className="mt-1 flex justify-between text-[11px] text-slate-400 tabular-nums">
+      <div className="mt-1 flex justify-between text-[11px] text-slate-500 tabular-nums">
         <span>{formatDate(bars.rows[0].date)}</span><span>{formatDate(bars.rows[bars.rows.length - 1].date)}</span>
       </div>
       <details className="mt-3 text-sm">

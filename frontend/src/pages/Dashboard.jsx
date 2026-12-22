@@ -18,6 +18,30 @@ const list = (path) => () => api(path).then((r) => r?.data || [])
  * Operational dashboard. Every section is gated by a permission, so each role sees its own focus:
  * Admin their drafts, Supervisor the queue and alerts, Manager KPIs and plans to approve, fleet users the fleet.
  */
+/**
+ * Loading, failed and empty states of a dashboard panel (UXR-049): a failed load is never shown as "nothing here".
+ * @param {{ queries: Array<{ isLoading: boolean, error: any, refetch: () => void }>, empty: import('react').ReactNode, inset?: boolean }} props
+ */
+export function PanelNote({ queries, empty, inset = false }) {
+  const pad = inset ? 'px-5 py-5' : ''
+  const failed = queries.find((q) => q.error)
+  if (failed) {
+    return (
+      <div role="alert" className={`flex flex-wrap items-center gap-x-3 gap-y-2 text-sm ${pad}`}>
+        <Icon name="xCircle" className="size-4 shrink-0 text-red-600" />
+        <span className="min-w-0 flex-1 text-red-700">
+          {tr('Data tidak dapat dimuat.', 'The data could not be loaded.')}{failed.error.message ? ` ${failed.error.message}` : ''}
+          {failed.error.correlationId && <span className="block text-xs text-slate-500">{tr('Kode rujukan', 'Reference code')}: {failed.error.correlationId}</span>}
+        </span>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => queries.forEach((q) => q.error && q.refetch())}>
+          <Icon name="refresh" className="size-3.5" />{tr('Coba lagi', 'Try again')}
+        </button>
+      </div>
+    )
+  }
+  if (queries.some((q) => q.isLoading)) return <p role="status" className={`text-sm text-slate-500 ${pad}`}>{tr('Memuat…', 'Loading…')}</p>
+  return <div className={`text-sm text-slate-500 ${pad}`}>{empty}</div>
+}
 export default function Dashboard() {
   const { user, can } = useAuth()
   const seeRequests = can('request:view')
@@ -43,7 +67,6 @@ export default function Dashboard() {
   const activeTrips = filterTrips(trips.data?.data, 'all').filter((t) => t.phase === 'onRoad' || t.attention)
     .sort((a, b) => Number(Boolean(b.attention)) - Number(Boolean(a.attention))).slice(0, 6)
   const upcoming = upcomingOf([trips.data?.data, ...later.map((q) => q.data?.data)])
-  const upcomingLoading = trips.isLoading || later.some((q) => q.isLoading)
 
   const counts = summary.data?.data
   const pipeline = pipelineOf(counts)
@@ -73,7 +96,7 @@ export default function Dashboard() {
           {seeRequests && (
             <Card title={tr('Alur request', 'Request pipeline')} description={tr('Sebaran request menurut tahap proses.', 'Requests by process stage.')}
               actions={<Link to="/requests" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Semua request', 'All requests')}</Link>}>
-              {pipeline.total === 0 ? <p className="text-sm text-slate-500">{summary.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada request.', 'No requests yet.')}</p> : (
+              {pipeline.total === 0 ? <PanelNote queries={[summary]} empty={tr('Belum ada request.', 'No requests yet.')} /> : (
                 <>
                   <div className="flex h-3 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={pipeline.stages.map((s) => `${s.label} ${s.value}`).join(', ')}>
                     {pipeline.stages.filter((s) => s.value).map((s) => <span key={s.key} className={s.color} style={{ width: `${s.share * 100}%` }} />)}
@@ -96,8 +119,7 @@ export default function Dashboard() {
           {seeRequests && (
             <Card title={tr('Peringatan prioritas', 'Priority alerts')} description={tr('Request terlambat atau urgent yang belum selesai.', 'Overdue or urgent requests that are still open.')} bodyClassName="">
               {alerts.length === 0 ? (
-                <p className="flex items-center gap-2 px-5 py-5 text-sm text-slate-500"><Icon name="checkCircle" className="size-4 text-emerald-500" />
-                  {overdue.isLoading || urgent.isLoading ? tr('Memuat…', 'Loading…') : tr('Tidak ada request terlambat atau urgent.', 'No overdue or urgent requests.')}</p>
+                <PanelNote queries={[overdue, urgent]} inset empty={<span className="flex items-center gap-2"><Icon name="checkCircle" className="size-4 text-emerald-500" />{tr('Tidak ada request terlambat atau urgent.', 'No overdue or urgent requests.')}</span>} />
               ) : (
                 <ul className="divide-y divide-line">
                   {alerts.map((r) => (
@@ -124,7 +146,7 @@ export default function Dashboard() {
           {seePlans && (
             <Card title={tr('Trip aktif', 'Active trips')} description={trips.data?.meta ? tr(`${trips.data.meta.counts.onRoad} di perjalanan · ${trips.data.meta.counts.attention} perlu perhatian hari ini`, `${trips.data.meta.counts.onRoad} on the road · ${trips.data.meta.counts.attention} need attention today`) : tr('Trip hari ini.', 'Today\'s trips.')} bodyClassName=""
               actions={<Link to="/monitoring" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Pemantauan trip', 'Trip monitoring')}</Link>}>
-              {activeTrips.length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{trips.isLoading ? tr('Memuat…', 'Loading…') : tr('Tidak ada trip aktif hari ini.', 'No active trips today.')}</p> : (
+              {activeTrips.length === 0 ? <PanelNote queries={[trips]} inset empty={tr('Tidak ada trip aktif hari ini.', 'No active trips today.')} /> : (
                 <ul className="divide-y divide-line">
                   {activeTrips.map((t) => {
                     const progress = Math.round(progressOf(t) * 100)
@@ -150,7 +172,7 @@ export default function Dashboard() {
           {seePlans && (
             <Card title={tr('Pengiriman mendatang', 'Upcoming deliveries')} description={tr('Trip yang belum berangkat, hari ini sampai lusa.', 'Trips yet to leave, today to the day after tomorrow.')} bodyClassName=""
               actions={<Link to="/schedule" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Trip & jadwal', 'Trips & schedule')}</Link>}>
-              {upcoming.length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{upcomingLoading ? tr('Memuat…', 'Loading…') : tr('Tidak ada trip terjadwal dalam 3 hari ke depan.', 'No trips scheduled in the next 3 days.')}</p> : (
+              {upcoming.length === 0 ? <PanelNote queries={[trips, ...later]} inset empty={tr('Tidak ada trip terjadwal dalam 3 hari ke depan.', 'No trips scheduled in the next 3 days.')} /> : (
                 <ul className="divide-y divide-line">
                   {upcoming.map((t) => (
                     <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
@@ -174,7 +196,7 @@ export default function Dashboard() {
             <Card title={can('plan:approve') || build ? tr('Rencana distribusi', 'Distribution plans') : tr('Rencana aktif', 'Active plans')}
               description={build ? tr('Draf yang sedang disusun, rencana yang menunggu persetujuan, dan yang sedang berjalan.', 'Drafts in progress, plans awaiting approval and plans in progress.') : tr('Rencana yang menunggu persetujuan dan yang sedang berjalan.', 'Plans awaiting approval and plans in progress.')} bodyClassName=""
               actions={<Link to="/plans" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Semua rencana', 'All plans')}</Link>}>
-              {(plans.data || []).length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{plans.isLoading ? tr('Memuat…', 'Loading…') : build ? tr('Belum ada draf, rencana menunggu, atau rencana aktif.', 'No drafts, waiting or active plans.') : tr('Belum ada rencana yang menunggu atau aktif.', 'No plans waiting or active.')}</p> : (
+              {(plans.data || []).length === 0 ? <PanelNote queries={[plans]} inset empty={build ? tr('Belum ada draf, rencana menunggu, atau rencana aktif.', 'No drafts, waiting or active plans.') : tr('Belum ada rencana yang menunggu atau aktif.', 'No plans waiting or active.')} /> : (
                 <ul className="divide-y divide-line">
                   {plans.data.map((p) => (
                     <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
@@ -195,7 +217,7 @@ export default function Dashboard() {
         <div className="space-y-6">
           {can('request:enter') && (
             <Card title={tr('Perlu dilengkapi', 'To complete')} description={tr('Draf dan request yang dikembalikan untuk revisi.', 'Drafts and requests returned for revision.')} bodyClassName="">
-              {(mine.data || []).length === 0 ? <p className="px-5 py-5 text-sm text-slate-500">{mine.isLoading ? tr('Memuat…', 'Loading…') : tr('Tidak ada draf atau revisi.', 'No drafts or revisions.')}</p> : (
+              {(mine.data || []).length === 0 ? <PanelNote queries={[mine]} inset empty={tr('Tidak ada draf atau revisi.', 'No drafts or revisions.')} /> : (
                 <ul className="divide-y divide-line">
                   {mine.data.map((r) => (
                     <li key={r.id} className="flex items-center gap-3 px-5 py-3">
@@ -214,13 +236,13 @@ export default function Dashboard() {
           {seeFleet && (
             <Card title={tr('Ketersediaan armada', 'Fleet availability')} description={fleet.total ? tr(`${Math.round(fleet.availableShare * 100)}% kendaraan tersedia`, `${Math.round(fleet.availableShare * 100)}% of vehicles available`) : tr('Status kendaraan saat ini.', 'Current vehicle status.')}
               actions={<Link to="/fleet/vehicles" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Kendaraan', 'Vehicles')}</Link>}>
-              {fleet.total === 0 ? <p className="text-sm text-slate-500">{vehicles.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada kendaraan aktif.', 'No active vehicles yet.')}</p> : (
+              {fleet.total === 0 ? <PanelNote queries={[vehicles]} empty={tr('Belum ada kendaraan aktif.', 'No active vehicles yet.')} /> : (
                 <ul className="space-y-3">
                   {fleet.rows.map((f) => (
                     <li key={f.key}>
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-slate-600">{f.label}</span>
-                        <span className="font-semibold text-slate-900 tabular-nums">{f.value}<span className="font-normal text-slate-400"> / {fleet.total}</span></span>
+                        <span className="font-semibold text-slate-900 tabular-nums">{f.value}<span className="font-normal text-slate-500"> / {fleet.total}</span></span>
                       </div>
                       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><span className={`block h-full ${f.color}`} style={{ width: `${f.share * 100}%` }} /></div>
                     </li>
@@ -233,7 +255,7 @@ export default function Dashboard() {
           {seeKpi && (
             <Card title={tr('Kinerja pengiriman', 'Delivery performance')} description={tr('30 hari terakhir.', 'Last 30 days.')}
               actions={<Link to="/reports" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Laporan', 'Reports')}</Link>}>
-              {!kpis.data ? <p className="text-sm text-slate-500">{kpis.isLoading ? tr('Memuat…', 'Loading…') : tr('Data KPI tidak tersedia.', 'KPI data not available.')}</p> : (
+              {!kpis.data ? <PanelNote queries={[kpis]} empty={tr('Data KPI tidak tersedia.', 'KPI data not available.')} /> : (
                 <dl className="grid grid-cols-2 gap-4">
                   {kpiTiles(kpis.data.data).map((k) => (
                     <div key={k.key}>

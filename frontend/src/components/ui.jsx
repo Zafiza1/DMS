@@ -179,7 +179,7 @@ export function Steps({ steps, current, stopped = null, complete = false, label 
               <div className="flex w-full items-center">
                 <span className={`h-0.5 flex-1 ${i === 0 ? 'invisible' : done || here ? 'bg-blue-500' : 'bg-slate-200'}`} />
                 <span className={`flex size-7 items-center justify-center rounded-full border-2 text-xs font-semibold ${
-                  failed ? 'border-red-600 bg-red-600 text-white' : done ? 'border-blue-600 bg-blue-600 text-white' : here ? 'border-blue-600 bg-white text-blue-700' : 'border-slate-200 bg-white text-slate-400'}`}>
+                  failed ? 'border-red-600 bg-red-600 text-white' : done ? 'border-blue-600 bg-blue-600 text-white' : here ? 'border-blue-600 bg-white text-blue-700' : 'border-slate-200 bg-white text-slate-500'}`}>
                   {failed ? <Icon name="x" className="size-3.5" /> : done ? <Icon name="check" className="size-3.5" /> : i + 1}
                 </span>
                 <span className={`h-0.5 flex-1 ${i === steps.length - 1 ? 'invisible' : done ? 'bg-blue-500' : 'bg-slate-200'}`} />
@@ -217,7 +217,7 @@ export function Segmented({ options, value, onChange, label }) {
       {options.map(([v, text, count]) => (
         <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}
           className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${value === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
-          {text}{count != null && <span className="ml-1.5 text-xs text-slate-400">{count}</span>}
+          {text}{count != null && <span className="ml-1.5 text-xs text-slate-500">{count}</span>}
         </button>
       ))}
     </div>
@@ -228,9 +228,9 @@ const TRACK_STATE = {
   done: { text: ['Selesai', 'Done'], dot: 'border-emerald-600 bg-emerald-600 text-white', label: 'text-emerald-700' },
   current: { text: ['Tahap saat ini', 'Current stage'], dot: 'border-blue-600 bg-white text-blue-700 ring-4 ring-blue-100', label: 'text-blue-700' },
   stopped: { text: ['Berhenti di sini', 'Stopped here'], dot: 'border-red-600 bg-red-600 text-white', label: 'text-red-700' },
-  upcoming: { text: ['Berikutnya', 'Upcoming'], dot: 'border-line bg-white text-slate-400', label: 'text-slate-400' },
+  upcoming: { text: ['Berikutnya', 'Upcoming'], dot: 'border-line bg-white text-slate-500', label: 'text-slate-500' },
   // After a process stopped early, the later steps will never happen.
-  skipped: { text: ['Tidak dilanjutkan', 'Not reached'], dot: 'border-line bg-slate-50 text-slate-300', label: 'text-slate-400' },
+  skipped: { text: ['Tidak dilanjutkan', 'Not reached'], dot: 'border-line bg-slate-50 text-slate-300', label: 'text-slate-500' },
 }
 
 /**
@@ -252,11 +252,11 @@ export function ProgressTracker({ steps, current, stopped = null, complete = fal
             </span>
             <div className="min-w-0 flex-1 pt-0.5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-                <p className={`text-sm font-semibold ${state === 'skipped' ? 'text-slate-400 line-through' : state === 'upcoming' ? 'text-slate-500' : 'text-slate-900'}`}>{step.label}</p>
+                <p className={`text-sm font-semibold ${state === 'skipped' ? 'text-slate-500 line-through' : state === 'upcoming' ? 'text-slate-500' : 'text-slate-900'}`}>{step.label}</p>
                 <p className={`text-xs font-medium ${look.label}`}>{state === 'stopped' ? stopped : tr(...look.text)}</p>
               </div>
               {step.description && <p className="mt-0.5 text-xs text-slate-500">{step.description}</p>}
-              {step.at && state !== 'upcoming' && state !== 'skipped' && <p className="mt-0.5 text-xs text-slate-400">{step.at}</p>}
+              {step.at && state !== 'upcoming' && state !== 'skipped' && <p className="mt-0.5 text-xs text-slate-500">{step.at}</p>}
             </div>
           </li>
         )

@@ -84,7 +84,7 @@ export default function ShipmentsSection({ state, requestsById, tripLabels, vali
                         <th scope="col" className="px-3 py-1.5">{tr('Shipment', 'Shipment')}</th>
                         {items.map((i) => (
                           <th key={i.id} scope="col" className="px-3 py-1.5">
-                            {i.description} <span className="font-normal text-slate-400">({cargoClassLabel(i.cargoClass)}, {i.uom})</span>
+                            {i.description} <span className="font-normal text-slate-500">({cargoClassLabel(i.cargoClass)}, {i.uom})</span>
                           </th>
                         ))}
                         <th scope="col" className="px-3 py-1.5">{tr('Trip', 'Trip')}</th>

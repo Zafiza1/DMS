@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App.jsx'
 import { AuthProvider } from './auth/AuthContext.jsx'
+import ErrorBoundary from './components/ErrorBoundary.jsx'
 import { I18nProvider } from './i18n.jsx'
 import '@fontsource-variable/inter'
 import './index.css'
@@ -15,9 +16,11 @@ createRoot(document.getElementById('root')).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <I18nProvider>
-          <AuthProvider>
-            <App />
-          </AuthProvider>
+          <ErrorBoundary>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </ErrorBoundary>
         </I18nProvider>
       </BrowserRouter>
     </QueryClientProvider>

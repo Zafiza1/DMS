@@ -172,7 +172,7 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
           <ol className="space-y-1">
             {trip.shipmentKeys.map((key, i) => (
               <li key={key} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
-                <span className="w-4 text-slate-400">{i + 1}.</span>
+                <span className="w-4 text-slate-500">{i + 1}.</span>
                 <span className="font-mono">{jobLabel(key)}</span>
                 {!readOnly && onUnload && (
                   <button type="button" onClick={() => onUnload(key)} aria-label={tr(`Turunkan ${jobLabel(key)} dari ${label}`, `Unload ${jobLabel(key)} from ${label}`)} title={tr('Turunkan dari trip — kembali ke Menunggu dimuat', 'Take off this trip — it goes back to Waiting to be loaded')}
@@ -202,7 +202,7 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
           <ol className="space-y-1">
             {trip.stops.map((stop, i) => (
               <li key={i} className="flex flex-wrap items-center gap-1.5 rounded-lg bg-slate-50 px-3 py-2 text-xs">
-                <span className="w-4 text-slate-400">{i + 1}.</span>
+                <span className="w-4 text-slate-500">{i + 1}.</span>
                 <select value={stop.role} disabled={readOnly} onChange={(e) => setStop(i, { role: e.target.value })} aria-label={tr(`Peran titik ${i + 1}`, `Stop ${i + 1} role`)} className="border px-2 py-1">
                   {STOP_ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>

@@ -109,10 +109,10 @@ export function ErrorState({ error, onRetry, title = tr('Data tidak dapat dimuat
       </span>
       <p className="font-medium text-slate-800">{title}</p>
       {error?.message && <p className="mt-1 max-w-md text-sm text-slate-500">{error.message}</p>}
-      {error?.correlationId && <p className="mt-1 text-xs text-slate-400">{tr('Kode rujukan', 'Reference code')}: {error.correlationId}</p>}
+      {error?.correlationId && <p className="mt-1 text-xs text-slate-500">{tr('Kode rujukan', 'Reference code')}: {error.correlationId}</p>}
       {onRetry && (
         <button type="button" onClick={onRetry} className="btn btn-secondary btn-sm mt-4">
-          <Icon name="refresh" className="size-3.5" />Coba lagi
+          <Icon name="refresh" className="size-3.5" />{tr('Coba lagi', 'Try again')}
         </button>
       )}
     </div>
@@ -168,7 +168,7 @@ export function Dialog({ title, onClose, busy = false, dirty = false, initialFoc
         <div className="flex items-start justify-between gap-3 px-6 pt-6 pb-3">
           <h2 id={titleId} className="text-lg font-semibold text-slate-900">{title}</h2>
           <button type="button" data-dialog-close onClick={() => { if (!busy) onClose() }} disabled={busy}
-            className="-m-1.5 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40" aria-label={tr('Tutup', 'Close')}>
+            className="-m-1.5 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40" aria-label={tr('Tutup', 'Close')}>
             <Icon name="x" className="size-5" />
           </button>
         </div>

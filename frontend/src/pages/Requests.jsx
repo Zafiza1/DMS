@@ -192,7 +192,7 @@ export default function Requests() {
                           <span className="text-slate-700">{r.type?.name}</span>
                         </td>
                         <td className="max-w-48">
-                          {dest ? <p className="truncate text-slate-700" title={dest}>{dest}</p> : <span className="text-slate-400">—</span>}
+                          {dest ? <p className="truncate text-slate-700" title={dest}>{dest}</p> : <span className="text-slate-500">—</span>}
                         </td>
                         <td className="whitespace-nowrap text-slate-700">{r.neededBy ? formatDate(r.neededBy) : '—'}</td>
                         <td><PriorityBadge priority={r.priority} /></td>
@@ -233,7 +233,7 @@ function DateRange({ label, from, to, onFrom, onTo }) {
       <legend className="mb-1 text-xs font-medium text-slate-500">{label}</legend>
       <div className="flex items-center gap-2">
         <input type="date" value={from} max={to || undefined} onChange={(e) => onFrom(e.target.value)} aria-label={tr(`${label} dari`, `${label} from`)} className="input" />
-        <span className="text-slate-400">–</span>
+        <span className="text-slate-500">–</span>
         <input type="date" value={to} min={from || undefined} onChange={(e) => onTo(e.target.value)} aria-label={tr(`${label} sampai`, `${label} to`)} className="input" />
       </div>
     </fieldset>

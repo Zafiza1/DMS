@@ -108,8 +108,8 @@ export default function FleetVehicles() {
                       <p className="text-xs text-slate-500">{v.type}</p>
                     </td>
                     <td className="text-slate-700">{OWNERSHIP_LABELS[v.ownership] || v.ownership}</td>
-                    <td className="text-right whitespace-nowrap">{formatNumber(v.capacityWeightKg)} <span className="text-slate-400">kg</span></td>
-                    <td className="text-right whitespace-nowrap">{v.capacityVolumeM3 ? <>{formatNumber(v.capacityVolumeM3, 2)} <span className="text-slate-400">m³</span></> : '—'}</td>
+                    <td className="text-right whitespace-nowrap">{formatNumber(v.capacityWeightKg)} <span className="text-slate-500">kg</span></td>
+                    <td className="text-right whitespace-nowrap">{v.capacityVolumeM3 ? <>{formatNumber(v.capacityVolumeM3, 2)} <span className="text-slate-500">m³</span></> : '—'}</td>
                     <td>
                       <div className="flex flex-wrap gap-1">
                         {v.eligibleCargo.map((c) => <Badge key={c} tone="slate">{cargoClassLabel(c)}</Badge>)}

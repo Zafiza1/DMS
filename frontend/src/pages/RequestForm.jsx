@@ -224,13 +224,13 @@ export default function RequestForm() {
                 <ul aria-label={tr('Lampiran', 'Attachments')} className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
                   {(r?.attachments || []).map((a) => (
                     <li key={a.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                      <span className="truncate">{a.fileName} <span className="text-slate-400">· {sizeLabel(a.sizeBytes)} · tersimpan</span></span>
+                      <span className="truncate">{a.fileName} <span className="text-slate-500">· {sizeLabel(a.sizeBytes)} · tersimpan</span></span>
                       <button type="button" className="btn btn-ghost btn-sm" onClick={() => openAttachment(a).catch((e) => setFileProblem(e.message))}>{tr('Buka', 'Open')}</button>
                     </li>
                   ))}
                   {files.map((f, i) => (
                     <li key={`${f.name}-${i}`} className="flex items-center justify-between gap-3 px-3 py-2">
-                      <span className="truncate">{f.name} <span className="text-slate-400">· {sizeLabel(f.size)} · {tr('akan diunggah', 'to be uploaded')}</span></span>
+                      <span className="truncate">{f.name} <span className="text-slate-500">· {sizeLabel(f.size)} · {tr('akan diunggah', 'to be uploaded')}</span></span>
                       <button type="button" className="btn btn-ghost btn-sm text-slate-500 hover:text-red-600" aria-label={tr(`Hapus ${f.name}`, `Remove ${f.name}`)}
                         onClick={() => setFiles((all) => all.filter((_, idx) => idx !== i))}><Icon name="trash" className="size-4" /></button>
                     </li>
@@ -300,7 +300,7 @@ export default function RequestForm() {
                   {CARGO_CLASSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
                 <div className="flex items-center justify-end md:col-span-1">
-                  <button type="button" disabled={form.items.length === 1} aria-label={tr(`Hapus item ${i + 1}`, `Remove item ${i + 1}`)} className="btn btn-ghost btn-sm text-slate-400 hover:text-red-600"
+                  <button type="button" disabled={form.items.length === 1} aria-label={tr(`Hapus item ${i + 1}`, `Remove item ${i + 1}`)} className="btn btn-ghost btn-sm text-slate-500 hover:text-red-600"
                     onClick={() => setForm((f) => ({ ...f, items: f.items.filter((_, idx) => idx !== i) }))}><Icon name="trash" className="size-4" /></button>
                 </div>
               </li>
@@ -346,7 +346,7 @@ export default function RequestForm() {
                     <span className="field-label text-xs" id={`stop-${i}-window`}>{tr('Jam layanan (opsional)', 'Service hours (optional)')}</span>
                     <div className="flex items-center gap-2" role="group" aria-labelledby={`stop-${i}-window`}>
                       <input type="time" aria-label={tr(`Titik ${i + 1} buka`, `Point ${i + 1} opens`)} className="input max-w-36" value={stop.time_window_start} onChange={(e) => setStop(i, { time_window_start: e.target.value })} />
-                      <span className="text-sm text-slate-400">{tr('sampai', 'to')}</span>
+                      <span className="text-sm text-slate-500">{tr('sampai', 'to')}</span>
                       <input type="time" aria-label={tr(`Titik ${i + 1} tutup`, `Point ${i + 1} closes`)} className="input max-w-36" value={stop.time_window_end} onChange={(e) => setStop(i, { time_window_end: e.target.value })} />
                     </div>
                     {(err(`locations.${i}.time_window_end`) || err(`locations.${i}.time_window_start`)) && <p className="field-error">{err(`locations.${i}.time_window_end`) || err(`locations.${i}.time_window_start`)}</p>}

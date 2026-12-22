@@ -58,7 +58,7 @@ export default function VehicleDocumentFiles({ vehicle, canEdit }) {
         {DOCUMENT_FIELDS.map(({ type }) => (
           <li key={type}>
             <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{DOCUMENT_LABELS[type]}</p>
-            {filesOf(type).length === 0 ? <p className="text-slate-400">{tr('Belum ada berkas', 'No files yet')}</p> : (
+            {filesOf(type).length === 0 ? <p className="text-slate-500">{tr('Belum ada berkas', 'No files yet')}</p> : (
               <ul className="mt-1 space-y-1">
                 {filesOf(type).map((a) => (
                   <li key={a.id} className="flex items-center gap-2">
@@ -66,7 +66,7 @@ export default function VehicleDocumentFiles({ vehicle, canEdit }) {
                     <button type="button" className="min-w-0 flex-1 truncate text-left text-blue-600 hover:text-blue-800"
                       onClick={() => openFile(vehicle.id, a).catch((e) => setOpenError(e.message))}>{a.name}</button>
                     {canEdit && (
-                      <button type="button" className="text-slate-400 hover:text-red-600" disabled={remove.isPending}
+                      <button type="button" className="text-slate-500 hover:text-red-600" disabled={remove.isPending}
                         aria-label={tr(`Hapus ${a.name}`, `Remove ${a.name}`)}
                         onClick={() => { if (window.confirm(tr(`Hapus berkas ${a.name}?`, `Remove the file ${a.name}?`))) remove.mutate(a.id) }}>
                         <Icon name="trash" className="size-4" />

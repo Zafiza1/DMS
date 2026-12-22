@@ -63,7 +63,7 @@
   }
 
   input::placeholder, textarea::placeholder {
-    color: var(--color-slate-400);
+    color: var(--color-slate-500);
   }
 
   input[type="checkbox"], input[type="radio"] {
@@ -156,6 +156,6 @@
 
   /* Sidebar navigation on the navy rail. */
   .nav-section {
-    @apply mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-slate-400 uppercase;
+    @apply mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-slate-500 uppercase;
   }
 }
