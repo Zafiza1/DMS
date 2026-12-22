@@ -353,7 +353,7 @@ export default function Queue() {
                           <td>
                             {r.linkedPlan
                               ? <span className="text-sm"><span className="font-mono">{r.linkedPlan.code}</span><span className="block text-xs text-slate-500">{planStatus(r.linkedPlan.status).label}</span></span>
-                              : <span className="text-slate-400">—</span>}
+                              : <span className="text-slate-500">—</span>}
                           </td>
                           <td className="text-right text-slate-500" title={tr('Waktu sejak request diajukan', 'Time since the request was submitted')}>{age(r.submittedAt || r.createdAt)}</td>
                           <td className="text-right whitespace-nowrap">{reviewLink(r)}{planButton(r)}</td>

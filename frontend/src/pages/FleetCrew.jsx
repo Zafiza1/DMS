@@ -86,7 +86,7 @@ export default function FleetCrew() {
               </thead>
               <tbody className={isFetching && !isLoading ? 'opacity-60' : ''}>
                 {rows.map((c) => (
-                  <tr key={c.id} data-testid="crew-row" className={c.isActive ? '' : 'text-slate-400'}>
+                  <tr key={c.id} data-testid="crew-row" className={c.isActive ? '' : 'text-slate-500'}>
                     <td>
                       <Link to={`/fleet/crew/${c.id}`} className="flex items-center gap-3 font-medium text-slate-900 hover:text-blue-700">
                         <span className="flex size-8 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600" aria-hidden="true">
@@ -98,7 +98,7 @@ export default function FleetCrew() {
                     <td>{roleLabel[c.role] || c.role}</td>
                     {canSeePhone && <td>{c.phone || '—'}</td>}
                     <td><Badge tone={documentStatus(c.licenseStatus).tone} dot>{documentStatus(c.licenseStatus).label}</Badge></td>
-                    <td>{c.hasLogin ? <Badge tone="blue">{tr('Tertaut', 'Linked')}</Badge> : <span className="text-slate-400">{tr('Belum tertaut', 'Not linked')}</span>}</td>
+                    <td>{c.hasLogin ? <Badge tone="blue">{tr('Tertaut', 'Linked')}</Badge> : <span className="text-slate-500">{tr('Belum tertaut', 'Not linked')}</span>}</td>
                     <td>{c.isActive ? <Badge tone="emerald" dot>{tr('Aktif', 'Active')}</Badge> : <Badge tone="slate" dot>{tr('Nonaktif', 'Inactive')}</Badge>}</td>
                   </tr>
                 ))}

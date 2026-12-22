@@ -68,7 +68,7 @@ export default function NotificationBell() {
               <li key={n.id}>
                 <button type="button" onClick={() => openItem(n)} className={`block w-full px-3 py-2 text-left hover:bg-slate-50 ${n.readAt ? '' : 'bg-blue-50/60'}`}>
                   <span className={`block text-sm ${n.readAt ? 'text-slate-600' : 'font-medium text-slate-900'}`}>{n.message}</span>
-                  <span className="block text-xs text-slate-400">{formatDateTime(n.createdAt)}</span>
+                  <span className="block text-xs text-slate-500">{formatDateTime(n.createdAt)}</span>
                 </button>
               </li>
             ))}

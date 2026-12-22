@@ -95,10 +95,10 @@ function StatusTiles({ s }) {
         {s.connected ? <Badge tone="emerald" dot>{tr('Terhubung', 'Configured')}</Badge> : <Badge tone="slate" dot>{tr('Belum diatur', 'Not configured')}</Badge>}
       </Tile>
       <Tile label={tr('Sinkronisasi terakhir', 'Last run')} hint={s.lastRun?.finishedAt ? formatDateTime(s.lastRun.finishedAt) : s.lastRun ? tr('Belum selesai', 'Not finished') : null}>
-        {last ? <Badge tone={last.tone} dot>{last.label}</Badge> : <span className="text-slate-400">{tr('Belum pernah', 'Never')}</span>}
+        {last ? <Badge tone={last.tone} dot>{last.label}</Badge> : <span className="text-slate-500">{tr('Belum pernah', 'Never')}</span>}
       </Tile>
       <Tile label={tr('Jadwal berikutnya', 'Next scheduled run')}>
-        {s.nextRunAt ? formatDateTime(s.nextRunAt) : <span className="text-slate-400">—</span>}
+        {s.nextRunAt ? formatDateTime(s.nextRunAt) : <span className="text-slate-500">—</span>}
       </Tile>
       <Tile label={tr('Dokumen dikarantina', 'Quarantined documents')} hint={s.unidentifiedPayloads ? tr(`${s.unidentifiedPayloads} tidak teridentifikasi`, `${s.unidentifiedPayloads} unidentified`) : null}>
         <span className={s.quarantined ? 'text-amber-700' : undefined}>{s.quarantined}</span>

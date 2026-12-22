@@ -255,7 +255,7 @@ export default function RequestDetail() {
                 <tbody>
                   {(r.items || []).map((i) => (
                     <tr key={i.id}>
-                      <td className="text-slate-400">{i.lineNo}</td>
+                      <td className="text-slate-500">{i.lineNo}</td>
                       <td className="font-medium text-slate-800">{i.description}</td>
                       <td className="text-right whitespace-nowrap tabular-nums">{formatQty(i.qty)} <span className="text-slate-500">{i.uom}</span></td>
                       <td className="text-right whitespace-nowrap tabular-nums">{i.weightKg != null ? `${formatQty(i.weightKg)} kg` : '—'}</td>
@@ -348,7 +348,7 @@ export default function RequestDetail() {
                     <span className="mt-1.5 size-2 shrink-0 rounded-full bg-blue-500" aria-hidden="true" />
                     <div className="text-sm">
                       <p><span className="font-medium text-slate-900">{APPROVAL_ACTIONS[a.action] || a.action}</span> <span className="text-slate-500">{tr('oleh', 'by')} {a.approver?.name}</span></p>
-                      <p className="text-xs text-slate-400">{formatDateTime(a.decidedAt)}</p>
+                      <p className="text-xs text-slate-500">{formatDateTime(a.decidedAt)}</p>
                       {a.note && <p className="mt-1 rounded-md bg-slate-50 px-2 py-1 text-slate-600">“{a.note}”</p>}
                     </div>
                   </li>

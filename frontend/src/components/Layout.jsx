@@ -210,7 +210,7 @@ export function Layout() {
         </button>
         <nav aria-label={tr('Jejak navigasi', 'Breadcrumb')} className="min-w-0 flex-1">
           <ol className="flex items-center gap-1.5 truncate text-sm">
-            <li className="hidden text-slate-400 sm:block">DMS</li>
+            <li className="hidden text-slate-500 sm:block">DMS</li>
             {crumbs.map((c, i) => (
               // Phones show only the current page; the full trail from `sm` up.
               <li key={c.label + i} className={`${i < crumbs.length - 1 ? 'hidden sm:flex' : 'flex'} min-w-0 items-center gap-1.5`}>

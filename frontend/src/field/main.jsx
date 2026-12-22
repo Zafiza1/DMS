@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
+import ErrorBoundary from '../components/ErrorBoundary.jsx'
 import '../index.css'
 import FieldApp from './FieldApp.jsx'
 import { FIELD_BASE } from './constants'
@@ -13,7 +14,9 @@ registerFieldWorker()
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter basename={FIELD_BASE}>
-      <FieldApp services={services} />
+      <ErrorBoundary homeHref={`${FIELD_BASE.replace(/\/+$/, '')}/`}>
+        <FieldApp services={services} />
+      </ErrorBoundary>
     </BrowserRouter>
   </StrictMode>,
 )
