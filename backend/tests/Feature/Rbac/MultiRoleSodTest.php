@@ -157,9 +157,24 @@ class MultiRoleSodTest extends TestCase
         $this->actingAs($this->extraManager())->postJson("/api/v1/readiness/checklist-template/changes/{$changeId}/confirm")->assertOk();
     }
 
-    public function test_placeholder_sod_rows_for_dist_admin_plus_supervisor(): void
+    /**
+     * SOD-09 (T-064 row, closed by T-090): downtime is a permission, not a per-record rule. A user who holds Supervisor next to
+     * another role may create and clear downtime; the roles that lack Supervisor stay refused whatever they hold together.
+     */
+    public function test_downtime_follows_the_supervisor_role_for_multi_role_users(): void
     {
-        $this->markTestIncomplete('T-064 (SOD-09 downtime) adds its multi-role case here; SOD-05 and SOD-18 are covered above (T-067).');
+        foreach ([[Role::DIST_ADMIN, Role::SUPERVISOR], [Role::SUPERVISOR, Role::MANAGER]] as $roles) {
+            $user = $this->userWith($roles);
+            $vehicle = Vehicle::factory()->create();
+            $this->actingAs($user)->postJson("/api/v1/vehicles/{$vehicle->id}/status", ['status' => 'downtime', 'note' => 'Ban pecah'])->assertOk();
+            $this->actingAs($user)->postJson("/api/v1/vehicles/{$vehicle->id}/downtime/clear", ['note' => 'Ban sudah diganti'])->assertOk();
+        }
+
+        $noSupervisor = $this->userWith([Role::DIST_ADMIN, Role::MANAGER]);
+        $vehicle = Vehicle::factory()->create();
+        $this->actingAs($noSupervisor)->postJson("/api/v1/vehicles/{$vehicle->id}/status", ['status' => 'downtime', 'note' => 'Ban pecah'])->assertForbidden();
+        $vehicle->forceFill(['status' => 'downtime'])->save();
+        $this->actingAs($noSupervisor)->postJson("/api/v1/vehicles/{$vehicle->id}/downtime/clear", ['note' => 'Ban sudah diganti'])->assertForbidden();
     }
 
     public function test_supervisor_plus_manager_who_approved_a_plan_cannot_record_its_loading_check(): void
