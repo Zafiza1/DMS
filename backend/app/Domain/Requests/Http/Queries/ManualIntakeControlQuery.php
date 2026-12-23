@@ -16,7 +16,7 @@ use Illuminate\Support\Carbon;
  * GET /requests/control-view — control on manual intake (FR-003a, API-SPEC 5.1).
  *
  * - `requests`: manual requests with no evidence attachment (cancelled ones excluded), newest first, cursor paginated.
- *   `evidenceRequired` is true when the channel (memo, email) makes the evidence mandatory at submit.
+ *   `evidenceRequired` is true when the channel (memo, email) normally comes with evidence; a submit no longer needs it (2026-12-23).
  * - `enterers`: per Admin who entered manual requests in the period, the count, the urgent count and share
  *   (the enterer's own `requested_priority`, not the validator's), and how many lack evidence.
  * Period: `from`/`to` on `created_at` (a date-only `to` means the whole day). One grouped query plus one user lookup.

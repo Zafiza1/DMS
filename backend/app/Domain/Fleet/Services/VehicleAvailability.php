@@ -18,7 +18,8 @@ use Illuminate\Support\Collection;
  *
  * Rules: the vehicle's own status must be available or assigned (assigned is system-derived and only
  * means "has trips"); trips in cancelled/closed status do not occupy it; a trip without a shift occupies
- * the whole day, and so does a query without a shift.
+ * the whole day, and so does a query without a shift. When both trips have a departure and a return time those times
+ * decide instead: a vehicle back at 15:00 can leave again at 15:00 on the same day and shift.
  *
  * Booking strength (APR-0007): trips of submitted or active plans are **committed** bookings and block;
  * trips of other plans still in draft are **tentative** — reported, but they do not block, so an
@@ -78,6 +79,30 @@ class VehicleAvailability
     }
 
     /**
+     * Live trips that clash with this trip, out of the ones the caller narrowed to one vehicle or crew member.
+     *
+     * @param  Builder<Trip>  $sameResource
+     * @param  string[]  $excludeTripIds
+     * @return Collection<int, Trip>
+     */
+    public function clashesWith(Trip $trip, Builder $sameResource, array $excludeTripIds = []): Collection
+    {
+        return $sameResource
+            ->with('plan:id,code,status')
+            ->whereNotIn('id', [...$excludeTripIds, $trip->id])
+            // Same date, or (for a timed trip that runs into another day) overlapping times.
+            ->where(fn ($q) => $q->whereDate('trip_date', $trip->trip_date->toDateString())
+                ->when(self::isTimed($trip), fn ($q) => $q->orWhere(fn ($w) => $w
+                    ->where('scheduled_depart_at', '<', $trip->planned_return_at->copy()->utc())
+                    ->where('planned_return_at', '>', $trip->scheduled_depart_at->copy()->utc()))))
+            ->orderBy('scheduled_depart_at')
+            ->orderBy('code')
+            ->get()
+            ->filter(fn (Trip $other) => self::tripsClash($trip, $other))
+            ->values();
+    }
+
+    /**
      * Trips that hold a resource (APR-0007): not cancelled or closed, in a committed or tentative plan.
      * Cancelled and superseded plans hold nothing (SYSTEM-FLOW §7.1 rule 6).
      *
@@ -101,9 +126,23 @@ class VehicleAvailability
         return $a === null || $b === null || $a === $b;
     }
 
-    /** Two trips of the same resource clash: same trip date and overlapping shifts. */
+    /** Both ends of the trip are planned, so it occupies its vehicle and crew for that time only. */
+    public static function isTimed(Trip $trip): bool
+    {
+        return $trip->scheduled_depart_at !== null && $trip->planned_return_at !== null
+            && $trip->planned_return_at->greaterThan($trip->scheduled_depart_at);
+    }
+
+    /**
+     * Two trips of the same resource clash: overlapping times when both are timed (touching ends do not overlap),
+     * otherwise the same trip date and overlapping shifts.
+     */
     public static function tripsClash(Trip $a, Trip $b): bool
     {
+        if (self::isTimed($a) && self::isTimed($b)) {
+            return $a->scheduled_depart_at->lessThan($b->planned_return_at) && $b->scheduled_depart_at->lessThan($a->planned_return_at);
+        }
+
         return $a->trip_date->isSameDay($b->trip_date) && self::shiftsOverlap($a->shift, $b->shift);
     }
 

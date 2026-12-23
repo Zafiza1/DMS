@@ -110,7 +110,7 @@ final class ErrorCatalogue
         // A. Request, intake and ERP
         $add('URGENT_REASON_REQUIRED', self::HTTP, 422);
         $add('URGENT_REASON_TOO_LONG', self::HTTP, 422);
-        $add('EVIDENCE_REQUIRED', self::HTTP, 422);
+        $add('EVIDENCE_REQUIRED', self::REMOVED, null); // evidence is optional since 2026-12-23
         $add('REQUEST_INCOMPLETE', self::HTTP, 422);
         $add('CARGO_DIMENSIONS_REQUIRED', self::HTTP, 422); // T-091 (CR-0002): request validation and plan check
         $add('SOD_OWN_ENTRY', self::HTTP, 403);

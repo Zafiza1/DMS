@@ -43,6 +43,7 @@ DECLARE
         -- requests
         'distribution_requests=SIU', 'request_items=SIUD', 'request_locations=SIUD', 'request_attachments=SIU',
         'request_types=SIU', 'request_warnings=SIU', 'locations=SIU', 'code_sequences=SIU',
+        'customers=SIU', 'employees=SIU',
         -- planning (PlanBuilder::clearStructure and PlanChangeApplier delete draft structure; trips: trigger limits it to draft plans)
         'distribution_plans=SIU', 'shipments=SIUD', 'trips=SIUD', 'trip_jobs=SIUD', 'trip_stops=SIUD', 'trip_crew=SIUD',
         'plan_change_requests=SIU', 'cargo_compatibility_rules=SIU',
@@ -119,7 +120,9 @@ DECLARE
         'code_sequences=prefix,last_value',
         'crew_leaves=id,crew_member_id,from_date,to_date,created_by,created_at,updated_at',
         'crew_members=id,user_id,role,is_active,created_at,updated_at,license_class,license_expires_on',
+        'customers=id,code,name,city,region,erp_partner_code,is_active,created_by,updated_by,created_at,updated_at', -- no contact, address or notes
         'departments=id,code,name,is_active,created_at,updated_at',
+        'employees=id,employee_no,department_id,position,is_active,created_by,updated_by,created_at,updated_at', -- no name or contact (PII)
         'distribution_plans=id,code,status,version,created_by,submitted_by,submitted_at,approved_by,approved_at,created_at,updated_at',
         'distribution_requests=id,code,request_type_id,requester_user_id,department_id,business_ref_type,business_ref_no,priority,is_emergency,needed_by,status,submitted_at,decided_at,decided_by,created_at,updated_at,requested_priority,validated_by,validated_at,source,entered_by,completed_by,submitted_by,channel,erp_system,erp_doc_type,erp_doc_no,erp_doc_no_display,erp_revision,erp_payload_hash,last_human_edit_at',
         'erp_connections=id,system,auth_type,secret_changed_at,is_active,interval_minutes,updated_by,created_at,updated_at',
@@ -159,7 +162,7 @@ DECLARE
         'trip_loading_checks=id,trip_id,plan_id,result,checked_by,checked_at',
         'trip_readiness_warnings=id,trip_id,resource_type,resource_id,code,document,expires_on,raised_at,resolved_at',
         'trip_stops=id,trip_id,seq,request_location_id,role,label,planned_arrival_at,arrived_at,departed_at,created_at,updated_at',
-        'trips=id,code,plan_id,vehicle_id,driver_id,status,trip_date,shift,scheduled_depart_at,planned_arrival_at,planned_return_at,actual_depart_at,actual_return_at,version,created_at,updated_at',
+        'trips=id,code,plan_id,vehicle_id,driver_id,status,trip_date,shift,scheduled_depart_at,planned_arrival_at,planned_return_at,actual_depart_at,actual_return_at,version,loading_location_id,loading_point,loading_at,created_at,updated_at',
         'user_role=user_id,role_id,granted_at,granted_by,role_change_request_id',
         'user_permission_overrides=user_id,permission_id,effect,granted_by,created_at',
         'users=id,email_verified_at,created_at,updated_at,department_id,is_active,is_primary_super_admin',

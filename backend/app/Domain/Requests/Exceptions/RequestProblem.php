@@ -28,13 +28,6 @@ class RequestProblem extends ApiProblem
         return new self(422, 'URGENT_REASON_TOO_LONG', $message, [['field' => 'urgent_reason', 'issue' => 'URGENT_REASON_TOO_LONG', 'message' => $message]]);
     }
 
-    public static function evidenceRequired(): self
-    {
-        $message = ErrorCatalogue::message('EVIDENCE_REQUIRED');
-
-        return new self(422, 'EVIDENCE_REQUIRED', $message, [['field' => 'attachments', 'issue' => 'EVIDENCE_REQUIRED', 'message' => $message]]);
-    }
-
     /** @param  list<string>  $fields */
     public static function incomplete(array $fields): self
     {

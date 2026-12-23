@@ -201,13 +201,13 @@ class PlanConstraintChecker
             return;
         }
 
-        foreach ($this->availability->conflicts($vehicle, $trip->trip_date->toDateString(), $trip->shift, $ownTripIds) as $other) {
+        foreach ($this->availability->clashesWith($trip, $this->availability->liveTrips()->where('vehicle_id', $vehicle->id), $ownTripIds) as $other) {
             $context = ['vehicle_id' => $vehicle->id, 'other_trip' => $other->code];
             $violations->push(VehicleAvailability::isCommitted($other)
                 ? $this->tripError($trip, ViolationCode::VEHICLE_DOUBLE_BOOKED,
-                    "uses {$vehicle->plate_no}, already booked on a submitted or active plan the same date/shift", $context)
+                    "uses {$vehicle->plate_no}, already booked on a submitted or active plan at an overlapping time", $context)
                 : ConstraintViolation::warning(ViolationCode::VEHICLE_TENTATIVELY_BOOKED,
-                    "Trip {$trip->code} uses {$vehicle->plate_no}, also used in another draft plan the same date/shift; whichever is approved first gets it.",
+                    "Trip {$trip->code} uses {$vehicle->plate_no}, also used in another draft plan at an overlapping time; whichever is approved first gets it.",
                     'trip', $trip->id, $trip->code, $context));
         }
     }
@@ -346,38 +346,28 @@ class PlanConstraintChecker
                 $context = ['crew_member_id' => $member->id, 'other_trip' => $other->code];
                 $violations->push(VehicleAvailability::isCommitted($other)
                     ? $this->tripError($trip, ViolationCode::CREW_DOUBLE_BOOKED,
-                        "has {$member->name}, already on a submitted or active plan the same date/shift", $context)
+                        "has {$member->name}, already on a submitted or active plan at an overlapping time", $context)
                     : ConstraintViolation::warning(ViolationCode::CREW_TENTATIVELY_BOOKED,
-                        "Trip {$trip->code} has {$member->name}, also in another draft plan the same date/shift.",
+                        "Trip {$trip->code} has {$member->name}, also in another draft plan at an overlapping time.",
                         'trip', $trip->id, $trip->code, $context));
             }
         }
     }
 
     /**
-     * Other live plans' trips (committed or tentative, APR-0007) on which this crew member works at the same date/shift.
+     * Other live plans' trips (committed or tentative, APR-0007) on which this crew member works at an overlapping time.
      *
      * @param  string[]  $ownTripIds
      * @return Collection<int, Trip>
      */
     private function crewClashes(CrewMember $member, Trip $trip, array $ownTripIds): Collection
     {
-        $planStatuses = array_map(fn ($s) => $s->value, [...VehicleAvailability::COMMITTED_PLAN_STATUSES, ...VehicleAvailability::TENTATIVE_PLAN_STATUSES]);
-
-        return Trip::query()
-            ->with('plan:id,code,status')
-            ->whereHas('plan', fn ($q) => $q->whereIn('status', $planStatuses))
-            ->whereIn('id', TripCrew::query()->select('trip_id')->where('crew_member_id', $member->id))
-            ->whereNotIn('id', $ownTripIds)
-            ->whereDate('trip_date', $trip->trip_date->toDateString())
-            ->whereNotIn('status', array_map(fn (TripStatus $s) => $s->value, self::INACTIVE_TRIP_STATUSES))
-            ->when($trip->shift !== null, fn ($q) => $q->where(fn ($w) => $w->where('shift', $trip->shift)->orWhereNull('shift')))
-            ->orderBy('code')
-            ->get();
+        return $this->availability->clashesWith($trip, $this->availability->liveTrips()
+            ->whereIn('id', TripCrew::query()->select('trip_id')->where('crew_member_id', $member->id)), $ownTripIds);
     }
 
     /**
-     * Vehicle or crew used twice within the same plan, same date and overlapping shift.
+     * Vehicle or crew used twice within the same plan at an overlapping time (VehicleAvailability::tripsClash).
      *
      * @param  Collection<int, Trip>  $trips  active trips in stable order
      */
@@ -385,7 +375,7 @@ class PlanConstraintChecker
     {
         foreach ($trips as $i => $a) {
             foreach ($trips->slice($i + 1) as $b) {
-                if (! $a->trip_date->isSameDay($b->trip_date) || ! $this->shiftsOverlap($a->shift, $b->shift)) {
+                if (! VehicleAvailability::tripsClash($a, $b)) {
                     continue;
                 }
                 if ($a->vehicle_id !== null && $a->vehicle_id === $b->vehicle_id) {
@@ -431,11 +421,6 @@ class PlanConstraintChecker
                     'request', $request->id, $request->code, ['trip' => $trip->code]));
             }
         }
-    }
-
-    private function shiftsOverlap(?string $a, ?string $b): bool
-    {
-        return VehicleAvailability::shiftsOverlap($a, $b);
     }
 
     /** @param  array<string, mixed>  $context */

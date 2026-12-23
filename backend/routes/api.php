@@ -30,6 +30,8 @@ use App\Domain\Integrations\Erp\Http\SyncController;
 use App\Domain\Locations\Http\Controllers\LocationController;
 use App\Domain\Locations\Http\Controllers\LocationMigrationController;
 use App\Domain\Locations\Http\Controllers\RequestLocationController;
+use App\Domain\MasterData\Http\Controllers\CustomerController;
+use App\Domain\MasterData\Http\Controllers\EmployeeController;
 use App\Domain\Notifications\Http\Controllers\NotificationController;
 use App\Domain\Planning\Changes\Http\PlanChangeController;
 use App\Domain\Planning\Http\Controllers\CargoCompatibilityRuleController;
@@ -126,6 +128,15 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/locations/{location}', [LocationController::class, 'show'])->whereUuid('location');
         Route::patch('/locations/{location}', [LocationController::class, 'update'])->whereUuid('location')->middleware('throttle:60,1,locations-write');
         Route::post('/requests/{distributionRequest}/locations', [RequestLocationController::class, 'store'])->whereUuid('distributionRequest')->middleware('throttle:60,1,locations-write');
+        // Customer and employee masters (API-SPEC 5.4b). No DELETE route by design: records are deactivated.
+        Route::get('/customers', [CustomerController::class, 'index']);
+        Route::post('/customers', [CustomerController::class, 'store'])->middleware('throttle:60,1,customers-write');
+        Route::get('/customers/{customer}', [CustomerController::class, 'show'])->whereUuid('customer');
+        Route::patch('/customers/{customer}', [CustomerController::class, 'update'])->whereUuid('customer')->middleware('throttle:60,1,customers-write');
+        Route::get('/employees', [EmployeeController::class, 'index']);
+        Route::post('/employees', [EmployeeController::class, 'store'])->middleware('throttle:60,1,employees-write');
+        Route::get('/employees/{employee}', [EmployeeController::class, 'show'])->whereUuid('employee');
+        Route::patch('/employees/{employee}', [EmployeeController::class, 'update'])->whereUuid('employee')->middleware('throttle:60,1,employees-write');
         // Fleet master data (T-024, API-SPEC §5.4) — no delete routes by design.
         Route::get('/vehicles', [VehicleController::class, 'index']);
         Route::post('/vehicles', [VehicleController::class, 'store'])->middleware('throttle:60,1,vehicle-store');

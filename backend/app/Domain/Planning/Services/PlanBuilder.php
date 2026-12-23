@@ -181,6 +181,9 @@ class PlanBuilder
                 'scheduled_depart_at' => $tripData['scheduled_depart_at'] ?? null,
                 'planned_arrival_at' => $tripData['planned_arrival_at'] ?? null,
                 'planned_return_at' => $tripData['planned_return_at'] ?? null,
+                'loading_location_id' => $tripData['loading_location_id'] ?? null,
+                'loading_point' => $tripData['loading_point'] ?? null,
+                'loading_at' => $tripData['loading_at'] ?? null,
             ]);
 
             foreach ($crew as $member) {

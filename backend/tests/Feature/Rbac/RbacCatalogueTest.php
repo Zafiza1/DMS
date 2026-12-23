@@ -118,7 +118,7 @@ class RbacCatalogueTest extends TestCase
     public function test_seeder_equals_matrix(): void
     {
         $expected = $this->matrixFromPlan();
-        $this->assertCount(54, $expected, 'the plan table has 54 permission rows');
+        $this->assertCount(58, $expected, 'the plan table has 58 permission rows');
 
         // The deviation cells: if the plan text changes, this fails and someone must decide again (T-049 deviations).
         $this->assertSame('own draft only (`request:enter`)', $this->cells['request:cancel'][Role::DIST_ADMIN]);
@@ -321,7 +321,7 @@ class RbacCatalogueTest extends TestCase
         $this->assertNull($only->email);
         $this->assertSame('superadmin', $only->username);
         $this->assertSame(13, Role::count());
-        $this->assertSame(54, Permission::count());
+        $this->assertSame(58, Permission::count());
         $this->assertNotEmpty(Role::where('code', Role::SUPER_ADMIN)->firstOrFail()->permissions()->pluck('code')->all());
     }
 

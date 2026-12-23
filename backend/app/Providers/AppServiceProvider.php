@@ -27,6 +27,10 @@ use App\Domain\Integrations\Models\ErpConnection;
 use App\Domain\Integrations\Models\ErpSyncRun;
 use App\Domain\Locations\Models\Location;
 use App\Domain\Locations\Policies\LocationPolicy;
+use App\Domain\MasterData\Models\Customer;
+use App\Domain\MasterData\Models\Employee;
+use App\Domain\MasterData\Policies\CustomerPolicy;
+use App\Domain\MasterData\Policies\EmployeePolicy;
 use App\Domain\Notifications\Services\WorkflowNotifier;
 use App\Domain\Planning\Changes\Events\PlanChangeDecided;
 use App\Domain\Planning\Changes\Events\PlanChangeRequested;
@@ -99,6 +103,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(FieldEventReview::class, FieldEventReviewPolicy::class);
         Gate::policy(CargoCompatibilityRule::class, CargoCompatibilityRulePolicy::class);
         Gate::policy(Location::class, LocationPolicy::class);
+        Gate::policy(Customer::class, CustomerPolicy::class);
+        Gate::policy(Employee::class, EmployeePolicy::class);
         Gate::policy(Vehicle::class, FleetPolicy::class);
         Gate::policy(CrewMember::class, FleetPolicy::class);
         foreach ([ChecklistItem::class, ChecklistItemChange::class, TripChecklist::class, TripCheckIn::class, TripLoadingCheck::class] as $readinessModel) {

@@ -66,15 +66,6 @@ class RequestAttachmentTest extends TestCase
         $this->actingAs($this->supervisor)->get("/api/v1/requests/attachments/{$attachment->id}/download")->assertOk();
     }
 
-    public function test_an_attachment_with_purpose_other_is_not_evidence(): void
-    {
-        $draft = $this->createDraft(null, ['channel' => 'email']);
-
-        $this->upload($draft->id, $this->pdf(), 'other')->assertCreated();
-        $this->actingAs($this->admin)->postJson("/api/v1/requests/{$draft->id}/submit")
-            ->assertStatus(422)->assertJsonPath('error.code', 'EVIDENCE_REQUIRED');
-    }
-
     public function test_images_are_re_encoded_and_lose_appended_payloads(): void
     {
         $draft = $this->createDraft();

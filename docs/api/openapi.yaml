@@ -658,6 +658,80 @@ paths:
           $ref: '#/components/responses/NotFound'
         422:
           $ref: '#/components/responses/ValidationFailed'
+  /customers:
+    get:
+      tags:
+        - Customer
+      operationId: customerIndex
+      summary: 'Customer: index'
+      security: []
+      responses:
+        200:
+          description: Success
+    post:
+      tags:
+        - Customer
+      operationId: customerStore
+      summary: 'Customer: store'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  '/customers/{customer}':
+    get:
+      tags:
+        - Customer
+      operationId: customerShow
+      summary: 'Customer: show'
+      parameters:
+        -
+          name: customer
+          in: path
+          required: true
+          schema:
+            type: string
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+        - Customer
+      operationId: customerUpdate
+      summary: 'Customer: update'
+      parameters:
+        -
+          name: customer
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
   /departments:
     get:
       tags:
@@ -668,6 +742,80 @@ paths:
       responses:
         200:
           description: Success
+  /employees:
+    get:
+      tags:
+        - Employee
+      operationId: employeeIndex
+      summary: 'Employee: index'
+      security: []
+      responses:
+        200:
+          description: Success
+    post:
+      tags:
+        - Employee
+      operationId: employeeStore
+      summary: 'Employee: store'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  '/employees/{employee}':
+    get:
+      tags:
+        - Employee
+      operationId: employeeShow
+      summary: 'Employee: show'
+      parameters:
+        -
+          name: employee
+          in: path
+          required: true
+          schema:
+            type: string
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+        - Employee
+      operationId: employeeUpdate
+      summary: 'Employee: update'
+      parameters:
+        -
+          name: employee
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
   /field/assist/upload-queue:
     post:
       tags:

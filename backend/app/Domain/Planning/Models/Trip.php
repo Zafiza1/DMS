@@ -3,6 +3,7 @@
 namespace App\Domain\Planning\Models;
 
 use App\Domain\Fleet\Models\Vehicle;
+use App\Domain\Locations\Models\Location;
 use App\Domain\Planning\Enums\TripStatus;
 use App\Models\Concerns\StoresDateTimesInUtc;
 use App\Models\User;
@@ -25,6 +26,7 @@ class Trip extends Model
         'code', 'plan_id', 'vehicle_id', 'driver_id', 'status', 'trip_date', 'shift',
         'scheduled_depart_at', 'planned_arrival_at', 'planned_return_at',
         'actual_depart_at', 'actual_return_at', 'version',
+        'loading_location_id', 'loading_point', 'loading_at',
     ];
 
     protected function casts(): array
@@ -37,6 +39,7 @@ class Trip extends Model
             'planned_return_at' => 'datetime',
             'actual_depart_at' => 'datetime',
             'actual_return_at' => 'datetime',
+            'loading_at' => 'datetime',
             'version' => 'integer',
         ];
     }
@@ -49,6 +52,12 @@ class Trip extends Model
     public function vehicle(): BelongsTo
     {
         return $this->belongsTo(Vehicle::class);
+    }
+
+    /** Warehouse where the trip is loaded; `loading_point` is the dock code in the WMS. */
+    public function loadingLocation(): BelongsTo
+    {
+        return $this->belongsTo(Location::class, 'loading_location_id');
     }
 
     public function driver(): BelongsTo

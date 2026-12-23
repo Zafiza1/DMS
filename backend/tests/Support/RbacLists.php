@@ -24,9 +24,9 @@ final class RbacLists
     public const NON_OPERATIONAL_PERMISSIONS = [
         // the view permissions
         'request:view', 'request:warnings', 'request:control-view', 'plan:view', 'cargo_rules:view', 'fleet:view',
-        'location:view', 'readiness:view', 'trip:view',
+        'location:view', 'customer:view', 'employee:view', 'readiness:view', 'trip:view',
         // named in the §5.2a non-operational bullet
-        'fleet:manage', 'fleet:pii-view', 'location:manage', 'erp:log-view', 'erp:quarantine-retry', 'erp:connection',
+        'fleet:manage', 'fleet:pii-view', 'location:manage', 'customer:manage', 'employee:manage', 'erp:log-view', 'erp:quarantine-retry', 'erp:connection',
         'admin:users-view', 'admin:users', 'admin:roles', 'admin:role-confirm', 'admin:field-devices', 'admin:settings',
         'settings:request-types-read', 'integration:outbox', 'audit:view', 'kpi:view', 'kpi:definitions',
         'trip:events', 'trip:evidence-view',
