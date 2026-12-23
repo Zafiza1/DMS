@@ -1,15 +1,18 @@
 // T-036 scenario 2: hard constraints block submitting; warnings need the acknowledgement checkbox.
 import { createPlan, expect, planDate, planDoc, test } from '../support/fixtures.mjs'
-import { chooseVehicle, loadViaSelect, saveDraft, setupTrip, statusLine, submitButton, tripCards } from '../support/plan-ui.mjs'
+import { chooseVehicle, loadViaSelect, openStep, saveDraft, setupTrip, statusLine, submitButton, tripCards } from '../support/plan-ui.mjs'
 
 async function startBuilder(page, request, { vehicleId, driverId, depart }) {
   await page.goto(`/plans/new?requests=${request.id}`)
   await expect(page.getByTestId('waiting-request')).toHaveCount(1)
   const trip = tripCards(page).first()
+  await openStep(page, 'Trip details')
   await setupTrip(trip, { driverId, depart })
+  await openStep(page, 'Load vehicles')
   // No vehicle yet: everything loads, then the vehicle decides.
   await loadViaSelect(page.getByTestId('waiting-request'), 'Trip 1 (new)')
   await expect(statusLine(page)).toContainText('Choose a vehicle for this trip to check the load')
+  await openStep(page, 'Trip details')
   await chooseVehicle(trip, vehicleId)
   return trip
 }

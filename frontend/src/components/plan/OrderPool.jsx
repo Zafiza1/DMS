@@ -4,11 +4,13 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { fetchPool } from '../../api/plans'
 import { listDepartments, listRequestTypes } from '../../api/requests'
 import { CARGO_CLASSES } from '../../constants'
+import { formatDate } from '../../format'
 import Icon from '../Icon'
 import { Alert, Badge, EmptyState, Loading } from '../ui'
 import {
   POOL_FILTER_KEYS, PRIORITY_LABELS, SOURCE_LABELS, buildMove, cardsFor, fmtNum, isCylinderItem, moveErrorText, parseMoveCount, remainingOf, unitWord,
 } from './cylinderModel'
+import PanelHeader from './PanelHeader'
 import { DRAG_TYPE } from './planModel'
 import { tr } from '../../i18n'
 
@@ -52,12 +54,11 @@ export default function OrderPool({ trips, canMove, blockedReason, onMove, onAdd
 
   return (
     <section aria-labelledby="pool-heading" className="card space-y-4 p-5 text-sm">
-      <div>
-        <h2 id="pool-heading" className="text-base font-semibold text-slate-900">{tr('Daftar request', 'Request list')}</h2>
-        <p className="text-slate-600">{tr('Seret request ke armada di sebelah kanan. Buka satu request untuk memindahkan tabung satu per satu.', 'Drag a request onto a vehicle on the right. Open a request to move single cylinders.')}</p>
-      </div>
+      <PanelHeader id="pool-heading" icon="inbox" title={tr('Daftar request', 'Request list')}>
+        {tr('Seret kartu ke armada, atau tekan + untuk menambahkannya.', 'Drag a card onto a vehicle, or press + to add it.')}
+      </PanelHeader>
 
-      <form role="search" aria-label={tr('Filter order', 'Order filters')} onSubmit={(e) => e.preventDefault()} className="grid gap-3 sm:grid-cols-2">
+      <form role="search" aria-label={tr('Filter order', 'Order filters')} onSubmit={(e) => e.preventDefault()} className="grid gap-3 rounded-xl bg-canvas p-3 sm:grid-cols-2">
         <Field label={tr('Cari (kode, ref, lokasi)', 'Search (code, ref, location)')}>
           <input type="search" value={params.get('q') || ''} onChange={(e) => setFilter('q', e.target.value)} className="input" placeholder="DR-…" />
         </Field>
@@ -125,7 +126,7 @@ export default function OrderPool({ trips, canMove, blockedReason, onMove, onAdd
           )}
         </EmptyState>
       ) : (
-        <ul className="space-y-3">
+        <ul className="-mr-2 max-h-[46rem] space-y-2.5 overflow-y-auto py-0.5 pr-2 [scrollbar-width:thin]">
           {rows.map((r) => (
             <OrderRow key={r.id} order={r} trips={trips} canMove={canMove} blockedReason={blockedReason}
               open={expanded === r.id} onToggle={() => setExpanded((cur) => (cur === r.id ? null : r.id))} onMove={onMove} onAdd={onAdd} placed={placed.includes(r.id)} onDragChange={onDragChange} />
@@ -140,15 +141,22 @@ function Field({ label, children }) {
   return <label className="block"><span className="field-label">{label}</span>{children}</label>
 }
 
+/** Left edge of a card: the priority at a glance (the badge says it in words). */
+const EDGE = { urgent: 'border-l-red-500', high: 'border-l-amber-400', normal: 'border-l-blue-400', low: 'border-l-slate-300' }
+
 function OrderRow({ order, trips, canMove, blockedReason, open, onToggle, onMove, onAdd, placed, onDragChange }) {
   const panelId = useId()
   const codeId = useId()
   const cylinders = order.items.filter(isCylinderItem)
   const others = order.items.filter((i) => !isCylinderItem(i))
+  const pickup = order.locations?.find((l) => l.role === 'pickup')
+  const stops = (order.locations || []).filter((l) => l.role !== 'pickup')
+  const regions = [...new Set(stops.map((l) => l.region).filter(Boolean))].join(', ')
+  const kg = order.items.some((i) => i.weightKg == null) ? null : order.items.reduce((sum, i) => sum + Number(i.weightKg), 0)
   const summary = order.items.map((i) => `${fmtNum(i.qty ?? 0)} ${unitWord(i)} ${i.description}`).join(', ')
   return (
-    <li className="rounded-xl border border-slate-200 bg-white" data-testid="pool-order">
-      <div draggable={Boolean(onDragChange)} className={`flex flex-wrap items-center gap-2 rounded-xl p-3 ${onDragChange ? 'cursor-grab hover:bg-slate-50 active:cursor-grabbing' : ''}`}
+    <li data-testid="pool-order" className={`overflow-hidden rounded-xl border border-l-4 bg-white transition-shadow ${EDGE[order.priority] || EDGE.normal} ${placed ? 'bg-blue-50/40' : 'hover:shadow-md'}`}>
+      <div draggable={Boolean(onDragChange)} className={`p-3 ${onDragChange ? 'cursor-grab active:cursor-grabbing' : ''}`}
         onDragStart={(e) => {
           e.dataTransfer.setData(DRAG_TYPE, order.id)
           e.dataTransfer.setData('text/plain', order.code)
@@ -156,18 +164,32 @@ function OrderRow({ order, trips, canMove, blockedReason, open, onToggle, onMove
           setTimeout(() => onDragChange(order.id), 0) // changing the page inside dragstart makes Chrome cancel the drag
         }}
         onDragEnd={() => onDragChange(null)}>
-        {onDragChange && <span className="text-slate-300" aria-hidden="true">⋮⋮</span>}
-        <button type="button" id={codeId} aria-expanded={open} aria-controls={panelId} onClick={onToggle} className="inline-flex items-center gap-1 font-mono font-medium text-slate-900">
-          <Icon name="chevronRight" className={`size-4 transition-transform ${open ? 'rotate-90' : ''}`} />{order.code}
-        </button>
-        <Badge tone={order.priority === 'urgent' ? 'red' : 'slate'}>{PRIORITY_LABELS[order.priority] || order.priority}</Badge>
-        {order.source && <Badge tone="slate">{SOURCE_LABELS[order.source] || order.source}</Badge>}
-        <span className="min-w-0 flex-1 truncate text-slate-700">{summary}</span>
-        {placed && <Badge tone="blue">{tr('Di rencana ini', 'In this plan')}</Badge>}
-        {!placed && onAdd && <button type="button" onClick={() => onAdd(order.id)} aria-label={tr('Tambah ke rencana', 'Add to the plan')} aria-describedby={codeId} title={tr('Tambah ke rencana', 'Add to the plan')} className="btn btn-ghost btn-sm"><Icon name="plus" className="size-4" /></button>}
-        {order.linkedPlan && <span className="text-xs text-slate-600">{tr('Sebagian di', 'Partly in')} {order.linkedPlan.code}</span>}
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" id={codeId} aria-expanded={open} aria-controls={panelId} onClick={onToggle} className="inline-flex items-center gap-1 font-mono font-semibold text-slate-900">
+            <Icon name="chevronRight" className={`size-4 text-slate-400 transition-transform ${open ? 'rotate-90' : ''}`} />{order.code}
+          </button>
+          <Badge tone={order.priority === 'urgent' ? 'red' : order.priority === 'high' ? 'amber' : 'slate'}>{PRIORITY_LABELS[order.priority] || order.priority}</Badge>
+          {order.source && order.source !== 'manual' && <Badge tone="slate">{SOURCE_LABELS[order.source] || order.source}</Badge>}
+          <span className="ml-auto flex items-center gap-1.5">
+            {placed && <Badge tone="blue"><Icon name="check" className="size-3" />{tr('Di rencana ini', 'In this plan')}</Badge>}
+            {!placed && onAdd && <button type="button" onClick={() => onAdd(order.id)} aria-label={tr('Tambah ke rencana', 'Add to the plan')} aria-describedby={codeId} title={tr('Tambah ke rencana', 'Add to the plan')} className="btn btn-secondary btn-sm px-1.5"><Icon name="plus" className="size-4" /></button>}
+          </span>
+        </div>
+        <p className="mt-1.5 truncate font-medium text-slate-800" title={summary}>{summary}{kg !== null && <span className="font-normal text-slate-500"> · {fmtNum(kg)} kg</span>}</p>
+        {stops.length > 0 && (
+          <p className="mt-1 flex items-start gap-1.5 text-xs text-slate-600">
+            <Icon name="mapPin" className="mt-px size-3.5 shrink-0 text-slate-400" />
+            <span className="min-w-0">{pickup ? `${pickup.name} → ` : ''}{stops[0].name}{stops.length > 1 ? ` +${stops.length - 1} ${tr('tujuan', 'more')}` : ''}{regions && <span className="text-slate-500"> · {regions}</span>}</span>
+          </p>
+        )}
+        {(order.neededBy || order.linkedPlan) && (
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+            {order.neededBy && <span className="inline-flex items-center gap-1.5"><Icon name="clock" className="size-3.5 text-slate-400" />{tr('Dibutuhkan', 'Needed by')} {formatDate(order.neededBy)}</span>}
+            {order.linkedPlan && <span>{tr('Sebagian di', 'Partly in')} {order.linkedPlan.code}</span>}
+          </p>
+        )}
       </div>
-      {order.urgentReason && <p className="px-3 pb-2 text-xs text-slate-700">{tr('Alasan urgent', 'Urgent reason')}: {order.urgentReason}</p>}
+      {order.urgentReason && <p className="mx-3 mb-3 rounded-md bg-red-50 px-2 py-1 text-xs text-red-800">{tr('Alasan urgent', 'Urgent reason')}: {order.urgentReason}</p>}
       {open && (
         <div id={panelId} className="space-y-4 border-t border-slate-100 p-3">
           {cylinders.map((item) => (

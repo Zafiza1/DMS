@@ -2,17 +2,16 @@ import Icon from '../Icon'
 import { Badge } from '../ui'
 import LoadingDocuments from './LoadingDocuments'
 import { ViolationList } from './ConstraintPanel'
-import { useState } from 'react'
-import { DRAG_TYPE, PLAN_TIME_ZONE_LABEL, STOP_ROLES, generateStops, moveItem, tripLoad, violationsFor } from './planModel'
+import { PLAN_TIME_ZONE_LABEL, STOP_ROLES, generateStops, moveItem, tripLoad, violationsFor } from './planModel'
 import { formatQty } from '../../format'
+import { vehicleType } from '../../labels'
 import { tr } from '../../i18n'
 
 /**
  * One trip of the plan (FR-012/015, SCR-03 "Trips"): vehicle, driver and helpers, schedule, job order
  * and the route's stops. Consolidation happens by assigning several shipments to the same trip.
  */
-export default function TripCard({ trip, label, state, requestsById, vehicles, crew, warehouses = [], validation, readOnly, onChange, onRemove, dragging, onDropRequest, onUnload, planId, documents, onDocuments }) {
-  const [over, setOver] = useState(false)
+export default function TripCard({ trip, label, state, requestsById, vehicles, crew, warehouses = [], validation, readOnly, onChange, onRemove, onUnload, planId, documents, onDocuments }) {
   const set = (patch) => onChange({ ...trip, ...patch })
   const field = (key) => (e) => set({ [key]: e.target.value })
   const vehicle = vehicles.find((v) => v.id === trip.vehicleId)
@@ -47,38 +46,12 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
   const m3Pct = volume ? Math.round((load.m3 / volume) * 100) : null
   // The bar shows whichever limit is closer: weight or volume.
   const pct = kgPct == null && m3Pct == null ? null : Math.max(kgPct ?? 0, m3Pct ?? 0)
-  const free = capacity != null ? Math.max(0, Math.round((capacity - load.kg) * 10) / 10) : null
-  const freeM3 = volume != null ? Math.max(0, Math.round((volume - load.m3) * 100) / 100) : null
-  const freeText = [free != null && `${formatQty(free)} kg`, freeM3 != null && `${formatQty(freeM3)} m³`].filter(Boolean).join(' · ')
-  const fullNow = (free != null && free <= 0) || (freeM3 != null && freeM3 <= 0)
-  const dropProps = readOnly || !onDropRequest ? {} : {
-    onDragOver: (e) => {
-      if (!e.dataTransfer.types.includes(DRAG_TYPE)) return
-      e.preventDefault()
-      e.dataTransfer.dropEffect = 'copy'
-      if (!over) setOver(true)
-    },
-    onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false) },
-    onDrop: (e) => {
-      const id = e.dataTransfer.getData(DRAG_TYPE)
-      setOver(false)
-      if (!id) return
-      e.preventDefault()
-      onDropRequest(id)
-    },
-  }
 
   const input = 'w-full min-w-0 border px-3 py-2'
 
   return (
-    <article aria-label={label} data-testid="trip-card" {...dropProps}
-      className={`card relative p-5 text-sm transition-shadow ${errorCount ? 'border-red-300 ring-1 ring-red-200' : ''} ${
-        over ? 'border-blue-500 ring-4 ring-blue-200' : dragging ? 'border-dashed border-blue-400 ring-2 ring-blue-100' : ''}`}>
-      {dragging && !readOnly && (
-        <div className={`pointer-events-none absolute inset-x-0 top-0 z-10 rounded-t-xl px-4 py-2 text-center text-xs font-semibold ${over ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700'}`}>
-          {!vehicle ? tr('Lepas untuk memuat — belum ada kendaraan, semuanya dimuat', 'Drop to load — no vehicle chosen yet, everything is loaded') : fullNow ? tr('Kendaraan ini penuh', 'This vehicle is full') : tr(`Lepas untuk memuat — sisa: sekitar ${freeText || 'tak terbatas'}`, `Drop to load — free: about ${freeText || 'unlimited'}`)}
-        </div>
-      )}
+    <article aria-label={label} data-testid="trip-card"
+      className={`card relative p-5 text-sm transition-shadow ${errorCount ? 'border-red-300 ring-1 ring-red-200' : ''}`}>
       <header className="mb-4 flex flex-wrap items-center gap-3">
         <span className="flex size-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icon name="truck" className="size-5" /></span>
         <h3 className="font-semibold text-slate-900">{label}</h3>
@@ -114,7 +87,7 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
             <option value="">{tr('— pilih —', '— choose —')}</option>
             {vehicles.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.plateNo} · {v.type} · {Number(v.capacityWeightKg)} kg · {v.eligibleCargo.join('/')}{v.status !== 'available' ? ` · ${v.status}` : ''}
+                {v.plateNo} · {vehicleType(v.type)} · {Number(v.capacityWeightKg)} kg · {v.eligibleCargo.join('/')}{v.status !== 'available' ? ` · ${v.status}` : ''}
               </option>
             ))}
           </select>

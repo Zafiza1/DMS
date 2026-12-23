@@ -83,6 +83,11 @@ describe('planning canvas', () => {
     expect(screen.getByRole('row', { name: /^Bekasi 1 Rp 100\.000 Rp 0/ })).toBeTruthy()
     expect(screen.getByRole('row', { name: /^Karawang 1 — —/ })).toBeTruthy()
 
+    // Trip details are a screen of their own; the canvas is not on it.
+    expect(screen.queryByRole('button', { name: 'Simpan draf' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Lanjut ke detail trip' }))
+    expect(screen.queryByRole('region', { name: 'Armada' })).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Detail trip' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Simpan draf' }))
     await waitFor(() => expect(sent).toHaveLength(1))
     const [method, path, body] = sent[0]

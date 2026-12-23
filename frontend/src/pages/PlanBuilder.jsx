@@ -11,6 +11,8 @@ import CostAnalytics from '../components/plan/CostAnalytics'
 import FleetPanel from '../components/plan/FleetPanel'
 import LoadBoard from '../components/plan/LoadBoard'
 import OrderPool from '../components/plan/OrderPool'
+import PlanSteps from '../components/plan/PlanSteps'
+import PlanSummary from '../components/plan/PlanSummary'
 import RouteAnalytics from '../components/plan/RouteAnalytics'
 import { canTake, tripForVehicle, vehicleDay } from '../components/plan/fleetModel'
 import { applyOrder, mergeStops, tripEstimate } from '../components/plan/routeModel'
@@ -20,7 +22,7 @@ import { planStatus, requestStatus } from '../labels'
 import ShipmentsSection from '../components/plan/ShipmentsSection'
 import TripCard from '../components/plan/TripCard'
 import {
-  assignShipment, emptyTrip, generateStops, initialState, loadOntoTrip, planToState, readableErrors, structuralProblems, toDocument, todayLocal, tripLoad, unloadShipment,
+  assignShipment, emptyTrip, generateStops, initialState, loadOntoTrip, planToState, readableErrors, structuralProblems, toDocument, todayLocal, tripLoad, unloadShipment, unloadedLines,
 } from '../components/plan/planModel'
 import { formatQty } from '../format'
 import { tr } from '../i18n'
@@ -30,8 +32,9 @@ const BUILDERS = ['plan:build'] // permission code (APR-0018)
 const NO_RATES = { regions: [], fuels: [] }
 
 /**
- * SCR-03 Distribution Plan Builder: the planning canvas. Requests on the left, fleet with route and cost analytics on
- * the right, trip details below (T-032; FR-011..016; APR-0005 D-01/D-02/D-03).
+ * SCR-03 Distribution Plan Builder, two screens over one draft: the planning canvas (requests on the left, fleet with
+ * route and cost analytics on the right) and the trip details with save and submit (`?step=canvas|trips`; a new plan
+ * opens on the canvas, a saved one on its trips) (T-032; FR-011..016; APR-0005 D-01/D-02/D-03).
  * `/plans/new?requests=id,id` starts from requests chosen in the queue; `/plans/:id/edit` opens a
  * saved plan (editable while draft, read-only once submitted). Loads the requests, usable vehicles
  * and active crew, then hands a fully loaded snapshot to the editor.
@@ -147,6 +150,12 @@ function Notice({ children, tone = 'info' }) {
 function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, onReload }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
+  const [params, setParams] = useSearchParams()
+  const step = ['canvas', 'trips'].includes(params.get('step')) ? params.get('step') : initialPlan ? 'trips' : 'canvas'
+  const goTo = (next) => {
+    setParams((prev) => { const p = new URLSearchParams(prev); p.set('step', next); return p })
+    window.scrollTo?.({ top: 0 })
+  }
   const [plan, setPlan] = useState(initialPlan)
   const [state, setState] = useState(() => (initialPlan ? planToState(initialPlan) : initialState(requests)))
   const [requestsById, setRequestsById] = useState(() => Object.fromEntries(requests.map((r) => [r.id, r])))
@@ -291,7 +300,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
     const label = name || tr('trip ini', 'the trip')
     const result = loadOntoTrip(base, requestId, tripKey, known, vehicles)
     const fmt = formatQty
-    const unit = (item, n) => (item.uom || 'unit') + ((item.uom || 'unit') === 'unit' && n !== 1 ? 's' : '')
+    const unit = (item, n) => (item.uom || 'unit') + ((item.uom || 'unit') === 'unit' && n !== 1 ? tr('', 's') : '')
     // Per line, so different units are never added together: "50 of 100 tabung + 10 of 40 drum".
     const said = (pick) => result.lines.filter((l) => pick(l) > 0).map((l) => `${fmt(pick(l))} ${unit(l.item, pick(l))}`).join(' + ')
     const loadedText = result.lines.filter((l) => l.loaded > 0)
@@ -370,6 +379,8 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
   const rows = schedule.data?.data?.rows
   const freeVehicles = vehicles.filter((v) => canTake(vehicleDay(rows?.find((r) => r.resourceId === v.id), day, plan?.id).kind))
 
+  const waitingCount = (state.requestIds || []).filter((rid) => requestsById[rid] && unloadedLines(state, requestsById[rid]).some((l) => l.qty > 0)).length
+
   const errors = validation?.errors ?? 0
   const warnings = validation?.warnings ?? 0
   const canSubmit = plan && !readOnly && !dirty && validation && errors === 0 && (warnings === 0 || acknowledged)
@@ -382,14 +393,18 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
     <div>
       <PageHeader
         back={plan ? { to: `/plans/${plan.id}`, label: tr(`Rencana ${plan.code}`, `Plan ${plan.code}`) } : { to: '/plans', label: tr('Daftar rencana', 'Plan list') }}
-        title={plan ? <>{tr('Penyusun rencana ·', 'Plan builder ·')} <span className="font-mono">{plan.code}</span></> : tr('Rencana distribusi baru', 'New distribution plan')}
+        title={plan ? <>{tr('Penyusun rencana ·', 'Plan builder ·')} <span className="font-mono">{plan.code}</span></> : step === 'trips' ? tr('Detail trip', 'Trip details') : tr('Rencana distribusi baru', 'New distribution plan')}
         meta={<>
           {plan && <StatusBadge kind="plan" status={plan.status} />}
           {dirty && !submitted && <Badge tone="amber" dot>{tr('Ada perubahan belum disimpan', 'Unsaved changes')}</Badge>}
         </>}
-        description={tr('Seret request dari kiri ke armada di kanan. Lengkapi sopir dan jam di detail trip, simpan, lalu ajukan.', 'Drag requests from the left onto a vehicle on the right. Fill in the driver and times in the trip details, save, then submit.')}
+        actions={!submitted && analytics.length > 0 && step === 'canvas' && <button type="button" onClick={() => goTo('trips')} className="btn btn-primary">{tr('Lanjut ke detail trip', 'Continue to trip details')}<Icon name="arrowRight" className="size-4" /></button>}
+        description={step === 'canvas'
+          ? tr('Seret request dari kiri ke armada di kanan, lalu lanjut ke detail trip.', 'Drag requests from the left onto a vehicle on the right, then continue to the trip details.')
+          : tr('Lengkapi sopir, jam, dan loading setiap trip, simpan, lalu ajukan.', 'Complete the driver, times and loading of every trip, save, then submit.')}
       />
-      <p role="status" className={status ? 'mb-4 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700' : 'sr-only'}>{status}</p>
+      <PlanSteps step={step} onStep={goTo} trips={analytics.length} errors={dirty ? 0 : errors} />
+      <p role="status" className={status ? 'mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900' : 'sr-only'}>{status}</p>
 
       {submitted && (
         <Alert tone="info" className="mb-5" title={plan.status === 'pending_approval' ? tr('Diajukan untuk persetujuan', 'Submitted for approval') : tr(`Rencana ini ${planStatus(plan.status).label.toLowerCase()}`, `This plan is ${planStatus(plan.status).label.toLowerCase()}`)}>
@@ -400,7 +415,11 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
         </Alert>
       )}
 
-      <div className="mb-6 grid items-start gap-6 lg:grid-cols-2" data-testid="planning-canvas">
+      {/* Both screens stay mounted, so filters, open rows and a running upload survive switching. */}
+      <div hidden={step !== 'canvas'}>
+      <PlanSummary waiting={waitingCount} items={analytics} />
+
+      <div className="mb-8 grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" data-testid="planning-canvas">
         <div className="min-w-0 space-y-6">
           {(state.requestIds || []).length > 0 && (
             <LoadBoard
@@ -429,13 +448,15 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
             regionNames={[...new Set(analytics.flatMap((x) => x.estimate.regions.map((r) => r.region)).filter(Boolean))]} />
         </div>
       </div>
+      </div>
 
+      <div hidden={step !== 'trips'}>
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="min-w-0 space-y-6 xl:col-span-2">
           <section aria-labelledby="trips-heading" className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
-                <h2 id="trips-heading" className="text-base font-semibold text-slate-900">{tr('Detail trip', 'Trip details')}</h2>
+                <h2 id="trips-heading" className="text-base font-semibold text-slate-900">{tr('Trip dalam rencana', 'Trips in this plan')}</h2>
                 <p className="text-sm text-slate-500">{tr('Satu trip adalah satu kendaraan yang berangkat. Beberapa shipment di trip yang sama berjalan bersama.', 'One trip is one vehicle going out. Several shipments on the same trip travel together.')}</p>
               </div>
               {!readOnly && (
@@ -460,7 +481,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
                   return { ...s, shipments: s.shipments.filter((x) => !keys.includes(x.key)), trips: s.trips.filter((_, j) => j !== i) }
                   })
                 }}
-                dragging={Boolean(dragging)} onDropRequest={(requestId) => dropOnTrip(requestId, trip.key)} onUnload={unload}
+                onUnload={unload}
                 planId={saved(trip.key) ? plan.id : null} documents={saved(trip.key)?.loadingDocuments} onDocuments={(docs) => setDocuments(trip.key, docs)}
               />
             ))}
@@ -508,7 +529,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
                 </label>
               )}
               <button type="button" onClick={() => submit.mutate()} disabled={!canSubmit || submit.isPending} className="btn btn-primary w-full">
-                <Icon name="send" />{submit.isPending ? 'Submitting…' : tr('Ajukan untuk persetujuan', 'Submit for approval')}
+                <Icon name="send" />{submit.isPending ? tr('Mengajukan…', 'Submitting…') : tr('Ajukan untuk persetujuan', 'Submit for approval')}
               </button>
               <p className="text-xs text-slate-500">
                 {!plan && tr('Simpan draf dulu — menyimpan menjalankan pengecekan rencana.', 'Save the draft first — saving runs the plan check.')}
@@ -524,6 +545,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
           <ConstraintPanel validation={validation} dirty={dirty} saved={Boolean(plan)} checking={recheck.isPending}
             onRecheck={() => recheck.mutate()} previews={previews} />
         </aside>
+      </div>
       </div>
     </div>
   )

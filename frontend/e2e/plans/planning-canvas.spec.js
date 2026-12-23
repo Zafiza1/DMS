@@ -1,7 +1,7 @@
 // Planning canvas (2026-12-23): drag a request from the list onto a free vehicle, read route and cost analytics,
 // describe the loading and attach a document, and find all of it again after saving.
 import { expect, test, uniqueTag } from '../support/fixtures.mjs'
-import { dragToVehicle, saveDraft, statusLine, tripCards } from '../support/plan-ui.mjs'
+import { dragToVehicle, openStep, saveDraft, statusLine, tripCards } from '../support/plan-ui.mjs'
 
 test('request list → free vehicle → analytics → loading document', async ({ seed, open, api }) => {
   const data = seed({
@@ -28,9 +28,11 @@ test('request list → free vehicle → analytics → loading document', async (
   await expect(canvas.getByRole('article', { name: /^Route Trip 1/ })).toBeVisible()
   await expect(canvas.getByRole('region', { name: 'Cost analytics' })).toContainText('Allowance per region')
 
+  await openStep(page, 'Trip details')
+  await expect(canvas).toBeHidden()
   await tripCards(page).first().getByLabel('Loading description').fill('Heavy cylinders first')
   await saveDraft(page)
-  await expect(page).toHaveURL(/\/plans\/[0-9a-f-]{36}\/edit$/)
+  await expect(page).toHaveURL(/\/plans\/[0-9a-f-]{36}\/edit(\?|$)/)
   await page.reload() // the first save remounts the builder on its new URL; a file set during that moment is lost
   await expect(tripCards(page)).toHaveCount(1)
   await tripCards(page).first().locator('input[type=file]').setInputFiles({ name: 'picking-list.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') })
