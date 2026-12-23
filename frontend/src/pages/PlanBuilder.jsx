@@ -482,17 +482,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
       <div hidden={step !== 'trips'}>
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="min-w-0 space-y-6 xl:col-span-2">
-          <section aria-labelledby="trips-heading" className="space-y-4">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <h2 id="trips-heading" className="text-base font-semibold text-slate-900">{tr('Trip dalam rencana', 'Trips in this plan')}</h2>
-                <p className="text-sm text-slate-500">{tr('Satu trip adalah satu kendaraan yang berangkat.', 'One trip is one vehicle going out.')}</p>
-              </div>
-              {!readOnly && (
-                <button type="button" onClick={() => setState((s) => ({ ...s, trips: [...s.trips, emptyTrip(s.trips[0]?.tripDate)] }))}
-                  className="btn btn-secondary btn-sm"><Icon name="plus" className="size-3.5" />{tr('Tambah trip', 'Add trip')}</button>
-              )}
-            </div>
+          <section aria-label={tr('Detail trip', 'Trip details')} className="space-y-4">
             {state.trips.length === 0 && <div className="card"><EmptyState icon="truck" title={tr('Belum ada trip', 'No trips yet')}>{tr('Tambah trip, lalu tetapkan shipment ke trip tersebut.', 'Add a trip, then assign shipments to it.')}</EmptyState></div>}
             {state.trips.map((trip, i) => (
               <TripCard
@@ -514,6 +504,10 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
                 planId={saved(trip.key) ? plan.id : null} documents={saved(trip.key)?.loadingDocuments} onDocuments={(docs) => setDocuments(trip.key, docs)}
               />
             ))}
+            {!readOnly && (
+              <button type="button" onClick={() => setState((s) => ({ ...s, trips: [...s.trips, emptyTrip(s.trips[0]?.tripDate)] }))}
+                className="btn btn-secondary w-full"><Icon name="plus" className="size-4" />{tr('Tambah trip', 'Add trip')}</button>
+            )}
           </section>
 
           <details className="group">
