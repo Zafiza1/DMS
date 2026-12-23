@@ -5,6 +5,7 @@ import Icon from '../components/Icon'
 import { ViolationList } from '../components/plan/ConstraintPanel'
 import { PLAN_TIME_ZONE_LABEL, readableErrors, toIso, toLocalInput } from '../components/plan/planModel'
 import { CHANGEABLE_TRIP_STATUSES, CHANGE_KINDS } from './PlanModel'
+import { vehicleType } from '../labels'
 import { tr } from '../i18n'
 
 /**
@@ -85,7 +86,7 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
   const input = 'border px-3 py-2'
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); send.mutate() }} aria-label={tr('Ajukan perubahan', 'Request a change')} className="card space-y-5 p-5 text-sm sm:p-6">
+    <form onSubmit={(e) => { e.preventDefault(); send.mutate() }} aria-label={tr('Ajukan perubahan', 'Request a change')} className="card space-y-3 p-4 text-sm sm:p-4">
       <h2 className="text-base font-semibold text-slate-900">{tr('Ajukan perubahan untuk', 'Request a change to')} {plan.code} (v{plan.version})</h2>
       <p className="-mt-3 text-sm text-slate-500">{tr(`Rencana tetap seperti sekarang sampai Manager Distribusi selain Anda menyetujui perubahan; setelah itu menjadi versi ${plan.version + 1}.`, `The plan stays as it is until a Distribution Manager other than you approves the change; it then becomes version ${plan.version + 1}.`)}</p>
 
@@ -112,7 +113,7 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
           <span className="text-xs font-medium text-slate-600">{tr('Kendaraan baru', 'New vehicle')} ({tr('kini', 'now')} {trip.vehicle?.plateNo || tr('tidak ada', 'none')})</span>
           <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} required className={input}>
             <option value="">{tr('— pilih —', '— choose —')}</option>
-            {vehicles.map((v) => <option key={v.id} value={v.id}>{v.plateNo} · {v.type} · {Number(v.capacityWeightKg)} kg · {v.eligibleCargo.join('/')}</option>)}
+            {vehicles.map((v) => <option key={v.id} value={v.id}>{v.plateNo} · {vehicleType(v.type)} · {Number(v.capacityWeightKg)} kg · {v.eligibleCargo.join('/')}</option>)}
           </select>
         </label>
       )}

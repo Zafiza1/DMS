@@ -4,24 +4,24 @@ import Icon from '../Icon'
 /** The two screens of the builder: load the vehicles, then complete and submit the trips. */
 export default function PlanSteps({ step, onStep, trips, errors }) {
   const steps = [
-    { key: 'canvas', icon: 'truck', title: tr('Muat armada', 'Load vehicles'), hint: tr('Pilih request dan kendaraan', 'Choose requests and vehicles') },
-    { key: 'trips', icon: 'clipboardCheck', title: tr('Detail trip', 'Trip details'), hint: errors > 0 ? tr(`${errors} error perlu diperbaiki`, `${errors} error(s) to fix`) : tr(`${trips} trip · sopir, gudang, jam, ajukan`, `${trips} trip(s) · driver, warehouse, times, submit`) },
+    { key: 'canvas', title: tr('Muat armada', 'Load vehicles') },
+    { key: 'trips', title: tr('Detail trip', 'Trip details'), count: trips },
   ]
   return (
-    <nav aria-label={tr('Langkah rencana', 'Plan steps')} className="mb-5">
-      <ol className="grid gap-1 rounded-2xl border border-line bg-white p-1 sm:grid-cols-2">
+    <nav aria-label={tr('Langkah rencana', 'Plan steps')}>
+      <ol className="flex items-center rounded-lg border border-line bg-white p-0.5">
         {steps.map((s, i) => {
           const current = s.key === step
           return (
-            <li key={s.key}>
+            <li key={s.key} className="flex items-center">
+              {i > 0 && <Icon name="chevronRight" className="mx-0.5 size-3.5 text-slate-300" />}
               <button type="button" onClick={() => onStep(s.key)} aria-current={current ? 'step' : undefined}
-                className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left transition-colors ${current ? 'bg-navy-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}>
-                <Icon name={s.icon} className={`size-5 ${current ? 'text-blue-300' : 'text-slate-400'}`} />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold">{i + 1}. {s.title}</span>
-                  <span className={`block truncate text-xs ${s.key === 'trips' && errors > 0 ? (current ? 'font-medium text-red-200' : 'font-medium text-red-700') : current ? 'text-slate-300' : 'text-slate-500'}`}>{s.hint}</span>
-                </span>
-                {!current && <Icon name="chevronRight" className="size-4 text-slate-400" />}
+                className={`flex items-center gap-2 rounded-md px-2.5 py-1 text-[13px] font-medium whitespace-nowrap transition-colors ${current ? 'bg-navy-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+                <span aria-hidden="true" className={`flex size-5 items-center justify-center rounded-full text-[11px] font-semibold ${current ? 'bg-white/20' : 'bg-slate-100 text-slate-600'}`}>{i + 1}</span>
+                {s.title}
+                {s.key === 'trips' && errors > 0
+                  ? <span className="rounded-full bg-red-600 px-1.5 text-[11px] font-semibold text-white">{errors} error</span>
+                  : s.count > 0 && <span className={`rounded-full px-1.5 text-[11px] font-semibold ${current ? 'bg-white/20' : 'bg-blue-50 text-blue-700'}`}>{s.count} trip</span>}
               </button>
             </li>
           )

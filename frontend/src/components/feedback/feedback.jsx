@@ -89,7 +89,7 @@ export function LoadingState({ label = tr('Memuat…', 'Loading…') }) {
 
 export function EmptyView({ icon = 'inbox', title, children, action }) {
   return (
-    <div className="flex flex-col items-center px-6 py-12 text-center">
+    <div className="flex flex-col items-center px-4 py-12 text-center">
       <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
         <Icon name={icon} className="size-6" />
       </span>
@@ -103,7 +103,7 @@ export function EmptyView({ icon = 'inbox', title, children, action }) {
 /** A screen that could not load: the server message and a retry button. */
 export function ErrorState({ error, onRetry, title = tr('Data tidak dapat dimuat', 'The data could not be loaded') }) {
   return (
-    <div role="alert" className="flex flex-col items-center px-6 py-12 text-center">
+    <div role="alert" className="flex flex-col items-center px-4 py-12 text-center">
       <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-red-50 text-red-500">
         <Icon name="xCircle" className="size-6" />
       </span>
@@ -165,15 +165,15 @@ export function Dialog({ title, onClose, busy = false, dirty = false, initialFoc
           "Tambah pengguna" used to push the buttons off screen with no way to close). */}
       <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
         className="relative flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col rounded-t-xl bg-white shadow-xl sm:max-h-[calc(100dvh-4rem)] sm:rounded-xl">
-        <div className="flex items-start justify-between gap-3 px-6 pt-6 pb-3">
+        <div className="flex items-start justify-between gap-3 px-4 pt-6 pb-3">
           <h2 id={titleId} className="text-lg font-semibold text-slate-900">{title}</h2>
           <button type="button" data-dialog-close onClick={() => { if (!busy) onClose() }} disabled={busy}
             className="-m-1.5 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40" aria-label={tr('Tutup', 'Close')}>
             <Icon name="x" className="size-5" />
           </button>
         </div>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-6 text-sm text-slate-700">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-6 py-4">{footer}</div>}
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-6 text-sm text-slate-700">{children}</div>
+        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-4 py-4">{footer}</div>}
       </div>
     </div>
   )

@@ -51,7 +51,7 @@ export default function Monitoring() {
           </div>
         } />
 
-      <section aria-label={tr('Ringkasan trip', 'Trip summary')} className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <section aria-label={tr('Ringkasan trip', 'Trip summary')} className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           [tr('Total trip', 'Total trips'), counts.all, 'bg-slate-400'],
           [tr('Di perjalanan', 'On the road'), counts.onRoad, 'bg-cyan-500'],
@@ -60,7 +60,7 @@ export default function Monitoring() {
         ].map(([label, value, dot]) => (
           <div key={label} className="kpi">
             <span className="flex items-center justify-between text-xs font-medium text-slate-500">{label}<span className={`size-2 rounded-full ${dot}`} aria-hidden="true" /></span>
-            <span className="mt-2 block text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{q.isLoading ? '–' : value ?? 0}</span>
+            <span className="mt-0.5 block text-xl font-semibold tracking-tight text-slate-900 tabular-nums">{q.isLoading ? '–' : value ?? 0}</span>
           </div>
         ))}
       </section>
@@ -70,7 +70,7 @@ export default function Monitoring() {
         description={meta?.generatedAt ? tr(`Diperbarui ${time(meta.generatedAt)} · otomatis tiap menit`, `Updated ${time(meta.generatedAt)} · refreshes every minute`) : undefined}
         actions={<Segmented label={tr('Tahap trip', 'Trip stage')} value={phase} onChange={(v) => set('phase', v)} options={PHASES.map((p) => [p.key, tr(...p.label), counts[p.key]])} />}>
         {q.isError ? (
-          <p className="px-5 py-5 text-sm text-red-600">{tr('Gagal memuat trip. Coba muat ulang.', 'Could not load trips. Try refreshing.')}</p>
+          <p className="px-4 py-5 text-sm text-red-600">{tr('Gagal memuat trip. Coba muat ulang.', 'Could not load trips. Try refreshing.')}</p>
         ) : rows.length === 0 ? (
           <EmptyState icon="truck" title={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Tidak ada trip', 'No trips')}>
             {q.isLoading ? null : phase === 'attention' ? tr('Semua trip berjalan sesuai jadwal.', 'All trips are on schedule.') : tr('Belum ada trip terjadwal untuk tanggal ini.', 'No trips scheduled for this date.')}
@@ -80,7 +80,7 @@ export default function Monitoring() {
             {rows.map((t) => <TripRow key={t.id} trip={t} />)}
           </ul>
         )}
-        {meta?.truncated && <p className="border-t border-line px-5 py-3 text-xs text-amber-700">{tr(`Menampilkan ${meta.maxTrips} trip pertama.`, `Showing the first ${meta.maxTrips} trips.`)}</p>}
+        {meta?.truncated && <p className="border-t border-line px-4 py-3 text-xs text-amber-700">{tr(`Menampilkan ${meta.maxTrips} trip pertama.`, `Showing the first ${meta.maxTrips} trips.`)}</p>}
       </Card>
     </div>
   )
@@ -91,7 +91,7 @@ function TripRow({ trip: t }) {
   const progress = Math.round(progressOf(t) * 100)
 
   return (
-    <li className="grid gap-3 px-5 py-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.2fr)] md:items-center">
+    <li className="grid gap-3 px-4 py-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.2fr)] md:items-center">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <Link to={`/plans/${t.planId}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{t.code}</Link>

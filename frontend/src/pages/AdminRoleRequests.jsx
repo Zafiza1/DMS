@@ -47,7 +47,7 @@ export default function AdminRoleRequests() {
   return (
     <div>
       <PageHeader title={tr('Permintaan perubahan peran', 'Role change requests')} description={tr('Perubahan peran, kredensial, dan status akun Manager atau Super Admin berlaku setelah orang kedua mengonfirmasi.', 'Role, credential and status changes for Manager or Super Admin accounts apply after a second person confirms them.')} />
-      {notice && <div ref={noticeRef} tabIndex={-1} className="mb-4 outline-none"><Banner tone={notice.tone} onDismiss={() => setNotice(null)}>{notice.text}</Banner></div>}
+      {notice && <div ref={noticeRef} tabIndex={-1} className="mb-3 outline-none"><Banner tone={notice.tone} onDismiss={() => setNotice(null)}>{notice.text}</Banner></div>}
       <Card bodyClassName="p-0">
         <div className="flex items-end gap-3 border-b border-slate-100 p-4">
           <div>

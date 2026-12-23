@@ -51,10 +51,10 @@ export default function ScheduleBoard() {
   const rows = board?.rows || []
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader title={tr('Trip & jadwal', 'Trips & schedule')} description={tr('Kendaraan dan kru per hari beserta jam pakainya (WIB). Kendaraan yang sudah kembali bisa dipakai lagi di hari yang sama.', 'Vehicles and crew per day with their hours (WIB). A vehicle that is back can be used again the same day.')} />
 
-      <section aria-label={tr('Filter', 'Filters')} className="flex flex-wrap items-end gap-4 text-sm">
+      <section aria-label={tr('Filter', 'Filters')} className="flex flex-wrap items-end gap-3 text-sm">
         <Segmented label={tr('Rentang', 'Range')} value={String(days)} onChange={(v) => set('days', v === '7' ? '' : v)} options={RANGES} />
         <Segmented label={tr('Sumber daya', 'Resources')} value={resource} onChange={(v) => set('resource', v === 'both' ? '' : v)} options={RESOURCES} />
         <label className="flex flex-col gap-1">
@@ -82,7 +82,7 @@ export default function ScheduleBoard() {
       <p aria-live="polite" className="sr-only">{isLoading ? tr('Memuat jadwal', 'Loading schedule') : tr(`${rows.length} baris, ${board?.clashes?.length || 0} bentrok`, `${rows.length} rows, ${board?.clashes?.length || 0} clashes`)}</p>
 
       <Card bodyClassName="">
-        {isLoading ? <div className="px-5"><Loading label={tr('Memuat jadwal…', 'Loading schedule…')} /></div> : rows.length === 0 ? (
+        {isLoading ? <div className="px-4"><Loading label={tr('Memuat jadwal…', 'Loading schedule…')} /></div> : rows.length === 0 ? (
           <EmptyState icon="truck" title={tr('Tidak ada data', 'No data')}>{tr('Tidak ada kendaraan atau kru yang cocok dengan filter ini.', 'No vehicles or crew match these filters.')}</EmptyState>
         ) : (
           <div className={`relative overflow-x-auto ${isFetching ? 'opacity-60' : ''}`}>
@@ -121,7 +121,7 @@ export default function ScheduleBoard() {
         <Card title={tr(`Bentrok (${board.clashes.length})`, `Clashes (${board.clashes.length})`)} bodyClassName="">
           <ul className="divide-y divide-slate-100 text-sm" data-testid="clash-list">
             {board.clashes.map((c, i) => (
-              <li key={i} className="flex flex-wrap items-center gap-2 px-5 py-3">
+              <li key={i} className="flex flex-wrap items-center gap-2 px-4 py-3">
                 <ClashTag severity={c.severity} />
                 <span>{rows.find((r) => r.resourceId === c.resourceId)?.label || c.resourceType}:</span>
                 <span className="font-mono text-xs">{c.a.tripCode || '(disembunyikan)'}</span>

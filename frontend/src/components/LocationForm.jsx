@@ -50,7 +50,7 @@ export default function LocationForm({ initial, save, onSaved, onCancel, withCod
   )
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-6">
+    <form onSubmit={submit} noValidate className="space-y-3">
       {showBanner && <ApiError error={err} focus />}
       {duplicates && (
         <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -68,9 +68,9 @@ export default function LocationForm({ initial, save, onSaved, onCancel, withCod
         </div>
       )}
 
-      <fieldset className="space-y-4">
+      <fieldset className="space-y-3">
         <legend className="mb-2 text-sm font-semibold text-slate-900">{tr('Identitas', 'Identity')}</legend>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           {withCode && text('code', tr('Kode', 'Code'), { required: true, maxLength: 30, hint: tr('Huruf besar, angka, titik, garis bawah atau strip.', 'Capital letters, digits, dots, underscores or dashes.') })}
           {text('name', tr('Nama', 'Name'), { required: true, maxLength: 200 })}
           <Field label={tr('Jenis', 'Type')} error={msg('type')} required id={id('type')}>
@@ -90,9 +90,9 @@ export default function LocationForm({ initial, save, onSaved, onCancel, withCod
         </div>
       </fieldset>
 
-      <fieldset className="space-y-4">
+      <fieldset className="space-y-3">
         <legend className="mb-2 text-sm font-semibold text-slate-900">{tr('Alamat', 'Address')}</legend>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">{text('address', tr('Alamat', 'Address'), { required: true, maxLength: 1000 })}</div>
           {text('city', tr('Kota', 'City'), { required: true, maxLength: 80 })}
           {text('region', tr('Wilayah', 'Region'), { required: true, maxLength: 80 })}
@@ -101,9 +101,9 @@ export default function LocationForm({ initial, save, onSaved, onCancel, withCod
         </div>
       </fieldset>
 
-      <fieldset className="space-y-4">
+      <fieldset className="space-y-3">
         <legend className="mb-2 text-sm font-semibold text-slate-900">{tr('Kontak & akses', 'Contact & access')}</legend>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           {text('contact_name', tr('Nama kontak', 'Contact name'), { maxLength: 120 })}
           {text('contact_phone', tr('Telepon', 'Phone'), { type: 'tel', maxLength: 30 })}
           {text('time_window_start', tr('Jendela waktu: buka', 'Time window: opens'), { type: 'time' })}
@@ -116,7 +116,7 @@ export default function LocationForm({ initial, save, onSaved, onCancel, withCod
         </div>
       </fieldset>
 
-      <fieldset className="space-y-4">
+      <fieldset className="space-y-3">
         <legend className="mb-2 text-sm font-semibold text-slate-900">{tr('Integrasi', 'Integration')}</legend>
         {text('erp_partner_code', tr('Kode mitra ERP', 'ERP partner code'), { maxLength: 60, hint: tr('Opsional; harus unik bila diisi.', 'Optional; must be unique when filled in.') })}
       </fieldset>

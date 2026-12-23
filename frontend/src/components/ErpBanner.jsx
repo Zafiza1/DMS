@@ -18,7 +18,7 @@ export default function ErpBanner() {
   })
   if (!data?.banner) return null
   return (
-    <Alert tone="warning" role="alert" className="mb-6" title={tr('Sinkronisasi ERP perlu perhatian', 'ERP sync needs attention')}>
+    <Alert tone="warning" role="alert" className="mb-3" title={tr('Sinkronisasi ERP perlu perhatian', 'ERP sync needs attention')}>
       {data.banner.message}{data.mock ? ` ${tr('(data contoh)', '(sample data)')}` : ''}{' '}
       <Link to="/integrations/erp" className="font-medium underline">{tr('Lihat integrasi ERP', 'Open the ERP integration')}</Link>
     </Alert>

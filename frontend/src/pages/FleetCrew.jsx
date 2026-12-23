@@ -55,18 +55,18 @@ export default function FleetCrew() {
         <Link to="/fleet/crew/new" className="btn btn-primary"><Icon name="plus" />{tr('Tambah anggota kru', 'Add crew member')}</Link>
       )} />
 
-      <section aria-label={tr('Filter', 'Filters')} className="mb-4 flex flex-wrap items-end gap-4 text-sm">
+      <section aria-label={tr('Filter', 'Filters')} className="mb-3 flex flex-wrap items-end gap-3 text-sm">
         <Segmented label={tr('Peran', 'Role')} value={params.get('role') || ''} onChange={(v) => setFilter('role', v)}
           options={[['', tr('Semua orang', 'Everyone')], ...CREW_ROLES.map(([v, label]) => [v, `${label}s`])]} />
         <Segmented label={tr('Aktif', 'Active')} value={active} onChange={(v) => setFilter('active', v)}
           options={[['1', tr('Aktif', 'Active')], ['0', tr('Nonaktif', 'Inactive')], ['', tr('Semua', 'All')]]} />
       </section>
 
-      {error && <Alert tone="error" className="mb-4">{tr('Kru tidak dapat dimuat', 'Could not load crew')}: {error.message}</Alert>}
+      {error && <Alert tone="error" className="mb-3">{tr('Kru tidak dapat dimuat', 'Could not load crew')}: {error.message}</Alert>}
       <p aria-live="polite" className="sr-only">{isLoading ? tr('Memuat kru', 'Loading crew') : tr(`${rows.length} anggota kru ditampilkan`, `${rows.length} crew member(s) shown`)}</p>
 
       <Card bodyClassName="">
-        {isLoading ? <div className="px-5"><Loading label={tr('Memuat kru…', 'Loading crew…')} /></div> : rows.length === 0 ? (
+        {isLoading ? <div className="px-4"><Loading label={tr('Memuat kru…', 'Loading crew…')} /></div> : rows.length === 0 ? (
           <EmptyState icon="users" title={tr('Tidak ada orang di sini', 'No one here')} action={canEdit && <Link to="/fleet/crew/new" className="btn btn-primary"><Icon name="plus" />{tr('Tambah anggota kru', 'Add crew member')}</Link>}>
             {tr('Tidak ada sopir atau kru yang cocok dengan filter ini.', 'No drivers or crew match these filters.')}
           </EmptyState>

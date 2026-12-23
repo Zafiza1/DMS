@@ -77,10 +77,10 @@ function RecordForm({ kind, master, row, readOnly }) {
             {row.isActive ? tr('Nonaktifkan', 'Deactivate') : tr('Aktifkan', 'Activate')}
           </button>
         )} />
-      {readOnly && <Banner tone="info" className="mb-5">{tr('Anda hanya dapat melihat data ini.', 'You can only view this record.')}</Banner>}
-      <ApiError error={save.error} className="mb-5" />
-      <Card bodyClassName="p-5 sm:p-6">
-        <div className="grid gap-5 sm:grid-cols-2">
+      {readOnly && <Banner tone="info" className="mb-3">{tr('Anda hanya dapat melihat data ini.', 'You can only view this record.')}</Banner>}
+      <ApiError error={save.error} className="mb-3" />
+      <Card bodyClassName="p-4 sm:p-4">
+        <div className="grid gap-3 sm:grid-cols-2">
           {master.fields.map((f, i) => (
             <div key={f.key} className={f.type === 'textarea' ? 'sm:col-span-2' : ''}>
               <Field label={f.label} required={f.required} error={errors[f.key]} id={`master-${f.key}`} hint={editing && i === 0 && !readOnly ? tr('Tidak dapat diubah setelah dibuat.', 'Cannot be changed after creation.') : undefined}>{control(f, i)}</Field>
@@ -89,7 +89,7 @@ function RecordForm({ kind, master, row, readOnly }) {
         </div>
       </Card>
       {!readOnly && (
-        <div className="mt-5 flex justify-end gap-3">
+        <div className="mt-3 flex justify-end gap-3">
           <button type="button" onClick={() => navigate(`/${kind}`)} className="btn btn-secondary">{tr('Batal', 'Cancel')}</button>
           <button type="submit" disabled={save.isPending} className="btn btn-primary">{save.isPending ? tr('Menyimpan…', 'Saving…') : tr('Simpan', 'Save')}</button>
         </div>

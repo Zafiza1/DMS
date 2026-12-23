@@ -25,20 +25,20 @@ export default function LoadBoard({ state, requestsById, tripLabels, readOnly, o
   const loadedCount = requestIds.length - waiting.length
 
   return (
-    <section aria-labelledby="waiting-heading" className="card p-5">
-      <div className="mb-3">
+    <section aria-labelledby="waiting-heading" className="p-3">
+      <div className="mb-2">
         <PanelHeader id="waiting-heading" icon="package" tone={waiting.length ? 'amber' : 'emerald'} title={tr('Menunggu dimuat', 'Waiting to be loaded')}
           aside={!readOnly && <RequestPicker exclude={requestIds} onPick={onAddRequest} />}>
-            {readOnly ? tr('Barang yang belum ada di trip.', 'Goods not on a trip.') : tr('Seret ke armada atau pilih “Muat ke…”. Yang tidak muat tetap di sini.', 'Drag onto a vehicle or choose “Load onto…”. What does not fit stays here.')}
+            {readOnly ? tr('Barang yang belum ada di trip.', 'Goods not on a trip.') : tr('Seret ke armada.', 'Drag onto a vehicle.')}
         </PanelHeader>
       </div>
 
       {waiting.length === 0 ? (
-        <p className="flex items-center gap-2 rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+        <p className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-[13px] font-medium text-emerald-800">
           <Icon name="checkCircle" />{requestIds.length ? tr('Semua sudah dimuat ke trip.', 'Everything is loaded onto trips.') : tr('Belum ada request — tambahkan request tervalidasi untuk direncanakan.', 'No requests yet — add validated requests to plan.')}
         </p>
       ) : (
-        <ul className="grid gap-3 2xl:grid-cols-2">
+        <ul className="grid gap-2">
           {waiting.map(({ request, lines }) => {
             const load = linesLoad(lines)
             const partly = lines.some((l) => l.qty < Number(l.item.qty))
@@ -53,14 +53,14 @@ export default function LoadBoard({ state, requestsById, tripLabels, readOnly, o
                   setTimeout(() => onDragChange(request.id), 0)
                 }}
                 onDragEnd={() => onDragChange(null)}
-                className={`rounded-xl border border-l-4 border-slate-200 border-l-amber-400 bg-white p-3 text-sm shadow-xs transition-shadow ${readOnly ? '' : 'cursor-grab hover:shadow-md active:cursor-grabbing'}`}>
+                className={`rounded-xl border border-l-4 border-slate-200 border-l-amber-400 bg-white px-3 py-2 text-[13px] transition-shadow ${readOnly ? '' : 'cursor-grab hover:shadow-md active:cursor-grabbing'}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   {!readOnly && <span className="text-slate-300" aria-hidden="true">⋮⋮</span>}
                   <span className="font-mono font-semibold text-slate-900">{request.code}</span>
                   <PriorityBadge priority={request.priority} emergency={request.isEmergency} />
                   {partly && <span className="text-xs font-medium text-amber-700">{tr('dimuat sebagian', 'partly loaded')}</span>}
                 </div>
-                <ul className="mt-2 space-y-0.5 text-slate-700">
+                <ul className="mt-1 text-slate-700">
                   {lines.map(({ item, qty }) => (
                     <li key={item.id}>
                       <span className="font-semibold">{fmt(qty)}</span> {item.uom} {item.description}
@@ -68,7 +68,7 @@ export default function LoadBoard({ state, requestsById, tripLabels, readOnly, o
                     </li>
                   ))}
                 </ul>
-                <p className={`mt-1 text-xs ${load.weightUnknown ? 'text-amber-700' : 'text-slate-500'}`}>
+                <p className={`text-xs ${load.weightUnknown ? 'text-amber-700' : 'text-slate-500'}`}>
                   {load.weightUnknown ? tr('Berat sebagian barang tidak diketahui — barang itu dimuat penuh', 'Weight unknown for some goods — they load fully') : `≈ ${fmt(load.kg)} kg${load.m3 ? ` · ${fmt(load.m3)} m³` : ''}`}
                 </p>
                 {!readOnly && (
@@ -92,7 +92,7 @@ export default function LoadBoard({ state, requestsById, tripLabels, readOnly, o
           })}
         </ul>
       )}
-      {!readOnly && loadedCount > 0 && waiting.length > 0 && <p className="mt-3 text-xs text-slate-500">{tr(`${loadedCount} request sudah dimuat penuh.`, `${loadedCount} request(s) fully loaded.`)}</p>}
+      {!readOnly && loadedCount > 0 && waiting.length > 0 && <p className="mt-2 text-xs text-slate-500">{tr(`${loadedCount} request sudah dimuat penuh.`, `${loadedCount} request(s) fully loaded.`)}</p>}
       {!readOnly && waiting.some(({ request }) => !state.shipments.some((s) => s.requestId === request.id)) && (
         <p className="mt-2 text-xs text-slate-500">{tr('Request yang tidak dimuat sama sekali tidak disimpan dalam rencana.', 'Requests with nothing loaded are not kept in the plan when you save.')}</p>
       )}

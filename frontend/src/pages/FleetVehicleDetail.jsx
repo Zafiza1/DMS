@@ -24,7 +24,7 @@ export default function FleetVehicleDetail() {
   const dims = cap.dims || {}
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         back={{ to: '/fleet/vehicles', label: tr('Kendaraan', 'Vehicle') }}
         title={v.plateNo}
@@ -79,7 +79,7 @@ export default function FleetVehicleDetail() {
       </Card>
 
       <Card title={tr('Kapasitas', 'Capacity')}>
-        {v.capacityComplete === false && <Alert tone="warning" className="mb-4">{tr('Kapasitas belum lengkap; kendaraan ini tidak dapat dipakai pada perencanaan.', 'Capacity is incomplete; this vehicle cannot be used in planning.')}</Alert>}
+        {v.capacityComplete === false && <Alert tone="warning" className="mb-3">{tr('Kapasitas belum lengkap; kendaraan ini tidak dapat dipakai pada perencanaan.', 'Capacity is incomplete; this vehicle cannot be used in planning.')}</Alert>}
         <Details columns="sm:grid-cols-3" items={[
           [tr('Berat (kg)', 'Weight (kg)'), formatNumber(cap.weightKg)], [tr('Volume (m³)', 'Volume (m³)'), formatNumber(cap.volumeM3, 2)], [tr('Luas bak (m²)', 'Deck area (m²)'), formatNumber(cap.deckAreaM2, 2)],
           [tr('Dimensi bak (m)', 'Deck dimensions (m)'), dims.length_m || dims.width_m || dims.height_m ? [dims.length_m, dims.width_m, dims.height_m].map((x) => x ?? '—').join(' × ') : '—'],
@@ -87,9 +87,9 @@ export default function FleetVehicleDetail() {
         ]} />
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card title={tr('Perjalanan terakhir', 'Recent trips')} bodyClassName="">
-          {(v.history?.trips || []).length === 0 ? <p className="p-5 text-sm text-slate-500">{tr('Belum ada perjalanan.', 'No trips yet.')}</p> : (
+          {(v.history?.trips || []).length === 0 ? <p className="p-4 text-sm text-slate-500">{tr('Belum ada perjalanan.', 'No trips yet.')}</p> : (
             <table className="table">
               <caption className="sr-only">{tr('Perjalanan terakhir', 'Recent trips')}</caption>
               <thead><tr><th scope="col">{tr('Tanggal', 'Date')}</th><th scope="col">{tr('Kode', 'Code')}</th><th scope="col">Status</th></tr></thead>
@@ -102,10 +102,10 @@ export default function FleetVehicleDetail() {
           )}
         </Card>
         <Card title={tr('Riwayat status', 'Status history')} bodyClassName="">
-          {(v.history?.statusChanges || []).length === 0 ? <p className="p-5 text-sm text-slate-500">{tr('Belum ada perubahan status.', 'No status changes yet.')}</p> : (
+          {(v.history?.statusChanges || []).length === 0 ? <p className="p-4 text-sm text-slate-500">{tr('Belum ada perubahan status.', 'No status changes yet.')}</p> : (
             <ul className="divide-y divide-slate-100 text-sm">
               {v.history.statusChanges.map((c, i) => (
-                <li key={i} className="px-5 py-3">
+                <li key={i} className="px-4 py-3">
                   <p className="font-medium text-slate-800">{c.from || '—'} → {c.to || '—'}</p>
                   <p className="text-xs text-slate-500">{formatDateTime(c.at)}{c.note ? ` · ${c.note}` : ''}</p>
                 </li>

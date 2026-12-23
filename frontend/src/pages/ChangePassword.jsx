@@ -39,8 +39,8 @@ export default function ChangePassword() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-6 py-12">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4" noValidate>
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
+      <form onSubmit={submit} className="w-full max-w-sm space-y-3" noValidate>
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{tr('Ganti kata sandi', 'Change password')}</h1>
         {forced
           ? <Banner tone="warning">{tr('Anda harus mengganti kata sandi sebelum melanjutkan.', 'You must change your password before continuing.')}</Banner>

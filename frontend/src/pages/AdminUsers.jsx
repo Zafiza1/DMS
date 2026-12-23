@@ -43,7 +43,7 @@ export default function AdminUsers() {
       <PageHeader title={tr('Pengguna & peran', 'Users & roles')} description={tr('Kelola akun, peran dan izin. Perubahan langsung berlaku dan tercatat di log audit.', 'Manage accounts, roles and permissions. Changes apply at once and are recorded in the audit log.')}
         actions={can('admin:users') && <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>{tr('+ Tambah pengguna', '+ Add user')}</button>} />
 
-      {notice && <Banner tone={notice.tone} onDismiss={() => setNotice(null)} className="mb-4">{notice.text}</Banner>}
+      {notice && <Banner tone={notice.tone} onDismiss={() => setNotice(null)} className="mb-3">{notice.text}</Banner>}
 
       <Card bodyClassName="p-0">
         <form onSubmit={apply} className="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4" role="search" aria-label={tr('Saring pengguna', 'Filter users')}>
@@ -144,7 +144,7 @@ function CreateUserDialog({ onClose, onCreated }) {
 
   return (
     <Dialog title={tr('Tambah pengguna', 'Add user')} onClose={onClose} busy={busy} dirty={Object.values(form).some((v) => v !== '')}>
-      <form onSubmit={submit} className="space-y-4" noValidate>
+      <form onSubmit={submit} className="space-y-3" noValidate>
         <ApiError error={error} focus />
         <Field label={tr('Nama', 'Name')} required error={firstError(fe, 'name')}>{(p) => <input {...p} value={form.name} onChange={set('name')} maxLength={120} className="input" autoComplete="off" />}</Field>
         <Field label={tr('Nama pengguna', 'Username')} required hint={tr('Untuk masuk. Huruf kecil, angka, titik, garis bawah atau tanda hubung; minimal 3 karakter.', 'Used to sign in. Lowercase letters, digits, dots, underscores or hyphens; at least 3 characters.')} error={firstError(fe, 'username')}>

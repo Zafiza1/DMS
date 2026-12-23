@@ -18,7 +18,7 @@ import { tr } from '../i18n'
 /** Section heading inside the two-column form grid. */
 function Section({ title, description }) {
   return (
-    <div className="border-t border-slate-100 pt-5 sm:col-span-2">
+    <div className="border-t border-slate-100 pt-4 sm:col-span-2">
       <h2 className="text-base font-semibold text-slate-900">{title}</h2>
       {description && <p className="text-sm text-slate-500">{description}</p>}
     </div>
@@ -114,11 +114,11 @@ function VehicleEditor({ vehicle }) {
         description={creating ? tr('Daftarkan kendaraan agar perencana dapat menugaskannya ke trip.', 'Register a vehicle so planners can assign it to trips.') : `${vehicle.type} · ${Object.fromEntries(OWNERSHIP)[vehicle.ownership] || vehicle.ownership}`}
       />
 
-      <div className="grid items-start gap-6 lg:grid-cols-3">
+      <div className="grid items-start gap-3 lg:grid-cols-3">
         <form
           onSubmit={(e) => { e.preventDefault(); save.mutate() }}
           aria-label={tr('Data master kendaraan', 'Vehicle master data')}
-          className="card grid gap-5 p-5 text-sm sm:grid-cols-2 sm:p-6 lg:col-span-2"
+          className="card grid gap-3 p-4 text-sm sm:grid-cols-2 sm:p-4 lg:col-span-2"
         >
           <div className="sm:col-span-2">
             <h2 className="text-base font-semibold text-slate-900">{tr('Rincian kendaraan', 'Vehicle details')}</h2>
@@ -249,7 +249,7 @@ function VehicleEditor({ vehicle }) {
         </form>
 
         {vehicle && (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3">
             {canEdit && <StatusPanel vehicle={vehicle} onChanged={() => setSaved(false)} />}
             <VehicleDocumentFiles vehicle={vehicle} canEdit={canEdit} />
             <AvailabilityPanel vehicle={vehicle} />
@@ -277,7 +277,7 @@ function StatusPanel({ vehicle, onChanged }) {
   })
 
   return (
-    <section aria-labelledby="status-heading" className="card p-5 text-sm">
+    <section aria-labelledby="status-heading" className="card p-4 text-sm">
       <h3 id="status-heading" className="font-semibold text-slate-900">{tr('Ubah status', 'Change status')}</h3>
       <p className="mb-3 text-xs text-slate-500">{tr('Kendaraan yang sedang perawatan, downtime, atau pensiun tidak dapat dimasukkan ke trip.', 'Vehicles in maintenance, downtime or retired cannot be put on trips.')}</p>
       {vehicle.status === 'assigned' && <Alert tone="info" className="mb-3">{tr('Sedang ditugaskan ke trip (diatur sistem).', 'Currently assigned to trips (set by the system).')}</Alert>}
@@ -315,7 +315,7 @@ function AvailabilityPanel({ vehicle }) {
   const result = data?.data
 
   return (
-    <section aria-labelledby="availability-heading" className="card p-5 text-sm">
+    <section aria-labelledby="availability-heading" className="card p-4 text-sm">
       <h3 id="availability-heading" className="font-semibold text-slate-900">{tr('Cek ketersediaan', 'Check availability')}</h3>
       <p className="mb-3 text-xs text-slate-500">{tr('Apakah kendaraan ini bebas pada hari tertentu? Pemesanan di rencana yang disetujui memblokirnya; draf bersifat sementara.', 'Is this vehicle free on a given day? Bookings in approved plans block it; drafts are tentative.')}</p>
       <form onSubmit={(e) => { e.preventDefault(); setAsked({ date, shift: shift.trim(), at: Date.now() }) }} className="mb-3 flex flex-wrap items-end gap-2">

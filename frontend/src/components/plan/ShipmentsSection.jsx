@@ -38,8 +38,8 @@ export default function ShipmentsSection({ state, requestsById, tripLabels, vali
   })
 
   return (
-    <section aria-labelledby="requests-heading" className="card p-5">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+    <section aria-labelledby="requests-heading" className="card p-4">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 id="requests-heading" className="text-base font-semibold text-slate-900">{tr('Jumlah dimuat', 'Loaded quantities')}</h2>
           <p className="text-sm text-slate-500">{tr('Setiap baris adalah satu shipment di satu trip. Ubah jumlah atau pindahkan ke trip lain bila muatan otomatis perlu disesuaikan.', 'Each row is one shipment on a trip. Change a quantity or move it to another trip if the automatic load needs adjusting.')}</p>
@@ -47,7 +47,7 @@ export default function ShipmentsSection({ state, requestsById, tripLabels, vali
       </div>
       {requestIds.length === 0 && <p className="rounded-lg bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">{tr('Belum ada yang dimuat — seret request ke trip.', 'Nothing loaded yet — drag a request onto a trip.')}</p>}
 
-      <div className="space-y-4">
+      <div className="space-y-3">
         {requestIds.map((requestId) => {
           const request = requestsById[requestId]
           if (!request) return null

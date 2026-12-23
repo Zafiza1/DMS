@@ -36,19 +36,19 @@ export default function Reports() {
       <PageHeader title={tr('Laporan & analitik', 'Reports & analytics')} description={tr(`Kinerja distribusi ${formatDate(from)} – ${formatDate(to)}.`, `Distribution performance ${formatDate(from)} – ${formatDate(to)}.`)}
         actions={<Segmented label={tr('Periode', 'Period')} value={days} onChange={(v) => setParams(v === '30' ? {} : { days: v }, { replace: true })} options={PERIODS.map((p) => [p.value, tr(...p.label)])} />} />
 
-      {q.isError && <p className="mb-4 text-sm text-red-600">{tr('Gagal memuat laporan.', 'Could not load the report.')}</p>}
+      {q.isError && <p className="mb-3 text-sm text-red-600">{tr('Gagal memuat laporan.', 'Could not load the report.')}</p>}
 
-      <section aria-label="KPI" className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <section aria-label="KPI" className="mb-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
         {(data ? kpiTiles(data) : [1, 2, 3, 4].map((k) => ({ key: k, label: tr('Memuat…', 'Loading…'), value: '–' }))).map((k) => (
           <div key={k.key} className="kpi">
             <span className="block text-xs font-medium text-slate-500">{k.label}</span>
-            <span className="mt-2 block text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{k.value}</span>
-            {k.hint && <span className="mt-1 block text-xs text-slate-500">{k.hint}</span>}
+            <span className="mt-0.5 block text-xl font-semibold tracking-tight text-slate-900 tabular-nums">{k.value}</span>
+            {k.hint && <span className="block text-xs text-slate-500">{k.hint}</span>}
           </div>
         ))}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-3 lg:grid-cols-3">
         <Card className="min-w-0 lg:col-span-2" title={tr(`${seriesLabel} per hari`, `${seriesLabel} per day`)} description={data ? tr(`Total ${bars.total} dalam periode`, `${bars.total} in the period`) : undefined}
           actions={<Segmented label={tr('Metrik', 'Metric')} value={series} onChange={setSeries} options={SERIES.map((s) => [s.value, tr(...s.label)])} />}>
           <DailyChart bars={bars} label={seriesLabel} loading={q.isLoading} />
@@ -69,7 +69,7 @@ export default function Reports() {
         <Card title={tr('Trip & armada', 'Trips & fleet')} description={data ? tr(`${data.trips.total} trip dalam periode`, `${data.trips.total} trips in the period`) : undefined}>
           <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">{tr('Trip menurut status', 'Trips by status')}</h3>
           <BarList rows={breakdown(data?.trips.byStatus, labelsOf(TRIP_STATUS))} empty={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada trip.', 'No trips yet.')} />
-          <h3 className="mb-2 mt-5 text-xs font-medium uppercase tracking-wide text-slate-500">{tr('Kendaraan saat ini', 'Vehicles now')}</h3>
+          <h3 className="mb-2 mt-3 text-xs font-medium uppercase tracking-wide text-slate-500">{tr('Kendaraan saat ini', 'Vehicles now')}</h3>
           <BarList rows={breakdown(data?.fleetNow, labelsOf(VEHICLE_STATUS))} empty={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada kendaraan.', 'No vehicles yet.')} />
         </Card>
       </div>

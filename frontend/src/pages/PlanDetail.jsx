@@ -90,20 +90,20 @@ export default function PlanDetail() {
         description={tr(`${plan.trips.length} trip · ${plan.shipments.length} shipment · disusun ${plan.createdBy || '—'}`, `${plan.trips.length} trip(s) · ${plan.shipments.length} shipment(s) · built by ${plan.createdBy || '—'}`)}
       />
 
-      <Card className="mb-6" bodyClassName="px-4 py-5 sm:px-6">
+      <Card className="mb-3" bodyClassName="px-4 py-5 sm:px-4">
         <Steps label={tr('Progres rencana', 'Plan progress')} steps={PLAN_STEPS} stopped={stoppedLabel} complete={plan.status === 'active'}
           current={stoppedLabel ? (plan.approvedAt ? 'active' : plan.submittedAt ? 'pending_approval' : 'draft') : plan.status} />
         <NextStep plan={plan} user={user} can={can} pendingChanges={pending} />
       </Card>
 
       {plan.lastDecision && ['draft', 'cancelled'].includes(plan.status) && (
-        <Alert tone={plan.lastDecision.action === 'rejected' ? 'warning' : 'error'} className="mb-6"
+        <Alert tone={plan.lastDecision.action === 'rejected' ? 'warning' : 'error'} className="mb-3"
           title={plan.lastDecision.action === 'rejected' ? tr('Dikembalikan oleh Manager Distribusi', 'Sent back by the Distribution Manager') : tr('Rencana dibatalkan', 'Plan cancelled')}>
           “{plan.lastDecision.note || tr('tanpa catatan', 'no note')}” — {plan.lastDecision.by}, {formatWib(plan.lastDecision.at)}
         </Alert>
       )}
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-3">
+      <div className="mb-3 grid gap-3 lg:grid-cols-3">
         <Card title={tr('Siapa melakukan apa', 'Who did what')} className="min-w-0 lg:col-span-2">
           <Details columns="sm:grid-cols-2" items={[
             [tr('Disusun oleh', 'Built by'), `${plan.createdBy || '—'} · ${formatWib(plan.createdAt)}`],
@@ -119,7 +119,7 @@ export default function PlanDetail() {
       </div>
 
       {changing && (
-        <div className="mb-6">
+        <div className="mb-3">
           {changeVehicles.data
             ? <PlanChangeForm plan={plan} vehicles={changeVehicles.data.data} crew={crew}
                 onDone={() => { setChanging(false); setTab('changes') }} onCancel={() => setChanging(false)} />
@@ -127,7 +127,7 @@ export default function PlanDetail() {
         </div>
       )}
 
-      <div role="tablist" aria-label={tr('Bagian rencana', 'Plan sections')} onKeyDown={onTabKeys} className="flex gap-6 border-b border-slate-200">
+      <div role="tablist" aria-label={tr('Bagian rencana', 'Plan sections')} onKeyDown={onTabKeys} className="flex gap-3 border-b border-slate-200">
         {tabs.map(([key, label, count]) => (
           <button key={key} type="button" role="tab" id={`tab-${key}`} aria-controls="plan-tabpanel" aria-selected={tab === key} tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}
             className={`-mb-px inline-flex items-center gap-2 border-b-2 px-1 pb-3 text-sm font-medium transition-colors ${
@@ -262,7 +262,7 @@ function NextStep({ plan, user, can, pendingChanges }) {
     text = plan.status === 'cancelled' ? tr('rencana ini dibatalkan; request-nya kembali ke antrean.', 'this plan was cancelled; its requests are back in the queue.') : tr('rencana ini sudah digantikan oleh yang lebih baru.', 'this plan was replaced by a newer one.')
   }
   return (
-    <div className={`mt-5 flex gap-3 rounded-lg px-4 py-3 text-sm ${you ? 'bg-blue-50 text-blue-900' : 'bg-slate-50 text-slate-700'}`}>
+    <div className={`mt-3 flex gap-3 rounded-lg px-4 py-3 text-sm ${you ? 'bg-blue-50 text-blue-900' : 'bg-slate-50 text-slate-700'}`}>
       <Icon name={you ? 'arrowRight' : 'info'} className={`mt-0.5 size-4 ${you ? 'text-blue-600' : 'text-slate-400'}`} />
       <p><span className="font-semibold">{you ? tr('Giliran Anda: ', 'Your turn: ') : 'Status: '}</span>{text}</p>
     </div>
@@ -276,7 +276,7 @@ function PlanContent({ plan }) {
   const validation = plan.validation
   const clean = validation && validation.errors === 0 && validation.warnings === 0
   return (
-    <div className="space-y-6 text-sm">
+    <div className="space-y-3 text-sm">
       {validation && (
         <Card title={tr('Pemeriksaan batasan', 'Constraint check')} description={tr('Pemeriksaan otomatis kapasitas, muatan, kru, jadwal, dan jumlah.', 'Automatic checks of capacity, cargo, crew, schedule and quantities.')}
           actions={clean ? <Badge tone="emerald"><Icon name="check" className="size-3" />{tr('Semua aman', 'All clear')}</Badge>
@@ -287,10 +287,10 @@ function PlanContent({ plan }) {
 
       <section aria-labelledby="trips-title">
         <h2 id="trips-title" className="mb-3 text-base font-semibold text-slate-900">{tr('Trip', 'Trips')}</h2>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-3 lg:grid-cols-2">
           {plan.trips.map((t) => (
-            <article key={t.id} aria-label={`Trip ${t.code}`} data-testid="plan-trip" className="card p-5">
-              <header className="mb-4 flex flex-wrap items-center gap-2">
+            <article key={t.id} aria-label={`Trip ${t.code}`} data-testid="plan-trip" className="card p-4">
+              <header className="mb-3 flex flex-wrap items-center gap-2">
                 <span className="flex size-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icon name="truck" className="size-5" /></span>
                 <div className="mr-auto">
                   <p className="font-mono font-semibold text-slate-900">{t.code}</p>
@@ -360,7 +360,7 @@ function ChangeList({ plan, changes, loading, error, user, can, vehicles, vehicl
     )
   }
   return (
-    <ul className="space-y-4">
+    <ul className="space-y-3">
       {changes.map((c) => <ChangeItem key={c.id} plan={plan} change={c} user={user} can={can} vehicles={vehicles} vehiclesLoading={vehiclesLoading} crewNames={crewNames} />)}
     </ul>
   )
@@ -387,7 +387,7 @@ function ChangeItem({ plan, change, user, can, vehicles, vehiclesLoading, crewNa
   const stale = change.status === 'pending' && change.baseVersion !== plan.version
 
   return (
-    <li data-testid="change-item" className={`card p-5 text-sm ${change.status === 'pending' ? 'border-amber-200' : ''}`}>
+    <li data-testid="change-item" className={`card p-4 text-sm ${change.status === 'pending' ? 'border-amber-200' : ''}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold text-slate-900">{kindLabel(change.kind) || titleCase(change.kind)} {tr('perubahan', 'change')}</span>
         <StatusBadge kind="change" status={change.status} />
@@ -488,13 +488,13 @@ function VersionHistory({ versions, loading, error, crewNames }) {
   const crewName = (id) => crewNames[id] || tr('anggota kru', 'crew member')
 
   return (
-    <ol className="relative space-y-4 border-l-2 border-slate-200 pl-6 text-sm">
+    <ol className="relative space-y-3 border-l-2 border-slate-200 pl-6 text-sm">
       {versions.map((v, i) => {
         const previous = versions[i + 1] // newest first
         const trips = v.snapshot.trips || []
         const changed = previous ? snapshotDiff(previous.snapshot, v.snapshot) : []
         return (
-          <li key={v.version} data-testid="plan-version" className="card relative p-5">
+          <li key={v.version} data-testid="plan-version" className="card relative p-4">
             <span className={`absolute top-6 -left-[33px] size-3.5 rounded-full border-2 border-white ${i === 0 ? 'bg-blue-600' : 'bg-slate-300'}`} aria-hidden="true" />
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-slate-900">v{v.version}</span>

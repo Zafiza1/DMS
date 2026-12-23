@@ -213,7 +213,7 @@ export default function RequestDetail() {
       />
 
       {openWarnings.length > 0 && (
-        <div className="mb-5 space-y-2" aria-label={tr('Peringatan', 'Warnings')}>
+        <div className="mb-3 space-y-2" aria-label={tr('Peringatan', 'Warnings')}>
           {openWarnings.map((w) => (
             <Banner key={w.code} tone={w.severity === 'error' ? 'error' : 'warning'} title={w.code === 'ERP_NEEDS_COMPLETION' ? tr('Draf ERP perlu dilengkapi', 'ERP draft needs completing') : tr('Perhatian', 'Attention')}>
               <p>{w.message}</p>
@@ -225,18 +225,18 @@ export default function RequestDetail() {
         </div>
       )}
       {r.source === 'erp' && r.status === 'draft' && gaps.length > 0 && (
-        <Banner tone="warning" title={tr('Belum lengkap', 'Incomplete')} className="mb-5">{tr(`Admin Distribusi perlu melengkapi: ${gaps.join(', ')} muatan.`, `Distribution Admin needs to fill in the cargo ${gaps.join(', ')}.`)}</Banner>
+        <Banner tone="warning" title={tr('Belum lengkap', 'Incomplete')} className="mb-3">{tr(`Admin Distribusi perlu melengkapi: ${gaps.join(', ')} muatan.`, `Distribution Admin needs to fill in the cargo ${gaps.join(', ')}.`)}</Banner>
       )}
 
       {nextText && (
-        <p className="mb-6 flex gap-3 rounded-[var(--radius-card)] border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-slate-700">
+        <p className="mb-3 flex gap-3 rounded-[var(--radius-card)] border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-slate-700">
           <Icon name="arrowRight" className="mt-0.5 size-4 text-blue-500" />
           <span><span className="font-semibold">{canValidate || canEdit ? tr('Giliran Anda: ', 'Your turn: ') : tr('Langkah berikutnya: ', 'Next step: ')}</span>{nextText}</span>
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-6 lg:col-span-2">
+      <div className="grid gap-3 lg:grid-cols-3">
+        <div className="min-w-0 space-y-3 lg:col-span-2">
           <Card title={tr('Rincian request', 'Request details')}>
             <Details items={[
               [tr('Dibutuhkan pada', 'Needed by'), formatDateTime(r.neededBy)],
@@ -248,12 +248,12 @@ export default function RequestDetail() {
               [tr('Referensi', 'Reference'), r.businessRef?.type || r.businessRef?.no ? `${r.businessRef?.type || ''} ${r.businessRef?.no || ''}`.trim() : '—'],
               noteOf(r) && [tr('Catatan', 'Notes'), <span key="note" className="whitespace-pre-line">{noteOf(r)}</span>, true],
             ].filter(Boolean)} />
-            {r.urgentReason && <Banner tone="error" title={tr('Alasan urgent', 'Urgent reason')} className="mt-5">{r.urgentReason}</Banner>}
-            {r.decisionNote && <Banner tone="warning" title={tr('Catatan Supervisor', 'Supervisor note')} className="mt-5">{r.decisionNote}</Banner>}
+            {r.urgentReason && <Banner tone="error" title={tr('Alasan urgent', 'Urgent reason')} className="mt-3">{r.urgentReason}</Banner>}
+            {r.decisionNote && <Banner tone="warning" title={tr('Catatan Supervisor', 'Supervisor note')} className="mt-3">{r.decisionNote}</Banner>}
           </Card>
 
           <Card title={tr('Muatan', 'Cargo')} bodyClassName="">
-            <dl className="grid gap-4 border-b border-slate-100 p-5 sm:grid-cols-3" aria-label={tr('Dimensi muatan', 'Cargo dimensions')}>
+            <dl className="grid gap-3 border-b border-slate-100 p-4 sm:grid-cols-3" aria-label={tr('Dimensi muatan', 'Cargo dimensions')}>
               {CARGO_FIELDS.map((f) => {
                 const v = r[CARGO_RESOURCE_KEYS[f.key]]
                 const filled = Number(v) > 0
@@ -285,7 +285,7 @@ export default function RequestDetail() {
           </Card>
 
           <Card title={tr('Rute', 'Route')}>
-            <ol className="relative space-y-5 border-l-2 border-dashed border-slate-200 pl-6">
+            <ol className="relative space-y-3 border-l-2 border-dashed border-slate-200 pl-6">
               {(r.locations || []).map((l, i) => (
                 <li key={l.id} className="relative">
                   <span aria-hidden="true" className="absolute top-0 -left-[33px] flex size-6 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold text-white">{i + 1}</span>
@@ -302,13 +302,13 @@ export default function RequestDetail() {
           </Card>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-3">
           <Card title={tr('Progres request', 'Request progress')} actions={health && <Badge tone={health.tone} dot>{health.label}</Badge>}>
             <ProgressTracker steps={stepsOf(r)} {...progressOf(r)} label={tr('Progres request', 'Request progress')} />
           </Card>
           {hasActions && (
             <Card title={tr('Tindakan', 'Actions')}>
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {canEdit && <Link to={`/requests/${r.id}/edit`} className="btn btn-primary w-full"><Icon name="pencil" />{SENT_BACK_STATUSES.includes(r.status) ? tr('Ubah dan ajukan ulang', 'Edit and resubmit') : tr('Ubah request', 'Edit request')}</Link>}
                 {canSubmit && (
                   <button type="button" onClick={() => submit.mutate()} disabled={submit.isPending} className="btn btn-secondary w-full">
@@ -358,7 +358,7 @@ export default function RequestDetail() {
 
           <Card title={tr('Riwayat', 'History')}>
             {(r.approvals || []).length === 0 ? <p className="text-sm text-slate-500">{tr('Belum ada keputusan.', 'No decisions yet.')}</p> : (
-              <ol className="space-y-4">
+              <ol className="space-y-3">
                 {r.approvals.map((a) => (
                   <li key={a.id} className="flex gap-3">
                     <span className="mt-1.5 size-2 shrink-0 rounded-full bg-blue-500" aria-hidden="true" />

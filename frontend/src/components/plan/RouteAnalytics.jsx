@@ -22,7 +22,7 @@ function Chain({ depot, stops, tone = 'slate' }) {
         return (
           <span key={i} className="inline-flex max-w-full items-center">
             {i > 0 && <span className="px-1 whitespace-pre text-slate-400"> → </span>}
-            <span className={`min-w-0 rounded-full px-2 py-1 font-medium ring-1 ring-inset ${end ? 'bg-slate-100 text-slate-600 ring-slate-200' : chip}`}>{p.name}</span>
+            <span className={`min-w-0 rounded-full px-2 py-0.5 font-medium ring-1 ring-inset ${end ? 'bg-slate-100 text-slate-600 ring-slate-200' : chip}`}>{p.name}</span>
           </span>
         )
       })}
@@ -48,13 +48,13 @@ function Compare({ km, bestKm }) {
 /** Distance, time and fuel of each trip, and the most efficient stop order with one click to use it. */
 export default function RouteAnalytics({ items, readOnly, onApply }) {
   return (
-    <section aria-labelledby="route-heading" className="card space-y-4 p-5 text-sm">
+    <section aria-labelledby="route-heading" className="card space-y-2 p-3 text-[13px]">
       <PanelHeader id="route-heading" icon="route" tone="emerald" title={tr('Analitik rute', 'Route analytics')}>
-        {tr('Jarak, waktu, BBM, dan urutan rute paling efisien per trip.', 'Distance, time, fuel and the most efficient route per trip.')}
+        {tr('Jarak, waktu, dan BBM per trip.', 'Distance, time and fuel per trip.')}
       </PanelHeader>
-      {items.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-slate-500">{tr('Muat request ke armada untuk melihat rutenya.', 'Load a request onto a vehicle to see its route.')}</p>}
+      {items.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 px-4 py-4 text-center text-slate-500">{tr('Muat request ke armada untuk melihat rutenya.', 'Load a request onto a vehicle to see its route.')}</p>}
       {items.map(({ trip, label, estimate: e }) => (
-        <article key={trip.key} aria-label={tr(`Rute ${label}`, `Route ${label}`)} className="space-y-3 rounded-xl border border-slate-200 p-4">
+        <article key={trip.key} aria-label={tr(`Rute ${label}`, `Route ${label}`)} className="space-y-2 border-t border-line pt-2">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="mr-auto font-semibold text-slate-900">{label}</h3>
             {e.km !== null && (e.savedKm > 0.05
@@ -71,7 +71,7 @@ export default function RouteAnalytics({ items, readOnly, onApply }) {
             <>
               <dl className="grid grid-cols-3 gap-2">
                 {[['route', tr('Jarak', 'Distance'), `${one(e.km)} km`], ['clock', tr('Waktu jalan', 'Driving time'), duration(e.hours)], ['fuel', tr('BBM', 'Fuel'), e.liters === null ? '—' : `${one(e.liters)} L`]].map(([icon, k, v]) => (
-                  <div key={k} className="rounded-lg bg-canvas px-3 py-2"><dt className="flex items-center gap-1.5 text-xs text-slate-500"><Icon name={icon} className="size-3.5" />{k}</dt><dd className="mt-0.5 font-semibold text-slate-900 tabular-nums">{v}</dd></div>
+                  <div key={k} className="rounded-md bg-canvas px-2.5 py-1.5"><dt className="flex items-center gap-1.5 text-xs text-slate-500"><Icon name={icon} className="size-3.5" />{k}</dt><dd className="mt-0.5 font-semibold text-slate-900 tabular-nums">{v}</dd></div>
                 ))}
               </dl>
               <Chain depot={e.depot} stops={e.stops} />

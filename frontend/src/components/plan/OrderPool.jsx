@@ -53,30 +53,27 @@ export default function OrderPool({ trips, canMove, blockedReason, onMove, onAdd
   const meta = pool.data?.meta
 
   return (
-    <section aria-labelledby="pool-heading" className="card space-y-4 p-5 text-sm">
+    <section aria-labelledby="pool-heading" className="flex min-h-0 flex-1 flex-col gap-2 p-3 text-[13px]">
       <PanelHeader id="pool-heading" icon="inbox" title={tr('Daftar request', 'Request list')}>
-        {tr('Seret kartu ke armada, atau tekan + untuk menambahkannya.', 'Drag a card onto a vehicle, or press + to add it.')}
+        {tr('Seret ke armada, atau tekan +.', 'Drag onto a vehicle, or press +.')}
       </PanelHeader>
 
-      <form role="search" aria-label={tr('Filter order', 'Order filters')} onSubmit={(e) => e.preventDefault()} className="grid gap-3 rounded-xl bg-canvas p-3 sm:grid-cols-2">
-        <Field label={tr('Cari (kode, ref, lokasi)', 'Search (code, ref, location)')}>
-          <input type="search" value={params.get('q') || ''} onChange={(e) => setFilter('q', e.target.value)} className="input" placeholder="DR-…" />
-        </Field>
-        <Field label={tr('Prioritas', 'Priority')}>
-          <select value={params.get('priority') || ''} onChange={(e) => setFilter('priority', e.target.value)} className="input">
-            <option value="">{tr('Semua', 'All')}</option>
-            {Object.entries(PRIORITY_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-        </Field>
+      <form role="search" aria-label={tr('Filter order', 'Order filters')} onSubmit={(e) => e.preventDefault()} className="grid grid-cols-[minmax(0,1fr)_10rem] gap-2">
+        <input type="search" value={params.get('q') || ''} onChange={(e) => setFilter('q', e.target.value)} className="input"
+          aria-label={tr('Cari (kode, ref, lokasi)', 'Search (code, ref, location)')} placeholder={tr('Cari kode, ref, lokasi…', 'Search code, ref, location…')} />
+        <select value={params.get('priority') || ''} onChange={(e) => setFilter('priority', e.target.value)} aria-label={tr('Prioritas', 'Priority')} className="input">
+          <option value="">{tr('Semua prioritas', 'All priorities')}</option>
+          {Object.entries(PRIORITY_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <details className="col-span-2" open={['region', 'neededFrom', 'type', 'department', 'neededTo', 'cargoClass', 'source'].some((k) => params.get(k)) || undefined}>
+          <summary className="inline-block cursor-pointer text-xs font-medium text-blue-600">{tr('Filter lainnya', 'More filters')}</summary>
+          <div className="mt-2 grid gap-2 rounded-lg bg-canvas p-2.5 sm:grid-cols-2">
         <Field label={tr('Wilayah', 'Region')}>
           <input type="text" value={params.get('region') || ''} onChange={(e) => setFilter('region', e.target.value)} className="input" />
         </Field>
         <Field label={tr('Dibutuhkan dari', 'Needed from')}>
           <input type="date" value={params.get('neededFrom') || ''} onChange={(e) => setFilter('neededFrom', e.target.value)} className="input" />
         </Field>
-        <details className="sm:col-span-2" open={['type', 'department', 'neededTo', 'cargoClass', 'source'].some((k) => params.get(k)) || undefined}>
-          <summary className="cursor-pointer text-sm font-medium text-blue-600">{tr('Filter lainnya', 'More filters')}</summary>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <Field label={tr('Jenis', 'Type')}>
           <select value={params.get('type') || ''} onChange={(e) => setFilter('type', e.target.value)} className="input">
             <option value="">{tr('Semua', 'All')}</option>
@@ -109,7 +106,7 @@ export default function OrderPool({ trips, canMove, blockedReason, onMove, onAdd
       </form>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p role="status" aria-live="polite" data-testid="pool-count" className="font-medium text-slate-700">
+        <p role="status" aria-live="polite" data-testid="pool-count" className="text-xs text-slate-500">
           {meta ? tr(`Menampilkan ${meta.shown} dari ${meta.total} order`, `Showing ${meta.shown} of ${meta.total} orders`) : pool.isLoading ? tr('Memuat order…', 'Loading orders…') : ''}
         </p>
         {activeCount > 0 && <button type="button" onClick={clear} className="btn btn-ghost btn-sm">{tr('Hapus filter', 'Clear filters')} ({activeCount})</button>}
@@ -126,7 +123,7 @@ export default function OrderPool({ trips, canMove, blockedReason, onMove, onAdd
           )}
         </EmptyState>
       ) : (
-        <ul className="-mr-2 max-h-[46rem] space-y-2.5 overflow-y-auto py-0.5 pr-2 [scrollbar-width:thin]">
+        <ul className="-mr-1 max-h-[34rem] space-y-2 overflow-y-auto pr-1 [scrollbar-width:thin]">
           {rows.map((r) => (
             <OrderRow key={r.id} order={r} trips={trips} canMove={canMove} blockedReason={blockedReason}
               open={expanded === r.id} onToggle={() => setExpanded((cur) => (cur === r.id ? null : r.id))} onMove={onMove} onAdd={onAdd} placed={placed.includes(r.id)} onDragChange={onDragChange} />
@@ -155,8 +152,8 @@ function OrderRow({ order, trips, canMove, blockedReason, open, onToggle, onMove
   const kg = order.items.some((i) => i.weightKg == null) ? null : order.items.reduce((sum, i) => sum + Number(i.weightKg), 0)
   const summary = order.items.map((i) => `${fmtNum(i.qty ?? 0)} ${unitWord(i)} ${i.description}`).join(', ')
   return (
-    <li data-testid="pool-order" className={`overflow-hidden rounded-xl border border-l-4 bg-white transition-shadow ${EDGE[order.priority] || EDGE.normal} ${placed ? 'bg-blue-50/40' : 'hover:shadow-md'}`}>
-      <div draggable={Boolean(onDragChange)} className={`p-3 ${onDragChange ? 'cursor-grab active:cursor-grabbing' : ''}`}
+    <li data-testid="pool-order" className={`overflow-hidden rounded-lg border border-l-4 bg-white transition-shadow ${EDGE[order.priority] || EDGE.normal} ${placed ? 'bg-blue-50/40' : 'hover:shadow-md'}`}>
+      <div draggable={Boolean(onDragChange)} className={`px-3 py-2 ${onDragChange ? 'cursor-grab active:cursor-grabbing' : ''}`}
         onDragStart={(e) => {
           e.dataTransfer.setData(DRAG_TYPE, order.id)
           e.dataTransfer.setData('text/plain', order.code)
@@ -175,15 +172,15 @@ function OrderRow({ order, trips, canMove, blockedReason, open, onToggle, onMove
             {!placed && onAdd && <button type="button" onClick={() => onAdd(order.id)} aria-label={tr('Tambah ke rencana', 'Add to the plan')} aria-describedby={codeId} title={tr('Tambah ke rencana', 'Add to the plan')} className="btn btn-secondary btn-sm px-1.5"><Icon name="plus" className="size-4" /></button>}
           </span>
         </div>
-        <p className="mt-1.5 truncate font-medium text-slate-800" title={summary}>{summary}{kg !== null && <span className="font-normal text-slate-500"> · {fmtNum(kg)} kg</span>}</p>
+        <p className="mt-1 truncate font-medium text-slate-800" title={summary}>{summary}{kg !== null && <span className="font-normal text-slate-500"> · {fmtNum(kg)} kg</span>}</p>
         {stops.length > 0 && (
-          <p className="mt-1 flex items-start gap-1.5 text-xs text-slate-600">
+          <p className="mt-0.5 flex items-start gap-1.5 text-xs text-slate-600">
             <Icon name="mapPin" className="mt-px size-3.5 shrink-0 text-slate-400" />
             <span className="min-w-0">{pickup ? `${pickup.name} → ` : ''}{stops[0].name}{stops.length > 1 ? ` +${stops.length - 1} ${tr('tujuan', 'more')}` : ''}{regions && <span className="text-slate-500"> · {regions}</span>}</span>
           </p>
         )}
         {(order.neededBy || order.linkedPlan) && (
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
             {order.neededBy && <span className="inline-flex items-center gap-1.5"><Icon name="clock" className="size-3.5 text-slate-400" />{tr('Dibutuhkan', 'Needed by')} {formatDate(order.neededBy)}</span>}
             {order.linkedPlan && <span>{tr('Sebagian di', 'Partly in')} {order.linkedPlan.code}</span>}
           </p>
@@ -191,7 +188,7 @@ function OrderRow({ order, trips, canMove, blockedReason, open, onToggle, onMove
       </div>
       {order.urgentReason && <p className="mx-3 mb-3 rounded-md bg-red-50 px-2 py-1 text-xs text-red-800">{tr('Alasan urgent', 'Urgent reason')}: {order.urgentReason}</p>}
       {open && (
-        <div id={panelId} className="space-y-4 border-t border-slate-100 p-3">
+        <div id={panelId} className="space-y-3 border-t border-slate-100 p-3">
           {cylinders.map((item) => (
             <CylinderGroup key={item.id} order={order} item={item} trips={trips} canMove={canMove} blockedReason={blockedReason} onMove={onMove} />
           ))}

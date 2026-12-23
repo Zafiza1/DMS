@@ -53,7 +53,7 @@ export default function MasterList({ kind }) {
     <div>
       <PageHeader title={master.title} description={master.description} actions={addButton} />
       <Card bodyClassName="">
-        <section aria-label="Filter" className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-4 sm:px-5">
+        <section aria-label="Filter" className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-4 sm:px-4">
           <label className="relative min-w-56 flex-1 sm:max-w-96">
             <span className="sr-only">{tr('Cari', 'Search')}</span>
             <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
@@ -69,7 +69,7 @@ export default function MasterList({ kind }) {
           </label>
         </section>
 
-        {result.isLoading ? <div className="px-5"><LoadingState label={tr('Memuat data…', 'Loading data…')} /></div>
+        {result.isLoading ? <div className="px-4"><LoadingState label={tr('Memuat data…', 'Loading data…')} /></div>
           : result.error && !result.data ? <ErrorState error={result.error} onRetry={() => result.refetch()} title={tr('Data tidak dapat dimuat', 'The data could not be loaded')} />
           : rows.length === 0 ? (
             <EmptyView icon={master.icon} title={filtered ? tr('Tidak ada data yang cocok', 'No matching data') : tr(`Belum ada ${master.one}`, `No ${kind} yet`)} action={!filtered && addButton}>

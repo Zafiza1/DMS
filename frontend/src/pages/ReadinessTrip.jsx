@@ -33,7 +33,7 @@ export default function ReadinessTrip() {
   const r = data.data
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         back={{ to: '/schedule', label: tr('Jadwal armada', 'Fleet schedule') }}
         title={tr(`Kesiapan ${r.tripCode || 'perjalanan'}`, `Readiness ${r.tripCode || 'trip'}`)}
@@ -57,7 +57,7 @@ export default function ReadinessTrip() {
       )}
 
       <Card title={tr('Check-in kru', 'Crew check-in')} bodyClassName="">
-        {(r.checkIns || []).length === 0 ? <p className="p-5 text-sm text-slate-500">{tr('Belum ada kru pada perjalanan ini.', 'No crew on this trip yet.')}</p> : (
+        {(r.checkIns || []).length === 0 ? <p className="p-4 text-sm text-slate-500">{tr('Belum ada kru pada perjalanan ini.', 'No crew on this trip yet.')}</p> : (
           <ul className="divide-y divide-slate-100 text-sm">
             {r.checkIns.map((c) => <CheckInRow key={c.crewMemberId} c={c} tripId={tripId} canRecord={canCheckIn} />)}
           </ul>
@@ -65,7 +65,7 @@ export default function ReadinessTrip() {
       </Card>
 
       <Card title={tr('Checklist kendaraan', 'Vehicle checklist')} bodyClassName="">
-        {!r.checklist ? <p className="p-5 text-sm text-slate-500">{tr('Checklist belum dikirim oleh pengemudi.', 'The driver has not sent the checklist yet.')}</p> : (
+        {!r.checklist ? <p className="p-4 text-sm text-slate-500">{tr('Checklist belum dikirim oleh pengemudi.', 'The driver has not sent the checklist yet.')}</p> : (
           <table className="table">
             <caption className="sr-only">{tr('Hasil checklist', 'Checklist results')}</caption>
             <thead><tr><th scope="col">{tr('Item', 'Item')}</th><th scope="col">{tr('Hasil', 'Result')}</th><th scope="col">{tr('Catatan', 'Note')}</th></tr></thead>
@@ -94,7 +94,7 @@ function CheckInRow({ c, tripId, canRecord }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['trip-readiness', tripId] }),
   })
   return (
-    <li className="flex flex-wrap items-center gap-3 px-5 py-3">
+    <li className="flex flex-wrap items-center gap-3 px-4 py-3">
       <span className="font-medium text-slate-800">{c.name}</span>
       <span className="text-xs text-slate-500">{c.role}</span>
       {c.checkedIn
@@ -129,7 +129,7 @@ function LoadingCheck({ readiness: r, tripId, planId, canRecord }) {
       {canRecord ? (
         !planId ? <Alert tone="info">{tr('Buka halaman ini dari jadwal armada atau rencana agar pengecekan muatan dapat dicatat.', 'Open this page from the fleet schedule or a plan so the loading check can be recorded.')}</Alert> : (
           <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} aria-label={tr('Pengecekan muatan', 'Loading check')} className="flex max-w-xl flex-col gap-3 text-sm">
-            <fieldset className="flex gap-4">
+            <fieldset className="flex gap-3">
               <legend className="mb-1 text-xs font-medium text-slate-600">{tr('Hasil', 'Result')}</legend>
               <label className="flex items-center gap-2"><input type="radio" name="result" checked={result === 'ok'} onChange={() => setResult('ok')} />{tr('Sesuai', 'Matches')}</label>
               <label className="flex items-center gap-2"><input type="radio" name="result" checked={result === 'not_ok'} onChange={() => setResult('not_ok')} />{tr('Tidak sesuai', 'Does not match')}</label>

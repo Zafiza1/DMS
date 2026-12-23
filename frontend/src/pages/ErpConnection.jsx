@@ -54,9 +54,9 @@ function ConnectionEditor({ saved }) {
         meta={saved?.isActive ? <Badge tone="emerald" dot>{tr('Aktif', 'Active')}</Badge> : <Badge tone="slate" dot>{tr('Nonaktif', 'Inactive')}</Badge>}
         description={tr(`Sistem: ${saved?.system || 'ERP'}. Alamat harus https dan terdaftar di daftar host yang diizinkan server. Kunci rahasia tidak pernah ditampilkan kembali.`, `System: ${saved?.system || 'ERP'}. The address must be https and on the server allow-list. The secret is never shown again.`)}
       />
-      <div className="grid items-start gap-6 lg:grid-cols-3">
+      <div className="grid items-start gap-3 lg:grid-cols-3">
         <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} aria-label={tr('Pengaturan koneksi ERP', 'ERP connection settings')}
-          className="card grid gap-5 p-5 text-sm sm:grid-cols-2 sm:p-6 lg:col-span-2">
+          className="card grid gap-3 p-4 text-sm sm:grid-cols-2 sm:p-4 lg:col-span-2">
           <label className="flex flex-col gap-1 sm:col-span-2">
             <span className="text-xs text-gray-500">{tr('Alamat dasar (base URL) *', 'Base URL *')}</span>
             <input type="url" required maxLength={255} value={form.baseUrl} onChange={set('baseUrl')} placeholder="https://erp.perusahaan.co.id/api" className={`${input} font-mono`} />

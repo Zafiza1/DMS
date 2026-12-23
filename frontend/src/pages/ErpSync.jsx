@@ -58,13 +58,13 @@ export default function ErpSync() {
         )}
       />
 
-      {sync.error && <Alert tone="error" role="alert" className="mb-4">{sync.error.message}</Alert>}
-      {status.error && <Alert tone="error" className="mb-4">{tr('Status ERP tidak dapat dimuat', 'ERP status could not be loaded')}: {status.error.message}</Alert>}
-      {s?.banner && <Alert tone="warning" role="alert" className="mb-4" title={tr('Perlu perhatian', 'Needs attention')}>{s.banner.message}</Alert>}
+      {sync.error && <Alert tone="error" role="alert" className="mb-3">{sync.error.message}</Alert>}
+      {status.error && <Alert tone="error" className="mb-3">{tr('Status ERP tidak dapat dimuat', 'ERP status could not be loaded')}: {status.error.message}</Alert>}
+      {s?.banner && <Alert tone="warning" role="alert" className="mb-3" title={tr('Perlu perhatian', 'Needs attention')}>{s.banner.message}</Alert>}
 
       {status.isLoading ? <Loading /> : s && <StatusTiles s={s} />}
 
-      <div className="mt-6">
+      <div className="mt-3">
         <Segmented label={tr('Bagian', 'Section')} value={tab} onChange={setTab} options={[
           ['runs', tr('Riwayat sinkronisasi', 'Sync runs')],
           ['quarantine', tr('Karantina', 'Quarantine'), s?.quarantined || null],
@@ -90,7 +90,7 @@ function Tile({ label, children, hint }) {
 function StatusTiles({ s }) {
   const last = s.lastRun ? runStatus(s.lastRun.status) : null
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Tile label={tr('Koneksi', 'Connection')} hint={s.mock ? tr('Driver tiruan (mock)', 'Mock driver') : s.erpDriver?.toUpperCase()}>
         {s.connected ? <Badge tone="emerald" dot>{tr('Terhubung', 'Configured')}</Badge> : <Badge tone="slate" dot>{tr('Belum diatur', 'Not configured')}</Badge>}
       </Tile>
@@ -152,7 +152,7 @@ function RunLog({ polling }) {
             return (
               <li key={r.id}>
                 <button type="button" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : r.id)}
-                  className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-left hover:bg-slate-50">
+                  className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-slate-50">
                   <Icon name={expanded ? 'chevronDown' : 'chevronRight'} className="size-4 text-slate-400" />
                   <span className="w-40 text-sm font-medium text-slate-900">{formatDateTime(r.startedAt || r.queuedAt)}</span>
                   <Badge tone={st.tone} dot>{st.label}</Badge>
@@ -178,11 +178,11 @@ function RunItems({ id, polling }) {
     refetchInterval: polling ? POLL_MS : false,
   })
   if (run.isLoading) return <div className="px-12 pb-4"><Loading /></div>
-  if (run.error) return <Alert tone="error" className="mx-12 mb-4">{run.error.message}</Alert>
+  if (run.error) return <Alert tone="error" className="mx-12 mb-3">{run.error.message}</Alert>
   const items = run.data?.items || []
   if (!items.length) return <p className="px-12 pb-4 text-sm text-slate-500">{tr('Tidak ada dokumen di sinkronisasi ini.', 'No documents in this run.')}</p>
   return (
-    <div className="overflow-x-auto px-5 pb-4 sm:px-12">
+    <div className="overflow-x-auto px-4 pb-4 sm:px-12">
       <table className="table w-full text-sm">
         <caption className="sr-only">{tr('Dokumen dalam sinkronisasi', 'Documents in the run')}</caption>
         <thead><tr>
