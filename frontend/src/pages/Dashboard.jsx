@@ -271,7 +271,7 @@ export default function Dashboard() {
           <Card title={tr('Akses cepat', 'Quick access')} bodyClassName="p-2">
             <ul>
               {[
-                can('request:validate') && ['/queue', 'queue', tr('Antrean request', 'Request queue'), tr('Tinjau dan validasi request', 'Review and validate requests')],
+                can('request:validate') && ['/requests?tab=pending', 'queue', tr('Menunggu tinjauan', 'Pending review'), tr('Tinjau dan validasi request', 'Review and validate requests')],
                 can('plan:build') && ['/plans/new', 'clipboard', tr('Susun rencana', 'Build a plan'), tr('Buat rencana distribusi baru', 'Create a new distribution plan')],
                 can('request:view') && ['/schedule', 'calendar', tr('Trip & jadwal', 'Trips & schedule'), tr('Jadwal armada dan kru', 'Fleet and crew schedule')],
                 can('plan:view') && ['/monitoring', 'activity', tr('Pemantauan trip', 'Trip monitoring'), tr('Pantau trip hari ini', 'Follow today\'s trips')],

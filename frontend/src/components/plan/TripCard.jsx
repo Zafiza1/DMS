@@ -10,7 +10,7 @@ import { tr } from '../../i18n'
  * One trip of the plan (FR-012/015, SCR-03 "Trips"): vehicle, driver and helpers, schedule, job order
  * and the route's stops. Consolidation happens by assigning several shipments to the same trip.
  */
-export default function TripCard({ trip, label, state, requestsById, vehicles, crew, validation, readOnly, onChange, onRemove, dragging, onDropRequest, onUnload }) {
+export default function TripCard({ trip, label, state, requestsById, vehicles, crew, warehouses = [], validation, readOnly, onChange, onRemove, dragging, onDropRequest, onUnload }) {
   const [over, setOver] = useState(false)
   const set = (patch) => onChange({ ...trip, ...patch })
   const field = (key) => (e) => set({ [key]: e.target.value })
@@ -163,6 +163,31 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
           <span className="text-xs font-medium text-slate-600">{tr('Kembali ke depo', 'Return to depot')} ({PLAN_TIME_ZONE_LABEL})</span>
           <input type="datetime-local" value={trip.ret} onChange={field('ret')} className={input} />
         </label>
+        <p className="text-xs text-slate-500 md:col-span-3">{tr('Isi jam berangkat dan kembali agar kendaraan dan kru bisa dipakai lagi untuk trip lain di hari yang sama.', 'Fill in departure and return so the vehicle and crew can be used for another trip the same day.')}</p>
+      </fieldset>
+
+      <fieldset disabled={readOnly} className="mt-4 min-w-0 rounded-lg border border-line bg-canvas p-4">
+        <legend className="flex items-center gap-2 px-1 text-xs font-semibold text-slate-700">
+          {tr('Loading (titik muat WMS)', 'Loading (WMS loading point)')}
+          {!trip.loadingLocationId && !trip.loadingPoint && <Badge tone="amber">{tr('Belum diisi', 'Not filled in')}</Badge>}
+        </legend>
+        <div className="grid gap-4 md:grid-cols-3">
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-600">{tr('Gudang', 'Warehouse')}</span>
+            <select value={trip.loadingLocationId || ''} onChange={field('loadingLocationId')} className={input}>
+              <option value="">{tr('— pilih —', '— choose —')}</option>
+              {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name} ({w.code})</option>)}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-600">{tr('Titik loading / dock', 'Loading point / dock')}</span>
+            <input value={trip.loadingPoint || ''} onChange={field('loadingPoint')} maxLength={60} placeholder={tr('mis. DOCK-03', 'e.g. DOCK-03')} className={input} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-600">{tr('Waktu loading', 'Loading time')} ({PLAN_TIME_ZONE_LABEL})</span>
+            <input type="datetime-local" value={trip.loadingAt || ''} max={trip.depart || undefined} onChange={field('loadingAt')} className={input} />
+          </label>
+        </div>
       </fieldset>
 
       <div className="mt-5 grid gap-5 border-t border-slate-100 pt-4 md:grid-cols-2">

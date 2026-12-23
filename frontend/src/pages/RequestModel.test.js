@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { apiFieldErrors, cargoGap, checkForm, missingCargo, newForm, originInfo, toForm, toPayload } from './RequestModel'
+import { apiFieldErrors, cargoGap, checkForm, missingCargo, newForm, originInfo, toForm, toPayload, typeAvailable } from './RequestModel'
 
 const filled = (over = {}) => ({
   ...newForm('dep-1'),
-  request_type_id: 't1', requester_name: ' Budi ', channel: 'phone', ...over,
+  request_type_id: 't1', requester_name: ' Budi ', ...over,
 })
 const stop = (id, role) => ({ role, location: { id, name: id }, contact_name: '', contact_phone: '', time_window_start: '', time_window_end: '' })
 
@@ -59,6 +59,24 @@ describe('toForm', () => {
   })
 })
 
+describe('single note and request types', () => {
+  it('merges an old description and special requirements into one note, without repeating equal text', () => {
+    const form = toForm({ description: 'Pakai lift', specialRequirements: 'Jam 8 saja' })
+    expect(form.description).toBe('Pakai lift\nJam 8 saja')
+    expect(toPayload(form)).toMatchObject({ description: 'Pakai lift\nJam 8 saja', special_requirements: null })
+    expect(toForm({ description: 'Sama', specialRequirements: 'Sama' }).description).toBe('Sama')
+  })
+
+  it('leaves the retired fields out of the body, so saved values are kept', () => {
+    const body = toPayload(filled())
+    for (const key of ['channel', 'channel_ref', 'business_ref_type']) expect(body).not.toHaveProperty(key)
+  })
+
+  it('opens only delivery and pickup for new requests', () => {
+    expect(['DLV', 'PUP', 'MOV'].map(typeAvailable)).toEqual([true, true, false])
+  })
+})
+
 describe('checkForm', () => {
   it('lets a draft through without cargo dimensions', () => {
     expect(checkForm(filled(), { submit: false })).toEqual({})
@@ -69,10 +87,10 @@ describe('checkForm', () => {
     expect(checkForm(filled({ priority: 'urgent', urgent_reason: 'Pasokan rumah sakit habis' }), { submit: false }).urgent_reason).toBeUndefined()
   })
 
-  it('flags an item row with values but no description instead of dropping it (QA T-078 F2)', () => {
+  it('flags an item row with values but no item name instead of dropping it (QA T-078 F2)', () => {
     const form = filled({})
     form.items = [{ ...form.items[0] }, { direction: 'outbound', description: ' ', qty: '5', uom: '', weight_kg: '', cargo_class: 'general' }]
-    expect(checkForm(form, { submit: false }).items).toMatch(/^Item 2: deskripsi wajib diisi/)
+    expect(checkForm(form, { submit: false }).items).toMatch(/^Item 2: nama item wajib diisi/)
     form.items[1] = { ...form.items[1], qty: '' }
     expect(checkForm(form, { submit: false }).items).toBeUndefined()
   })
@@ -82,14 +100,14 @@ describe('checkForm', () => {
     expect(checkForm(filled({ cargo_weight_kg: '-1', cargo_volume_m3: 'abc' }), { submit: false })).toHaveProperty('cargo_volume_m3')
   })
 
-  it('needs evidence, an item and two stops to submit a memo request', () => {
-    const e = checkForm(filled({ channel: 'memo' }), { submit: true, evidenceCount: 0 })
-    expect(Object.keys(e)).toEqual(expect.arrayContaining(['evidence', 'items', 'stops']))
+  it('needs an item and two stops to submit', () => {
+    const e = checkForm(filled(), { submit: true })
+    expect(Object.keys(e)).toEqual(['items', 'stops'])
     const ok = filled({
-      channel: 'memo', items: [{ direction: 'outbound', description: 'X', qty: '1', uom: '', weight_kg: '', cargo_class: 'general' }],
+      items: [{ direction: 'outbound', description: 'X', qty: '1', uom: '', weight_kg: '', cargo_class: 'general' }],
       stops: [stop('a', 'pickup'), stop('b', 'delivery')],
     })
-    expect(checkForm(ok, { submit: true, evidenceCount: 1 })).toEqual({})
+    expect(checkForm(ok, { submit: true })).toEqual({})
   })
 })
 

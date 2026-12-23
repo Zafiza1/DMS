@@ -25,7 +25,6 @@ const requests = await import('../api/requests')
 const { api } = await import('../api/client')
 const { default: RequestForm } = await import('./RequestForm')
 const { default: RequestDetail } = await import('./RequestDetail')
-const { default: Queue } = await import('./Queue')
 const { default: Requests } = await import('./Requests')
 
 const as = (roles, extra = {}) => { auth.user = { id: 'u1', roles, permissions: permsOf(roles), department: { id: 'dep1', name: 'Sales' }, ...extra }; auth.hasRole = (...r) => r.some((x) => roles.includes(x)); auth.can = (...p) => p.some((x) => permsOf(roles).includes(x)) }
@@ -62,11 +61,10 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('Request form (SCR-01)', () => {
-  const fillBasics = async (user, channel = 'phone') => {
+  const fillBasics = async (user) => {
     await screen.findByRole('option', { name: /Pengiriman/ })
     await user.selectOptions(screen.getByLabelText(/^Jenis request/), 't1')
     await user.type(screen.getByLabelText(/^Nama pemohon/), 'Budi')
-    await user.selectOptions(screen.getByLabelText(/^Saluran permintaan/), channel)
   }
 
   it('shows Admin the intake fields: cargo dimensions with units and no approval or emergency step', async () => {
@@ -80,6 +78,18 @@ describe('Request form (SCR-01)', () => {
     expect(screen.queryByText(/emergency|darurat/i)).toBeNull()
     expect(screen.queryByText(/persetujuan departemen|department head/i)).toBeNull()
     expect(screen.getByText(/Draf boleh disimpan tanpa ketiganya/)).toBeTruthy()
+  })
+
+  it('orders the cards and drops the retired fields; types other than DLV and PUP are "soon"', async () => {
+    as(['dist_admin'])
+    requests.listRequestTypes.mockResolvedValue([{ id: 't1', code: 'DLV', name: 'Pengiriman' }, { id: 't2', code: 'PUP', name: 'Penjemputan' }, { id: 't3', code: 'MOV', name: 'Mutasi' }])
+    renderAt('/requests/new', <RequestForm />)
+    const soon = await screen.findByRole('option', { name: 'Mutasi (MOV) — soon' })
+    expect(soon.disabled).toBe(true)
+    expect(screen.getByRole('option', { name: 'Penjemputan (PUP)' }).disabled).toBe(false)
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Permintaan', 'Rute', 'Prioritas', 'Muatan'])
+    expect(screen.getByLabelText(/^Catatan/)).toBeTruthy()
+    for (const gone of [/Saluran/, /Bukti/, /Jenis dokumen/, /Persyaratan khusus/, /^Deskripsi/]) expect(screen.queryByLabelText(gone)).toBeNull()
   })
 
   it('lets Admin enter the request for another department (QA review T-078 F1)', async () => {
@@ -127,45 +137,40 @@ describe('Request form (SCR-01)', () => {
     await user.click(screen.getByRole('button', { name: 'Simpan draf' }))
     await waitFor(() => expect(requests.createRequest).toHaveBeenCalled())
     const body = requests.createRequest.mock.calls[0][0]
-    expect(body).toMatchObject({ cargo_weight_kg: null, cargo_volume_m3: null, cargo_area_m2: null, department_id: 'dep1', channel: 'phone', locations: [] })
+    expect(body).toMatchObject({ cargo_weight_kg: null, cargo_volume_m3: null, cargo_area_m2: null, department_id: 'dep1', locations: [] })
     expect(requests.submitRequest).not.toHaveBeenCalled()
     expect((await screen.findAllByTestId('where')).some((n) => n.textContent === '/requests/r9')).toBe(true)
   })
 
-  it('refuses to submit a memo request without evidence and says what is missing', async () => {
+  it('refuses to submit without a route and says what is missing', async () => {
     as(['dist_admin'])
     const user = userEvent.setup()
     renderAt('/requests/new', <RequestForm />)
-    await fillBasics(user, 'memo')
+    await fillBasics(user)
     await user.click(screen.getByRole('button', { name: 'Simpan dan ajukan' }))
     const alert = await screen.findByRole('alert')
-    expect(within(alert).getByText(/Lampirkan bukti permintaan/)).toBeTruthy()
     expect(within(alert).getByText(/Pilih minimal dua lokasi/)).toBeTruthy()
     expect(requests.createRequest).not.toHaveBeenCalled()
   })
 
-  it('creates with stops from the picker (location_id), uploads evidence, then submits', async () => {
+  it('creates with stops from the picker (location_id), then submits', async () => {
     as(['dist_admin'])
     const user = userEvent.setup()
     requests.createRequest.mockResolvedValue({ data: { id: 'r9' } })
-    requests.uploadAttachment.mockResolvedValue({})
     requests.submitRequest.mockResolvedValue({})
     renderAt('/requests/new', <RequestForm />)
-    await fillBasics(user, 'email')
+    await fillBasics(user)
     await user.type(screen.getByLabelText(/^Berat total/), '1000')
     await user.type(screen.getByLabelText(/^Volume total/), '6')
     await user.type(screen.getByLabelText(/^Luas permukaan total/), '4')
-    await user.type(screen.getByLabelText('Item 1 deskripsi'), 'Tabung oksigen')
+    await user.type(screen.getByLabelText('Item 1 nama'), 'Tabung oksigen')
     await user.click(screen.getByRole('button', { name: 'Pilih Lokasi titik 1' }))
     await user.click(screen.getByRole('button', { name: 'Pilih Lokasi titik 2' }))
-    const file = new File(['%PDF'], 'memo.pdf', { type: 'application/pdf' })
-    await user.upload(screen.getByLabelText(/^Bukti permintaan/), file)
     await user.click(screen.getByRole('button', { name: 'Simpan dan ajukan' }))
     await waitFor(() => expect(requests.submitRequest).toHaveBeenCalledWith('r9'))
     const body = requests.createRequest.mock.calls[0][0]
     expect(body).toMatchObject({ cargo_weight_kg: 1000, cargo_volume_m3: 6, cargo_area_m2: 4 })
     expect(body.locations.map((l) => [l.location_id, l.role])).toEqual([['loc-Lokasi titik 1', 'pickup'], ['loc-Lokasi titik 2', 'delivery']])
-    expect(requests.uploadAttachment).toHaveBeenCalledWith('r9', file)
   }, 20000)
 
   it('shows the server refusal as a list naming the field', async () => {
@@ -223,6 +228,22 @@ describe('Request detail (SCR-02a)', () => {
     await user.click(screen.getByRole('button', { name: 'Konfirmasi' }))
     await waitFor(() => expect(requests.validateRequest).toHaveBeenCalled())
     expect(requests.validateRequest.mock.calls[0]).toEqual(['r1', { decision: 'validate', note: null, priority: 'normal', cargo_weight_kg: 1000, cargo_volume_m3: 6, cargo_area_m2: 6 }])
+  })
+
+  it('takes the decision from tick cards, one at a time, instead of a dropdown', async () => {
+    as(['supervisor'])
+    const user = userEvent.setup()
+    requests.getRequest.mockResolvedValue({ data: request() })
+    requests.validateRequest.mockResolvedValue({})
+    renderAt('/requests/r1', <RequestDetail />, '/requests/:id')
+    const approve = await screen.findByRole('radio', { name: /Setujui/ })
+    expect(approve.checked).toBe(true)
+    expect(screen.queryByRole('combobox', { name: 'Keputusan' })).toBeNull()
+    await user.click(screen.getByRole('radio', { name: /Tolak/ }))
+    expect(approve.checked).toBe(false)
+    await user.type(screen.getByLabelText(/^Alasan/), 'Data tidak sesuai')
+    await user.click(screen.getByRole('button', { name: 'Konfirmasi' }))
+    await waitFor(() => expect(requests.validateRequest).toHaveBeenCalledWith('r1', { decision: 'reject', note: 'Data tidak sesuai' }))
   })
 
   it('refuses an urgent reason over 500 characters before calling validate (QA T-078 F3)', async () => {
@@ -286,39 +307,40 @@ describe('Request detail (SCR-02a)', () => {
   })
 })
 
-describe('Queue (SCR-02)', () => {
+describe('Request list: review and planning (merged queue)', () => {
   const row = (over = {}) => ({ id: 'r1', code: 'DR-001', status: 'in_review', source: 'manual', priority: 'normal', department: 'Sales', type: { code: 'DLV' }, cargoWeightKg: '1', cargoVolumeM3: null, cargoAreaM2: null, ...over })
+  const listQuery = () => new URLSearchParams(api.mock.calls.map((c) => c[0]).findLast((u) => u.startsWith('/requests?')).split('?')[1])
 
-  it('reads its filters from the URL and sends them to the API', async () => {
+  it('orders the pending tab by priority and passes the planning filters on', async () => {
     as(['supervisor'])
-    renderAt('/queue?source=erp&q=gresik&status=draft', <Queue />)
+    renderAt('/requests?tab=pending&overdue=1&cargoClass=general&inPlan=0', <Requests />)
     await waitFor(() => expect(api).toHaveBeenCalled())
-    const url = api.mock.calls.map((c) => c[0]).find((u) => u.startsWith('/requests?'))
-    const q = new URLSearchParams(url.split('?')[1])
-    expect(Object.fromEntries(q)).toMatchObject({ source: 'erp', q: 'gresik', status: 'draft' })
-    expect(q.has('emergency')).toBe(false)
+    expect(Object.fromEntries(listQuery())).toMatchObject({ status: 'submitted,in_review', sort: 'priority', overdue: '1', cargoClass: 'general', inPlan: '0' })
   })
 
-  it('shows the origin badge and what a request still lacks', async () => {
+  it('offers review and planning on the rows, and plans the ticked requests together', async () => {
     as(['supervisor'])
-    api.mockImplementation(async (path) => (path.startsWith('/requests?') ? { data: [row(), row({ id: 'r2', code: 'DR-002', source: 'erp' })], meta: {} } : []))
-    renderAt('/queue', <Queue />)
-    await screen.findAllByRole('link', { name: 'DR-002' })
-    expect(screen.getAllByText('ERP', { selector: 'span' }).length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Manual', { selector: 'span' }).length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/Belum lengkap: volume, luas permukaan/).length).toBeGreaterThan(0)
-    expect(screen.getAllByRole('link', { name: 'Validasi DR-001' }).length).toBeGreaterThan(0)
+    const user = userEvent.setup()
+    const rows = [row(), row({ id: 'r2', code: 'DR-002', status: 'validated' }), row({ id: 'r3', code: 'DR-003', status: 'validated' }), row({ id: 'r4', code: 'DR-004', status: 'validated', linkedPlan: { id: 'p1', code: 'DP-1', status: 'draft' } })]
+    api.mockImplementation(async (path) => (path.startsWith('/requests?') ? { data: rows, meta: {} } : []))
+    renderAt('/requests', <Requests />)
+    const table = await screen.findByRole('table')
+    expect(within(table).getByRole('link', { name: 'Validasi DR-001' })).toBeTruthy()
+    expect(within(table).getByText(/Belum lengkap: volume, luas permukaan/)).toBeTruthy()
+    expect(within(table).getByRole('checkbox', { name: 'Pilih DR-004' }).disabled).toBe(true)
+    await user.click(within(table).getByRole('checkbox', { name: 'Pilih DR-002' }))
+    await user.click(within(table).getByRole('checkbox', { name: 'Pilih DR-003' }))
+    await user.click(screen.getByRole('button', { name: 'Rencanakan yang dipilih (2)' }))
+    expect(screen.getAllByTestId('where')[0].textContent).toBe('/plans/new?requests=r2,r3')
   })
 
-  it('shows the empty state, and an error state with retry', async () => {
-    as(['supervisor'])
-    renderAt('/queue', <Queue />)
-    expect(await screen.findByText('Tidak ada request')).toBeTruthy()
-    cleanup()
-    api.mockImplementation(async (path) => { if (path.startsWith('/requests?')) throw apiError(500, 'INTERNAL', 'Server error'); return [] })
-    renderAt('/queue', <Queue />)
-    expect(await screen.findByText('Antrean tidak dapat dimuat')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Coba lagi/ })).toBeTruthy()
+  it('shows no planning controls to Admin Distribusi', async () => {
+    as(['dist_admin'])
+    api.mockImplementation(async (path) => (path.startsWith('/requests?') ? { data: [row({ status: 'validated' })], meta: {} } : []))
+    renderAt('/requests', <Requests />)
+    await screen.findAllByText('DR-001')
+    expect(screen.queryByRole('checkbox', { name: /Pilih/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Rencanakan/ })).toBeNull()
   })
 })
 
@@ -342,7 +364,7 @@ describe('Request list', () => {
       as(['dist_admin'])
       renderAt('/requests', <Requests />)
       expect(await screen.findByText('No requests yet')).toBeTruthy()
-      expect(screen.getByRole('heading', { name: 'Requests' })).toBeTruthy()
+      expect(screen.getByRole('heading', { name: 'All requests' })).toBeTruthy()
       expect(screen.getAllByRole('link', { name: /New request/ }).length).toBeGreaterThan(0)
       expect(CARGO_CLASSES[0][1]).toBe('General')
     } finally {

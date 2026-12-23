@@ -17,11 +17,11 @@ test('split A over two trucks, consolidate B and C, save and submit', async ({ s
   const { A, B, C } = data.requests
   const page = await open('supervisor')
 
-  await test.step('choose the three requests in the queue and open the builder', async () => {
-    await page.goto('/queue')
+  await test.step('choose the three requests in the list and open the builder', async () => {
+    await page.goto('/requests?tab=ready')
     // The search also matches location names; it applies after typing settles and clears any selection,
     // so the rows are ticked only afterwards.
-    await page.getByRole('textbox', { name: 'Search' }).fill(place)
+    await page.getByRole('searchbox', { name: 'Search requests' }).fill(place)
     await expect(page).toHaveURL(/[?&]q=/)
     await expect(page.getByRole('checkbox', { name: `Select ${A.code}` })).toBeVisible()
     for (const r of [A, B, C]) await page.getByRole('checkbox', { name: `Select ${r.code}` }).check()

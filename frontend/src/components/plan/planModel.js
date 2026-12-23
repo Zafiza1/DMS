@@ -8,6 +8,7 @@ import { tr } from '../../i18n'
  *   notes
  *   shipments[] { key, requestId, qty: { [requestItemId]: string } }
  *   trips[]     { key, vehicleId, tripDate, shift, depart, arrive, ret,      (times: datetime-local strings)
+ *                 loadingLocationId, loadingPoint, loadingAt,               (warehouse, WMS dock code, time)
  *                 crew[] { crewMemberId, role }, shipmentKeys[] (job order),
  *                 stops[] { role, label, requestLocationId, plannedArrivalAt } }
  * Keys: saved items use their code (the API keeps a code when it is sent back as key); unsaved items
@@ -110,7 +111,7 @@ export function generateStops(trip, shipments, requestsById) {
 export function emptyTrip(date) {
   return {
     key: newKey('t'), vehicleId: '', tripDate: date || todayLocal(), shift: '',
-    depart: '', arrive: '', ret: '', crew: [], shipmentKeys: [], stops: [],
+    depart: '', arrive: '', ret: '', loadingLocationId: '', loadingPoint: '', loadingAt: '', crew: [], shipmentKeys: [], stops: [],
   }
 }
 
@@ -143,6 +144,9 @@ export function planToState(plan) {
       depart: toLocalInput(t.scheduledDepartAt),
       arrive: toLocalInput(t.plannedArrivalAt),
       ret: toLocalInput(t.plannedReturnAt),
+      loadingLocationId: t.loadingLocation?.id || '',
+      loadingPoint: t.loadingPoint || '',
+      loadingAt: toLocalInput(t.loadingAt),
       crew: (t.crew || []).map((c) => ({ crewMemberId: c.crewMemberId, role: c.role })),
       shipmentKeys: (t.jobs || []).map((j) => j.shipmentKey),
       stops: (t.stops || []).map((s) => ({
@@ -171,6 +175,9 @@ export function toDocument(state) {
       scheduled_depart_at: toIso(t.depart),
       planned_arrival_at: toIso(t.arrive),
       planned_return_at: toIso(t.ret),
+      loading_location_id: t.loadingLocationId || null,
+      loading_point: t.loadingPoint?.trim() || null,
+      loading_at: toIso(t.loadingAt),
       crew: t.crew.filter((c) => c.crewMemberId).map((c) => ({ crew_member_id: c.crewMemberId, role: c.role })),
       shipment_keys: t.shipmentKeys,
       stops: t.stops.map((s) => ({
@@ -203,6 +210,7 @@ export function structuralProblems(state, requestsById) {
     if (t.depart && t.tripDate && t.depart.slice(0, 10) !== t.tripDate) problems.push(tr(`Trip ${i + 1}: keberangkatan harus pada tanggal trip.`, `Trip ${i + 1}: departure must be on the trip date.`))
     if (t.depart && t.arrive && t.arrive < t.depart) problems.push(tr(`Trip ${i + 1}: waktu tiba sebelum keberangkatan.`, `Trip ${i + 1}: arrival is before departure.`))
     if (t.ret && ((t.arrive && t.ret < t.arrive) || (t.depart && t.ret < t.depart))) problems.push(tr(`Trip ${i + 1}: waktu kembali sebelum keberangkatan/tiba.`, `Trip ${i + 1}: return is before departure/arrival.`))
+    if (t.loadingAt && t.depart && t.loadingAt > t.depart) problems.push(tr(`Trip ${i + 1}: waktu loading setelah keberangkatan.`, `Trip ${i + 1}: loading is after departure.`))
     const ids = t.crew.map((c) => c.crewMemberId).filter(Boolean)
     if (new Set(ids).size !== ids.length) problems.push(tr(`Trip ${i + 1} mencantumkan anggota kru dua kali.`, `Trip ${i + 1} lists a crew member twice.`))
   })

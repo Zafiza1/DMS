@@ -10,7 +10,7 @@ const tab = (key, [labelId, labelEn], [titleId, titleEn], statuses) => ({
 })
 
 export const STATUS_TABS = [
-  tab('all', ['Semua', 'All'], ['Semua request', 'All requests']),
+  tab('all', ['Semua', 'All'], ['Daftar request', 'Request list']),
   tab('draft', ['Draf & revisi', 'Draft & revision'], ['Draf & perlu revisi', 'Draft & needs revision'], ['draft', 'revision']),
   tab('pending', ['Menunggu tinjauan', 'Pending review'], ['Menunggu tinjauan', 'Pending review'], ['submitted', 'in_review']),
   tab('ready', ['Siap direncanakan', 'Ready to plan'], ['Siap direncanakan', 'Ready to plan'], ['validated']),
@@ -20,7 +20,7 @@ export const STATUS_TABS = [
 ]
 
 /** Filters shared by the list and the summary (everything but the tab and the cursor). */
-const FILTER_KEYS = ['q', 'type', 'priority', 'source', 'department', 'neededFrom', 'neededTo', 'createdFrom', 'createdTo']
+const FILTER_KEYS = ['q', 'type', 'priority', 'source', 'department', 'neededFrom', 'neededTo', 'createdFrom', 'createdTo', 'cargoClass', 'inPlan', 'overdue']
 
 export function filterQuery(params) {
   const qs = new URLSearchParams()
@@ -30,6 +30,18 @@ export function filterQuery(params) {
   })
   return qs
 }
+
+const FINISHED = ['closed', 'cancelled', 'rejected']
+
+export function isOverdue(r, now = Date.now()) {
+  return Boolean(r.neededBy) && new Date(r.neededBy).getTime() < now && !FINISHED.includes(r.status)
+}
+
+/** A request can go into a new plan only when Distribution validated it and no live plan holds it. */
+export const isPlannable = (r) => r.status === 'validated' && !r.linkedPlan
+
+/** Work tabs start with the most important request; the other tabs with the newest. */
+export const defaultSort = (tab) => (['pending', 'ready'].includes(tab) ? 'priority' : 'created')
 
 /** Number of requests in a tab, from the summary's per-status counts. */
 export function tabCount(counts, key) {

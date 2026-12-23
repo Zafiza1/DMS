@@ -25,11 +25,12 @@ const ScheduleBoard = lazy(() => import('./pages/ScheduleBoard'))
 const PlanBuilder = lazy(() => import('./pages/PlanBuilder'))
 const PlanDetail = lazy(() => import('./pages/PlanDetail'))
 const PlanList = lazy(() => import('./pages/PlanList'))
-const Queue = lazy(() => import('./pages/Queue'))
 const RequestDetail = lazy(() => import('./pages/RequestDetail'))
 const RequestForm = lazy(() => import('./pages/RequestForm'))
 const Requests = lazy(() => import('./pages/Requests'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const MasterList = lazy(() => import('./pages/MasterList'))
+const MasterRecord = lazy(() => import('./pages/MasterRecord'))
 const Monitoring = lazy(() => import('./pages/Monitoring'))
 const Reports = lazy(() => import('./pages/Reports'))
 
@@ -61,7 +62,7 @@ function Home() {
   const { can } = useAuth()
   if (can('request:view', 'plan:view', 'fleet:view')) return <Navigate to="/dashboard" replace />
   if (can('plan:approve')) return <Navigate to="/plans" replace />
-  if (can('request:validate')) return <Navigate to="/queue" replace />
+  if (can('request:validate')) return <Navigate to="/requests?tab=pending" replace />
   if (can('request:enter', 'request:view')) return <Navigate to="/requests" replace />
   if (can('admin:users-view')) return <Navigate to="/admin/users" replace />
   if (can('fleet:view')) return <Navigate to="/fleet/vehicles" replace />
@@ -81,7 +82,8 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/requests" element={<Requests />} />
-          <Route path="/queue" element={<Queue />} />
+          {/* The queue is part of "Semua request" since 2026-12-23; old links keep working. */}
+          <Route path="/queue" element={<Navigate to="/requests?tab=pending" replace />} />
           <Route path="/plans" element={<PlanList />} />
           <Route path="/plans/new" element={<PlanBuilder />} />
           <Route path="/plans/:id" element={<PlanDetail />} />
@@ -105,6 +107,13 @@ export default function App() {
           <Route path="/locations" element={<Locations />} />
           <Route path="/locations/new" element={<LocationDetail />} />
           <Route path="/locations/:id" element={<LocationDetail />} />
+          {['customers', 'employees'].map((kind) => (
+            <Route key={kind} path={`/${kind}`}>
+              <Route index element={<MasterList key={kind} kind={kind} />} />
+              <Route path="new" element={<MasterRecord key={kind} kind={kind} />} />
+              <Route path=":id" element={<MasterRecord key={kind} kind={kind} />} />
+            </Route>
+          ))}
           <Route path="/requests/new" element={<RequestForm />} />
           <Route path="/requests/:id" element={<RequestDetail />} />
           <Route path="/requests/:id/edit" element={<RequestForm />} />

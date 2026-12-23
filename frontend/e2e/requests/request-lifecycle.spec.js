@@ -2,8 +2,6 @@
 // urgent needs a reason → return for revision and resubmit.
 import { evidence, expect, test, uniqueTag } from '../support/fixtures.mjs'
 
-const PDF = { name: 'memo.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n') }
-
 /** Pick a master location in one route point of the request form (search, then click the option). */
 async function pickLocation(page, point, search) {
   const box = page.getByRole('combobox', { name: `Point ${point} location` })
@@ -11,22 +9,20 @@ async function pickLocation(page, point, search) {
   await page.getByRole('listbox', { name: /Search results/ }).getByRole('option').first().click()
 }
 
-/** Fill a complete Internal Movement request entered from a memo (evidence attached). Returns the channel reference. */
+/** Fill a complete Sales Delivery request. Returns the reference document number. */
 async function fillRequest(page, { priority = 'Normal', urgentReason = null } = {}) {
-  const ref = `MEMO-E2E-${uniqueTag()}`
-  await page.getByRole('combobox', { name: 'Request type' }).selectOption({ label: 'Internal Movement (MOV)' })
+  const ref = `SO-E2E-${uniqueTag()}`
+  await page.getByRole('combobox', { name: 'Request type' }).selectOption({ label: 'Sales Delivery (DLV)' })
   await page.getByRole('textbox', { name: 'Requester name' }).fill('Budi Gudang')
   await page.getByRole('textbox', { name: 'Requester contact' }).fill('0812000111')
-  await page.getByRole('combobox', { name: 'Request channel' }).selectOption({ label: 'Memo' })
-  await page.getByRole('textbox', { name: 'Channel reference' }).fill(ref)
+  await page.getByRole('textbox', { name: 'Reference document number' }).fill(ref)
   await page.getByRole('textbox', { name: 'Needed by' }).fill('2027-02-10T10:00')
-  await page.locator('#evidence').setInputFiles(PDF)
   await page.getByRole('radio', { name: new RegExp(`^${priority}`) }).check()
   if (urgentReason !== null) await page.getByRole('textbox', { name: /Urgent reason/ }).fill(urgentReason)
   await page.getByRole('spinbutton', { name: 'Total weight (kg)' }).fill('300')
   await page.getByRole('spinbutton', { name: 'Total volume (m³)' }).fill('2')
   await page.getByRole('spinbutton', { name: 'Total surface area (m²)' }).fill('3')
-  await page.getByRole('textbox', { name: 'Item 1 description' }).fill('Tabung oksigen 6 m³')
+  await page.getByRole('textbox', { name: 'Item 1 name' }).fill('Tabung oksigen 6 m³')
   await page.getByRole('spinbutton', { name: 'Item 1 quantity' }).fill('20')
   await page.getByRole('textbox', { name: 'Item 1 unit' }).fill('tabung')
   await page.getByRole('spinbutton', { name: 'Item 1 total weight in kg' }).fill('300')
@@ -38,7 +34,7 @@ async function fillRequest(page, { priority = 'Normal', urgentReason = null } = 
 /** The Supervisor's decision form on the request detail page: pick a decision, optionally a note, Confirm. */
 async function decide(page, decision, note = null) {
   const form = page.getByRole('form', { name: 'Validate request' })
-  await form.getByRole('combobox', { name: 'Decision' }).selectOption({ label: decision })
+  await form.getByRole('radio', { name: decision }).check({ force: true }) // the tick card covers the hidden radio
   if (note !== null) await form.getByRole('textbox').last().fill(note)
   await form.getByRole('button', { name: 'Confirm' }).click()
 }
@@ -52,7 +48,7 @@ async function saveAndSubmit(page) {
   return page.url().split('/').pop()
 }
 
-test('Admin Distribusi enters a request, the Supervisor validates it: ready to plan in the queue', async ({ open, api }) => {
+test('Admin Distribusi enters a request, the Supervisor validates it: ready to plan in the list', async ({ open, api }) => {
   const admin = await open('admin')
   await admin.goto('/requests/new')
   const ref = await fillRequest(admin)
@@ -70,8 +66,8 @@ test('Admin Distribusi enters a request, the Supervisor validates it: ready to p
   await evidence(supervisor, 'request-validated')
 
   const code = (await api('supervisor').get(`/requests/${id}`)).data.code
-  await supervisor.goto('/queue')
-  await supervisor.getByRole('textbox', { name: 'Search' }).fill(code)
+  await supervisor.goto('/requests')
+  await supervisor.getByRole('searchbox', { name: 'Search requests' }).fill(code)
   await expect(supervisor.getByRole('row').filter({ hasText: code })).toBeVisible()
   expect((await api('supervisor').get(`/requests/${id}`)).data.status).toBe('validated')
 })
@@ -97,7 +93,7 @@ test('urgent needs a reason; the Supervisor returns it for revision and validate
   await admin.goto(`/requests/${id}`)
   await expect(admin.getByText('Lampirkan memo yang ditandatangani').first()).toBeVisible()
   await admin.getByRole('link', { name: 'Edit and resubmit' }).click()
-  await admin.getByRole('textbox', { name: 'Channel reference' }).fill('MEMO-SIGNED-1')
+  await admin.getByRole('textbox', { name: 'Notes' }).fill('Memo sudah ditandatangani')
   await admin.getByRole('button', { name: 'Save and submit' }).click()
   await expect(admin).toHaveURL(new RegExp(`/requests/${id}$`))
   await expect(statusBadge(admin, 'In review')).toBeVisible()
