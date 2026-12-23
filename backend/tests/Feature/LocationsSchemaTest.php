@@ -39,6 +39,11 @@ class LocationsSchemaTest extends TestCase
         return require database_path('migrations/2026_12_05_100000_010_create_locations_and_data_migration_log.php');
     }
 
+    private function tripLoading(): object
+    {
+        return require database_path('migrations/2026_12_05_320000_032_add_trip_loading_point.php');
+    }
+
     public function test_factory_creates_a_valid_location_with_casts(): void
     {
         $location = Location::factory()->withCoordinates()->create()->fresh();
@@ -185,6 +190,7 @@ class LocationsSchemaTest extends TestCase
     {
         $migration = $this->migration();
 
+        $this->tripLoading()->down(); // 032 references locations (loading_location_id)
         $this->stopsMigration()->down(); // 013 added request_locations.location_id: roll back in reverse order
         $this->fleetDetail()->down(); // 011 references locations (home_depot_id)
         $migration->down();
@@ -194,6 +200,7 @@ class LocationsSchemaTest extends TestCase
         $migration->up();
         $this->fleetDetail()->up();
         $this->stopsMigration()->up();
+        $this->tripLoading()->up();
         $this->assertTrue(Schema::hasTable('locations'));
         $this->assertTrue(Schema::hasTable('data_migration_log'));
         $this->assertTrue(Schema::hasColumns('locations', ['code', 'erp_partner_code', 'migration_key', 'created_via_request_id']));
@@ -234,6 +241,7 @@ class LocationsSchemaTest extends TestCase
         $this->assertTrue(Schema::hasTable('data_migration_log'));
 
         DB::table('data_migration_log')->update(['rolled_back_at' => now()]);
+        $this->tripLoading()->down(); // 032 references locations (loading_location_id)
         $this->stopsMigration()->down(); // 013 added request_locations.location_id: roll back in reverse order
         $this->fleetDetail()->down(); // 011 references locations (home_depot_id)
         $this->migration()->down();
@@ -241,5 +249,6 @@ class LocationsSchemaTest extends TestCase
         $this->migration()->up(); // leave the schema as found
         $this->fleetDetail()->up();
         $this->stopsMigration()->up();
+        $this->tripLoading()->up();
     }
 }
