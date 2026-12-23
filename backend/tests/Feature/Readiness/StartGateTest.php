@@ -3,10 +3,12 @@
 namespace Tests\Feature\Readiness;
 
 use App\Domain\Fleet\Models\VehicleBlock;
+use App\Domain\Identity\Models\Permission;
 use App\Domain\Readiness\Models\TripCheckIn;
 use App\Domain\Readiness\Models\TripLoadingCheck;
 use App\Domain\Readiness\Services\ChecklistSubmitService;
 use App\Domain\Readiness\Services\StartGate;
+use App\Models\User;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\ReadinessScenario;
@@ -108,6 +110,45 @@ class StartGateTest extends TestCase
         TripLoadingCheck::forceCreate(['trip_id' => $s['trip']->id, 'plan_id' => $s['plan']->id, 'result' => 'not_ok', 'checked_by' => $this->user('supervisor')->id, 'checked_at' => now()]);
 
         $this->assertSame(['LOADING_CHECK_MISSING'], $this->gate($s)->reasons);
+    }
+
+    public function test_loading_check_is_skipped_when_the_plan_submitter_needs_no_approval(): void
+    {
+        $s = $this->activeScenario('pressurized_gas');
+        $this->checkInAll($s);
+        $this->submit($s);
+        $submitter = $this->seededUser('supervisor@dms.local');
+        $submitter->permissionOverrides()->attach(Permission::where('code', 'readiness:needs-approval')->value('id'), ['effect' => 'revoke']);
+
+        $this->assertTrue($this->gate($s)->startable());
+        $this->assertFalse($this->gate($s)->loadingCheckRequired);
+
+        // Goods somebody already refused stay refused.
+        TripLoadingCheck::forceCreate(['trip_id' => $s['trip']->id, 'plan_id' => $s['plan']->id, 'result' => 'not_ok', 'checked_by' => $this->user('supervisor')->id, 'checked_at' => now()]);
+        $this->assertSame(['LOADING_CHECK_MISSING'], $this->gate($s)->reasons);
+    }
+
+    public function test_loading_check_stays_required_when_the_submitter_has_lost_all_roles(): void
+    {
+        $s = $this->activeScenario('pressurized_gas');
+        $this->checkInAll($s);
+        $this->submit($s);
+        $s['plan']->forceFill(['submitted_by' => User::factory()->create()->id])->save();
+
+        $this->assertSame(['LOADING_CHECK_MISSING'], $this->gate($s)->reasons);
+    }
+
+    public function test_loading_check_is_skipped_for_a_plan_submitted_by_a_super_admin(): void
+    {
+        $s = $this->activeScenario('hazardous');
+        $this->checkInAll($s);
+        $this->submit($s);
+        $superAdmin = $this->user('super_admin');
+        $superAdmin->permissionOverrides()->attach(Permission::where('code', 'readiness:needs-approval')->value('id'), ['effect' => 'grant']);
+        $s['plan']->forceFill(['submitted_by' => $superAdmin->id])->save();
+
+        $this->assertFalse($superAdmin->fresh()->hasPermission('readiness:needs-approval'));
+        $this->assertTrue($this->gate($s)->startable());
     }
 
     public function test_fragile_and_general_need_no_loading_check(): void
