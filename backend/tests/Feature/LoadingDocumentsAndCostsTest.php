@@ -101,7 +101,7 @@ class LoadingDocumentsAndCostsTest extends TestCase
         $this->actingAs($manager)->putJson('/api/v1/plans/cost-rates', $rates)->assertOk();
         $this->putJson('/api/v1/plans/cost-rates', ['regions' => [['region' => 'Bogor', 'driver' => -1, 'helper' => 0]], 'fuels' => []])->assertStatus(422);
         $this->actingAs($this->planner)->getJson('/api/v1/plans/cost-rates')->assertExactJson(['data' => $rates]);
-        $this->assertDatabaseHas('audit_logs', ['action' => 'trip_costs.updated']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'trip_costs.updated', 'actor_user_id' => $manager->id, 'entity_id' => null]);
     }
 
     public function test_a_vehicle_keeps_its_fuel_consumption(): void

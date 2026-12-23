@@ -52,8 +52,9 @@ class TripCostRateController extends Controller
 
         DB::transaction(function () use ($request, $rates) {
             $before = AppSetting::valueOr(self::KEY, self::NONE);
-            $setting = AppSetting::query()->updateOrCreate(['key' => self::KEY], ['value' => $rates, 'updated_by' => $request->user()->id]);
-            AuditLogger::record('trip_costs.updated', $setting, $before, $rates);
+            AppSetting::query()->updateOrCreate(['key' => self::KEY], ['value' => $rates, 'updated_by' => $request->user()->id]);
+            // The key of a setting is text and audit_logs.entity_id is a uuid: name the type only.
+            AuditLogger::record('trip_costs.updated', new AppSetting, $before, $rates);
         });
 
         return response()->json(['data' => $rates]);
