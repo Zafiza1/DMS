@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { getScheduleBoard } from '../api/fleet'
 import { Alert, Badge, Card, EmptyState, Loading, PageHeader, Segmented } from '../components/ui'
 import { BLOCK_LABELS, addDays, clashByResource, clashByTrip, dayRange, entriesOnDay, retryNetworkOnly } from './FleetModel'
+import { hoursLabel } from './scheduleHours'
 
 const option = (value, id, en) => Object.defineProperty([value], 1, { enumerable: true, get: () => tr(id, en) })
 const RANGES = [option('1', 'Hari', 'Day'), option('7', 'Minggu', 'Week'), option('14', '14 hari', '14 days')]
@@ -51,7 +52,7 @@ export default function ScheduleBoard() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={tr('Jadwal armada', 'Fleet schedule')} description={tr('Kendaraan dan kru per hari. Draf rencana ditandai putus-putus.', 'Vehicles and crew per day. Draft plans are dashed.')} />
+      <PageHeader title={tr('Trip & jadwal', 'Trips & schedule')} description={tr('Kendaraan dan kru per hari beserta jam pakainya (WIB). Kendaraan yang sudah kembali bisa dipakai lagi di hari yang sama.', 'Vehicles and crew per day with their hours (WIB). A vehicle that is back can be used again the same day.')} />
 
       <section aria-label={tr('Filter', 'Filters')} className="flex flex-wrap items-end gap-4 text-sm">
         <Segmented label={tr('Rentang', 'Range')} value={String(days)} onChange={(v) => set('days', v === '7' ? '' : v)} options={RANGES} />
@@ -149,6 +150,7 @@ function Legend() {
       <Badge tone="amber" dot>{tr('Peringatan (melibatkan draf)', 'Warning (involves a draft)')}</Badge>
       <span className="rounded border border-dashed border-slate-400 px-1.5 py-0.5">{tr('Draf', 'Draft')}</span>
       <Badge tone="slate">{tr('Blokir', 'Block')}</Badge>
+      <span>{tr('“?” = jam kembali belum diisi, kendaraan dianggap terpakai sepanjang shift.', '“?” = no return time yet, the vehicle counts as used for the whole shift.')}</span>
     </p>
   )
 }
@@ -162,7 +164,8 @@ function Entry({ entry: e, severity, fallback }) {
   const label = e.tripCode || tr('Perjalanan', 'Trip')
   const body = (
     <>
-      <span className="font-mono font-medium">{label}</span>
+      <span className="block text-sm font-semibold tabular-nums">{hoursLabel(e)}</span>
+      <span className="font-mono">{label}</span>
       {e.tentative && <span className="ml-1">{tr('Draf', 'Draft')}</span>}
       {sev && <span className="ml-1 font-semibold">{sev === 'error' ? tr('Bentrok', 'Clash') : tr('Peringatan', 'Warning')}</span>}
     </>

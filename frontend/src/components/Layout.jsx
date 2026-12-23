@@ -13,15 +13,16 @@ import { Loading } from './ui'
 
 const SECTIONS = {
   dashboard: [['Dashboard', 'Dashboard'], '/dashboard'],
-  requests: [['Request', 'Requests'], '/requests'],
-  queue: [['Antrean request', 'Request queue'], '/queue'],
-  plans: [['Rencana distribusi', 'Distribution plans'], '/plans'],
+  requests: [['Semua request', 'All requests'], '/requests'],
+  plans: [['Daftar rencana', 'Plan list'], '/plans'],
   schedule: [['Trip & jadwal', 'Trips & schedule'], '/schedule'],
   readiness: [['Kesiapan trip', 'Trip readiness'], '/readiness'],
   fleet: [['Armada', 'Fleet'], '/fleet/vehicles'],
   vehicles: [['Kendaraan', 'Vehicles'], '/fleet/vehicles'],
   crew: [['Sopir & kru', 'Drivers & crew'], '/fleet/crew'],
   locations: [['Lokasi', 'Locations'], '/locations'],
+  customers: [['Customer', 'Customers'], '/customers'],
+  employees: [['Karyawan', 'Employees'], '/employees'],
   admin: [['Administrasi', 'Administration'], '/admin/users'],
   users: [['Pengguna & peran', 'Users & roles'], '/admin/users'],
   trips: [['Trip', 'Trip'], null],
@@ -32,6 +33,8 @@ const SECTIONS = {
   connection: [['Koneksi', 'Connection'], null],
 }
 const ACTIONS = { new: ['Baru', 'New'], edit: ['Ubah', 'Edit'] }
+
+const SIDEBAR_KEY = 'dms.sidebar.collapsed'
 
 /** Breadcrumb from the path: known sections by name, ids as "Detail", new/edit as actions. */
 export function breadcrumbOf(pathname) {
@@ -50,13 +53,19 @@ export function breadcrumbOf(pathname) {
 /**
  * App shell: a sidebar grouped by operational activity (overview, requests, distribution, fleet,
  * administration) showing only what the user's permissions open, with live request counts; a topbar
- * with breadcrumb, notifications and the user; a slide-in menu on small screens.
+ * with breadcrumb, notifications and the user; a slide-in menu on small screens. On large screens the
+ * sidebar can shrink to icons; the choice is kept in this browser.
  */
 export function Layout() {
   const { user, logout, can } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
+  const toggleSidebar = () => {
+    localStorage.setItem(SIDEBAR_KEY, collapsed ? '0' : '1')
+    setCollapsed(!collapsed)
+  }
   const openerRef = useRef(null)
   const closeRef = useRef(null)
   // Mobile menu behaves as a modal: focus moves in, Escape closes it, focus returns to the menu button.
@@ -97,14 +106,16 @@ export function Layout() {
       title: tr('Manajemen request', 'Request management'),
       links: [
         { to: '/requests/new', label: tr('Request baru', 'New request'), icon: 'filePlus', show: can('request:enter') },
-        { to: '/requests', label: tr('Semua request', 'All requests'), icon: 'inbox', end: true, show: can('request:view'), count: counts?.total },
-        { to: '/queue', label: tr('Antrean request', 'Request queue'), icon: 'queue', show: can('request:validate'), count: pendingReview, alert: true },
+        { to: '/requests', label: tr('Semua request', 'All requests'), icon: 'inbox', end: true, show: can('request:view'),
+          // Validators see what waits for them, everyone else the total.
+          ...(can('request:validate') ? { count: pendingReview, alert: true } : { count: counts?.total }) },
       ],
     },
     {
       title: tr('Operasi distribusi', 'Distribution operations'),
       links: [
-        { to: '/plans', label: tr('Rencana distribusi', 'Distribution plans'), icon: 'clipboard', show: can('plan:view') },
+        { to: '/plans/new', label: tr('Rencana distribusi', 'Distribution planning'), icon: 'route', show: can('plan:build') },
+        { to: '/plans', label: tr('Daftar rencana', 'Plan list'), icon: 'clipboard', end: true, show: can('plan:view') },
         { to: '/schedule', label: tr('Trip & jadwal', 'Trips & schedule'), icon: 'calendar', show: can('request:view') },
         { to: '/readiness', label: tr('Kesiapan trip', 'Trip readiness'), icon: 'checkCircle', show: can('readiness:view') },
       ],
@@ -124,9 +135,16 @@ export function Layout() {
       ],
     },
     {
+      title: tr('Data master', 'Master data'),
+      links: [
+        { to: '/customers', label: tr('Customer', 'Customers'), icon: 'package', show: can('customer:view') },
+        { to: '/employees', label: tr('Karyawan', 'Employees'), icon: 'user', show: can('employee:view') },
+        { to: '/locations', label: tr('Lokasi', 'Locations'), icon: 'mapPin', show: can('location:view') },
+      ],
+    },
+    {
       title: tr('Administrasi', 'Administration'),
       links: [
-        { to: '/locations', label: tr('Lokasi', 'Locations'), icon: 'mapPin', show: can('location:view') },
         { to: '/admin/users', label: tr('Pengguna & peran', 'Users & roles'), icon: 'shield', show: can('admin:users-view') },
         { to: '/integrations/erp', label: tr('Integrasi ERP', 'ERP integration'), icon: 'refresh', show: can('erp:log-view') },
       ],
@@ -141,13 +159,13 @@ export function Layout() {
   const initials = (user?.name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
   const crumbs = breadcrumbOf(location.pathname)
 
-  const sidebar = (
+  const sidebar = (mini) => (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2.5 px-5 py-4">
-        <span className="flex size-9 items-center justify-center rounded-[10px] bg-navy-900 text-white">
+      <div className={`flex items-center gap-2.5 py-4 ${mini ? 'justify-center' : 'px-5'}`}>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-navy-900 text-white">
           <Icon name="truck" className="size-5" />
         </span>
-        <div className="leading-tight">
+        <div className={mini ? 'sr-only' : 'leading-tight'}>
           <p className="font-semibold tracking-tight text-navy-900">SIG DMS</p>
           <p className="text-xs text-slate-500">{tr('Manajemen Distribusi', 'Distribution Management')}</p>
         </div>
@@ -156,19 +174,20 @@ export function Layout() {
       <nav aria-label={tr('Menu utama', 'Main')} className="flex-1 space-y-4 overflow-y-auto px-3 py-1">
         {groups.map((group) => (
           <div key={group.title}>
-            <p className="nav-section">{group.title}</p>
+            <p className={mini ? 'sr-only' : 'nav-section'}>{group.title}</p>
+            {mini && <span aria-hidden="true" className="mx-2 mb-2 block border-t border-line" />}
             <ul className="space-y-0.5">
               {group.links.map((l) => (
                 <li key={l.to}>
-                  <NavLink to={l.to} end={l.end}
-                    className={({ isActive }) => `flex items-center gap-3 rounded-[10px] px-3 py-1.5 text-sm font-medium transition-colors ${
+                  <NavLink to={l.to} end={l.end} title={mini ? l.label : undefined}
+                    className={({ isActive }) => `relative flex items-center gap-3 rounded-[10px] ${mini ? 'justify-center py-2.5' : 'px-3 py-2'} text-sm font-medium transition-colors ${
                       isActive ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
                     {({ isActive }) => (
                       <>
                         <Icon name={l.icon} className={`size-[18px] ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
-                        <span className="flex-1">{l.label}</span>
+                        <span className={mini ? 'sr-only' : 'flex-1'}>{l.label}</span>
                         {l.count != null && l.count > 0 && (
-                          <span className={`min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums ${
+                          <span className={`rounded-full text-center font-semibold tabular-nums ${mini ? 'absolute top-0.5 right-0.5 min-w-4 px-1 text-[10px]' : 'min-w-6 px-1.5 py-0.5 text-[11px]'} ${
                             l.alert ? 'bg-amber-100 text-amber-800' : isActive ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
                             {l.count}<span className="sr-only">{l.alert ? tr(' menunggu tinjauan', ' awaiting review') : tr(' request', ' requests')}</span>
                           </span>
@@ -184,9 +203,9 @@ export function Layout() {
       </nav>
 
       <div className="border-t border-line p-3">
-        <div className="flex items-center gap-3 rounded-[10px] px-2 py-2">
+        <div className={`flex items-center rounded-[10px] py-2 ${mini ? 'flex-col gap-2' : 'gap-3 px-2'}`}>
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-navy-900 text-sm font-semibold text-white" aria-hidden="true">{initials}</span>
-          <div className="min-w-0 flex-1 leading-tight">
+          <div className={mini ? 'sr-only' : 'min-w-0 flex-1 leading-tight'}>
             <p className="truncate text-sm font-medium text-slate-900">{user?.name}</p>
             <p className="truncate text-xs text-slate-500" title={`${roles} · ${user?.department?.name || ''}`}>{roles}{user?.department?.name ? ` · ${user.department.name}` : ''}</p>
           </div>
@@ -199,12 +218,16 @@ export function Layout() {
   )
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen" style={{ '--sidebar-width': collapsed ? '4.5rem' : '16rem' }}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:shadow">{tr('Langsung ke konten', 'Skip to content')}</a>
 
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-white lg:block">{sidebar}</aside>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--sidebar-width)] border-r border-line bg-white transition-[width] duration-200 motion-reduce:transition-none lg:block">{sidebar(collapsed)}</aside>
 
-      <header inert={menuOpen || undefined} className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-white/95 px-4 backdrop-blur sm:px-6 lg:ml-64 lg:px-8">
+      <header inert={menuOpen || undefined} className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-white/95 px-4 backdrop-blur sm:px-6 lg:ml-[var(--sidebar-width)] lg:px-8">
+        <button type="button" onClick={toggleSidebar} className="btn btn-ghost btn-sm -ml-2 hidden lg:inline-flex" aria-expanded={!collapsed}
+          aria-label={collapsed ? tr('Perluas sidebar', 'Expand sidebar') : tr('Ciutkan sidebar', 'Collapse sidebar')} title={collapsed ? tr('Perluas sidebar', 'Expand sidebar') : tr('Ciutkan sidebar', 'Collapse sidebar')}>
+          <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} className="size-5" />
+        </button>
         <button type="button" ref={openerRef} onClick={() => setMenuOpen(true)} className="btn btn-ghost btn-sm lg:hidden" aria-label={tr('Buka menu', 'Open menu')} aria-expanded={menuOpen}>
           <Icon name="menu" className="size-5" />
         </button>
@@ -234,12 +257,12 @@ export function Layout() {
             <button type="button" ref={closeRef} onClick={() => setMenuOpen(false)} className="btn btn-ghost btn-sm absolute top-4 right-3" aria-label={tr('Tutup menu', 'Close menu')}>
               <Icon name="x" className="size-5" />
             </button>
-            {sidebar}
+            {sidebar(false)}
           </aside>
         </div>
       )}
 
-      <main id="main" inert={menuOpen || undefined} className="lg:pl-64">
+      <main id="main" inert={menuOpen || undefined} className="lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {can('erp:sync') && !location.pathname.startsWith('/integrations/erp') && <ErpBanner />}
           <Suspense fallback={<Loading />}><Outlet /></Suspense>

@@ -57,6 +57,11 @@ class PlanRequest extends FormRequest
             'trips.*.scheduled_depart_at' => ['nullable', 'date'],
             'trips.*.planned_arrival_at' => ['nullable', 'date', 'after_or_equal:trips.*.scheduled_depart_at'],
             'trips.*.planned_return_at' => ['nullable', 'date', 'after_or_equal:trips.*.planned_arrival_at', 'after_or_equal:trips.*.scheduled_depart_at'],
+            // Loading point of the WMS: warehouse, dock code and time (before departure).
+            'trips.*.loading_location_id' => ['nullable', 'uuid', Rule::exists('locations', 'id')->where('type', 'warehouse')->where('is_active', true)],
+            'trips.*.loading_point' => ['nullable', 'string', 'max:60'],
+            'trips.*.loading_notes' => ['nullable', 'string', 'max:2000'],
+            'trips.*.loading_at' => ['nullable', 'date', 'before_or_equal:trips.*.scheduled_depart_at'],
             'trips.*.crew' => ['present', 'array', 'max:10'],
             // Uniqueness per trip is checked in after(): `distinct` on a nested wildcard spans all trips,
             // which would refuse one driver on two trips — a constraint finding (D-02), not a format error.

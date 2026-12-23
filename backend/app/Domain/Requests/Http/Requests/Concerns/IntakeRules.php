@@ -32,7 +32,8 @@ trait IntakeRules
             'department_id' => [$req, 'string', 'uuid', Rule::exists('departments', 'id')],
             'requester_name' => [$req, 'string', 'max:120'],
             'requester_contact' => ['sometimes', 'nullable', 'string', 'max:120'],
-            'channel' => [$req, 'string', Rule::in(self::CHANNELS)],
+            // No longer asked on the form (owner decision 2026-12-23); still accepted from API clients.
+            'channel' => ['sometimes', 'nullable', 'string', Rule::in(self::CHANNELS)],
             'channel_ref' => ['sometimes', 'nullable', 'string', 'max:120'],
             'priority' => [$req, 'string', Rule::in(array_column(RequestPriority::cases(), 'value'))],
             // Presence and length are checked by the intake service so the answer carries URGENT_REASON_* codes.

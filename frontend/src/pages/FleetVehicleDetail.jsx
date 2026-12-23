@@ -48,7 +48,7 @@ export default function FleetVehicleDetail() {
           [tr('Plat', 'Plate'), idn.plateNo], [tr('Jenis', 'Type'), idn.type], [tr('Kepemilikan', 'Ownership'), ownershipLabel[v.ownership] || v.ownership],
           [tr('Merek', 'Brand'), idn.brand], [tr('Model', 'Model'), idn.model], [tr('Tahun', 'Year'), idn.year],
           [tr('Warna', 'Colour'), idn.colour], [tr('No. rangka', 'Chassis no.'), idn.chassisNo], [tr('No. mesin', 'Engine no.'), idn.engineNo],
-          [tr('Bahan bakar', 'Fuel'), idn.fuelType], [tr('Odometer (km)', 'Odometer (km)'), formatNumber(v.odometerKm)], [tr('Golongan SIM', 'Licence class'), v.requiredLicenseClass],
+          [tr('Bahan bakar', 'Fuel'), idn.fuelType], [tr('Konsumsi BBM (km/liter)', 'Fuel consumption (km/litre)'), formatNumber(v.kmPerLiter)], [tr('Odometer (km)', 'Odometer (km)'), formatNumber(v.odometerKm)], [tr('Golongan SIM', 'Licence class'), v.requiredLicenseClass],
         ]} />
       </Card>
 

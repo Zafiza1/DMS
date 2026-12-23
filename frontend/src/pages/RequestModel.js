@@ -16,9 +16,14 @@ export const CHANNELS = [
   option('phone', ['Telepon', 'Phone']),
   option('other', ['Lainnya', 'Other']),
 ]
-/** Channels whose evidence file is mandatory to submit (API-SPEC 5.1 `EVIDENCE_REQUIRED`). */
-export const EVIDENCE_CHANNELS = ['memo', 'email']
 export const channelLabel = (c) => CHANNELS.find(([v]) => v === c)?.[1] || c || '—'
+
+/** Request types open for new entry; the others are listed as "soon" (owner decision 2026-12-23). */
+const AVAILABLE_TYPES = ['DLV', 'PUP']
+export const typeAvailable = (code) => AVAILABLE_TYPES.includes(code)
+
+/** Old requests hold a description and special requirements; both now read as one note. */
+export const noteOf = (r) => [...new Set([r.description, r.specialRequirements].map((t) => t?.trim()).filter(Boolean))].join('\n')
 
 export const PRIORITY_OPTIONS = [
   option('low', ['Rendah', 'Low'], ['Boleh menunggu; dijadwalkan bila ada ruang.', 'Can wait; scheduled when there is room.']),
@@ -49,8 +54,8 @@ export const emptyStop = (role) => ({ role, location: null, contact_name: '', co
 
 export const EMPTY_FORM = {
   request_type_id: '', department_id: '', requester_name: '', requester_contact: '',
-  channel: '', channel_ref: '', priority: 'normal', urgent_reason: '', needed_by: '',
-  business_ref_type: '', business_ref_no: '', description: '', special_requirements: '',
+  priority: 'normal', urgent_reason: '', needed_by: '',
+  business_ref_no: '', description: '',
   cargo_weight_kg: '', cargo_volume_m3: '', cargo_area_m2: '',
 }
 
@@ -77,15 +82,11 @@ export function toForm(r) {
     department_id: r.departmentId || '',
     requester_name: r.requesterName || '',
     requester_contact: r.requesterContact || '',
-    channel: r.channel || '',
-    channel_ref: r.channelRef || '',
     priority: r.requestedPriority || r.priority || 'normal',
     urgent_reason: r.urgentReason || '',
     needed_by: r.neededBy ? toLocalInput(r.neededBy) : '',
-    business_ref_type: r.businessRef?.type || '',
     business_ref_no: r.businessRef?.no || '',
-    description: r.description || '',
-    special_requirements: r.specialRequirements || '',
+    description: noteOf(r),
     cargo_weight_kg: num(r.cargoWeightKg),
     cargo_volume_m3: num(r.cargoVolumeM3),
     cargo_area_m2: num(r.cargoAreaM2),
@@ -120,15 +121,12 @@ export function toPayload(form, { isEdit = false, updatedAt } = {}) {
     department_id: form.department_id,
     requester_name: form.requester_name.trim(),
     requester_contact: textOrNull(form.requester_contact.trim()),
-    channel: form.channel,
-    channel_ref: textOrNull(form.channel_ref.trim()),
     priority: form.priority,
     urgent_reason: form.priority === 'urgent' ? form.urgent_reason.trim() : null,
     needed_by: form.needed_by ? new Date(form.needed_by).toISOString() : null,
-    business_ref_type: textOrNull(form.business_ref_type.trim()),
     business_ref_no: textOrNull(form.business_ref_no.trim()),
     description: textOrNull(form.description.trim()),
-    special_requirements: textOrNull(form.special_requirements.trim()),
+    special_requirements: null, // merged into the note by toForm
     cargo_weight_kg: numOrNull(form.cargo_weight_kg),
     cargo_volume_m3: numOrNull(form.cargo_volume_m3),
     cargo_area_m2: numOrNull(form.cargo_area_m2),
@@ -158,25 +156,23 @@ export const missingCargo = (values) => CARGO_FIELDS.filter((f) => !(Number(valu
  * Client-side checks that mirror the server so the Admin sees problems before sending. Field keys match the
  * API's. `submit` adds what a draft may leave out. The server stays the authority.
  */
-export function checkForm(form, { submit, evidenceCount = 0 }) {
+export function checkForm(form, { submit }) {
   const e = {}
   if (!form.request_type_id) e.request_type_id = tr('Jenis request wajib dipilih.', 'Choose a request type.')
   if (!form.department_id) e.department_id = tr('Departemen pemohon wajib ada.', 'The requester department is required.')
   if (!form.requester_name.trim()) e.requester_name = tr('Nama pemohon wajib diisi.', 'Enter the requester name.')
-  if (!form.channel) e.channel = tr('Saluran permintaan wajib dipilih.', 'Choose the request channel.')
   if (form.priority === 'urgent') {
     const len = form.urgent_reason.trim().length
     if (len < URGENT_REASON_MIN || len > URGENT_REASON_MAX) e.urgent_reason = tr(`Alasan urgent wajib diisi, ${URGENT_REASON_MIN}-${URGENT_REASON_MAX} karakter.`, `An urgent reason is required, ${URGENT_REASON_MIN}-${URGENT_REASON_MAX} characters.`)
   }
-  // A row with a quantity, unit or weight but no description would be dropped by toPayload: say so instead (QA T-078 F2).
+  // A row with a quantity, unit or weight but no item name would be dropped by toPayload: say so instead (QA T-078 F2).
   const orphan = form.items.findIndex((i) => !i.description.trim() && [i.qty, i.uom, i.weight_kg].some((v) => String(v ?? '').trim() !== ''))
-  if (orphan >= 0) e.items = tr(`Item ${orphan + 1}: deskripsi wajib diisi bila jumlah, satuan atau berat diisi.`, `Item ${orphan + 1}: a description is required when quantity, unit or weight is filled in.`)
+  if (orphan >= 0) e.items = tr(`Item ${orphan + 1}: nama item wajib diisi bila jumlah, satuan atau berat diisi.`, `Item ${orphan + 1}: an item name is required when quantity, unit or weight is filled in.`)
   for (const f of CARGO_FIELDS) {
     const v = form[f.key]
     if (v !== '' && !(Number(v) >= 0)) e[f.key] = tr(`${f.label} harus berupa angka, 0 atau lebih.`, `${f.label} must be a number, 0 or more.`)
   }
   if (submit) {
-    if (EVIDENCE_CHANNELS.includes(form.channel) && evidenceCount === 0) e.evidence = tr('Lampirkan bukti permintaan (memo atau email) sebelum diajukan.', 'Attach the request evidence (memo or email) before submitting.')
     if (!e.items && !form.items.some((i) => i.description.trim())) e.items = tr('Tambahkan minimal satu item muatan.', 'Add at least one cargo item.')
     if (form.stops.filter((s) => s.location).length < 2) e.stops = tr('Pilih minimal dua lokasi: titik ambil dan titik tujuan.', 'Choose at least two locations: a pickup point and a destination.')
   }
@@ -207,12 +203,12 @@ export function fieldLabel(key) {
   const known = {
     request_type_id: ['Jenis request', 'Request type'], department_id: ['Departemen', 'Department'], requester_name: ['Nama pemohon', 'Requester name'], requester_contact: ['Kontak pemohon', 'Requester contact'],
     channel: ['Saluran', 'Channel'], channel_ref: ['Referensi saluran', 'Channel reference'], priority: ['Prioritas', 'Priority'], urgent_reason: ['Alasan urgent', 'Urgent reason'], needed_by: ['Dibutuhkan pada', 'Needed by'],
-    business_ref_type: ['Jenis referensi', 'Reference type'], business_ref_no: ['Nomor referensi', 'Reference number'], description: ['Deskripsi', 'Description'], special_requirements: ['Persyaratan khusus', 'Special requirements'],
-    evidence: ['Bukti', 'Evidence'], items: ['Item muatan', 'Cargo items'], stops: ['Rute', 'Route'], locations: ['Rute', 'Route'],
+    business_ref_type: ['Jenis referensi', 'Reference type'], business_ref_no: ['Nomor referensi', 'Reference number'], description: ['Catatan', 'Notes'], special_requirements: ['Catatan', 'Notes'],
+    items: ['Item muatan', 'Cargo items'], stops: ['Rute', 'Route'], locations: ['Rute', 'Route'],
   }
   if (known[key]) return tr(...known[key])
   const m = /^(items|locations)\.(\d+)(?:\.(\w+))?$/.exec(key)
-  if (m) return `${m[1] === 'items' ? 'Item' : tr('Titik', 'Point')} ${Number(m[2]) + 1}${m[3] ? ` · ${m[3].replace(/_/g, ' ')}` : ''}`
+  if (m) return `${m[1] === 'items' ? 'Item' : tr('Titik', 'Point')} ${Number(m[2]) + 1}${m[3] ? ` · ${m[3] === 'description' ? tr('nama', 'name') : m[3].replace(/_/g, ' ')}` : ''}`
   return key.replace(/_/g, ' ')
 }
 

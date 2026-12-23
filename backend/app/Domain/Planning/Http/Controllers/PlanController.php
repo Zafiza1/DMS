@@ -28,7 +28,7 @@ class PlanController extends Controller
     private const DETAIL_RELATIONS = [
         'creator:id,name', 'submitter:id,name', 'approver:id,name',
         'shipments.request:id,code',
-        'trips.vehicle', 'trips.crew.member:id,name', 'trips.jobs.shipment.request:id,code', 'trips.stops',
+        'trips.vehicle', 'trips.loadingLocation:id,code,name', 'trips.crew.member:id,name', 'trips.jobs.shipment.request:id,code', 'trips.stops', 'loadingDocuments',
     ];
 
     public function __construct(

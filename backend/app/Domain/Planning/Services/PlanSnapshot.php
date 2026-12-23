@@ -49,6 +49,7 @@ class PlanSnapshot
                 'scheduled_depart_at' => $t->scheduled_depart_at?->toIso8601String(),
                 'planned_arrival_at' => $t->planned_arrival_at?->toIso8601String(),
                 'planned_return_at' => $t->planned_return_at?->toIso8601String(),
+                'loading' => ['location_id' => $t->loading_location_id, 'point' => $t->loading_point, 'at' => $t->loading_at?->toIso8601String(), 'notes' => $t->loading_notes],
                 'crew' => $t->crew->sortBy('crew_member_id')->map(fn (TripCrew $c) => ['crew_member_id' => $c->crew_member_id, 'role' => $c->role->value])->values()->all(),
                 'jobs' => $t->jobs->map(fn ($j) => ['seq' => $j->seq, 'shipment' => $j->shipment?->code, 'status' => $j->status->value])->values()->all(),
                 'stops' => $t->stops->map(fn ($s) => ['seq' => $s->seq, 'role' => $s->role->value, 'label' => $s->label, 'planned_arrival_at' => $s->planned_arrival_at?->toIso8601String()])->values()->all(),

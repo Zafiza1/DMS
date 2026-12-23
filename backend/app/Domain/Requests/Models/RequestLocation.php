@@ -2,6 +2,7 @@
 
 namespace App\Domain\Requests\Models;
 
+use App\Domain\Locations\Models\Location;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,6 +23,12 @@ class RequestLocation extends Model
             'lat' => 'decimal:7',
             'lng' => 'decimal:7',
         ];
+    }
+
+    /** The master location this stop was picked from (null for old free-text stops). */
+    public function master(): BelongsTo
+    {
+        return $this->belongsTo(Location::class, 'location_id');
     }
 
     public function request(): BelongsTo

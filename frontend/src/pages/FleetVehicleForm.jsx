@@ -208,6 +208,7 @@ function VehicleEditor({ vehicle }) {
             {field('taxDueOn', 'tax_due_on', tr('Jatuh tempo pajak kendaraan', 'Vehicle tax due'), { type: 'date' })}
 
             <Section title={tr('Operasional', 'Operations')} />
+            {field('kmPerLiter', 'km_per_liter', tr('Konsumsi BBM (km per liter)', 'Fuel consumption (km per litre)'), { type: 'number', min: 0.01, max: 100, step: 'any', placeholder: tr('mis. 6', 'e.g. 6') })}
             {field('odometerKm', 'odometer_km', tr('Odometer (km)', 'Odometer (km)'), { type: 'number', min: 0, step: 1 })}
             {field('odometerReadOn', 'odometer_read_on', tr('Tanggal baca odometer', 'Odometer read on'), { type: 'date' })}
             {field('requiredLicenseClass', 'required_license_class', tr('Kelas SIM wajib', 'Required licence class'), { maxLength: 10, placeholder: tr('mis. B1, B2 Umum', 'e.g. B1, B2 Umum') })}

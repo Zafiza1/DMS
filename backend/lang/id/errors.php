@@ -25,7 +25,6 @@ return [
     // A. Request, intake and ERP
     'URGENT_REASON_REQUIRED' => 'Alasan urgent wajib diisi (min. 10 karakter)',
     'URGENT_REASON_TOO_LONG' => 'Alasan urgent maksimal 500 karakter',
-    'EVIDENCE_REQUIRED' => 'Lampirkan memo sebagai bukti',
     'REQUEST_INCOMPLETE' => 'Data request belum lengkap: :fields',
     'CARGO_DIMENSIONS_REQUIRED' => 'Berat, volume, dan luas muatan wajib diisi (lebih dari 0): :fields',
     'SOD_OWN_ENTRY' => 'Anda tidak dapat memvalidasi request yang Anda entry sendiri',

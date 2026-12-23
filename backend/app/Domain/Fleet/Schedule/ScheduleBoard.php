@@ -19,7 +19,7 @@ use Illuminate\Support\Collection;
  * and not-ready periods over at most 14 days, plus the clashes between trips of the same resource.
  *
  * Bookings and the clash rule come from `VehicleAvailability`, the service the plan validator uses (rule 8): live
- * trips only, a clash is the same trip date with overlapping shifts. Severity is `error` only when both trips belong
+ * trips only, a clash is overlapping times (or the same date and shift when a time is missing). Severity is `error` only when both trips belong
  * to committed (submitted or approved) plans, otherwise `warning` (rule 7). A fixed number of queries per request,
  * whatever the number of rows (no per-row lookups).
  */
@@ -168,6 +168,9 @@ class ScheduleBoard
             'from' => $start->toIso8601String(),
             'to' => $finish->toIso8601String(),
             'shift' => $trip->shift,
+            // Planned times as instants, for the clock labels of the board; null while not planned.
+            'departAt' => $trip->scheduled_depart_at?->toIso8601String(),
+            'returnAt' => $trip->planned_return_at?->toIso8601String(),
         ];
     }
 
@@ -204,6 +207,12 @@ class ScheduleBoard
         return [$start, $finish->max($start)];
     }
 
+    /** @return array{CarbonImmutable, CarbonImmutable} */
+    private function plannedTimes(Trip $trip): array
+    {
+        return [CarbonImmutable::parse($trip->scheduled_depart_at), CarbonImmutable::parse($trip->planned_return_at)];
+    }
+
     /**
      * Pairs of trips of one resource that clash under the validator's rule.
      *
@@ -218,8 +227,9 @@ class ScheduleBoard
                 if (! VehicleAvailability::tripsClash($a, $b)) {
                     continue;
                 }
-                [$aFrom, $aTo] = $this->interval($a, $shifts);
-                [$bFrom, $bTo] = $this->interval($b, $shifts);
+                $timed = VehicleAvailability::isTimed($a) && VehicleAvailability::isTimed($b);
+                [$aFrom, $aTo] = $timed ? $this->plannedTimes($a) : $this->interval($a, $shifts);
+                [$bFrom, $bTo] = $timed ? $this->plannedTimes($b) : $this->interval($b, $shifts);
                 $overlapFrom = $aFrom->max($bFrom);
                 $overlapTo = $aTo->min($bTo)->max($overlapFrom);
                 $found[] = [

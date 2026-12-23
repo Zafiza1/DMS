@@ -107,9 +107,10 @@ export function addDays(date, days) {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
 }
 
-/** Entries of a row that touch `day` (compared by the date part of the server timestamps). */
+/** Entries of a row that touch `day` (compared by the date part of the server timestamps), earliest departure first. */
 export function entriesOnDay(row, day) {
   return (row.entries || []).filter((e) => e.from.slice(0, 10) <= day && day <= e.to.slice(0, 10))
+    .sort((a, b) => (a.departAt || '').localeCompare(b.departAt || ''))
 }
 
 /** Worst clash severity per trip id (`error` beats `warning`), so a cell can be coloured and labelled. */

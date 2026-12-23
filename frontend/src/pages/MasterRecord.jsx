@@ -1,0 +1,99 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { api } from '../api/client'
+import { listDepartments } from '../api/requests'
+import { useAuth } from '../auth/AuthContext'
+import { ApiError, Banner, ErrorState, Field, LoadingState } from '../components/feedback'
+import { Badge, Card, PageHeader } from '../components/ui'
+import { tr } from '../i18n'
+import { retryNetworkOnly } from './FleetModel'
+import { MASTERS, toBody, toValues } from './MasterModel'
+import { apiFieldErrors } from './RequestModel'
+
+/** One customer or employee: add, edit, activate or deactivate. Read-only without the manage permission. */
+export default function MasterRecord({ kind }) {
+  const { id } = useParams()
+  const master = MASTERS[kind]
+  const { can } = useAuth()
+  const allowed = can(id ? master.view : master.manage)
+  const record = useQuery({ queryKey: [kind, 'record', id], queryFn: () => api(`/${kind}/${id}`), enabled: Boolean(id) && allowed, retry: retryNetworkOnly })
+
+  if (!allowed) return <Navigate to="/" replace />
+  if (id && record.isLoading) return <LoadingState label={tr('Memuat data…', 'Loading data…')} />
+  if (id && !record.data) return <ErrorState error={record.error} onRetry={() => record.refetch()} title={tr('Data tidak dapat dimuat', 'The data could not be loaded')} />
+  return <RecordForm kind={kind} master={master} row={record.data?.data} readOnly={!can(master.manage)} />
+}
+
+function RecordForm({ kind, master, row, readOnly }) {
+  const editing = Boolean(row)
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const [values, setValues] = useState(() => toValues(master, row))
+  const [missing, setMissing] = useState({})
+  const hasDepartment = master.fields.some((f) => f.type === 'department')
+  const departments = useQuery({ queryKey: ['departments'], queryFn: listDepartments, staleTime: 300000, enabled: hasDepartment })
+
+  const save = useMutation({
+    mutationFn: (body) => (editing ? api(`/${kind}/${row.id}`, { method: 'PATCH', body }) : api(`/${kind}`, { method: 'POST', body })),
+    onSuccess: (response, body) => {
+      qc.invalidateQueries({ queryKey: [kind] })
+      // Activating or deactivating stays on the record; saving the form returns to the list.
+      if ('is_active' in body) qc.setQueryData([kind, 'record', row.id], response)
+      else navigate(`/${kind}`)
+    },
+  })
+  const errors = { ...apiFieldErrors(save.error), ...missing }
+
+  const submit = (e) => {
+    e.preventDefault()
+    const found = Object.fromEntries(master.fields.filter((f) => f.required && !String(values[f.key]).trim()).map((f) => [f.key, tr(`${f.label} wajib diisi.`, `${f.label} is required.`)]))
+    setMissing(found)
+    if (Object.keys(found).length === 0) save.mutate(toBody(master, values, { editing }))
+  }
+
+  const control = (f, i) => (p) => {
+    const common = { ...p, className: 'input', value: values[f.key], disabled: readOnly || (editing && i === 0), onChange: (e) => setValues((v) => ({ ...v, [f.key]: e.target.value })) }
+    if (f.type === 'textarea') return <textarea {...common} rows={3} maxLength={f.max} />
+    if (f.type === 'department') {
+      const list = departments.data || []
+      return (
+        <select {...common}>
+          <option value="">{tr('Tanpa departemen', 'No department')}</option>
+          {list.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.code})</option>)}
+          {row?.departmentId && !list.some((d) => d.id === row.departmentId) && <option value={row.departmentId}>{row.department}</option>}
+        </select>
+      )
+    }
+    return <input {...common} type={f.type || 'text'} maxLength={f.max} placeholder={f.placeholder} />
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="mx-auto max-w-4xl">
+      <PageHeader back={{ to: `/${kind}`, label: master.title }} title={editing ? row.name : tr(`Tambah ${master.one}`, `Add ${master.one}`)}
+        meta={editing && <Badge tone={row.isActive ? 'emerald' : 'gray'} dot>{row.isActive ? tr('Aktif', 'Active') : tr('Nonaktif', 'Inactive')}</Badge>}
+        actions={editing && !readOnly && (
+          <button type="button" disabled={save.isPending} onClick={() => save.mutate({ is_active: !row.isActive })} className={`btn ${row.isActive ? 'btn-danger-outline' : 'btn-success'}`}>
+            {row.isActive ? tr('Nonaktifkan', 'Deactivate') : tr('Aktifkan', 'Activate')}
+          </button>
+        )} />
+      {readOnly && <Banner tone="info" className="mb-5">{tr('Anda hanya dapat melihat data ini.', 'You can only view this record.')}</Banner>}
+      <ApiError error={save.error} className="mb-5" />
+      <Card bodyClassName="p-5 sm:p-6">
+        <div className="grid gap-5 sm:grid-cols-2">
+          {master.fields.map((f, i) => (
+            <div key={f.key} className={f.type === 'textarea' ? 'sm:col-span-2' : ''}>
+              <Field label={f.label} required={f.required} error={errors[f.key]} id={`master-${f.key}`} hint={editing && i === 0 && !readOnly ? tr('Tidak dapat diubah setelah dibuat.', 'Cannot be changed after creation.') : undefined}>{control(f, i)}</Field>
+            </div>
+          ))}
+        </div>
+      </Card>
+      {!readOnly && (
+        <div className="mt-5 flex justify-end gap-3">
+          <button type="button" onClick={() => navigate(`/${kind}`)} className="btn btn-secondary">{tr('Batal', 'Cancel')}</button>
+          <button type="submit" disabled={save.isPending} className="btn btn-primary">{save.isPending ? tr('Menyimpan…', 'Saving…') : tr('Simpan', 'Save')}</button>
+        </div>
+      )}
+    </form>
+  )
+}

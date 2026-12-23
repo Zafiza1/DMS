@@ -234,17 +234,9 @@ class RequestIntakeTest extends TestCase
         $this->assertSame('Saluran permintaan tidak valid.', $messages['channel']);
     }
 
-    public function test_evidence_required_for_memo_and_email(): void
+    public function test_channel_and_evidence_are_optional_at_submit(): void
     {
-        foreach (['memo', 'email'] as $channel) {
-            $draft = $this->createDraft(null, ['channel' => $channel]);
-            $this->actingAs($this->admin)->postJson("/api/v1/requests/{$draft->id}/submit")
-                ->assertStatus(422)
-                ->assertJsonPath('error.code', 'EVIDENCE_REQUIRED')
-                ->assertJsonPath('error.message', 'Lampirkan memo sebagai bukti');
-            $this->assertSame('draft', $draft->fresh()->status->value);
-        }
-        foreach (['whatsapp', 'phone', 'other'] as $channel) {
+        foreach ([null, 'memo', 'email', 'phone'] as $channel) {
             $draft = $this->createDraft(null, ['channel' => $channel]);
             $this->actingAs($this->admin)->postJson("/api/v1/requests/{$draft->id}/submit")->assertOk();
         }

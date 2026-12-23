@@ -205,6 +205,16 @@ final class RbacMatrix
             'PATCH /locations/{location}' => self::row('office', 'location:manage', 'office', [['roles' => $SS, 'ok' => 200, 'payload' => 'location_patch']]),
             'POST /locations/migrate-from-requests' => self::row('office', 'location:manage (super_admin only)', 'office', [['roles' => [self::SA], 'ok' => 200]]),
 
+            // ----- customer and employee masters -----
+            'GET /customers' => self::row('office', 'customer:view', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'GET /customers/{customer}' => self::row('office', 'customer:view', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'POST /customers' => self::row('office', 'customer:manage', 'office', [['roles' => $SS, 'ok' => 422]]),
+            'PATCH /customers/{customer}' => self::row('office', 'customer:manage', 'office', [['roles' => $SS, 'ok' => 200]]),
+            'GET /employees' => self::row('office', 'employee:view', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'GET /employees/{employee}' => self::row('office', 'employee:view', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'POST /employees' => self::row('office', 'employee:manage', 'office', [['roles' => $SS, 'ok' => 422]]),
+            'PATCH /employees/{employee}' => self::row('office', 'employee:manage', 'office', [['roles' => $SS, 'ok' => 200]]),
+
             // ----- fleet (fleet:*), planning group: exact statuses -----
             'GET /vehicles' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
             'GET /vehicles/{vehicle}' => self::row('office', 'fleet:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
@@ -267,6 +277,12 @@ final class RbacMatrix
             // An empty-moves body fails validation (422) AFTER authorization, so 422 proves the role passed.
             'GET /plans/pool' => self::row('office', 'plan:build', 'planning', [['roles' => $MS, 'ok' => 200]]),
             'POST /plans/{plan}/allocations' => self::row('office', 'plan:build', 'planning', [['roles' => $MS, 'ok' => 422, 'payload' => 'plan_allocate', 'with' => ['plan' => 'draft']]]),
+            'GET /plans/cost-rates' => self::row('office', 'plan:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
+            'PUT /plans/cost-rates' => self::row('office', 'trip_costs:manage', 'planning', [['roles' => [self::SA, self::MG], 'ok' => 422]]),
+            // No such trip code / document: 404 AFTER authorization proves the role passed.
+            'POST /plans/{plan}/trips/{tripCode}/loading-documents' => self::row('office', 'plan:build or plan:loading-check', 'planning', [['roles' => $MS, 'ok' => 404, 'with' => ['plan' => 'draft']]]),
+            'GET /plans/{plan}/loading-documents/{documentId}' => self::row('office', 'plan:view', 'planning', [['roles' => $W4, 'ok' => 404, 'with' => ['plan' => 'draft']]]),
+            'DELETE /plans/{plan}/loading-documents/{documentId}' => self::row('office', 'plan:build or plan:loading-check', 'planning', [['roles' => $MS, 'ok' => 404, 'with' => ['plan' => 'draft']]]),
             'GET /plans/{plan}' => self::row('office', 'plan:view', 'planning', [['roles' => $W4, 'ok' => 200, 'with' => ['plan' => 'draft']]]),
             'POST /plans' => self::row('office', 'plan:build', 'planning', [['roles' => $MS, 'ok' => 201, 'payload' => 'plan_create']]),
             'PATCH /plans/{plan}' => self::row('office', 'plan:build', 'planning', [['roles' => $MS, 'ok' => 200, 'payload' => 'plan_patch', 'with' => ['plan' => 'draft']]]),

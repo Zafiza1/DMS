@@ -6,6 +6,7 @@ use App\Domain\Planning\Models\Shipment;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripCrew;
 use App\Domain\Planning\Models\TripJob;
+use App\Domain\Planning\Models\TripLoadingDocument;
 use App\Domain\Planning\Models\TripStop;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -59,6 +60,11 @@ class PlanResource extends JsonResource
                 'scheduledDepartAt' => $t->scheduled_depart_at?->toIso8601String(),
                 'plannedArrivalAt' => $t->planned_arrival_at?->toIso8601String(),
                 'plannedReturnAt' => $t->planned_return_at?->toIso8601String(),
+                'loadingLocation' => $t->loadingLocation ? ['id' => $t->loadingLocation->id, 'code' => $t->loadingLocation->code, 'name' => $t->loadingLocation->name] : null,
+                'loadingPoint' => $t->loading_point,
+                'loadingAt' => $t->loading_at?->toIso8601String(),
+                'loadingNotes' => $t->loading_notes,
+                'loadingDocuments' => $this->loadingDocuments->where('trip_code', $t->code)->map(fn (TripLoadingDocument $d) => $d->present())->values(),
                 'vehicle' => $t->vehicle ? ['id' => $t->vehicle->id, 'plateNo' => $t->vehicle->plate_no, 'type' => $t->vehicle->type] : null,
                 'crew' => $t->crew->map(fn (TripCrew $c) => ['crewMemberId' => $c->crew_member_id, 'name' => $c->member?->name, 'role' => $c->role->value])->values(),
                 'jobs' => $t->jobs->map(fn (TripJob $j) => ['seq' => $j->seq, 'shipmentId' => $j->shipment_id, 'shipmentKey' => $j->shipment?->code, 'shipmentCode' => $j->shipment?->code, 'requestCode' => $j->shipment?->request?->code, 'status' => $j->status->value])->values(),

@@ -135,9 +135,6 @@ class IntakeService
                 throw RequestProblem::incomplete($missing);
             }
             UrgentReason::resolve($locked->requested_priority->value, $locked->urgent_reason);
-            if (in_array($locked->channel, ['memo', 'email'], true) && ! $locked->attachments()->where('purpose', 'evidence')->exists()) {
-                throw RequestProblem::evidenceRequired();
-            }
 
             $this->warnings->syncWeight($locked);
 
@@ -152,7 +149,7 @@ class IntakeService
     public function missingFields(DistributionRequest $request): array
     {
         $missing = [];
-        foreach (['department_id', 'requester_name', 'channel'] as $field) {
+        foreach (['department_id', 'requester_name'] as $field) {
             if (blank($request->{$field})) {
                 $missing[] = $field;
             }

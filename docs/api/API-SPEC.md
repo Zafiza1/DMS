@@ -68,7 +68,7 @@ Messages are the default Indonesian texts; `{x}` marks values filled by the serv
 |---|---|---|---|
 | 422 | URGENT_REASON_REQUIRED | Alasan urgent wajib diisi (min. 10 karakter) | priority `urgent` without reason (entry, validation, change of priority); reason is trimmed first |
 | 422 | URGENT_REASON_TOO_LONG | Alasan urgent maksimal 500 karakter | |
-| 422 | EVIDENCE_REQUIRED | Lampirkan memo sebagai bukti (or "email") | submit with channel memo or email and no attachment |
+| removed | EVIDENCE_REQUIRED | (no longer emitted) | 2026-12-23: the request form no longer asks for a channel or evidence; both stay optional in the API |
 | 422 | REQUEST_INCOMPLETE | Data request belum lengkap: {fields} | submit of an ERP draft still incomplete (FR-006b); `details` lists fields |
 | 422 | CARGO_DIMENSIONS_REQUIRED | Berat, volume, dan luas muatan wajib diisi (lebih dari 0): {fields} | **(CR-0002)** `POST /requests/{id}/validate` with `decision=validate` when `cargo_weight_kg`, `cargo_volume_m3` or `cargo_area_m2` is empty or not > 0 (after any Supervisor correction in the same call); `details[].field` lists them. Also a plan violation for a request that was validated before CR-0002 and still lacks them |
 | 403 | SOD_OWN_ENTRY | Anda tidak dapat memvalidasi request yang Anda entry sendiri | validate by `entered_by` |
@@ -230,7 +230,7 @@ A role or credential change that needs four-eyes is not an error: the API answer
 |---|---|---|
 | `POST /requests` | `dist_admin` | **(CR-0001, FR-001, FR-003, FR-004)** Create a manual request as `draft`. Body adds `department_id`, `requester_name`, `requester_contact`, `channel` (`memo|email|whatsapp|phone|other`), `channel_ref`, `priority` (`low|normal|high|urgent`), `urgent_reason` (required when `urgent`, trimmed 10-500 chars), `attachment_ids[]` (uploaded via the existing attachment route), `locations[] {location_id, role, time_window_start?, time_window_end?}` (free-text stops are no longer accepted after the S6 migration; a transitional `name`+`address` pair creates or reuses a location), `items[] {description, qty, uom, weight_kg, cargo_class}`. `is_emergency`, `emergency_reason`, `volume*` are ignored. Roles other than `dist_admin` get 403 (`super_admin`, `supervisor`, `manager` included). Response 201 with `status: draft`, `enteredBy`, `source: manual`. `Idempotency-Key` required **Implemented with three deviations (T-056):** `Idempotency-Key` is NOT implemented (a double submit creates two drafts; needs storage, decision in DATABASE-SCHEMA 13); `attachment_ids[]` is NOT accepted (upload with `POST /requests/{id}/attachments` after the draft exists); the transitional `name`+`address` stop is NOT accepted (`location_id` only, snapshot of name, address and coordinates copied from the master) |
 | `PATCH /requests/{id}` | `dist_admin` while `draft` or `revision`; for an ERP draft any `dist_admin` | **(CR-0001)** Edit; records `completedBy` and sets `lastHumanEditAt` for ERP drafts. `expected_updated_at` required (stale 409 `CONFLICT`) |
-| `POST /requests/{id}/submit` | `dist_admin` | **(CR-0001)** `draft` or `revision` to `in_review`; records `submittedBy`. 422 `EVIDENCE_REQUIRED` (memo/email without attachment), `URGENT_REASON_REQUIRED`, `REQUEST_INCOMPLETE` (lists missing fields). Weight missing is a warning here (`WEIGHT_MISSING_ENTRY`), an error at plan validate |
+| `POST /requests/{id}/submit` | `dist_admin` | **(CR-0001)** `draft` or `revision` to `in_review`; records `submittedBy`. 422 `URGENT_REASON_REQUIRED`, `REQUEST_INCOMPLETE` (lists missing fields). Weight missing is a warning here (`WEIGHT_MISSING_ENTRY`), an error at plan validate |
 | `POST /requests`, `PATCH /requests/{id}` (cargo, CR-0002) | `dist_admin` | Accept and return `cargo_weight_kg`, `cargo_volume_m3`, `cargo_area_m2` (responses `cargoWeightKg`, `cargoVolumeM3`, `cargoAreaM2`; numeric >= 0, 0 or null = not entered). A draft saves without them; the ERP pull never sets or overwrites them, Admin completes an ERP draft. Editable only in `draft` or `revision` (409 `REQUEST_STATE_INVALID` after) |
 | `POST /requests/{id}/validate` (cargo, CR-0002) | `supervisor` | `decision=validate` also accepts the same three fields as a correction: each change writes audit action `request.cargo_corrected` with `before` and `after` in the same transaction. All three must be > 0 afterwards, else 422 `CARGO_DIMENSIONS_REQUIRED` and nothing is saved |
 | `POST /requests/{id}/validate` | `supervisor`, `manager` (never `dist_admin`, `super_admin`) | **(CR-0001, FR-007)** `{decision: validate|reject|revision, priority, urgent_reason?, note}`. `priority` is the operational priority; the Admin's value stays in `requestedPriority`. Priority `urgent` needs `urgent_reason` here too. SoD: 403 `SOD_OWN_ENTRY` / `SOD_OWN_COMPLETION` if the caller is `entered_by`, `completed_by` or `submitted_by`. `revision` returns the request to Admin Distribusi (FR-005), note required |
@@ -351,6 +351,21 @@ Constraint engine (`PlanConstraintChecker`, used by validate/submit/approve and 
 | `PATCH /locations/{id}` | `supervisor`, `super_admin` | Edit; `is_active` false deactivates (inactive locations cannot be chosen: 422 `LOCATION_INACTIVE` on requests). `dist_admin` cannot edit |
 | `DELETE /locations/{id}` | — | **(S7 review)** No hard delete for any role, used or not: the route does not exist (405). A location is only deactivated (`PATCH` with `is_active=false`), so history and audit references stay intact |
 | `POST /locations/migrate-from-requests` | `super_admin` (S6 migration tool, one time) | Idempotent creation of locations from distinct name+address pairs of existing free-text stops; re-run changes nothing |
+
+### 5.4b Customers and employees (`/customers`, `/employees`) **(2026-12-23)**
+| Method & path | Permission | Purpose |
+|---|---|---|
+| `GET /customers`, `GET /employees` | `customer:view`, `employee:view` | List `?q=&active=0|1&limit=&cursor=`; employees also `&department=` (id) |
+| `GET /customers/{id}`, `GET /employees/{id}` | same | Detail |
+| `POST /customers` | `customer:manage` | `code` (unique, stored upper-case), `name`, optional `contact_name`, `contact_phone`, `email`, `address`, `city`, `region`, `erp_partner_code`, `notes` |
+| `POST /employees` | `employee:manage` | `employee_no` (unique, stored upper-case), `name`, optional `department_id`, `position`, `phone`, `email`, `notes` |
+| `PATCH /customers/{id}`, `PATCH /employees/{id}` | `customer:manage`, `employee:manage` | Edit; `is_active` false deactivates. `code` and `employee_no` cannot change. No DELETE route |
+
+**Plan trips (2026-12-23).** `trips[]` of `POST /plans` and `PATCH /plans/{id}` also take `loading_location_id` (active warehouse), `loading_point` (dock code of the WMS, max 60) and `loading_at` (not after `scheduled_depart_at`). Two trips of one vehicle or crew member clash when their planned times overlap; without both a departure and a return time on both trips, the same date and shift decides, as before.
+
+Loading also takes `loading_notes` (max 2000). Files of the loading step: `POST /plans/{plan}/trips/{tripCode}/loading-documents` (`file`: pdf/jpg/png, max 10 MB, 10 per trip; `plan:build` or `plan:loading-check`; plan draft, pending or active), `GET` and `DELETE /plans/{plan}/loading-documents/{documentId}`. They hang on the trip code, because saving a draft gives its trips new ids.
+
+**Cost rates.** `GET /plans/cost-rates` (`plan:view`) and `PUT /plans/cost-rates` (`trip_costs:manage`): `{regions: [{region, driver, helper}], fuels: [{type, price}]}`, whole rupiah, replaced as a whole. The planning canvas combines them with the vehicle's `km_per_liter` and the coordinates of the locations; the result is an estimate and is not stored.
 
 ### 5.5 Trips & Driver Execution (`/trips`, `/driver/*`)
 | Method & path | Permission | Purpose |

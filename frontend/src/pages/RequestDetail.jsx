@@ -11,7 +11,7 @@ import { formatDateTime, formatQty } from '../format'
 import { tr } from '../i18n'
 import { APPROVAL_ACTIONS, DIRECTIONS, LOCATION_ROLES, REQUEST_NEXT, pick, priority as priorityInfo } from '../labels'
 import {
-  CARGO_FIELDS, CARGO_RESOURCE_KEYS, EDITABLE_STATUSES, ENTRY_ROLES, URGENT_REASON_MAX, URGENT_REASON_MIN, VALIDATE_ROLES, apiFieldErrors, cargoGap, channelLabel, missingCargo, originInfo,
+  CARGO_FIELDS, CARGO_RESOURCE_KEYS, EDITABLE_STATUSES, ENTRY_ROLES, URGENT_REASON_MAX, URGENT_REASON_MIN, VALIDATE_ROLES, apiFieldErrors, cargoGap, missingCargo, noteOf, originInfo,
 } from './RequestModel'
 
 const STEPS = [
@@ -53,6 +53,13 @@ function progressOf(r) {
 }
 
 const PRIORITIES = [['low', ['Rendah', 'Low']], ['normal', ['Normal', 'Normal']], ['high', ['Tinggi', 'High']], ['urgent', ['Urgent', 'Urgent']]]
+
+/** Approval choices, shown as tick cards: exactly one is ticked. */
+const DECISIONS = [
+  { value: 'validate', label: ['Setujui', 'Approve'], hint: ['Request siap direncanakan', 'The request is ready to plan'], on: 'border-emerald-500 bg-emerald-50', tick: 'border-emerald-600 bg-emerald-600 text-white' },
+  { value: 'revision', label: ['Kembalikan untuk revisi', 'Return for revision'], hint: ['Admin memperbaiki lalu mengajukan ulang', 'Admin corrects it and submits again'], on: 'border-amber-500 bg-amber-50', tick: 'border-amber-600 bg-amber-600 text-white' },
+  { value: 'reject', label: ['Tolak', 'Reject'], hint: ['Request dihentikan', 'The request stops here'], on: 'border-red-500 bg-red-50', tick: 'border-red-600 bg-red-600 text-white' },
+]
 
 /** Supervisor / Manager validation, with the CR-0002 correction of the three cargo dimensions. */
 function ValidateForm({ r, onDone }) {
@@ -97,15 +104,26 @@ function ValidateForm({ r, onDone }) {
   return (
     <form className="space-y-3" onSubmit={submit} noValidate aria-label={tr('Validasi request', 'Validate request')}>
       <p className="text-sm text-slate-600">{tr('Pemohon meminta prioritas', 'The requester asked for priority')} <b>{priorityInfo(r.requestedPriority || r.priority).label}</b>.</p>
-      <Field label={tr('Keputusan', 'Decision')} id="validate-decision">
-        {(p) => (
-          <select {...p} className="input" value={decision} onChange={(e) => setDecision(e.target.value)}>
-            <option value="validate">{tr('Validasi, siap direncanakan', 'Validate, ready to plan')}</option>
-            <option value="revision">{tr('Kembalikan untuk revisi', 'Return for revision')}</option>
-            <option value="reject">{tr('Tolak', 'Reject')}</option>
-          </select>
-        )}
-      </Field>
+      <fieldset>
+        <legend className="field-label">{tr('Keputusan', 'Decision')}</legend>
+        <div className="space-y-2">
+          {DECISIONS.map(({ value, label, hint, on, tick }) => {
+            const chosen = decision === value
+            return (
+              <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm transition-colors focus-within:ring-2 focus-within:ring-blue-500 ${chosen ? on : 'border-line hover:border-slate-300 hover:bg-slate-50'}`}>
+                <input type="radio" name="decision" value={value} checked={chosen} onChange={() => setDecision(value)} className="sr-only" />
+                <span aria-hidden="true" className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border-2 ${chosen ? tick : 'border-slate-300 bg-white'}`}>
+                  {chosen && <Icon name="check" className="size-3.5" />}
+                </span>
+                <span>
+                  <span className="block font-medium text-slate-900">{tr(...label)}</span>
+                  <span className="block text-xs text-slate-500">{tr(...hint)}</span>
+                </span>
+              </label>
+            )
+          })}
+        </div>
+      </fieldset>
       {validating && (
         <>
           <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3">
@@ -187,10 +205,10 @@ export default function RequestDetail() {
   return (
     <div>
       <PageHeader
-        back={{ to: isEntry ? '/requests' : '/queue', label: isEntry ? tr('Daftar request', 'All requests') : tr('Antrean request', 'Request queue') }}
+        back={{ to: '/requests', label: tr('Semua request', 'All requests') }}
         title={<span className="font-mono">{r.code}</span>}
         meta={<><StatusBadge status={r.status} /><PriorityBadge priority={r.priority} /><Badge tone={origin.tone} title={origin.hint}>{origin.label}</Badge></>}
-        description={`${r.type?.name || r.type?.code || 'Request'} · ${tr('pemohon', 'requester')} ${r.requesterName || r.requester?.name || '—'} (${r.department || '—'})${r.channel ? ` · via ${channelLabel(r.channel)}` : ''}`}
+        description={`${r.type?.name || r.type?.code || 'Request'} · ${tr('pemohon', 'requester')} ${r.requesterName || r.requester?.name || '—'} (${r.department || '—'})`}
       />
 
       {openWarnings.length > 0 && (
@@ -224,12 +242,10 @@ export default function RequestDetail() {
               [tr('Diajukan', 'Submitted'), formatDateTime(r.submittedAt)],
               [tr('Prioritas diminta', 'Requested priority'), priorityInfo(r.requestedPriority || r.priority).label],
               [tr('Prioritas operasional', 'Operational priority'), r.validatedAt ? `${priorityInfo(r.priority).label}, ${tr('ditetapkan', 'set by')} ${r.validatedBy || 'Supervisor'}` : tr('Ditetapkan Supervisor saat validasi', 'Set by the Supervisor at validation')],
-              [tr('Saluran', 'Channel'), `${channelLabel(r.channel)}${r.channelRef ? ` · ${r.channelRef}` : ''}`],
               [tr('Kontak pemohon', 'Requester contact'), r.requesterContact || '—'],
               [tr('Diinput oleh', 'Entered by'), r.enteredBy?.name || (r.source === 'erp' ? 'ERP' : '—')],
               [tr('Referensi', 'Reference'), r.businessRef?.type || r.businessRef?.no ? `${r.businessRef?.type || ''} ${r.businessRef?.no || ''}`.trim() : '—'],
-              r.description && [tr('Deskripsi', 'Description'), r.description, true],
-              r.specialRequirements && [tr('Persyaratan khusus', 'Special requirements'), r.specialRequirements, true],
+              noteOf(r) && [tr('Catatan', 'Notes'), <span key="note" className="whitespace-pre-line">{noteOf(r)}</span>, true],
             ].filter(Boolean)} />
             {r.urgentReason && <Banner tone="error" title={tr('Alasan urgent', 'Urgent reason')} className="mt-5">{r.urgentReason}</Banner>}
             {r.decisionNote && <Banner tone="warning" title={tr('Catatan Supervisor', 'Supervisor note')} className="mt-5">{r.decisionNote}</Banner>}
@@ -251,7 +267,7 @@ export default function RequestDetail() {
             <div className="relative overflow-x-auto">
               <table className="table">
                 <caption className="sr-only">{tr('Item muatan', 'Cargo items')}</caption>
-                <thead><tr><th scope="col">#</th><th scope="col">{tr('Deskripsi', 'Description')}</th><th scope="col" className="text-right">{tr('Jumlah', 'Qty')}</th><th scope="col" className="text-right">{tr('Berat', 'Weight')}</th><th scope="col">{tr('Arah', 'Direction')}</th><th scope="col">{tr('Kelas', 'Class')}</th></tr></thead>
+                <thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col" className="text-right">{tr('Jumlah', 'Qty')}</th><th scope="col" className="text-right">{tr('Berat', 'Weight')}</th><th scope="col">{tr('Arah', 'Direction')}</th><th scope="col">{tr('Kelas', 'Class')}</th></tr></thead>
                 <tbody>
                   {(r.items || []).map((i) => (
                     <tr key={i.id}>

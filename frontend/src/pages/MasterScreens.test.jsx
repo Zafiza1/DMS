@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { emptyTrip, planToState, structuralProblems, toDocument } from '../components/plan/planModel'
+import { permsOf } from '../test/roleDefaults'
+
+const auth = { user: { name: 'Sari Dewi', roles: [] }, logout: vi.fn(), can: () => false }
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
+vi.mock('../api/client', () => ({ api: vi.fn() }))
+vi.mock('../components/NotificationBell', () => ({ default: () => null }))
+vi.mock('../components/ErpBanner', () => ({ default: () => null }))
+const { api } = await import('../api/client')
+const { default: MasterList } = await import('./MasterList')
+const { default: MasterRecord } = await import('./MasterRecord')
+const { Layout } = await import('../components/Layout')
+const { hoursLabel } = await import('./scheduleHours')
+
+const as = (role) => { auth.can = (...p) => p.some((x) => permsOf([role]).includes(x)) }
+function Where() { return <p data-testid="where">{useLocation().pathname}</p> }
+const renderAt = (path, routes) => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter initialEntries={[path]}><Routes>{routes}<Route path="*" element={null} /></Routes><Where /></MemoryRouter>
+  </QueryClientProvider>,
+)
+const customer = { id: 'c1', code: 'CUST-01', name: 'PT Maju', city: 'Gresik', isActive: true }
+
+beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); api.mockResolvedValue({ data: [], meta: {} }) })
+afterEach(cleanup)
+
+describe('Customer and employee masters', () => {
+  it('lists active customers; only a manager of the master can add', async () => {
+    as('dist_admin')
+    api.mockResolvedValue({ data: [customer], meta: {} })
+    renderAt('/customers', <Route path="/customers" element={<MasterList kind="customers" />} />)
+    expect((await screen.findByRole('link', { name: 'CUST-01' })).getAttribute('href')).toBe('/customers/c1')
+    expect(api.mock.calls[0][0]).toBe('/customers?limit=25&active=1')
+    expect(screen.queryByRole('link', { name: /Tambah/ })).toBeNull()
+  })
+
+  it('creates an employee after the required fields are filled in', async () => {
+    as('supervisor')
+    const user = userEvent.setup()
+    renderAt('/employees/new', <Route path="/employees/new" element={<MasterRecord kind="employees" />} />)
+    await user.click(screen.getByRole('button', { name: 'Simpan' }))
+    expect(screen.getByText('NIK karyawan wajib diisi.')).toBeTruthy()
+    await user.type(screen.getByLabelText(/^NIK karyawan/), 'K-1')
+    await user.type(screen.getByLabelText(/^Nama karyawan/), 'Siti')
+    await user.click(screen.getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/employees'))
+    expect(api).toHaveBeenCalledWith('/employees', { method: 'POST', body: { employee_no: 'K-1', name: 'Siti', department_id: null, position: null, phone: null, email: null, notes: null } })
+  })
+
+  it('edits without sending the fixed code, and deactivates', async () => {
+    as('supervisor')
+    const user = userEvent.setup()
+    let saved = customer
+    api.mockImplementation(async (path, options) => {
+      if (options?.body && 'is_active' in options.body) saved = { ...saved, isActive: options.body.is_active }
+      return { data: saved }
+    })
+    renderAt('/customers/c1', <Route path="/customers/:id" element={<MasterRecord kind="customers" />} />)
+    expect((await screen.findByLabelText(/^Kode customer/)).disabled).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Nonaktifkan' }))
+    expect(await screen.findByRole('button', { name: 'Aktifkan' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(api.mock.calls.some((c) => c[1]?.body?.name)).toBe(true))
+    expect(api.mock.calls.find((c) => c[1]?.body?.name)[1].body).not.toHaveProperty('code')
+  })
+})
+
+describe('Sidebar', () => {
+  it('shrinks to icons that keep their names, and remembers it', async () => {
+    as('supervisor')
+    api.mockResolvedValue({ data: { total: 5, byStatus: { in_review: 2 } } })
+    const user = userEvent.setup()
+    renderAt('/', <Route element={<Layout />}><Route path="/" element={<p>isi</p>} /></Route>)
+    expect(screen.queryByRole('link', { name: /Antrean request/ })).toBeNull()
+    expect(screen.getByRole('link', { name: /Semua request/ }).getAttribute('title')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Ciutkan sidebar' }))
+    expect(screen.getByRole('link', { name: /Semua request/ }).getAttribute('title')).toBe('Semua request')
+    cleanup()
+    renderAt('/', <Route element={<Layout />}><Route path="/" element={<p>isi</p>} /></Route>)
+    expect(screen.getByRole('button', { name: 'Perluas sidebar' })).toBeTruthy()
+  })
+})
+
+describe('Trip hours and loading point', () => {
+  it('labels an entry with its WIB hours', () => {
+    expect(hoursLabel({ departAt: '2026-12-22T07:00:00+00:00', returnAt: '2026-12-22T08:00:00+00:00' })).toBe('14.00–15.00')
+    expect(hoursLabel({ departAt: '2026-12-22T07:00:00+00:00', returnAt: null })).toBe('14.00–?')
+    expect(hoursLabel({ shift: 'pagi' })).toBe('Shift pagi')
+  })
+
+  it('keeps the loading point through save and load, and refuses loading after departure', () => {
+    const trip = { ...emptyTrip('2026-12-22'), depart: '2026-12-22T14:00', loadingLocationId: 'w1', loadingPoint: ' DOCK-3 ', loadingAt: '2026-12-22T13:00' }
+    const sent = toDocument({ notes: '', shipments: [], trips: [trip] }).trips[0]
+    expect(sent).toMatchObject({ loading_location_id: 'w1', loading_point: 'DOCK-3', loading_at: '2026-12-22T06:00:00.000Z' })
+    const loaded = planToState({ trips: [{ key: 'T', tripDate: '2026-12-22', loadingLocation: { id: 'w1' }, loadingPoint: 'DOCK-3', loadingAt: sent.loading_at }] }).trips[0]
+    expect(loaded).toMatchObject({ loadingLocationId: 'w1', loadingPoint: 'DOCK-3', loadingAt: '2026-12-22T13:00' })
+    expect(structuralProblems({ shipments: [], trips: [{ ...trip, loadingAt: '2026-12-22T15:00' }] }, {}).some((p) => /loading setelah keberangkatan/.test(p))).toBe(true)
+  })
+})

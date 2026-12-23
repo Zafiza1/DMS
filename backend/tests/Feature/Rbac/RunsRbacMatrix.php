@@ -13,6 +13,8 @@ use App\Domain\Identity\Models\RetiredRoles;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\RoleChangeRequest;
 use App\Domain\Locations\Models\Location;
+use App\Domain\MasterData\Models\Customer;
+use App\Domain\MasterData\Models\Employee;
 use App\Domain\Planning\Models\CargoCompatibilityRule;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\PlanChangeRequest;
@@ -202,6 +204,12 @@ trait RunsRbacMatrix
         }
         if (isset($need['location'])) {
             $p['location'] = Location::factory()->create()->id;
+        }
+        if (isset($need['customer'])) {
+            $p['customer'] = Customer::factory()->create()->id;
+        }
+        if (isset($need['employee'])) {
+            $p['employee'] = Employee::factory()->create()->id;
         }
         if (isset($need['vehicle'])) {
             $p['vehicle'] = Vehicle::factory()->create(['capacity_weight_kg' => 2000])->id;

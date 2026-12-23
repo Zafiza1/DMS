@@ -72,6 +72,20 @@ class DistributionPlanPolicy
         };
     }
 
+    /** Loading documents may still arrive while an approved plan is being loaded. */
+    public function attachLoading(User $user, DistributionPlan $plan): bool
+    {
+        return $user->is_active
+            && ($user->hasPermission('plan:build') || $user->hasPermission('plan:loading-check'))
+            && in_array($plan->status, [PlanStatus::Draft, PlanStatus::PendingApproval, PlanStatus::Active], true);
+    }
+
+    /** Crew allowance and fuel price behind the cost estimate. */
+    public function manageCosts(User $user): bool
+    {
+        return $user->is_active && $user->hasPermission('trip_costs:manage');
+    }
+
     /** Active plans change only through a controlled change request (FR-017). */
     public function requestChange(User $user, DistributionPlan $plan): bool
     {

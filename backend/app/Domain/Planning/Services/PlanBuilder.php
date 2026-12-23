@@ -91,6 +91,8 @@ class PlanBuilder
             $locked->save();
 
             $this->writeStructure($locked, $document, $shipmentCodes, $tripCodes);
+            // Files of a trip that is no longer in the plan go with it (one by one: the model event removes the file).
+            $locked->loadingDocuments()->whereNotIn('trip_code', $locked->trips()->pluck('code'))->get()->each->delete();
             AuditLogger::record('plan.updated', $locked, $before, $this->auditSummary($locked) + ['notes_changed' => array_key_exists('notes', $document)]);
 
             return $locked;
@@ -181,6 +183,10 @@ class PlanBuilder
                 'scheduled_depart_at' => $tripData['scheduled_depart_at'] ?? null,
                 'planned_arrival_at' => $tripData['planned_arrival_at'] ?? null,
                 'planned_return_at' => $tripData['planned_return_at'] ?? null,
+                'loading_location_id' => $tripData['loading_location_id'] ?? null,
+                'loading_point' => $tripData['loading_point'] ?? null,
+                'loading_notes' => $tripData['loading_notes'] ?? null,
+                'loading_at' => $tripData['loading_at'] ?? null,
             ]);
 
             foreach ($crew as $member) {

@@ -1,7 +1,7 @@
 // T-036 scenario 1: validated requests -> Plan Builder -> split one request over two trucks and
 // consolidate two others on one truck, by dragging requests onto the trip cards.
 import { evidence, expect, test, uniqueTag } from '../support/fixtures.mjs'
-import { dragToTrip, loadViaSelect, saveDraft, setupTrip, statusLine, submitButton, tripCards, waitingCard } from '../support/plan-ui.mjs'
+import { dragToTrip, dragToVehicle, loadViaSelect, saveDraft, setupTrip, statusLine, submitButton, tripCards, waitingCard } from '../support/plan-ui.mjs'
 
 test('split A over two trucks, consolidate B and C, save and submit', async ({ seed, open, api }) => {
   const place = `Depok ${uniqueTag()}`
@@ -17,11 +17,11 @@ test('split A over two trucks, consolidate B and C, save and submit', async ({ s
   const { A, B, C } = data.requests
   const page = await open('supervisor')
 
-  await test.step('choose the three requests in the queue and open the builder', async () => {
-    await page.goto('/queue')
+  await test.step('choose the three requests in the list and open the builder', async () => {
+    await page.goto('/requests?tab=ready')
     // The search also matches location names; it applies after typing settles and clears any selection,
     // so the rows are ticked only afterwards.
-    await page.getByRole('textbox', { name: 'Search' }).fill(place)
+    await page.getByRole('searchbox', { name: 'Search requests' }).fill(place)
     await expect(page).toHaveURL(/[?&]q=/)
     await expect(page.getByRole('checkbox', { name: `Select ${A.code}` })).toBeVisible()
     for (const r of [A, B, C]) await page.getByRole('checkbox', { name: `Select ${r.code}` }).check()
@@ -31,6 +31,7 @@ test('split A over two trucks, consolidate B and C, save and submit', async ({ s
   })
 
   const trips = tripCards(page)
+  const truck2 = page.getByTestId('fleet-vehicle').filter({ hasText: 'Trip 2 (new)' })
   await test.step('two trips with a truck, a driver and a departure time each', async () => {
     await page.getByRole('button', { name: 'Add trip' }).click()
     await expect(trips).toHaveCount(2)
@@ -55,7 +56,7 @@ test('split A over two trucks, consolidate B and C, save and submit', async ({ s
   })
 
   await test.step('the other 40 units of A go onto truck 2', async () => {
-    await dragToTrip(page, waitingCard(page, A.code), trips.nth(1))
+    await dragToVehicle(page, waitingCard(page, A.code), truck2)
     await expect(statusLine(page)).toContainText('Loaded 40 units of')
     await expect(statusLine(page)).toContainText('onto Trip 2 (new)')
     await expect(waitingCard(page, A.code)).toHaveCount(0)
@@ -63,7 +64,7 @@ test('split A over two trucks, consolidate B and C, save and submit', async ({ s
   })
 
   await test.step('consolidate B (drag) and C ("Load onto…" select) on truck 2', async () => {
-    await dragToTrip(page, waitingCard(page, B.code), trips.nth(1))
+    await dragToVehicle(page, waitingCard(page, B.code), truck2)
     await expect(statusLine(page)).toContainText(`Loaded 20 units of ${B.code} onto Trip 2 (new)`)
     await loadViaSelect(waitingCard(page, C.code), 'Trip 2 (new)')
     await expect(statusLine(page)).toContainText(`Loaded 10 units of ${C.code} onto Trip 2 (new)`)
