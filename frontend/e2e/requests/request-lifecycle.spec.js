@@ -61,7 +61,7 @@ test('Admin Distribusi enters a request, the Supervisor validates it: ready to p
   const supervisor = await open('supervisor')
   await supervisor.goto(`/requests/${id}`)
   await expect(supervisor.getByText(ref)).toBeVisible()
-  await decide(supervisor, 'Validate, ready to plan')
+  await decide(supervisor, /^Approve/)
   await expect(statusBadge(supervisor, 'Ready to plan')).toBeVisible()
   await evidence(supervisor, 'request-validated')
 
@@ -86,7 +86,7 @@ test('urgent needs a reason; the Supervisor returns it for revision and validate
   const supervisor = await open('supervisor')
   await supervisor.goto(`/requests/${id}`)
   await expect(supervisor.getByText('Rumah sakit kehabisan oksigen').first()).toBeVisible()
-  await decide(supervisor, 'Return for revision', 'Lampirkan memo yang ditandatangani')
+  await decide(supervisor, /^Return for revision/, 'Lampirkan memo yang ditandatangani')
   await expect(statusBadge(supervisor, 'Needs revision')).toBeVisible()
   await evidence(supervisor, 'request-returned-for-revision')
 
@@ -101,7 +101,7 @@ test('urgent needs a reason; the Supervisor returns it for revision and validate
   await supervisor.goto(`/requests/${id}`)
   // The operational priority keeps the requested Urgent unless the Supervisor changes it.
   await expect(supervisor.getByRole('combobox', { name: 'Operational priority' })).toHaveValue('urgent')
-  await decide(supervisor, 'Validate, ready to plan')
+  await decide(supervisor, /^Approve/)
   await expect(statusBadge(supervisor, 'Ready to plan')).toBeVisible()
   const data = (await api('supervisor').get(`/requests/${id}`)).data
   expect(data.status).toBe('validated')
