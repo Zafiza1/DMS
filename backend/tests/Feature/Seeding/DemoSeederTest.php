@@ -30,6 +30,8 @@ class DemoSeederTest extends TestCase
         $this->withSuperAdminPassword(fn () => (new DatabaseSeeder)->setContainer($this->app)->run());
 
         $this->assertSame(0, DistributionRequest::count());
-        $this->assertSame(0, Location::count());
+        // Only the company's four loading warehouses (WarehouseSeeder) are reference data.
+        $this->assertSame(4, Location::count());
+        $this->assertSame(0, Location::whereNull('company')->count());
     }
 }

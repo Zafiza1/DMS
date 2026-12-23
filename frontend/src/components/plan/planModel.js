@@ -1,4 +1,5 @@
 import { tr } from '../../i18n'
+import { TIME_KEYS } from './scheduleModel'
 /**
  * Pure Plan Builder logic (T-032, SCR-03, API-SPEC §5.2). The builder edits a client document and
  * saves it as a whole: POST /plans creates a draft, PATCH /plans/{id} replaces it. The server is the
@@ -8,6 +9,7 @@ import { tr } from '../../i18n'
  *   notes
  *   shipments[] { key, requestId, qty: { [requestItemId]: string } }
  *   trips[]     { key, vehicleId, tripDate, shift, depart, arrive, ret,      (times: datetime-local strings)
+ *                 fixed[] (times that do not follow the route, scheduleModel),
  *                 loadingLocationId, loadingPoint, loadingAt, loadingNotes, (warehouse, WMS dock code, time, description)
  *                 crew[] { crewMemberId, role }, shipmentKeys[] (job order),
  *                 stops[] { role, label, requestLocationId, plannedArrivalAt } }
@@ -111,7 +113,7 @@ export function generateStops(trip, shipments, requestsById) {
 export function emptyTrip(date) {
   return {
     key: newKey('t'), vehicleId: '', tripDate: date || todayLocal(), shift: '',
-    depart: '', arrive: '', ret: '', loadingLocationId: '', loadingPoint: '', loadingAt: '', loadingNotes: '', crew: [], shipmentKeys: [], stops: [],
+    depart: '', arrive: '', ret: '', loadingLocationId: '', loadingPoint: '', loadingAt: '', loadingNotes: '', crew: [], shipmentKeys: [], stops: [], fixed: [],
   }
 }
 
@@ -148,6 +150,7 @@ export function planToState(plan) {
       loadingPoint: t.loadingPoint || '',
       loadingAt: toLocalInput(t.loadingAt),
       loadingNotes: t.loadingNotes || '',
+      fixed: TIME_KEYS, // a saved plan shows what was saved, until its route changes
       crew: (t.crew || []).map((c) => ({ crewMemberId: c.crewMemberId, role: c.role })),
       shipmentKeys: (t.jobs || []).map((j) => j.shipmentKey),
       stops: (t.stops || []).map((s) => ({

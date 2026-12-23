@@ -5,6 +5,7 @@ namespace App\Domain\Planning\Http\Controllers;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Planning\Constraints\PlanConstraintChecker;
 use App\Domain\Planning\Http\Queries\PlanListFilters;
+use App\Domain\Planning\Http\Queries\PlanListSummary;
 use App\Domain\Planning\Http\Queries\PlanPoolQuery;
 use App\Domain\Planning\Http\Requests\AllocationRequest;
 use App\Domain\Planning\Http\Requests\PlanRequest;
@@ -28,7 +29,7 @@ class PlanController extends Controller
     private const DETAIL_RELATIONS = [
         'creator:id,name', 'submitter:id,name', 'approver:id,name',
         'shipments.request:id,code',
-        'trips.vehicle', 'trips.loadingLocation:id,code,name', 'trips.crew.member:id,name', 'trips.jobs.shipment.request:id,code', 'trips.stops', 'loadingDocuments',
+        'trips.vehicle', 'trips.loadingLocation:id,code,name,company', 'trips.crew.member:id,name', 'trips.jobs.shipment.request:id,code', 'trips.stops', 'loadingDocuments',
     ];
 
     public function __construct(
@@ -48,6 +49,7 @@ class PlanController extends Controller
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->cursorPaginate($filters['limit'] ?? 20);
+        PlanListSummary::attach($plans->getCollection());
 
         return PlanResource::collection($plans);
     }

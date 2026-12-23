@@ -1,9 +1,9 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { getScheduleBoard } from '../api/fleet'
-import { fetchCostRates, moveCylinders } from '../api/plans'
+import { fetchCostRates, fetchRouteMatrix, moveCylinders } from '../api/plans'
 import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
 import ConstraintPanel from '../components/plan/ConstraintPanel'
@@ -15,7 +15,8 @@ import PlanSteps from '../components/plan/PlanSteps'
 import PlanSummary from '../components/plan/PlanSummary'
 import RouteAnalytics from '../components/plan/RouteAnalytics'
 import { canTake, tripForVehicle, vehicleDay } from '../components/plan/fleetModel'
-import { applyOrder, mergeStops, tripEstimate } from '../components/plan/routeModel'
+import { applyOrder, mergeStops, routePoints, tripEstimate } from '../components/plan/routeModel'
+import { releaseTimes, withSchedule } from '../components/plan/scheduleModel'
 import { fmtNum, unitWord } from '../components/plan/cylinderModel'
 import { Alert, Badge, EmptyState, Loading, PageHeader, StatusBadge } from '../components/ui'
 import { planStatus, requestStatus } from '../labels'
@@ -157,7 +158,8 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
     window.scrollTo?.({ top: 0 })
   }
   const [plan, setPlan] = useState(initialPlan)
-  const [state, setState] = useState(() => (initialPlan ? planToState(initialPlan) : initialState(requests)))
+  // What the planner entered. `state` below adds the trip times that follow the route.
+  const [entered, setState] = useState(() => (initialPlan ? planToState(initialPlan) : initialState(requests)))
   const [requestsById, setRequestsById] = useState(() => Object.fromEntries(requests.map((r) => [r.id, r])))
   const [validation, setValidation] = useState(initialPlan?.validation || null)
   const [savedDoc, setSavedDoc] = useState(() => (initialPlan ? JSON.stringify(toDocument(planToState(initialPlan))) : null))
@@ -166,7 +168,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
   const [status, setStatus] = useState(notice)
   const [dragging, setDragging] = useState(null)
   const { can } = useAuth()
-  const [day, setDay] = useState(() => state.trips[0]?.tripDate || todayLocal())
+  const [day, setDay] = useState(() => entered.trips[0]?.tripDate || todayLocal())
   const schedule = useQuery({
     queryKey: ['schedule-board', day, 'canvas'],
     queryFn: () => getScheduleBoard({ from: day, to: day, view: 'day', resource: 'vehicle' }),
@@ -175,8 +177,36 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
   const ratesQuery = useQuery({ queryKey: ['cost-rates'], queryFn: fetchCostRates, retry: networkOnly })
   const rates = ratesQuery.data?.data || NO_RATES
   // A drop may first have to fetch the request; the load then applies to the state of that moment, not of the drop.
-  const latest = useRef(state)
-  useEffect(() => { latest.current = state }, [state])
+  const latest = useRef(entered)
+  useEffect(() => { latest.current = entered }, [entered])
+
+  const estimateOf = (trip, matrix) => tripEstimate({ trip, requestsById, vehicle: vehicles.find((v) => v.id === trip.vehicleId), warehouses, rates, matrix })
+  const loadedTrips = entered.trips.filter((t) => t.shipmentKeys.length > 0)
+  const drafts = loadedTrips.map((trip) => ({ trip, estimate: estimateOf(trip) }))
+  // One query per distinct route: trips that share a route share its answer.
+  const routes = new Map()
+  const routeKeys = drafts.map(({ estimate }) => {
+    const points = estimate.km === null ? [] : routePoints(estimate)
+    if (points.length < 2 || points.length > 25) return null
+    const key = JSON.stringify(points)
+    routes.set(key, points)
+    return key
+  })
+  const matrices = useQueries({
+    queries: [...routes.values()].map((points) => ({
+      queryKey: ['route-matrix', points],
+      queryFn: async () => ({ ...(await fetchRouteMatrix(points)).data, points }),
+      staleTime: Infinity,
+      retry: false, // the built-in estimate stands in at once
+    })),
+  })
+  const matrixByRoute = new Map([...routes.keys()].map((key, i) => [key, matrices[i]?.data]))
+  const estimates = drafts.map(({ trip, estimate }, i) => {
+    const matrix = matrixByRoute.get(routeKeys[i])
+    return { trip, estimate: matrix?.km ? estimateOf(trip, matrix) : estimate }
+  })
+  const estimateByKey = new Map(estimates.map((x) => [x.trip.key, x.estimate]))
+  const state = { ...entered, trips: entered.trips.map((t) => withSchedule(t, estimateByKey.get(t.key))) }
 
   const dirty = savedDoc === null || JSON.stringify(toDocument(state)) !== savedDoc
   const submitted = Boolean(plan) && plan.status !== 'draft'
@@ -287,9 +317,9 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
       const untouched = old.stops.length === 0 || shape(old.stops) === shape(generateStops(old, before.shipments, known))
       if (!untouched) {
         const merged = mergeStops(old.stops, generateStops(old, before.shipments, known), generateStops(t, after.shipments, known))
-        return merged ? { ...t, stops: t.shipmentKeys.length ? merged : [] } : t
+        return merged ? releaseTimes({ ...t, stops: t.shipmentKeys.length ? merged : [] }) : t
       }
-      return { ...t, stops: t.shipmentKeys.length ? generateStops(t, after.shipments, known) : [] }
+      return releaseTimes({ ...t, stops: t.shipmentKeys.length ? generateStops(t, after.shipments, known) : [] })
     }),
   })
 
@@ -304,7 +334,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
     // Per line, so different units are never added together: "50 of 100 tabung + 10 of 40 drum".
     const said = (pick) => result.lines.filter((l) => pick(l) > 0).map((l) => `${fmt(pick(l))} ${unit(l.item, pick(l))}`).join(' + ')
     const loadedText = result.lines.filter((l) => l.loaded > 0)
-      .map((l) => (l.loaded < l.before ? `${fmt(l.loaded)} of ${fmt(l.before)} ${unit(l.item, l.before)}` : `${fmt(l.loaded)} ${unit(l.item, l.loaded)}`)).join(' + ')
+      .map((l) => (l.loaded < l.before ? `${fmt(l.loaded)} ${tr('dari', 'of')} ${fmt(l.before)} ${unit(l.item, l.before)}` : `${fmt(l.loaded)} ${unit(l.item, l.loaded)}`)).join(' + ')
     if (result.loaded === 0) {
       const room = result.room && [Number.isFinite(result.room.kg) && `${fmt(Math.max(0, result.room.kg))} kg`, Number.isFinite(result.room.m3) && `${fmt(Math.max(0, result.room.m3))} m³`].filter(Boolean).join(' · ')
       setStatus(result.waiting === 0 && !result.full
@@ -341,12 +371,12 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
     const now = latest.current
     const plate = vehicles.find((v) => v.id === vehicleId)?.plateNo
     const found = tripForVehicle(now, vehicleId, day)
-    const trip = found ? { ...found, vehicleId, tripDate: day, ...(found.depart && found.depart.slice(0, 10) !== day ? { depart: '', arrive: '', ret: '', loadingAt: '' } : {}) } : { ...emptyTrip(day), vehicleId }
+    const trip = found ? { ...found, vehicleId, tripDate: day, ...(found.depart && found.depart.slice(0, 10) !== day ? { depart: '', arrive: '', ret: '', loadingAt: '', fixed: [] } : {}) } : { ...emptyTrip(day), vehicleId }
     const base = { ...now, trips: found ? now.trips.map((t) => (t.key === found.key ? trip : t)) : [...now.trips, trip] }
     loadRequest(requestId, trip.key, base, known, found ? `${tripLabels[trip.key]} · ${plate}` : plate)
   })
   const applyRoute = (tripKey, order) => {
-    setState((s) => ({ ...s, trips: s.trips.map((t) => (t.key === tripKey ? { ...t, stops: applyOrder(t.stops, order) } : t)) }))
+    setState((s) => ({ ...s, trips: s.trips.map((t) => (t.key === tripKey ? releaseTimes({ ...t, stops: applyOrder(t.stops, order) }) : t)) }))
     setStatus(tr(`Rute paling efisien dipakai untuk ${tripLabels[tripKey]}.`, `The most efficient route is used for ${tripLabels[tripKey]}.`))
   }
   const setDocuments = (tripKey, loadingDocuments) => {
@@ -357,7 +387,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
 
   const unload = (shipmentKey) => {
     const code = requestsById[state.shipments.find((x) => x.key === shipmentKey)?.requestId]?.code
-    setState(withAutoStops(state, unloadShipment(state, shipmentKey)))
+    setState(withAutoStops(entered, unloadShipment(entered, shipmentKey)))
     setStatus(tr(`${code || 'Shipment'} diturunkan dari trip — menunggu dimuat lagi.`, `${code || 'Shipment'} taken off the trip — it is waiting to be loaded again.`))
   }
 
@@ -368,9 +398,6 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
     return { key: t.key, label: tripLabels[t.key], ...load, capacityKg: v?.capacityWeightKg ? Number(v.capacityWeightKg) : null }
   })
 
-  const estimates = useMemo(() => state.trips.filter((t) => t.shipmentKeys.length > 0).map((trip) => ({
-    trip, estimate: tripEstimate({ trip, requestsById, vehicle: vehicles.find((v) => v.id === trip.vehicleId), warehouses, rates }),
-  })), [state.trips, requestsById, vehicles, warehouses, rates])
   const analytics = estimates.map((x) => {
     const plate = vehicles.find((v) => v.id === x.trip.vehicleId)?.plateNo
     return { ...x, label: plate ? `${tripLabels[x.trip.key]} · ${plate}` : tripLabels[x.trip.key] }
@@ -393,15 +420,15 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
     <div>
       <PageHeader
         back={plan ? { to: `/plans/${plan.id}`, label: tr(`Rencana ${plan.code}`, `Plan ${plan.code}`) } : { to: '/plans', label: tr('Daftar rencana', 'Plan list') }}
-        title={plan ? <>{tr('Penyusun rencana ·', 'Plan builder ·')} <span className="font-mono">{plan.code}</span></> : step === 'trips' ? tr('Detail trip', 'Trip details') : tr('Rencana distribusi baru', 'New distribution plan')}
+        title={plan ? <>{tr('Penyusun rencana ·', 'Plan builder ·')} <span className="font-mono">{plan.code}</span></> : step === 'trips' ? tr('Detail trip', 'Trip details') : tr('Rencana distribusi', 'Distribution planning')}
         meta={<>
           {plan && <StatusBadge kind="plan" status={plan.status} />}
-          {dirty && !submitted && <Badge tone="amber" dot>{tr('Ada perubahan belum disimpan', 'Unsaved changes')}</Badge>}
+          {dirty && !submitted && (plan || state.trips.length > 0) && <Badge tone="amber" dot>{tr('Ada perubahan belum disimpan', 'Unsaved changes')}</Badge>}
         </>}
         actions={!submitted && analytics.length > 0 && step === 'canvas' && <button type="button" onClick={() => goTo('trips')} className="btn btn-primary">{tr('Lanjut ke detail trip', 'Continue to trip details')}<Icon name="arrowRight" className="size-4" /></button>}
         description={step === 'canvas'
-          ? tr('Seret request dari kiri ke armada di kanan, lalu lanjut ke detail trip.', 'Drag requests from the left onto a vehicle on the right, then continue to the trip details.')
-          : tr('Lengkapi sopir, jam, dan loading setiap trip, simpan, lalu ajukan.', 'Complete the driver, times and loading of every trip, save, then submit.')}
+          ? tr('Tempat menyusun rencana baru: seret request ke armada, lengkapi detail trip, lalu ajukan. Rencana yang sudah disimpan ada di Daftar rencana.', 'Where a new plan is built: drag requests onto vehicles, complete the trips, then submit. Saved plans are in the plan list.')
+          : tr('Isi dari atas ke bawah: kru, gudang loading, lalu periksa jam yang terisi otomatis. Simpan, kemudian ajukan.', 'Work from top to bottom: crew, loading warehouse, then check the times filled in for you. Save, then submit.')}
       />
       <PlanSteps step={step} onStep={goTo} trips={analytics.length} errors={dirty ? 0 : errors} />
       <p role="status" className={status ? 'mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900' : 'sr-only'}>{status}</p>
@@ -419,7 +446,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
       <div hidden={step !== 'canvas'}>
       <PlanSummary waiting={waitingCount} items={analytics} />
 
-      <div className="mb-8 grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" data-testid="planning-canvas">
+      <div className="mb-8 grid items-start gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" data-testid="planning-canvas">
         <div className="min-w-0 space-y-6">
           {(state.requestIds || []).length > 0 && (
             <LoadBoard
@@ -444,6 +471,8 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
             rows={rows} scheduleError={schedule.error} planId={plan?.id} readOnly={readOnly} dragging={Boolean(dragging)} onDropRequest={dropOnVehicle}
           />
           <RouteAnalytics items={analytics} readOnly={readOnly} onApply={applyRoute} />
+        </div>
+        <div className="min-w-0 lg:col-span-2">
           <CostAnalytics items={analytics} rates={rates} ratesError={ratesQuery.error} canManage={can('trip_costs:manage') && ratesQuery.isSuccess}
             regionNames={[...new Set(analytics.flatMap((x) => x.estimate.regions.map((r) => r.region)).filter(Boolean))]} />
         </div>
@@ -457,7 +486,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
                 <h2 id="trips-heading" className="text-base font-semibold text-slate-900">{tr('Trip dalam rencana', 'Trips in this plan')}</h2>
-                <p className="text-sm text-slate-500">{tr('Satu trip adalah satu kendaraan yang berangkat. Beberapa shipment di trip yang sama berjalan bersama.', 'One trip is one vehicle going out. Several shipments on the same trip travel together.')}</p>
+                <p className="text-sm text-slate-500">{tr('Satu trip adalah satu kendaraan yang berangkat.', 'One trip is one vehicle going out.')}</p>
               </div>
               {!readOnly && (
                 <button type="button" onClick={() => setState((s) => ({ ...s, trips: [...s.trips, emptyTrip(s.trips[0]?.tripDate)] }))}
@@ -468,7 +497,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
             {state.trips.map((trip, i) => (
               <TripCard
                 key={trip.key} trip={trip} label={tripLabels[trip.key]} state={state} requestsById={requestsById}
-                vehicles={vehicles} crew={crew} warehouses={warehouses} validation={dirty ? null : validation} readOnly={readOnly}
+                vehicles={vehicles} crew={crew} warehouses={warehouses} validation={dirty ? null : validation} readOnly={readOnly} estimate={estimateByKey.get(trip.key)}
                 onChange={(next) => {
                   if (next.tripDate && next.tripDate !== trip.tripDate) setDay(next.tripDate) // the fleet panel shows the day being planned
                   setState((s) => ({ ...s, trips: s.trips.map((t, j) => (j === i ? next : t)) }))
@@ -518,7 +547,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
                     : <ul className="list-disc pl-4">{saveMessages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
                 </Alert>
               )}
-              <button type="button" onClick={trySave} disabled={save.isPending || (!dirty && Boolean(plan))} className="btn btn-secondary w-full">
+              <button type="button" onClick={trySave} disabled={save.isPending || (!dirty && Boolean(plan))} className={`btn w-full ${dirty ? 'btn-primary' : 'btn-secondary'}`}>
                 <Icon name="save" />{save.isPending ? tr('Menyimpan…', 'Saving…') : tr('Simpan draf', 'Save draft')}
               </button>
 
@@ -528,7 +557,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
                   {tr(`Saya sudah meninjau ${warnings} peringatan dan tetap mengajukan.`, `I have reviewed the ${warnings} warning(s) and submit anyway.`)}
                 </label>
               )}
-              <button type="button" onClick={() => submit.mutate()} disabled={!canSubmit || submit.isPending} className="btn btn-primary w-full">
+              <button type="button" onClick={() => submit.mutate()} disabled={!canSubmit || submit.isPending} className={`btn w-full ${dirty ? 'btn-secondary' : 'btn-primary'}`}>
                 <Icon name="send" />{submit.isPending ? tr('Mengajukan…', 'Submitting…') : tr('Ajukan untuk persetujuan', 'Submit for approval')}
               </button>
               <p className="text-xs text-slate-500">

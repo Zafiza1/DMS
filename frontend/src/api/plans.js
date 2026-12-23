@@ -20,6 +20,9 @@ export const fetchPool = (filters) => api(`/plans/pool?${toQuery({ limit: 50, ..
 export const fetchCostRates = () => api('/plans/cost-rates')
 export const saveCostRates = (rates) => api('/plans/cost-rates', { method: 'PUT', body: rates })
 
+/** Road distance and time between points: `{source, km, minutes}`; `source: 'estimate'` without tables = use the own estimate. */
+export const fetchRouteMatrix = (points) => api('/plans/route-matrix', { method: 'POST', body: { points } })
+
 /** Files of a trip's loading step, kept per trip code (a saved draft gives its trips new ids). */
 export function uploadLoadingDocument(planId, tripCode, file) {
   const formData = new FormData()

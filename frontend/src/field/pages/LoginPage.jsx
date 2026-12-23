@@ -44,9 +44,9 @@ export default function LoginPage({ actions, lockedNotice = false, onAssist }) {
   return (
     <form onSubmit={submit} className="space-y-4">
       <header className="flex items-center gap-3 pb-2">
-        <span className="grid size-12 place-items-center rounded-xl bg-blue-700 text-white"><Icon name="truck" className="size-6" /></span>
+        <span className="grid size-14 place-items-center rounded-2xl bg-navy-900 text-white"><Icon name="truck" className="size-7" /></span>
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">DMS Lapangan</h1>
+          <h1 className="text-2xl font-semibold text-slate-900">DMS Lapangan</h1>
           <p className="text-sm text-slate-500">Aplikasi sopir &amp; helper</p>
         </div>
       </header>

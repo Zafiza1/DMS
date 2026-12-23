@@ -70,7 +70,7 @@ export default function RouteAnalytics({ items, readOnly, onApply }) {
           ) : (
             <>
               <dl className="grid grid-cols-3 gap-2">
-                {[['route', tr('Jarak', 'Distance'), `${one(e.km)} km`], ['clock', tr('Waktu jalan', 'Driving time'), duration(e.hours)], ['gauge', tr('BBM', 'Fuel'), e.liters === null ? '—' : `${one(e.liters)} L`]].map(([icon, k, v]) => (
+                {[['route', tr('Jarak', 'Distance'), `${one(e.km)} km`], ['clock', tr('Waktu jalan', 'Driving time'), duration(e.hours)], ['fuel', tr('BBM', 'Fuel'), e.liters === null ? '—' : `${one(e.liters)} L`]].map(([icon, k, v]) => (
                   <div key={k} className="rounded-lg bg-canvas px-3 py-2"><dt className="flex items-center gap-1.5 text-xs text-slate-500"><Icon name={icon} className="size-3.5" />{k}</dt><dd className="mt-0.5 font-semibold text-slate-900 tabular-nums">{v}</dd></div>
                 ))}
               </dl>
@@ -89,7 +89,9 @@ export default function RouteAnalytics({ items, readOnly, onApply }) {
           )}
         </article>
       ))}
-      <p className="text-xs text-slate-500">{tr(`Perkiraan: jarak garis lurus × ${formatQty(ROAD_FACTOR)}, kecepatan rata-rata ${AVG_SPEED_KMH} km/jam, belum termasuk macet.`, `Estimate: straight line × ${ROAD_FACTOR}, average ${AVG_SPEED_KMH} km/h, traffic not included.`)}</p>
+      {items.length > 0 && items.every((x) => x.estimate.measured)
+        ? <p className="text-xs text-slate-500">{tr('Jarak dan waktu jalan dari openrouteservice (profil truk), belum termasuk macet.', 'Road distance and time from openrouteservice (truck profile), traffic not included.')}</p>
+        : <p className="text-xs text-slate-500">{tr(`Perkiraan: jarak garis lurus × ${formatQty(ROAD_FACTOR)}, kecepatan rata-rata ${AVG_SPEED_KMH} km/jam, belum termasuk macet.`, `Estimate: straight line × ${ROAD_FACTOR}, average ${AVG_SPEED_KMH} km/h, traffic not included.`)}</p>}
     </section>
   )
 }

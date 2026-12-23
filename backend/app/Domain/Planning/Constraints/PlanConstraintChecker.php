@@ -400,7 +400,8 @@ class PlanConstraintChecker
                 || ($location->time_window_start === null && $location->time_window_end === null)) {
                 continue;
             }
-            $at = $stop->planned_arrival_at->format('H:i');
+            // Windows are local wall-clock times (WIB); instants are stored in UTC.
+            $at = $stop->planned_arrival_at->copy()->timezone('Asia/Jakarta')->format('H:i');
             $from = $location->time_window_start ? substr($location->time_window_start, 0, 5) : '00:00';
             $to = $location->time_window_end ? substr($location->time_window_end, 0, 5) : '23:59';
             if ($at < $from || $at > $to) {

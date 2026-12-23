@@ -29,6 +29,7 @@ class LocationResource extends JsonResource
             'accessNotes' => $this->access_notes,
             'isActive' => $this->is_active,
             'erpPartnerCode' => $this->erp_partner_code,
+            'company' => $this->company,
             'source' => $this->source->value,
             'createdViaRequestId' => $this->created_via_request_id,
             // Only the detail endpoint loads the count (no per-row query in the list).

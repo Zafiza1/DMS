@@ -25,7 +25,7 @@ class Location extends Model
     protected $fillable = [
         'code', 'name', 'type', 'address', 'city', 'region', 'latitude', 'longitude',
         'contact_name', 'contact_phone', 'time_window_start', 'time_window_end', 'access_notes',
-        'is_active', 'erp_partner_code',
+        'is_active', 'erp_partner_code', 'company',
     ];
 
     protected function casts(): array

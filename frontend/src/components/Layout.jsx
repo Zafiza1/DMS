@@ -8,6 +8,7 @@ import { roleLabel } from '../labels'
 import LanguageSwitch from './LanguageSwitch'
 import Icon from './Icon'
 import NotificationBell from './NotificationBell'
+import UserMenu from './UserMenu'
 import ErpBanner from './ErpBanner'
 import { Loading } from './ui'
 
@@ -41,9 +42,11 @@ export function breadcrumbOf(pathname) {
   const parts = pathname.split('/').filter(Boolean)
   const crumbs = []
   let path = ''
-  parts.forEach((part) => {
+  parts.forEach((part, i) => {
     path += `/${part}`
-    if (SECTIONS[part]) crumbs.push({ label: tr(...SECTIONS[part][0]), to: SECTIONS[part][1] })
+    // Building a new plan is a menu of its own, not a page under the plan list.
+    if (pathname.startsWith('/plans/new')) { if (i === 0) crumbs.push({ label: tr('Rencana distribusi', 'Distribution planning'), to: null }) }
+    else if (SECTIONS[part]) crumbs.push({ label: tr(...SECTIONS[part][0]), to: SECTIONS[part][1] })
     else if (ACTIONS[part]) crumbs.push({ label: tr(...ACTIONS[part]), to: null })
     else crumbs.push({ label: tr('Detail', 'Detail'), to: path })
   })
@@ -114,31 +117,31 @@ export function Layout() {
     {
       title: tr('Operasi distribusi', 'Distribution operations'),
       links: [
-        { to: '/plans/new', label: tr('Rencana distribusi', 'Distribution planning'), icon: 'route', show: can('plan:build') },
-        { to: '/plans', label: tr('Daftar rencana', 'Plan list'), icon: 'clipboard', end: true, show: can('plan:view') },
+        { to: '/plans/new', label: tr('Rencana distribusi', 'Distribution planning'), hint: tr('Susun muatan dan trip baru', 'Build new loads and trips'), icon: 'route', show: can('plan:build') },
+        { to: '/plans', label: tr('Daftar rencana', 'Plan list'), hint: tr('Pantau status & persetujuan', 'Follow status & approval'), icon: 'clipboard', end: true, show: can('plan:view') },
         { to: '/schedule', label: tr('Trip & jadwal', 'Trips & schedule'), icon: 'calendar', show: can('request:view') },
-        { to: '/readiness', label: tr('Kesiapan trip', 'Trip readiness'), icon: 'checkCircle', show: can('readiness:view') },
+        { to: '/readiness', label: tr('Kesiapan trip', 'Trip readiness'), icon: 'clipboardCheck', show: can('readiness:view') },
       ],
     },
     {
       title: tr('Manajemen armada', 'Fleet management'),
       links: [
         { to: '/fleet/vehicles', label: tr('Kendaraan', 'Vehicles'), icon: 'truck', show: can('fleet:view') },
-        { to: '/fleet/crew', label: tr('Sopir & kru', 'Drivers & crew'), icon: 'users', show: can('fleet:view') },
+        { to: '/fleet/crew', label: tr('Sopir & kru', 'Drivers & crew'), icon: 'steering', show: can('fleet:view') },
       ],
     },
     {
       title: tr('Monitoring & laporan', 'Monitoring & reports'),
       links: [
         { to: '/monitoring', label: tr('Pemantauan trip', 'Trip monitoring'), icon: 'activity', show: can('plan:view') },
-        { to: '/reports', label: tr('Laporan & analitik', 'Reports & analytics'), icon: 'gauge', show: can('kpi:view') },
+        { to: '/reports', label: tr('Laporan & analitik', 'Reports & analytics'), icon: 'chart', show: can('kpi:view') },
       ],
     },
     {
       title: tr('Data master', 'Master data'),
       links: [
-        { to: '/customers', label: tr('Customer', 'Customers'), icon: 'package', show: can('customer:view') },
-        { to: '/employees', label: tr('Karyawan', 'Employees'), icon: 'user', show: can('employee:view') },
+        { to: '/customers', label: tr('Customer', 'Customers'), icon: 'building', show: can('customer:view') },
+        { to: '/employees', label: tr('Karyawan', 'Employees'), icon: 'idCard', show: can('employee:view') },
         { to: '/locations', label: tr('Lokasi', 'Locations'), icon: 'mapPin', show: can('location:view') },
       ],
     },
@@ -146,7 +149,7 @@ export function Layout() {
       title: tr('Administrasi', 'Administration'),
       links: [
         { to: '/admin/users', label: tr('Pengguna & peran', 'Users & roles'), icon: 'shield', show: can('admin:users-view') },
-        { to: '/integrations/erp', label: tr('Integrasi ERP', 'ERP integration'), icon: 'refresh', show: can('erp:log-view') },
+        { to: '/integrations/erp', label: tr('Integrasi ERP', 'ERP integration'), icon: 'plug', show: can('erp:log-view') },
       ],
     },
   ].map((g) => ({ ...g, links: g.links.filter((l) => l.show !== false) })).filter((g) => g.links.length)
@@ -156,7 +159,6 @@ export function Layout() {
     navigate('/login')
   }
   const roles = (user?.roles || []).map(roleLabel).join(', ')
-  const initials = (user?.name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
   const crumbs = breadcrumbOf(location.pathname)
 
   /*
@@ -177,7 +179,7 @@ export function Layout() {
           </div>
         </div>
 
-        <nav aria-label={tr('Menu utama', 'Main')} className={`flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-3 py-1 ${mini ? '[scrollbar-width:none]' : '[scrollbar-width:thin]'}`}>
+        <nav aria-label={tr('Menu utama', 'Main')} className={`flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-3 py-1 ${mini ? '[scrollbar-width:none]' : '[scrollbar-width:thin]'} pb-4`}>
           {groups.map((group) => (
             <div key={group.title}>
               <div className="relative">
@@ -187,13 +189,13 @@ export function Layout() {
               <ul className="space-y-0.5">
                 {group.links.map((l) => (
                   <li key={l.to}>
-                    <NavLink to={l.to} end={l.end} title={mini ? l.label : undefined}
+                    <NavLink to={l.to} end={l.end} title={mini ? [l.label, l.hint].filter(Boolean).join(' — ') : undefined}
                       className={({ isActive }) => `relative flex items-center gap-3 overflow-hidden rounded-[10px] px-[14px] py-2 text-sm font-medium transition-colors ${
                         isActive ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
                       {({ isActive }) => (
                         <>
                           <Icon name={l.icon} className={`size-[18px] shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
-                          <span className={`flex-1 ${fade}`}>{l.label}</span>
+                          <span className={`flex-1 ${fade}`}>{l.label}{l.hint && <span className={`block text-[11px] font-normal ${isActive ? 'text-blue-700' : 'text-slate-500'}`}>{l.hint}</span>}</span>
                           {l.count != null && l.count > 0 && (
                             <>
                               <span className={`min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums ${fade} ${
@@ -213,21 +215,6 @@ export function Layout() {
             </div>
           ))}
         </nav>
-
-        <div className="space-y-1 border-t border-line p-3">
-          <div className="flex items-center gap-3 px-[5px] py-1" title={mini ? `${user?.name || ''} · ${roles}` : undefined}>
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-navy-900 text-sm font-semibold text-white" aria-hidden="true">{initials}</span>
-            <div className={`min-w-0 flex-1 leading-tight ${fade}`}>
-              <p className="truncate text-sm font-medium text-slate-900">{user?.name}</p>
-              <p className="truncate text-xs text-slate-500" title={`${roles} · ${user?.department?.name || ''}`}>{roles}{user?.department?.name ? ` · ${user.department.name}` : ''}</p>
-            </div>
-          </div>
-          <button type="button" onClick={handleLogout} title={mini ? tr('Keluar', 'Sign out') : undefined}
-            className="flex w-full items-center gap-3 overflow-hidden rounded-[10px] px-[14px] py-2 text-left text-sm font-medium text-slate-600 transition-colors hover:bg-red-50 hover:text-red-700">
-            <Icon name="logout" className="size-[18px] shrink-0" />
-            <span className={fade}>{tr('Keluar', 'Sign out')}</span>
-          </button>
-        </div>
       </div>
     )
   }
@@ -238,7 +225,7 @@ export function Layout() {
 
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--sidebar-width)] border-r border-line bg-white transition-[width] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none lg:block">{sidebar(collapsed)}</aside>
 
-      <header inert={menuOpen || undefined} className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-white/95 px-4 backdrop-blur transition-[margin] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none sm:px-6 lg:ml-[var(--sidebar-width)] lg:px-8">
+      <header inert={menuOpen || undefined} className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-white/95 px-4 backdrop-blur transition-[margin] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none sm:px-6 lg:ml-[var(--sidebar-width)] lg:px-8">
         <button type="button" onClick={toggleSidebar} className="btn btn-ghost btn-sm -ml-2 hidden lg:inline-flex" aria-expanded={!collapsed}
           aria-label={collapsed ? tr('Perluas sidebar', 'Expand sidebar') : tr('Ciutkan sidebar', 'Collapse sidebar')} title={collapsed ? tr('Perluas sidebar', 'Expand sidebar') : tr('Ciutkan sidebar', 'Collapse sidebar')}>
           <Icon name="chevronLeft" className={`size-5 transition-transform duration-300 motion-reduce:transition-none ${collapsed ? 'rotate-180' : ''}`} />
@@ -262,7 +249,7 @@ export function Layout() {
         </nav>
         <LanguageSwitch />
         <NotificationBell />
-        <span className="hidden size-8 items-center justify-center rounded-full bg-navy-900 text-xs font-semibold text-white sm:flex" title={`${user?.name || ''} · ${roles}`} aria-hidden="true">{initials}</span>
+        <UserMenu name={user?.name} roles={roles} department={user?.department?.name} onLogout={handleLogout} />
       </header>
 
       {menuOpen && (

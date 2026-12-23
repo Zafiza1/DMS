@@ -278,6 +278,7 @@ final class RbacMatrix
             'GET /plans/pool' => self::row('office', 'plan:build', 'planning', [['roles' => $MS, 'ok' => 200]]),
             'POST /plans/{plan}/allocations' => self::row('office', 'plan:build', 'planning', [['roles' => $MS, 'ok' => 422, 'payload' => 'plan_allocate', 'with' => ['plan' => 'draft']]]),
             'GET /plans/cost-rates' => self::row('office', 'plan:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
+            'POST /plans/route-matrix' => self::row('office', 'plan:build', 'planning', [['roles' => $MS, 'ok' => 422]]),
             'PUT /plans/cost-rates' => self::row('office', 'trip_costs:manage', 'planning', [['roles' => [self::SA, self::MG], 'ok' => 422]]),
             // No such trip code / document: 404 AFTER authorization proves the role passed.
             'POST /plans/{plan}/trips/{tripCode}/loading-documents' => self::row('office', 'plan:build or plan:loading-check', 'planning', [['roles' => $MS, 'ok' => 404, 'with' => ['plan' => 'draft']]]),

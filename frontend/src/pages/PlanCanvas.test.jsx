@@ -26,12 +26,13 @@ beforeEach(() => {
   sent.length = 0
   localStorage.setItem('dms.lang', 'id')
   api.mockImplementation(async (path, options = {}) => {
+    if (path === '/plans/route-matrix') return { data: { source: 'estimate', km: null, minutes: null } }
     if (options.method && options.method !== 'GET') { sent.push([options.method, path, options.body]); return { data: options.body } }
     if (path.startsWith('/plans/pool')) return { data: [{ ...request, source: 'manual' }], meta: { shown: 1, total: 1 } }
     if (path === '/plans/cost-rates') return { data: { regions: [{ region: 'Bekasi', driver: 100000, helper: 50000 }], fuels: [{ type: 'solar', price: 6800 }] } }
     if (path === '/requests/r1') return { data: request }
     if (path.startsWith('/vehicles')) return { data: [vehicle('v1', 'B 1 FREE'), vehicle('v2', 'B 2 BUSY'), vehicle('v3', 'B 3 HOURS')] }
-    if (path.startsWith('/locations')) return { data: [{ id: 'w1', code: 'GD', name: 'Gudang Utama', latitude: -6.2, longitude: 106.8 }] }
+    if (path.startsWith('/locations')) return { data: [{ id: 'w1', code: 'GD', name: 'Gudang Utama', latitude: -6.2, longitude: 106.8 }, { id: 'w2', code: 'SIG-GDG-1', name: 'Gudang 1', company: 'PT Surya Inti Gas' }] }
     if (path.startsWith('/schedule-board')) {
       return { data: { rows: [{ resourceId: 'v1', entries: [] }, { resourceId: 'v2', entries: [trip] }, { resourceId: 'v3', entries: [{ ...trip, departAt: trip.from, returnAt: trip.to }] }] } }
     }
@@ -60,6 +61,26 @@ function drag(from, to) {
 const card = (plate) => screen.getAllByTestId('fleet-vehicle').find((el) => within(el).queryByText(plate))
 
 describe('planning canvas', () => {
+  it('groups the loading warehouses by company and lets the arrivals follow a chosen departure', async () => {
+    show()
+    const order = await screen.findByTestId('pool-order')
+    await waitFor(() => expect(screen.getAllByTestId('fleet-vehicle')).toHaveLength(2))
+    drag(order.firstChild, card('B 1 FREE'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Lanjut ke detail trip' }))
+
+    const warehouse = screen.getByLabelText('Gudang')
+    expect([...warehouse.querySelectorAll('optgroup')].map((g) => g.label)).toEqual(['PT Surya Inti Gas', 'Gudang lain'])
+    const arrive = screen.getByLabelText(/^Tiba, titik terakhir/)
+    expect(arrive.value.slice(0, 10)).toBe(day)
+    const before = arrive.value
+    fireEvent.change(screen.getByLabelText(/^Berangkat/), { target: { value: `${day}T10:00` } })
+    expect(Date.parse(`${arrive.value}Z`) - Date.parse(`${before}Z`)).toBe(2 * 3600_000)
+
+    // A warehouse without coordinates: the route cannot be measured and the page says so.
+    await userEvent.selectOptions(warehouse, 'w2')
+    expect(screen.getByText(/Gudang ini belum punya koordinat/)).toBeTruthy()
+  })
+
   it('lists only vehicles that are free that day, also those free outside their hours', async () => {
     show()
     await waitFor(() => expect(screen.getAllByTestId('fleet-vehicle')).toHaveLength(2))
@@ -95,6 +116,11 @@ describe('planning canvas', () => {
     expect(body.trips).toHaveLength(1)
     expect(body.trips[0]).toMatchObject({ vehicle_id: 'v1', trip_date: day })
     expect(body.trips[0].stops.map((s) => s.request_location_id)).toEqual([null, 'l1', 'l2', null])
+    // Nobody typed a time: departure 08.00 WIB, arrivals and return follow the route.
+    expect(body.trips[0].scheduled_depart_at).toBe(`${day}T01:00:00.000Z`)
+    expect(body.trips[0].loading_at).toBe(`${day}T00:00:00.000Z`)
+    expect(body.trips[0].planned_arrival_at).toBe(body.trips[0].stops[2].planned_arrival_at)
+    expect(body.trips[0].planned_return_at > body.trips[0].planned_arrival_at).toBe(true)
   })
 
   it('lets the manager set rates; a row without amounts is not sent as zero', async () => {

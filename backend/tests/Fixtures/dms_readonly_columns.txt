@@ -251,6 +251,7 @@ field_uploads.user_id
 field_uploads.width
 locations.city
 locations.code
+locations.company
 locations.created_at
 locations.created_by
 locations.created_via_request_id

@@ -42,13 +42,13 @@ export default function ChecklistPage({ session, data, actions }) {
           {template.map((item, n) => {
             const a = answers[item.key] || {}
             return (
-              <li key={item.key} className="card p-4">
-                <p className="font-medium text-slate-900">{n + 1}. {item.label}{item.critical && <span className="ml-2 text-xs font-semibold text-red-700">KRITIS</span>}</p>
+              <li key={item.key} className="card rounded-2xl p-4">
+                <p className="text-base font-semibold text-slate-900">{n + 1}. {item.label}{item.critical && <span className="ml-2 text-xs font-semibold text-red-700">KRITIS</span>}</p>
                 <div className="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label={item.label}>
                   <button type="button" role="radio" aria-checked={a.ok === true} onClick={() => set(item.key, { ok: true })}
-                    className={`btn min-h-12 text-base ${a.ok === true ? 'border-emerald-600 bg-emerald-600 text-white' : 'btn-secondary'}`}><Icon name="check" className="size-5" />Baik</button>
+                    className={`btn min-h-14 rounded-xl text-base font-semibold ${a.ok === true ? 'border-emerald-600 bg-emerald-600 text-white' : 'btn-secondary'}`}><Icon name="check" className="size-5" />Baik</button>
                   <button type="button" role="radio" aria-checked={a.ok === false} onClick={() => set(item.key, { ok: false })}
-                    className={`btn min-h-12 text-base ${a.ok === false ? 'border-red-600 bg-red-600 text-white' : 'btn-secondary'}`}><Icon name="x" className="size-5" />Tidak baik</button>
+                    className={`btn min-h-14 rounded-xl text-base font-semibold ${a.ok === false ? 'border-red-600 bg-red-600 text-white' : 'btn-secondary'}`}><Icon name="x" className="size-5" />Tidak baik</button>
                 </div>
                 {a.ok === false && (
                   <label className="mt-3 block text-sm text-slate-700">Catatan (opsional)

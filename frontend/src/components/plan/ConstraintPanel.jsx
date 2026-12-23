@@ -18,7 +18,7 @@ export default function ConstraintPanel({ validation, dirty, saved, checking, on
         <h2 id="constraints-heading" className="font-semibold text-slate-900">{tr('Pengecekan rencana', 'Plan check')}</h2>
         {saved && (
           <button type="button" onClick={onRecheck} disabled={dirty || checking} className="btn btn-ghost btn-sm">
-            <Icon name="refresh" className="size-3.5" />{checking ? 'Checking…' : 'Re-check'}
+            <Icon name="refresh" className="size-3.5" />{checking ? tr('Memeriksa…', 'Checking…') : tr('Cek ulang', 'Re-check')}
           </button>
         )}
       </div>

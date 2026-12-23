@@ -33,6 +33,8 @@ class DmsSeeder extends Seeder
         // Accounts per role exist only for the automated test suite (APR-0018). Every other environment starts with
         // the primary Super Admin alone; further users are created in the app (role + permissions).
         if (! app()->environment('testing')) {
+            $this->call(WarehouseSeeder::class);
+
             return;
         }
 

@@ -367,6 +367,10 @@ Loading also takes `loading_notes` (max 2000). Files of the loading step: `POST 
 
 **Cost rates.** `GET /plans/cost-rates` (`plan:view`) and `PUT /plans/cost-rates` (`trip_costs:manage`): `{regions: [{region, driver, helper}], fuels: [{type, price}]}`, whole rupiah, replaced as a whole. The planning canvas combines them with the vehicle's `km_per_liter` and the coordinates of the locations; the result is an estimate and is not stored.
 
+**Route matrix.** `POST /plans/route-matrix` (`plan:build`) with `{points: [{lat, lng}]}` (2 to 25) answers `{source, km, minutes}`: road distance and driving time between every pair, from openrouteservice (truck profile, cached 30 days). Without `OPENROUTESERVICE_API_KEY`, or when the service fails, `source` is `estimate`, both tables are null and the client uses its own estimate (straight line x 1.3, 40 km/h). Only coordinates are sent out. The builder derives loading, departure, arrival and return times from these legs; the planner can override each time.
+
+**Warehouses.** `locations.company` names the company a warehouse belongs to; `WarehouseSeeder` creates Gudang 1 to 4 for PT Surya Inti Gas without coordinates. `GET /plans` rows carry `summary {trips, requests, firstDate, lastDate, vehicles[]}`.
+
 ### 5.5 Trips & Driver Execution (`/trips`, `/driver/*`)
 | Method & path | Permission | Purpose |
 |---|---|---|

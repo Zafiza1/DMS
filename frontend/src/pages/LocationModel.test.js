@@ -12,7 +12,7 @@ describe('LocationModel', () => {
     expect(toPayload(form)).toEqual({
       name: 'PT Maju', type: 'customer', address: 'Jl. A', city: 'Gresik', region: 'Jatim',
       latitude: -7.1, longitude: null, contact_name: null, contact_phone: null, time_window_start: null, time_window_end: null,
-      access_notes: null, erp_partner_code: null,
+      access_notes: null, erp_partner_code: null, company: null,
     })
     const full = toPayload(form, { withCode: true, withActive: true, confirmDuplicate: true })
     expect(full).toMatchObject({ code: 'C-1', is_active: false, confirm_duplicate: true })

@@ -1604,6 +1604,25 @@ paths:
       responses:
         200:
           description: Success
+  /plans/route-matrix:
+    post:
+      tags:
+        - RouteMatrix
+      operationId: routeMatrix
+      summary: 'RouteMatrix: '
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        422:
+          $ref: '#/components/responses/ValidationFailed'
   '/plans/{plan}':
     get:
       tags:

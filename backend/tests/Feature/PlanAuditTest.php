@@ -114,6 +114,7 @@ class PlanAuditTest extends TestCase
             'POST api/v1/plans/{plan}/reject', 'POST api/v1/plans/{plan}/cancel', 'POST api/v1/trips/{trip}/assign',
             'POST api/v1/trips/{trip}/cancel', 'POST api/v1/plan-changes/{planChange}/approve',
             'POST api/v1/plans/{plan}/trips/{tripCode}/loading-documents', 'DELETE api/v1/plans/{plan}/loading-documents/{documentId}',
+            'POST api/v1/plans/route-matrix', // reads distances, changes nothing
             'PUT api/v1/plans/cost-rates', // audited as trip_costs.updated: LoadingDocumentsAndCostsTest
         ];
         $mutating = collect(Route::getRoutes()->getRoutes())

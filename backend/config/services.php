@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // Road distance and driving time for the planning canvas (free plan). No key = the built-in estimate is used.
+    'openrouteservice' => [
+        'key' => env('OPENROUTESERVICE_API_KEY'),
+        'url' => env('OPENROUTESERVICE_URL', 'https://api.openrouteservice.org'),
+        'profile' => env('OPENROUTESERVICE_PROFILE', 'driving-hgv'),
+    ],
+
 ];

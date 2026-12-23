@@ -134,6 +134,7 @@ test('the field app shell loads and installs its service worker', async ({ brows
 
 test('sign out revokes the session', async () => {
   await page.goto('/')
+  await page.getByRole('button', { name: /^Account / }).click()
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page).toHaveURL(/\/login/)
   expect(await page.evaluate(() => localStorage.getItem('dms_token'))).toBeNull()

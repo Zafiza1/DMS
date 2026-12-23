@@ -37,6 +37,7 @@ use App\Domain\Planning\Changes\Http\PlanChangeController;
 use App\Domain\Planning\Http\Controllers\CargoCompatibilityRuleController;
 use App\Domain\Planning\Http\Controllers\LoadingDocumentController;
 use App\Domain\Planning\Http\Controllers\PlanController;
+use App\Domain\Planning\Http\Controllers\RouteMatrixController;
 use App\Domain\Planning\Http\Controllers\TripController;
 use App\Domain\Planning\Http\Controllers\TripCostRateController;
 use App\Domain\Planning\Monitoring\KpiReportController;
@@ -181,6 +182,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/plans/pool', [PlanController::class, 'pool']); // before {plan}; FR-012a (T-068)
         Route::get('/plans/cost-rates', [TripCostRateController::class, 'show']); // before {plan}
         Route::put('/plans/cost-rates', [TripCostRateController::class, 'update'])->middleware('throttle:30,1');
+        Route::post('/plans/route-matrix', RouteMatrixController::class)->middleware('throttle:60,1,route-matrix');
         Route::post('/plans/{plan}/trips/{tripCode}/loading-documents', [LoadingDocumentController::class, 'store'])->whereUuid('plan')->middleware('throttle:30,1');
         Route::get('/plans/{plan}/loading-documents/{documentId}', [LoadingDocumentController::class, 'download'])->whereUuid(['plan', 'documentId']);
         Route::delete('/plans/{plan}/loading-documents/{documentId}', [LoadingDocumentController::class, 'destroy'])->whereUuid(['plan', 'documentId'])->middleware('throttle:30,1');
