@@ -1,17 +1,17 @@
 # Graph Report - feat-dms-update-2026-12-23  (2026-12-23)
 
 ## Corpus Check
-- 911 files · ~691,221 words
+- 915 files · ~693,568 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 33 file(s) not represented in the graph (top: (none) 25, .conf 3, .example 1)
 
 ## Summary
-- 8589 nodes · 24397 edges · 336 communities (165 shown, 171 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 522 edges (avg confidence: 0.85)
+- 8644 nodes · 24465 edges · 357 communities (185 shown, 172 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 527 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a5c1f963`
+- Built from commit: `c2458b40`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,12 +19,12 @@
 - PlanBuilder.jsx
 - PlanBuilderApiTest
 - Illuminate\Database\Migrations\Migration
-- frontend/package.json
+- PlanDetail.jsx
 - AdminUserDetail.jsx
-- VehicleAttachment
-- RequestStatus
+- TripLoadingDocument
+- KpiReport.php
 - PgHarnessTest
-- MasterRecordRequest
+- Illuminate\Routing\Controller
 - composer.json
 - require-dev
 - scripts
@@ -45,7 +45,7 @@
 - .api
 - Illuminate\Http\Request
 - RequestIntakeTest
-- RoleChangeService
+- .of
 - with
 - LocationFactory.php
 - Throwable
@@ -55,15 +55,15 @@
 - FleetApiTest
 - Illuminate\Database\Schema\Blueprint
 - PlanningSchemaTest
-- AuditLogger
+- LoginThrottle
 - .ev
 - TestCase
 - LocationApiTest
 - 2026_12_05_170000_017_create_readiness_tables.php
-- .count
+- ErpSyncRun
 - FieldTablesSchemaTest.php
 - VehicleController.php
-- RuntimeException
+- Reencrypt.php
 - ErpCursor
 - FleetMasterDataTest.php
 - CargoRuleHseGateTest
@@ -74,25 +74,25 @@
 - App.jsx
 - PlanLifecycleTest
 - RoleChangeRequestFactory.php
-- PgTestCase
+- .setUp
 - run.sh
 - backend/package.json
 - on
 - env
-- ScheduleBoard.php
+- VehicleAvailability
 - postgres
 - PlanGherkinGapsTest
 - RouteRbacMatrixTest
-- .record
+- RoleChangeService
 - backend-pgsql
 - secrets
 - 2026_12_05_110000_011_add_vehicle_detail_and_blocks.php
-- Icon
+- react
 - FleetDetailSchemaTest
 - FieldTablesSchemaTest
-- RbacCatalogueTest
+- VehicleBlock
 - FleetDetailSchemaPgTest.php
-- CylinderAllocator
+- ErrorCatalogueTest
 - ErpSyncServiceTest
 - RoleTablesSchemaTest
 - RequestIntakeSchemaTest.php
@@ -104,10 +104,10 @@
 - RequestDetail.jsx
 - RoleCutoverTest.php
 - ErpScreens.test.jsx
-- ErrorCodeScanner
-- PlanChangeRequest
+- VehicleController
+- .message
 - 2026_12_05_000000_018a_fix_token_and_session_uuid_owner.php
-- ConstraintViolation
+- frontend/package.json
 - TokenUuidMorphTest.php
 - RequestDataMigrationTest
 - PlanStateTransitionMatrixTest
@@ -116,31 +116,31 @@
 - 2026_12_05_140000_014_request_intake_columns.php
 - .userWith
 - ProtectedRows
-- Location
+- Customer
 - rehearse.sh
-- DistributionPlan
-- Closure
+- TripService
+- ShipmentStatus
 - Illuminate\Database\Eloquent\Builder
 - .buildScenario
 - RequestQueueQaTest
 - CrewPiiMigrationTest.php
 - PlanningAuthorizationTest
 - ChangePasswordTest
-- TripEventController.php
-- RoleChangeController
-- tr
+- FieldEventReviewService.php
+- RoleChangeRequest
+- LocationDetail.jsx
 - 2026_12_05_190000_019_create_role_tables.php
 - T060GrantsPgTest
-- .message
+- RequestStatus
 - DowntimeTest
 - Illuminate\Http\JsonResponse
 - PlanChangeTest
-- AppServiceProvider.php
+- PlanChangeRequest
 - RoleCutoverSignoffTest.php
 - ReencryptCoverageTest.php
 - 2026_12_05_130000_013_locations_from_request_stops.php
 - RuntimeException
-- api.php
+- UserAdminService
 - ReadinessSchemaPgTest
 - ErpPayloadLimitsTest.php
 - PlanPoolQuery.php
@@ -162,16 +162,16 @@
 - User
 - T060RetentionPgTest
 - ConfirmRevalidationTest
-- FieldDevice
+- Role
 - CutoverScenario.php
 - DowntimePermissionTest
 - ErpSchemaTest
 - OpenApiCoverageTest
 - FieldAssistTest
-- .fetchChanges
+- ErpSyncServiceTest.php
 - Trip
 - Shipment
-- VehicleBlock
+- VehicleBlockMigrationTest.php
 - PasswordNotDenylisted
 - ErpSsrfTest
 - VehicleBlockMigrationTest
@@ -188,7 +188,7 @@
 - ErpRequestMapper.php
 - RoleAdminPgTest
 - ErpDocumentProcessor
-- CrewLeave
+- ConstraintViolation
 - TokenMigrationGuardPgTest
 - ErpSyncSchedule
 - AppServiceProvider
@@ -196,47 +196,49 @@
 - StopRole
 - routeModel.js
 - VehicleEventNotification
-- HardeningTest.php
+- Illuminate\Console\Command
 - ErrorCatalogueTest.php
 - ChecklistItem
-- .as
+- .userWith
 - 2026_12_05_150000_015_request_data_migration.php
-- Vehicle.php
+- VehicleFactory.php
 - App.jsx
 - env.mjs
 - 2026_12_05_270000_027_protect_role_admin_tables.php
 - scripts
-- PlanController
+- DistributionPlan
 - LocationsSchemaTest
 - ErpEndpointsTest
-- 0001_01_01_000002_create_jobs_table.php
-- LocationApiPgTest.php
+- CrewPii
+- FieldEventReview
 - CrewRoleReportTest.php
 - .issueWeb
-- ErpConnectionSecretTest
-- ErpIpGuard
+- ErpConnection
+- TripJobStatus
 - FieldUploadTest
 - ReadinessResourceType
 - TokenMigrationGuardTest
 - .rawVehicle
-- bootstrap/app.php
+- User.php
 - EligibilityRulesTest
+- Illuminate\Support\Facades\DB
 - DbGrantsTest.php
+- Notifier
 - ErpAdapterException
 - ThreeDimensionCapacityTest
 - field/constants.js
-- ErrorCatalogueTest
-- PendingCredential
+- .validate
+- Illuminate\Database\Eloquent\Model
 - CylinderAllocationTest
 - createQueue
-- PlanListFilters.php
+- CrewLeaveController.php
 - RevokeAllTokensTest
-- createMemoryStore
+- PlanAuditTest.php
 - HardeningTest
-- UserPermissionTest
+- RetentionPathPgTest.php
 - TrustedProxiesTest.php
 - VehicleTestCase
-- ReadinessWarningController.php
+- RequestService
 - ErpSecretTest
 - cloudbuild.yaml
 - .as
@@ -250,27 +252,27 @@
 - ErpSyncJob
 - LoadingDocumentsAndCostsTest
 - BootstrapAdminsTest
-- EventReviewTest
+- .create
 - RetentionScheduleTest.php
 - CountingHasher
 - TripTimeAndLoadingTest
-- CrewPiiVisibilityTest
-- NotificationApiTest
+- LocationController.php
+- plan-ui.mjs
 - RequestValidationSodTest
 - PolyglotScanner
 - .createDraft
 - EligibilityOnApproveTest
 - KpiReportTest
-- T060MigrationRoundTripSqliteTest.php
+- UserAdminService
 - AlertRulesTest
 - VehicleCapacityTest
-- api
+- plans.js
 - ReadinessServicesPgTest
 - ReadinessWarningsApiTest
 - RequestIntakePgTest
 - PlanChangeQaTest
 - T060MigrationRoundTripPgTest
-- pin.js
+- PlanChangeTest.php
 - StartGateResult
 - fixtures.mjs
 - migrate.sh
@@ -279,82 +281,104 @@
 - start.sh
 - createTripStore
 - evidence.test.js
-- DistributionRequestFactory.php
+- FieldAssistSession
 - VehicleAttachmentKind
-- Illuminate\Support\Facades\Crypt
-- RoleCutover.php
+- FieldUpload
+- 2026_12_05_220000_022_encrypt_crew_pii.php
 - .uuid
 - OperatorIdentity
-- 2026_12_05_330000_033_add_loading_documents_and_trip_costs.php
+- ScheduleBoard.php
+- CrewPiiPgTest
 - ErrorFormatTest.php
 - .row
-- Illuminate\Console\Command
-- AccessTokenIdleTest
+- RuntimeException
+- PlanPoolQuery
+- FieldEventDiscard
 - RequestSummaryTest
-- dependencies
-- ErrorCatalogue
+- createMemoryStore
+- RbacCatalogueTest.php
 - CargoDimensionsTest
 - MassAssignmentRequestTest
 - frontend/vite.config.js
-- conflicts.test.js
-- ErpMockGuardTest
+- VehicleAttachment
+- RoleChangeService.php
 - 2026_12_05_280000_028_add_cargo_dimensions_and_deck_area.php
 - MasterDataApiTest
-- TripMonitorTest
+- RequestApprovalPermissionTest.php
 - NotificationEventsTest
-- 2026_12_03_050200_create_audit_outbox_tables.php
-- 2026_12_05_320000_032_add_trip_loading_point.php
-- FieldAuthPgTest
+- VehicleNotifier
+- ErpRealHandlerTest
+- CargoClass
 - RequestFormLookupTest
 - AuditCoverageTest.php
-- request-lifecycle.spec.js
-- queue.js
-- 0001_01_01_000001_create_cache_table.php
-- 2026_12_05_100000_010_create_locations_and_data_migration_log.php
-- 2026_12_05_310000_031_create_customers_and_employees.php
-- .rangeTooLarge
-- IntegrityViolations
-- 2026_12_05_300000_030_create_security_alerts.php
+- ManualIntakeControlQuery.php
+- Shift
+- ErpSchedulerTest
+- VehicleApiPgTest
+- Illuminate\Database\Eloquent\Factories\HasFactory
+- CrewApiPgTest
+- RetentionPgTest
 - ResetPasswordCommandTest
 - CrewLoginLinkTest
 - 2026_12_05_120000_012_crew_role_report.php
-- {closure#2}
-- ErrorCodeScanner.php
+- session.test.js
+- .attach
+- ErpMockGuard
 - PlanChangeSource
-- PendingCredentialsPgTest
+- services.js
+- TripReadinessWarning
+- EventReviewTest
+- AppSetting
+- Employee
+- 2026_12_05_330000_033_add_loading_documents_and_trip_costs.php
+- NotificationApiTest
+- ErpConnectionProblem
+- LocationMigrationTool
+- CrewPiiVisibilityTest
+- Migration013Rollback
+- IntegrityViolations
+- 0001_01_01_000002_create_jobs_table.php
+- 2026_12_03_050200_create_audit_outbox_tables.php
+- 2026_12_05_300000_030_create_security_alerts.php
+- 2026_12_05_320000_032_add_trip_loading_point.php
+- 0001_01_01_000001_create_cache_table.php
+- 2026_12_05_100000_010_create_locations_and_data_migration_log.php
+- 2026_12_05_310000_031_create_customers_and_employees.php
+- LoginThrottleDatabaseCachePgTest
+- RetentionCrewPiiCommand.php
 
 ## God Nodes (most connected - your core abstractions)
-1. `User` - 595 edges
-2. `tr()` - 243 edges
-3. `TestCase` - 240 edges
+1. `User` - 597 edges
+2. `tr()` - 248 edges
+3. `TestCase` - 234 edges
 4. `Trip` - 221 edges
-5. `DistributionRequest` - 206 edges
-6. `DistributionPlan` - 187 edges
+5. `DistributionPlan` - 186 edges
+6. `DistributionRequest` - 181 edges
 7. `CrewMember` - 141 edges
-8. `Vehicle` - 133 edges
-9. `Role` - 131 edges
+8. `Vehicle` - 132 edges
+9. `Role` - 125 edges
 10. `api()` - 120 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `{closure#3}()` --calls--> `CutoverRefused`  [INFERRED]
-  backend/app/Domain/Identity/Cutover/RoleCutoverSignoff.php → backend/app/Domain/Identity/Cutover/CutoverRefused.php
-- `{closure#3}()` --references--> `AuditLog`  [EXTRACTED]
-  backend/app/Domain/Fleet/Vehicles/Http/Resources/VehicleDetailResource.php → backend/app/Domain/Audit/Models/AuditLog.php
-- `{closure#41}()` --calls--> `FieldDevice`  [EXTRACTED]
-  backend/tests/Feature/FieldTablesSchemaTest.php → backend/app/Domain/Field/Models/FieldDevice.php
-- `{closure#2}()` --references--> `FieldEventDiscard`  [EXTRACTED]
-  backend/app/Domain/Field/Reviews/Http/Controllers/TripEventController.php → backend/app/Domain/Field/Models/FieldEventDiscard.php
-- `{closure#8}()` --references--> `ChecklistItem`  [EXTRACTED]
-  backend/app/Domain/Field/Trips/Services/FieldTripQuery.php → backend/app/Domain/Readiness/Models/ChecklistItem.php
+- `{closure#1}()` --references--> `RequestStatus`  [EXTRACTED]
+  backend/app/Domain/Planning/Monitoring/KpiReport.php → backend/app/Domain/Requests/Enums/RequestStatus.php
+- `{closure#1}()` --references--> `User`  [EXTRACTED]
+  backend/tests/Feature/Security/WeeklyAccessReportTest.php → backend/app/Models/User.php
+- `entry()` --calls--> `tr()`  [EXTRACTED]
+  frontend/src/labels.js → frontend/src/i18n.jsx
+- `wording()` --calls--> `tr()`  [EXTRACTED]
+  frontend/src/labels.js → frontend/src/i18n.jsx
+- `options()` --calls--> `tr()`  [EXTRACTED]
+  frontend/src/labels.js → frontend/src/i18n.jsx
 
 ## Import Cycles
 - None detected.
 
-## Communities (336 total, 171 thin omitted)
+## Communities (357 total, 172 thin omitted)
 
 ### Community 0 - "PlanBuilder.jsx"
-Cohesion: 0.06
-Nodes (79): saveCostRates(), CostAnalytics(), RatesForm(), rupiah(), canTake(), tripForVehicle(), vehicleDay(), FleetPanel() (+71 more)
+Cohesion: 0.07
+Nodes (79): fetchCostRates(), moveCylinders(), saveCostRates(), Icon(), ICONS, CostAnalytics(), RatesForm(), rupiah() (+71 more)
 
 ### Community 1 - "PlanBuilderApiTest"
 Cohesion: 0.25
@@ -364,25 +388,25 @@ Nodes (3): {closure#1}(), {closure#2}(), PlanBuilderApiTest
 Cohesion: 0.06
 Nodes (9): {closure#1}(), {closure#2}(), {closure#3}(), {closure#1}(), {closure#1}(), {closure#1}(), {closure#2}(), {closure#1}() (+1 more)
 
-### Community 3 - "frontend/package.json"
-Cohesion: 0.10
-Nodes (27): devDependencies, jsdom@^31.3.0, oxlint@^1.94.0, @playwright/test@1.65.1, tailwindcss@^4.3.5, @tailwindcss/vite@^4.3.5, @testing-library/dom@^10.4.2, @testing-library/react@^16.3.3 (+19 more)
+### Community 3 - "PlanDetail.jsx"
+Cohesion: 0.08
+Nodes (48): ConstraintPanel(), ViolationList(), PLAN_TIME_ZONE, toIso(), StatusBadge(), Steps(), APPROVAL_ACTIONS, CHANGE_STATUS (+40 more)
 
 ### Community 4 - "AdminUserDetail.jsx"
-Cohesion: 0.07
-Nodes (75): buildQuery(), cancelChange(), changePassword(), changeRoles(), confirmChange(), createUser(), getUser(), isPendingConfirmation() (+67 more)
-
-### Community 5 - "VehicleAttachment"
-Cohesion: 0.07
-Nodes (14): {closure#1}(), VehicleAttachment, {closure#1}(), VehicleDocumentController, {closure#1}(), LoadingDocumentController, {closure#10}(), {closure#11}() (+6 more)
-
-### Community 6 - "RequestStatus"
-Cohesion: 0.05
-Nodes (25): {closure#1}(), {closure#2}(), {closure#3}(), {closure#8}(), RequestPriority, High, Low, Normal (+17 more)
-
-### Community 8 - "MasterRecordRequest"
 Cohesion: 0.06
-Nodes (8): CustomerController, EmployeeController, CustomerRequest, EmployeeRequest, MasterRecordRequest, CustomerResource, EmployeeResource, MasterRecordService
+Nodes (83): buildQuery(), cancelChange(), changePassword(), changeRoles(), confirmChange(), createUser(), getUser(), isPendingConfirmation() (+75 more)
+
+### Community 5 - "TripLoadingDocument"
+Cohesion: 0.26
+Nodes (5): {closure#1}(), {closure#2}(), LoadingDocumentController, {closure#8}(), TripLoadingDocument
+
+### Community 6 - "KpiReport.php"
+Cohesion: 0.12
+Nodes (9): {closure#1}(), {closure#2}(), {closure#3}(), {closure#8}(), RequestPriority, High, Low, Normal (+1 more)
+
+### Community 8 - "Illuminate\Routing\Controller"
+Cohesion: 0.05
+Nodes (16): TripEvidenceController, CrewPiiController, CrewPiiRevealer, ConnectionController, SyncController, LocationMigrationController, CustomerController, EmployeeController (+8 more)
 
 ### Community 9 - "composer.json"
 Cohesion: 0.22
@@ -397,24 +421,24 @@ Cohesion: 0.22
 Nodes (9): scripts, dev, post-autoload-dump, post-create-project-cmd, post-root-package-install, post-update-cmd, pre-package-uninstall, setup (+1 more)
 
 ### Community 12 - ".userWithRole"
-Cohesion: 0.19
-Nodes (3): AuthTokenTestCase, TokenLifetimeTest, PrivilegedRolesConfigTest
+Cohesion: 0.08
+Nodes (5): AccessTokenIdleTest, AuthTokenTestCase, TokenLifetimeTest, PrivilegedRolesConfigTest, RbacCatalogueTest
 
 ### Community 13 - "Illuminate\Database\Eloquent\Relations\BelongsTo"
-Cohesion: 0.02
-Nodes (28): {closure#4}(), FieldDevice, FieldUpload, TripAssignmentHistory, AppSetting, Shift, TripReadinessWarning, Permission (+20 more)
+Cohesion: 0.03
+Nodes (8): ErpSyncCursor, ErpSyncFailure, TripCheckIn, TripChecklist, TripChecklistResult, TripLoadingCheck, RequestApproval, StoresDateTimesInUtc
 
 ### Community 14 - "RequestListQuery.php"
-Cohesion: 0.06
-Nodes (7): {closure#20}(), {closure#21}(), {closure#22}(), {closure#23}(), {closure#30}(), {closure#40}(), {closure#41}()
+Cohesion: 0.05
+Nodes (8): {closure#19}(), {closure#20}(), {closure#21}(), {closure#22}(), {closure#23}(), {closure#29}(), {closure#40}(), {closure#41}()
 
 ### Community 15 - "config"
 Cohesion: 0.29
 Nodes (7): pestphp/pest-plugin, php-http/discovery, config, allow-plugins, optimize-autoloader, preferred-install, sort-packages
 
 ### Community 16 - "RoleCutover"
-Cohesion: 0.07
-Nodes (9): {closure#2}(), RoleCutoverCommand, CutoverRefused, OwnerCheck, {closure#1}(), RoleCutover, {closure#1}(), RoleCutoverRollback (+1 more)
+Cohesion: 0.05
+Nodes (15): {closure#2}(), RoleCutoverCommand, CutoverRefused, OwnerCheck, {closure#1}(), {closure#3}(), {closure#6}(), RoleCutover (+7 more)
 
 ### Community 17 - ".oxlintrc.json"
 Cohesion: 0.33
@@ -445,30 +469,30 @@ Cohesion: 0.13
 Nodes (6): ClientVersionGateTest, FieldAuthTestCase, FieldDeviceRevokeTest, FieldHardeningTest, FieldLoginTest, FieldPasswordChangeAndDeviceListTest
 
 ### Community 36 - "Illuminate\Http\Request"
-Cohesion: 0.04
-Nodes (15): CrewLeaveResource, QuarantineResource, RunItemResource, RunResource, NotificationController, NotificationResource, PlanChangeController, PlanChangeResource (+7 more)
+Cohesion: 0.03
+Nodes (26): {closure#2}(), ClientVersionGate, CrewMemberResource, EnforcePasswordChange, RequireTokenAbility, QuarantineResource, RunItemResource, RunResource (+18 more)
 
-### Community 38 - "RoleChangeService"
-Cohesion: 0.12
-Nodes (6): {closure#1}(), ExpireRoleChanges, RoleAdminController, AdminNotifier, RoleChangeService, UserAdminService
+### Community 38 - ".of"
+Cohesion: 0.06
+Nodes (27): FieldAssistController, {closure#1}(), {closure#1}(), {closure#3}(), FieldAssistService, FieldAuthenticate, {closure#5}(), {closure#11}() (+19 more)
 
 ### Community 40 - "with"
 Cohesion: 0.18
 Nodes (17): steps, steps, steps, steps, if, name, run, uses (+9 more)
 
 ### Community 43 - "RoleTablesSchemaTest.php"
-Cohesion: 0.05
-Nodes (12): RolePermissionSnapshot, UserRoleSnapshot, UserStatusSnapshot, {closure#2}(), {closure#26}(), {closure#29}(), {closure#3}(), {closure#30}() (+4 more)
+Cohesion: 0.06
+Nodes (9): {closure#2}(), {closure#26}(), {closure#29}(), {closure#3}(), {closure#30}(), {closure#4}(), {closure#5}(), {closure#6}() (+1 more)
 
 ### Community 44 - "Dashboard.jsx"
-Cohesion: 0.07
-Nodes (52): LanguageSwitch(), formatDate(), I18nContext, I18nProvider(), LANGUAGES, locale(), useI18n(), PRIORITY (+44 more)
+Cohesion: 0.06
+Nodes (64): formatDate(), locale(), planStatus(), PRIORITY, REQUEST_STATUS, TRIP_STATUS, VEHICLE_STATUS, Dashboard() (+56 more)
 
 ### Community 47 - "Illuminate\Database\Schema\Blueprint"
 Cohesion: 0.07
 Nodes (35): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), {closure#8}() (+27 more)
 
-### Community 50 - "AuditLogger"
+### Community 50 - "LoginThrottle"
 Cohesion: 0.22
 Nodes (3): {closure#1}(), LoginThrottle, LoginAtomicThrottleTest
 
@@ -477,43 +501,43 @@ Cohesion: 0.13
 Nodes (6): FieldClockTest, FieldEventBatchTest, FieldEventTestCase, FieldOnBehalfTest, FieldStartGateTest, FieldTripScopeTest
 
 ### Community 53 - "TestCase"
-Cohesion: 0.02
-Nodes (35): AuditLog, EnforceAssistToken, CrewMember, Vehicle, {closure#1}(), {closure#11}(), {closure#8}(), TokenIssuer (+27 more)
+Cohesion: 0.03
+Nodes (27): AuditLog, CrewMember, Vehicle, Department, ViolationCode, DistributionRequest, DmsSeeder, GuestApiRequestTest (+19 more)
 
 ### Community 54 - "LocationApiTest"
-Cohesion: 0.12
-Nodes (7): LocationKey, {closure#1}(), {closure#3}(), {closure#5}(), {closure#6}(), {closure#7}(), LocationApiTest
+Cohesion: 0.09
+Nodes (9): {closure#1}(), {closure#3}(), {closure#5}(), {closure#6}(), {closure#7}(), LocationApiTest, {closure#1}(), {closure#4}() (+1 more)
 
 ### Community 55 - "2026_12_05_170000_017_create_readiness_tables.php"
 Cohesion: 0.07
 Nodes (35): SqliteTableRebuilder, addWarningForeignKey(), createConnections(), createCursors(), createFailures(), createRunItems(), createRuns(), down() (+27 more)
 
-### Community 56 - ".count"
-Cohesion: 0.05
-Nodes (23): ErpCursor, ErpPage, ErpAdapterResolver, ErpSourceAdapter, ErpAdapterException, ErpOwnershipLost, ErpSyncInProgress, ErpMockGuard (+15 more)
+### Community 56 - "ErpSyncRun"
+Cohesion: 0.08
+Nodes (15): ErpAdapterResolver, ErpSourceAdapter, ErpOwnershipLost, ErpSyncInProgress, ErpFailureTracker, {closure#1}(), {closure#2}(), ErpRunRegistry (+7 more)
 
 ### Community 57 - "FieldTablesSchemaTest.php"
 Cohesion: 0.03
-Nodes (6): FieldEventDiscard, FieldEventReview, FieldEventDiscardFactory, {closure#39}(), {closure#40}(), {closure#41}()
+Nodes (8): FieldEvent, FieldEventFactory, {closure#32}(), {closure#33}(), {closure#34}(), {closure#35}(), {closure#36}(), {closure#41}()
 
 ### Community 59 - "VehicleController.php"
-Cohesion: 0.04
-Nodes (22): {closure#4}(), VehicleStatus, Assigned, Available, Downtime, Maintenance, Retired, {closure#15}() (+14 more)
+Cohesion: 0.09
+Nodes (10): VehicleStatus, Assigned, Available, Downtime, Maintenance, Retired, {closure#15}(), {closure#17}() (+2 more)
 
-### Community 60 - "RuntimeException"
-Cohesion: 0.06
-Nodes (5): {closure#1}(), {closure#2}(), Reencrypt, ChangeNotApplicable, ReencryptRefused
+### Community 60 - "Reencrypt.php"
+Cohesion: 0.13
+Nodes (4): {closure#1}(), {closure#2}(), Reencrypt, ReencryptRefused
 
 ### Community 61 - "ErpCursor"
-Cohesion: 0.09
+Cohesion: 0.11
 Nodes (6): ErpPartner, ErpRejectedDocument, {closure#1}(), {closure#4}(), ErpPayloadMapper, ErpMapperTest
 
 ### Community 64 - "Carbon\CarbonImmutable"
-Cohesion: 0.05
-Nodes (11): SecurityWeeklyReportCommand, {closure#3}(), Notifier, {closure#1}(), AlertEngine, AlertRules, {closure#2}(), {closure#4}() (+3 more)
+Cohesion: 0.09
+Nodes (7): SecurityAlertsCommand, AlertEngine, AlertRules, {closure#2}(), {closure#4}(), {closure#5}(), Finding
 
 ### Community 66 - "PlanChangeApplier"
-Cohesion: 0.18
+Cohesion: 0.19
 Nodes (8): PlanChangeApplier, PlanChangeKind, Crew, Other, Qty, Schedule, Split, Vehicle
 
 ### Community 67 - "pg.sh"
@@ -521,12 +545,8 @@ Cohesion: 0.15
 Nodes (16): CI_REQUIRE_PG, DB_CONNECTION, DB_DATABASE, DB_HOST, DB_PASSWORD, DB_PORT, DB_URL, DB_USERNAME (+8 more)
 
 ### Community 68 - "App.jsx"
-Cohesion: 0.05
-Nodes (130): checkInOnBehalf(), clearReadinessWarning(), getCrewMember(), getScheduleBoard(), getTripReadiness(), getVehicle(), listCrewLeaves(), listReadinessWarnings() (+122 more)
-
-### Community 71 - "PgTestCase"
-Cohesion: 0.04
-Nodes (14): CargoDimensionsPgTest, CrewApiPgTest, ErpLockPgTest, ErpLockRacePgTest, FieldAssistPgTest, LoginThrottleDatabaseCachePgTest, NotificationsPgTest, PlanBuilderApiPgTest (+6 more)
+Cohesion: 0.06
+Nodes (122): ADR-0005, checkInOnBehalf(), clearReadinessWarning(), getCrewMember(), getScheduleBoard(), getTripReadiness(), getVehicle(), listCrewLeaves() (+114 more)
 
 ### Community 73 - "backend/package.json"
 Cohesion: 0.12
@@ -540,21 +560,17 @@ Nodes (4): on, pull_request, push, branches
 Cohesion: 0.20
 Nodes (10): env, runs-on, timeout-minutes, DB_CONNECTION, DB_DATABASE, DB_HOST, DB_PASSWORD, DB_PORT (+2 more)
 
-### Community 76 - "ScheduleBoard.php"
-Cohesion: 0.08
-Nodes (8): {closure#19}(), {closure#20}(), {closure#12}(), {closure#13}(), {closure#8}(), ScheduleBoard, ScheduleBoardController, VehicleAvailability
-
 ### Community 77 - "postgres"
 Cohesion: 0.22
 Nodes (9): services, POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, env, image, options, ports (+1 more)
 
 ### Community 79 - "RouteRbacMatrixTest"
-Cohesion: 0.06
-Nodes (8): PlanningRbacMatrixTest, FieldRouteRbacMatrixTest, RbacMatrix, {closure#1}(), {closure#2}(), RouteRbacMatrixTest, RunsRbacMatrix, TokenAbilityMatrixTest
+Cohesion: 0.07
+Nodes (7): PlanningRbacMatrixTest, RbacMatrix, {closure#1}(), {closure#2}(), RouteRbacMatrixTest, RunsRbacMatrix, TokenAbilityMatrixTest
 
-### Community 80 - ".record"
-Cohesion: 0.25
-Nodes (8): {closure#2}(), {closure#1}(), {closure#2}(), {closure#3}(), {closure#5}(), {closure#6}(), RoleChangeRequest, {closure#2}()
+### Community 80 - "RoleChangeService"
+Cohesion: 0.19
+Nodes (4): {closure#1}(), {closure#1}(), {closure#2}(), RoleChangeService
 
 ### Community 81 - "backend-pgsql"
 Cohesion: 0.18
@@ -568,65 +584,69 @@ Nodes (12): concurrency, cancel-in-progress, group, jobs, secrets, name, permiss
 Cohesion: 0.13
 Nodes (21): addCheck(), backfillBlocks(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#2}(), {closure#3}() (+13 more)
 
-### Community 84 - "Icon"
-Cohesion: 0.05
-Nodes (87): Icon(), ICONS, Badge(), BigButton(), Section(), TONES, TopBar(), SignaturePad() (+79 more)
+### Community 84 - "react"
+Cohesion: 0.04
+Nodes (106): dependencies, @fontsource-variable/inter@^5.3.2, react@^19.3.1, react-dom@^19.3.1, react-router-dom@^7.18.7, @tanstack/react-query@^5.108.4, Boundary, ErrorBoundary() (+98 more)
+
+### Community 87 - "VehicleBlock"
+Cohesion: 0.08
+Nodes (18): VehicleBlockOrigin, Checklist, Manual, Migration, VehicleBlockType, Downtime, Maintenance, {closure#18}() (+10 more)
 
 ### Community 88 - "FleetDetailSchemaPgTest.php"
-Cohesion: 0.09
+Cohesion: 0.18
 Nodes (5): {closure#3}(), {closure#6}(), {closure#8}(), {closure#9}(), FleetDetailSchemaPgTest
 
-### Community 89 - "CylinderAllocator"
-Cohesion: 0.22
-Nodes (4): {closure#2}(), {closure#1}(), CylinderAllocator, RequestItem
+### Community 89 - "ErrorCatalogueTest"
+Cohesion: 0.12
+Nodes (3): ErrorCatalogueTest, {closure#1}(), ErrorCodeScanner
 
 ### Community 90 - "ErpSyncServiceTest"
-Cohesion: 0.08
-Nodes (12): MockErpAdapter, ErpAnomalyTest, {closure#1}(), {closure#2}(), ErpFollowUpTest, ErpPriorityTest, ErpSchedulerTest, __construct() (+4 more)
+Cohesion: 0.12
+Nodes (5): MockErpAdapter, {closure#1}(), {closure#2}(), ErpSyncServiceTest, ErpConcurrencyPgTest
 
 ### Community 92 - "RequestIntakeSchemaTest.php"
 Cohesion: 0.10
 Nodes (7): {closure#1}(), {closure#13}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#6}(), RequestIntakeSchemaTest
 
 ### Community 93 - "ErpSsrfTest.php"
-Cohesion: 0.10
-Nodes (15): ErpTarget, ErpUrlPolicy, {closure#1}(), {closure#10}(), {closure#11}(), {closure#13}(), {closure#14}(), {closure#2}() (+7 more)
-
-### Community 94 - "CrewPiiMigrationTest"
-Cohesion: 0.07
-Nodes (11): {closure#3}(), CrewPii, audit(), {closure#2}(), migrate(), up(), widenLicenseColumn(), writeLog() (+3 more)
+Cohesion: 0.08
+Nodes (16): ErpIpGuard, ErpTargetGuard, ErpUrlPolicy, GuardedErpHttp, HostResolver, {closure#1}(), {closure#10}(), {closure#11}() (+8 more)
 
 ### Community 96 - "Illuminate\Foundation\Http\FormRequest"
 Cohesion: 0.03
-Nodes (31): CrewLeaveRequest, {closure#1}(), {closure#2}(), CrewMemberRequest, LicenseClass, CrewRole, Crew, Driver (+23 more)
+Nodes (29): CrewRole, Crew, Driver, Helper, VehicleOwnership, Own, Rental, Vendor (+21 more)
 
 ### Community 97 - "RoleTablesPgTest.php"
 Cohesion: 0.12
 Nodes (9): {closure#13}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), {closure#8}() (+1 more)
 
 ### Community 98 - "RequestDetail.jsx"
-Cohesion: 0.06
-Nodes (63): getRequest(), submitRequest(), ProgressTracker(), CARGO_CLASSES, option(), APPROVAL_ACTIONS, CHANGE_STATUS, DIRECTIONS (+55 more)
+Cohesion: 0.07
+Nodes (56): cancelRequest(), createRequest(), dismissWarning(), getRequest(), listDepartments(), listRequestTypes(), openAttachment(), submitRequest() (+48 more)
 
 ### Community 99 - "RoleCutoverTest.php"
-Cohesion: 0.13
-Nodes (16): RoleMapping, {closure#1}(), {closure#10}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#2}(), {closure#20}() (+8 more)
+Cohesion: 0.14
+Nodes (16): {closure#1}(), {closure#10}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#18}(), {closure#2}(), {closure#20}() (+8 more)
 
 ### Community 100 - "ErpScreens.test.jsx"
 Cohesion: 0.04
-Nodes (35): Boundary, ErrorBoundary(), ErrorFallback(), isChunkError(), Broken(), renderAt(), Harness(), trips (+27 more)
+Nodes (49): getUnreadCount(), listNotifications(), markAllNotificationsRead(), markNotificationRead(), ErpBanner(), Harness(), LanguageSwitch(), ACTIONS (+41 more)
 
-### Community 103 - "PlanChangeRequest"
-Cohesion: 0.12
-Nodes (11): {closure#1}(), {closure#2}(), {closure#3}(), {closure#5}(), PlanChangeService, PlanChangeStatus, Approved, Cancelled (+3 more)
+### Community 102 - "VehicleController"
+Cohesion: 0.10
+Nodes (10): {closure#4}(), {closure#8}(), VehicleController, VehicleRequest, VehicleResource, {closure#2}(), {closure#3}(), VehicleDetailResource (+2 more)
+
+### Community 103 - ".message"
+Cohesion: 0.16
+Nodes (5): RequestProblem, AttachmentService, {closure#1}(), {closure#3}(), UrgentReason
 
 ### Community 104 - "2026_12_05_000000_018a_fix_token_and_session_uuid_owner.php"
 Cohesion: 0.25
 Nodes (10): assertEmpty(), {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), down() (+2 more)
 
-### Community 105 - "ConstraintViolation"
-Cohesion: 0.17
-Nodes (7): ConstraintViolation, EligibilityRules, RuleSeverity, Error, Warning, {closure#8}(), GET /api/v1/_t/rules()
+### Community 105 - "frontend/package.json"
+Cohesion: 0.10
+Nodes (27): devDependencies, jsdom@^31.3.0, oxlint@^1.94.0, @playwright/test@1.65.1, tailwindcss@^4.3.5, @tailwindcss/vite@^4.3.5, @testing-library/dom@^10.4.2, @testing-library/react@^16.3.3 (+19 more)
 
 ### Community 106 - "TokenUuidMorphTest.php"
 Cohesion: 0.23
@@ -638,27 +658,27 @@ Nodes (17): addCheck(), {closure#10}(), {closure#11}(), {closure#12}(), {closure
 
 ### Community 113 - "ProtectedRows"
 Cohesion: 0.14
-Nodes (3): AppendOnlyTriggerTest, AppendOnlyTriggerPgTest, ProtectedRows
+Nodes (4): AppendOnlyTriggerTest, AppendOnlyTriggerPgTest, PendingCredentialsPgTest, ProtectedRows
 
-### Community 114 - "Location"
-Cohesion: 0.04
-Nodes (29): LocationSource, Master, Migration, RequestForm, LocationType, Customer, Other, ProjectSite (+21 more)
+### Community 114 - "Customer"
+Cohesion: 0.12
+Nodes (4): CustomerRequest, MasterRecordRequest, Customer, CustomerFactory
 
 ### Community 115 - "rehearse.sh"
 Cohesion: 0.22
 Nodes (16): cleanup(), DB_CONNECTION, DB_DATABASE, DB_HOST, DB_PASSWORD, DB_PORT, DB_USERNAME, free_mb() (+8 more)
 
-### Community 117 - "DistributionPlan"
-Cohesion: 0.06
-Nodes (16): WorkflowNotifier, PlanEditorTrail, DistributionPlan, {closure#1}(), {closure#13}(), {closure#2}(), {closure#3}(), {closure#4}() (+8 more)
+### Community 117 - "TripService"
+Cohesion: 0.14
+Nodes (5): TripController, PlanSnapshot, {closure#1}(), {closure#2}(), TripService
 
-### Community 118 - "Closure"
-Cohesion: 0.09
-Nodes (12): {closure#2}(), ClientVersionGate, EnforceDeviceBinding, EnforcePasswordChange, PasswordNotContainingEmail, RequireTokenAbility, SelectableLocation, SecurityHeaders (+4 more)
+### Community 118 - "ShipmentStatus"
+Cohesion: 0.18
+Nodes (10): ShipmentStatus, Cancelled, Closed, Delivered, InTransit, Loaded, Pending, PickedUp (+2 more)
 
 ### Community 119 - "Illuminate\Database\Eloquent\Builder"
-Cohesion: 0.06
-Nodes (15): FieldTripController, {closure#11}(), {closure#15}(), {closure#16}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#8}() (+7 more)
+Cohesion: 0.05
+Nodes (13): {closure#11}(), {closure#15}(), {closure#16}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#8}(), {closure#1}() (+5 more)
 
 ### Community 120 - ".buildScenario"
 Cohesion: 0.12
@@ -668,65 +688,69 @@ Nodes (3): RoleCutoverPgTest, RoleCutoverTest, CutoverScenario
 Cohesion: 0.13
 Nodes (4): {closure#5}(), {closure#6}(), {closure#1}(), {closure#2}()
 
-### Community 125 - "TripEventController.php"
-Cohesion: 0.17
-Nodes (6): {closure#1}(), FieldEventReviewController, {closure#1}(), {closure#2}(), TripEventController, FieldEventReviewService
-
-### Community 127 - "tr"
+### Community 125 - "FieldEventReviewService.php"
 Cohesion: 0.09
-Nodes (58): createLocation(), createRequestLocation(), getLocation(), listLocations(), updateLocation(), listDepartments(), ErrorState(), LoadingState() (+50 more)
+Nodes (5): {closure#1}(), FieldEventReviewController, {closure#1}(), TripEventController, FieldEventReviewService
+
+### Community 127 - "LocationDetail.jsx"
+Cohesion: 0.17
+Nodes (26): createLocation(), createRequestLocation(), getLocation(), listLocations(), updateLocation(), LocationForm(), AddLocationDialog(), LocationPicker() (+18 more)
 
 ### Community 128 - "2026_12_05_190000_019_create_role_tables.php"
 Cohesion: 0.16
 Nodes (12): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), createRoleChangeRequests() (+4 more)
 
-### Community 130 - ".message"
+### Community 130 - "RequestStatus"
 Cohesion: 0.07
-Nodes (16): ErpConnectionProblem, {closure#1}(), {closure#8}(), ApprovalAction, Approve, EmergencyApprove, Reject, Revision (+8 more)
+Nodes (24): {closure#8}(), ApprovalAction, Approve, EmergencyApprove, Reject, Revision, Validate, RequestStatus (+16 more)
 
 ### Community 132 - "Illuminate\Http\JsonResponse"
-Cohesion: 0.03
-Nodes (25): FieldAssistController, FieldAuthController, FieldDeviceAdminController, FieldAuthenticate, FieldEventController, FieldUploadController, TripEvidenceController, CrewLeaveController (+17 more)
+Cohesion: 0.05
+Nodes (15): FieldAuthController, FieldDeviceAdminController, EnforceDeviceBinding, FieldEventController, FieldTripController, ScheduleBoardController, AuthController, {closure#1}() (+7 more)
 
-### Community 134 - "AppServiceProvider.php"
+### Community 134 - "PlanChangeRequest"
 Cohesion: 0.06
-Nodes (10): CrewPiiRevealThresholdReached, RenameUser, ResetPassword, TokenValidity, PlanChangeDecided, PlanChangeRequested, {closure#4}(), PlanChangeRequest (+2 more)
+Nodes (15): WorkflowNotifier, PlanChangeController, PlanChangeResource, StorePlanChangeRequest, {closure#3}(), {closure#4}(), {closure#5}(), PlanChangeService (+7 more)
 
 ### Community 135 - "RoleCutoverSignoffTest.php"
 Cohesion: 0.29
 Nodes (7): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), RoleCutoverSignoffTest
 
+### Community 136 - "ReencryptCoverageTest.php"
+Cohesion: 0.10
+Nodes (3): EncryptedColumns, ReencryptCoverageTest, ReencryptFixtureCast
+
 ### Community 137 - "2026_12_05_130000_013_locations_from_request_stops.php"
 Cohesion: 0.18
 Nodes (8): {closure#1}(), {closure#3}(), {closure#5}(), {closure#6}(), linkStops(), logStops(), nextCode(), up()
 
-### Community 139 - "api.php"
-Cohesion: 0.11
-Nodes (8): {closure#1}(), {closure#2}(), UserAdminController, RoleChangeResource, UserAdminResource, {closure#10}(), PermissionCatalogue, {closure#3}()
+### Community 139 - "UserAdminService"
+Cohesion: 0.12
+Nodes (6): RoleAdminController, {closure#1}(), {closure#2}(), UserAdminController, RoleChangeResource, UserAdminResource
 
 ### Community 141 - "ErpPayloadLimitsTest.php"
 Cohesion: 0.09
-Nodes (12): {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}() (+4 more)
+Nodes (11): {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}() (+3 more)
 
 ### Community 142 - "PlanPoolQuery.php"
-Cohesion: 0.05
-Nodes (8): {closure#10}(), {closure#13}(), {closure#29}(), {closure#30}(), {closure#34}(), {closure#36}(), {closure#7}(), PlanPoolQuery
+Cohesion: 0.06
+Nodes (5): {closure#1}(), {closure#29}(), {closure#30}(), {closure#34}(), {closure#36}()
 
 ### Community 146 - "OrderPool.jsx"
 Cohesion: 0.19
-Nodes (22): listRequestTypes(), buildMove(), CAPACITY_DIMENSIONS, capacityLines(), CARD_LIMIT, cardsFor(), dimension(), fmtNum() (+14 more)
+Nodes (21): buildMove(), CAPACITY_DIMENSIONS, capacityLines(), CARD_LIMIT, cardsFor(), dimension(), fmtNum(), isCylinderItem() (+13 more)
 
 ### Community 147 - "CrewMemberController.php"
-Cohesion: 0.08
-Nodes (9): {closure#15}(), {closure#16}(), {closure#5}(), CrewMemberController, {closure#1}(), {closure#2}(), CrewMemberDetailResource, CrewMemberResource (+1 more)
+Cohesion: 0.06
+Nodes (13): {closure#15}(), {closure#16}(), {closure#5}(), {closure#7}(), CrewMemberController, {closure#1}(), {closure#2}(), CrewMemberRequest (+5 more)
 
 ### Community 149 - "RetentionCommand"
-Cohesion: 0.11
-Nodes (6): RetentionCommand, RetentionCrewPiiCommand, RetentionLogsCommand, RetentionPruneCommand, RetentionUploadsCommand, RetentionPolicy
+Cohesion: 0.13
+Nodes (5): RetentionCommand, RetentionLogsCommand, RetentionPruneCommand, RetentionUploadsCommand, RetentionPolicy
 
 ### Community 151 - ".rotateKeys"
-Cohesion: 0.11
-Nodes (4): ReencryptPgTest, ReencryptCommandTest, ReencryptCoverageTest, ReencryptRotatesKeys
+Cohesion: 0.18
+Nodes (3): ReencryptPgTest, ReencryptCommandTest, ReencryptRotatesKeys
 
 ### Community 154 - "2026_12_05_180000_018b_create_field_tables.php"
 Cohesion: 0.44
@@ -737,12 +761,12 @@ Cohesion: 0.11
 Nodes (6): CoCrewPhoneTest, CrewExpiryNearTripTest, CrewLeaveTest, CrewReadinessFilterTest, CrewTestCase, PiiRevealTest
 
 ### Community 158 - "User"
-Cohesion: 0.02
-Nodes (45): FieldDevicePolicy, FieldEventReviewPolicy, TripEvidencePolicy, {closure#13}(), {closure#14}(), FleetPolicy, {closure#1}(), RoleChangePolicy (+37 more)
+Cohesion: 0.03
+Nodes (39): FieldDevicePolicy, FieldEventReviewPolicy, TripEvidencePolicy, {closure#13}(), {closure#14}(), FleetPolicy, RoleChangePolicy, UserAdminPolicy (+31 more)
 
-### Community 162 - "FieldDevice"
-Cohesion: 0.18
-Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), FieldDeviceService
+### Community 162 - "Role"
+Cohesion: 0.03
+Nodes (21): AuditLogger, EnforceAssistToken, {closure#6}(), {closure#4}(), {closure#1}(), {closure#2}(), {closure#3}(), FieldDeviceService (+13 more)
 
 ### Community 165 - "ErpSchemaTest"
 Cohesion: 0.10
@@ -752,33 +776,29 @@ Nodes (3): ErpSchemaTest, ErpSchemaPgTest, ErpFixtures
 Cohesion: 0.16
 Nodes (4): FieldAssistTest, FieldAssistTestCase, OfficeEventsReadTest, AssistIssueRouteTest
 
+### Community 168 - "ErpSyncServiceTest.php"
+Cohesion: 0.09
+Nodes (6): ErpCursor, ErpPage, ErpAdapterException, __construct(), fetchChanges(), MockErpAdapterTest
+
 ### Community 169 - "Trip"
-Cohesion: 0.02
-Nodes (64): AuditLogger, {closure#1}(), {closure#1}(), {closure#3}(), {closure#6}(), FieldAssistService, {closure#1}(), {closure#2}() (+56 more)
+Cohesion: 0.03
+Nodes (24): {closure#1}(), {closure#2}(), FieldEventProcessor, {closure#7}(), FieldTripQuery, CoCrewView, {closure#11}(), {closure#7}() (+16 more)
 
 ### Community 170 - "Shipment"
-Cohesion: 0.02
-Nodes (54): {closure#10}(), {closure#11}(), {closure#2}(), {closure#4}(), {closure#7}(), {closure#8}(), {closure#1}(), {closure#2}() (+46 more)
-
-### Community 171 - "VehicleBlock"
-Cohesion: 0.07
-Nodes (14): VehicleBlockOrigin, Checklist, Manual, Migration, VehicleBlockType, Downtime, Maintenance, VehicleBlock (+6 more)
+Cohesion: 0.03
+Nodes (47): {closure#10}(), {closure#11}(), {closure#2}(), {closure#4}(), {closure#7}(), {closure#8}(), {closure#1}(), {closure#2}() (+39 more)
 
 ### Community 175 - "Illuminate\Database\Eloquent\Factories\Factory"
-Cohesion: 0.02
-Nodes (19): Employee, AppSettingFactory, CrewMemberFactory, DataMigrationLogFactory, DistributionPlanFactory, EmployeeFactory, FieldAssistSessionFactory, FieldDeviceFactory (+11 more)
-
-### Community 176 - ".withTwoOfEach"
-Cohesion: 0.21
-Nodes (4): CloseSetupMode, {closure#1}(), SetupMode, SetupModeTest
+Cohesion: 0.04
+Nodes (7): RequestType, CrewMemberFactory, DistributionRequestFactory, FieldDeviceFactory, ShipmentFactory, TripFactory, UserFactory
 
 ### Community 177 - ".activeScenario"
-Cohesion: 0.05
-Nodes (10): PlanAuditTest, MultiRoleSodTest, ChecklistSubmitTest, ChecklistTemplateTest, LoadingCheckSodTest, ReadinessApiTest, ReadinessFlagTest, StartGateTest (+2 more)
+Cohesion: 0.06
+Nodes (9): PlanAuditTest, MultiRoleSodTest, ChecklistSubmitTest, ChecklistTemplateTest, LoadingCheckSodTest, ReadinessFlagTest, StartGateTest, TripCancelTest (+1 more)
 
 ### Community 181 - "UserAdminService.php"
-Cohesion: 0.12
-Nodes (9): {closure#1}(), {closure#12}(), {closure#14}(), {closure#3}(), {closure#4}(), {closure#6}(), {closure#7}(), {closure#9}() (+1 more)
+Cohesion: 0.10
+Nodes (10): {closure#1}(), {closure#1}(), {closure#11}(), {closure#12}(), {closure#14}(), {closure#3}(), {closure#4}(), {closure#8}() (+2 more)
 
 ### Community 182 - "env"
 Cohesion: 0.50
@@ -789,28 +809,28 @@ Cohesion: 0.12
 Nodes (5): {closure#2}(), {closure#3}(), {closure#8}(), {closure#9}(), ScheduleBoardTest
 
 ### Community 185 - "ErpRequestMapper.php"
-Cohesion: 0.15
-Nodes (8): {closure#1}(), ErpLine, {closure#2}(), {closure#1}(), {closure#3}(), {closure#1}(), {closure#3}(), RequestLocation
+Cohesion: 0.19
+Nodes (7): {closure#1}(), ErpLine, {closure#2}(), {closure#1}(), {closure#2}(), {closure#1}(), {closure#3}()
 
 ### Community 188 - "ErpDocumentProcessor"
-Cohesion: 0.05
-Nodes (22): ErpDocument, ErpOutcome, ErpRequestDraft, ErpRequestMapper, ErpAnomalyDetector, {closure#1}(), {closure#2}(), {closure#3}() (+14 more)
-
-### Community 189 - "CrewLeave"
 Cohesion: 0.08
-Nodes (6): CrewProblem, {closure#1}(), {closure#2}(), CrewLeaveService, CrewLeave, CrewLeaveFactory
+Nodes (11): ErpDocument, ErpOutcome, ErpRequestDraft, ErpRequestMapper, ErpAnomalyDetector, {closure#1}(), {closure#2}(), {closure#3}() (+3 more)
+
+### Community 189 - "ConstraintViolation"
+Cohesion: 0.16
+Nodes (8): {closure#1}(), ConstraintViolation, EligibilityRules, RuleSeverity, Error, Warning, {closure#8}(), GET /api/v1/_t/rules()
 
 ### Community 191 - "ErpSyncSchedule"
-Cohesion: 0.14
-Nodes (5): RunErpSync, ErpConnectionSettings, ErpStatusReport, ErpSyncRunner, ErpSyncSchedule
+Cohesion: 0.15
+Nodes (4): ErpConnectionSettings, ErpStatusReport, ErpSyncRunner, ErpSyncSchedule
 
 ### Community 193 - "AdminTestCase"
 Cohesion: 0.24
 Nodes (3): AdminListsTest, AdminTestCase, RenameUserCommandTest
 
 ### Community 194 - "StopRole"
-Cohesion: 0.10
-Nodes (13): {closure#1}(), DepartmentController, StopRole, Delivery, Depot, Pickup, Return, ServicePoint (+5 more)
+Cohesion: 0.19
+Nodes (8): StopRole, Delivery, Depot, Pickup, Return, ServicePoint, KpiReport, KpiReportController
 
 ### Community 195 - "routeModel.js"
 Cohesion: 0.25
@@ -820,25 +840,33 @@ Nodes (15): allowed(), applyOrder(), AVG_SPEED_KMH, bestOrder(), depotOf(), feas
 Cohesion: 0.08
 Nodes (5): FieldReviewNotification, VehicleEventNotification, AdminChangeNotification, ErpEventNotification, DomainNotification
 
-### Community 197 - "HardeningTest.php"
-Cohesion: 0.14
-Nodes (4): StorePlanChangeRequest, {closure#2}(), {closure#3}(), {closure#5}()
+### Community 197 - "Illuminate\Console\Command"
+Cohesion: 0.04
+Nodes (19): RevokeAllTokens, RoleCutoverSignoffCommand, CrewPiiRevealThresholdReached, CrewProblem, {closure#1}(), BootstrapAdmins, {closure#1}(), CloseSetupMode (+11 more)
+
+### Community 198 - "ErrorCatalogueTest.php"
+Cohesion: 0.06
+Nodes (5): ErrorCatalogue, {closure#13}(), {closure#14}(), GET /api/v1/_c/rules(), POST /api/v1/_c/validate()
 
 ### Community 199 - "ChecklistItem"
-Cohesion: 0.12
-Nodes (10): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), ChecklistItem, ChecklistItemChange, ChecklistTemplateService, {closure#2}() (+2 more)
+Cohesion: 0.11
+Nodes (10): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#7}(), ReadinessController, ChecklistItemChange, ChecklistTemplateService (+2 more)
+
+### Community 200 - ".userWith"
+Cohesion: 0.13
+Nodes (3): {closure#1}(), Apr0012Test, UserPermissionTest
 
 ### Community 201 - "2026_12_05_150000_015_request_data_migration.php"
 Cohesion: 0.20
 Nodes (7): applyChunk(), candidates(), {closure#4}(), expect(), migrate(), up(), writeLog()
 
-### Community 202 - "Vehicle.php"
-Cohesion: 0.08
-Nodes (6): {closure#1}(), {closure#11}(), {closure#4}(), {closure#3}(), {closure#5}(), VehicleFactory
+### Community 202 - "VehicleFactory.php"
+Cohesion: 0.19
+Nodes (3): {closure#3}(), {closure#5}(), VehicleFactory
 
 ### Community 203 - "App.jsx"
-Cohesion: 0.08
-Nodes (49): ADR-0005, AdminOnly(), AdminUserDetail, AdminUsers, App(), ChangePassword, Dashboard, ErpConnection (+41 more)
+Cohesion: 0.12
+Nodes (32): AdminOnly(), AdminUserDetail, AdminUsers, App(), ChangePassword, Dashboard, ErpConnection, ErpSync (+24 more)
 
 ### Community 204 - "env.mjs"
 Cohesion: 0.11
@@ -852,25 +880,25 @@ Nodes (6): createPostgresTriggers(), createSqliteTriggers(), down(), sqliteTrigg
 Cohesion: 0.20
 Nodes (10): scripts, build, dev, e2e, e2e:field, e2e:headed, lint, preview (+2 more)
 
-### Community 207 - "PlanController"
-Cohesion: 0.07
-Nodes (10): {closure#1}(), LocationMigrationTool, {closure#1}(), PlanController, AllocationRequest, PlanResource, {closure#1}(), {closure#2}() (+2 more)
+### Community 207 - "DistributionPlan"
+Cohesion: 0.06
+Nodes (13): {closure#1}(), PlanController, PlanListFilters, PlanResource, DistributionPlan, {closure#1}(), CylinderAllocator, {closure#1}() (+5 more)
 
-### Community 211 - "0001_01_01_000002_create_jobs_table.php"
-Cohesion: 0.33
-Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
-
-### Community 212 - "LocationApiPgTest.php"
-Cohesion: 0.18
-Nodes (3): {closure#1}(), {closure#4}(), LocationApiPgTest
+### Community 212 - "FieldEventReview"
+Cohesion: 0.09
+Nodes (4): FieldEventReview, FieldEventReviewFactory, {closure#39}(), {closure#40}()
 
 ### Community 214 - ".issueWeb"
 Cohesion: 0.14
-Nodes (4): RoleRemovedTokenTest, ErpSyncAuditTest, T060TokenUuidPgTest, PermissionOverrideRouteTest
+Nodes (3): RoleRemovedTokenTest, T060TokenUuidPgTest, PermissionOverrideRouteTest
 
-### Community 216 - "ErpIpGuard"
-Cohesion: 0.15
-Nodes (3): ErpIpGuard, ErpUrlRejected, HostResolver
+### Community 215 - "ErpConnection"
+Cohesion: 0.17
+Nodes (4): ConnectionResource, {closure#1}(), ErpConnection, ErpConnectionSecretTest
+
+### Community 216 - "TripJobStatus"
+Cohesion: 0.10
+Nodes (14): TripJobStatus, Cancelled, Deferred, Delivered, Escalated, Failed, InProgress, Partial (+6 more)
 
 ### Community 218 - "ReadinessResourceType"
 Cohesion: 0.50
@@ -880,37 +908,57 @@ Nodes (3): ReadinessResourceType, Crew, Vehicle
 Cohesion: 0.40
 Nodes (4): {closure#3}(), {closure#4}(), {closure#8}(), {closure#9}()
 
-### Community 221 - "bootstrap/app.php"
-Cohesion: 0.18
-Nodes (6): SecurityDeniedLog, {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}()
-
-### Community 226 - "ErpAdapterException"
+### Community 221 - "User.php"
 Cohesion: 0.12
-Nodes (5): BoundedPayload, ErpTargetGuard, GuardedErpHttp, PinnedTarget, ErpRealHandlerTest
+Nodes (7): {closure#10}(), PermissionCatalogue, {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}()
+
+### Community 223 - "Illuminate\Support\Facades\DB"
+Cohesion: 0.02
+Nodes (20): {closure#4}(), LocationSource, Master, Migration, RequestForm, Location, {closure#1}(), {closure#2}() (+12 more)
+
+### Community 225 - "Notifier"
+Cohesion: 0.14
+Nodes (4): SecurityWeeklyReportCommand, Notifier, {closure#1}(), WeeklyAccessReport
 
 ### Community 228 - "field/constants.js"
-Cohesion: 0.14
-Nodes (14): API_BASE, CLIENT_VERSION, DB_NAME, DB_VERSION, FIELD_BASE, ADR-0006, PIN_IDLE_MS, PIN_ITERATIONS (+6 more)
+Cohesion: 0.12
+Nodes (18): DB_NAME, DB_VERSION, FIELD_BASE, ADR-0006, PIN_IDLE_MS, PIN_ITERATIONS, PIN_MAX_TRIES, REPLAY_TIMER_MS (+10 more)
+
+### Community 229 - ".validate"
+Cohesion: 0.12
+Nodes (5): ErpTarget, PinnedTarget, {closure#1}(), {closure#6}(), {closure#7}()
+
+### Community 230 - "Illuminate\Database\Eloquent\Model"
+Cohesion: 0.05
+Nodes (15): PendingCredential, Permission, RolePermissionSnapshot, UserRoleSnapshot, UserStatusSnapshot, {closure#3}(), ErpSyncRunItem, DataMigrationLog (+7 more)
 
 ### Community 232 - "createQueue"
 Cohesion: 0.22
 Nodes (11): backoffDelay(), createQueue(), applyResults(), discard(), discardSet(), enqueue(), flushDiscards(), nextSeq() (+3 more)
 
-### Community 235 - "createMemoryStore"
-Cohesion: 0.26
-Nodes (7): setup(), uuid(), setup(), U1, createIdbStore(), createDefaultStore(), createMemoryStore()
+### Community 233 - "CrewLeaveController.php"
+Cohesion: 0.17
+Nodes (5): CrewLeaveController, CrewLeaveRequest, CrewLeaveResource, {closure#2}(), CrewLeaveService
+
+### Community 237 - "RetentionPathPgTest.php"
+Cohesion: 0.11
+Nodes (3): TripAssignmentHistory, TripAssignmentHistoryFactory, {closure#43}()
 
 ### Community 239 - "VehicleTestCase"
 Cohesion: 0.22
 Nodes (3): AvailabilityRedactionTest, VehicleAttachmentTest, VehicleTestCase
+
+### Community 240 - "RequestService"
+Cohesion: 0.12
+Nodes (5): {closure#1}(), {closure#2}(), IntakeService, RequestService, RequestWarnings
 
 ### Community 242 - "cloudbuild.yaml"
 Cohesion: 0.17
 Nodes (11): images, options, machineType, steps, args, name, substitutions, _REGION (+3 more)
 
 ### Community 244 - ".as"
-Cohesion: 0.14
-Nodes (3): CrewRoleTest, ExpiryEditAuditTest, VehicleApiTest
+Cohesion: 0.12
+Nodes (4): CrewPiiAtRestTest, CrewRoleTest, ExpiryEditAuditTest, VehicleApiTest
 
 ### Community 248 - "RequestIntakePgTest.php"
 Cohesion: 0.09
@@ -922,115 +970,171 @@ Nodes (14): ADR, driverName(), ADR-0006, seedTrip(), test, BACKEND_DIR, backendE
 
 ### Community 251 - "services.js"
 Cohesion: 0.18
-Nodes (17): createAssist(), discardRefused(), upload(), wipe(), ADR-0006, OK(), SENDABLE, createFieldApi() (+9 more)
+Nodes (13): createAssist(), discardRefused(), upload(), ADR-0006, OK(), SENDABLE, BACKOFF_MS, BATCH_SIZE (+5 more)
 
 ### Community 252 - "ErpSyncJob"
-Cohesion: 0.12
-Nodes (8): ErpSyncJob, {closure#2}(), {closure#3}(), {closure#4}(), RecheckTripReadiness, {closure#2}(), {closure#1}(), {closure#1}()
+Cohesion: 0.11
+Nodes (9): ErpSyncJob, {closure#2}(), {closure#3}(), {closure#4}(), RecheckTripReadiness, {closure#2}(), {closure#3}(), {closure#1}() (+1 more)
 
 ### Community 256 - "RetentionScheduleTest.php"
 Cohesion: 0.36
 Nodes (3): {closure#1}(), {closure#2}(), RetentionScheduleTest
 
-### Community 269 - "api"
-Cohesion: 0.06
-Nodes (55): api(), fieldErrors(), getToken(), setToken(), constraintBody, failWith(), validationBody, getUnreadCount() (+47 more)
+### Community 259 - "LocationController.php"
+Cohesion: 0.05
+Nodes (20): LocationType, Customer, Other, ProjectSite, Supplier, Vendor, Warehouse, {closure#4}() (+12 more)
 
-### Community 275 - "pin.js"
-Cohesion: 0.31
-Nodes (7): createPinService(), derive(), hex(), ADR-0006, pinProblem(), retryDelayMs(), make()
+### Community 260 - "plan-ui.mjs"
+Cohesion: 0.38
+Nodes (12): startBuilder(), uniqueTag(), chooseVehicle(), dragToVehicle(), field(), loadViaSelect(), openStep(), saveDraft() (+4 more)
+
+### Community 266 - "UserAdminService"
+Cohesion: 0.13
+Nodes (4): AdminNotifier, {closure#6}(), {closure#7}(), UserAdminService
+
+### Community 269 - "plans.js"
+Cohesion: 0.08
+Nodes (38): fieldErrors(), getToken(), setToken(), constraintBody, failWith(), validationBody, ADR-0006, openBlob() (+30 more)
+
+### Community 275 - "PlanChangeTest.php"
+Cohesion: 0.16
+Nodes (5): TokenValidity, PlanChangeDecided, PlanChangeRequested, {closure#2}(), {closure#3}()
 
 ### Community 277 - "fixtures.mjs"
-Cohesion: 0.18
-Nodes (25): startBuilder(), activePlan(), apiAs(), approvePlan(), createPlan(), draftPlan(), evidence(), planDate() (+17 more)
+Cohesion: 0.19
+Nodes (15): activePlan(), fillRequest(), pickLocation(), apiAs(), approvePlan(), createPlan(), draftPlan(), evidence() (+7 more)
 
 ### Community 278 - "migrate.sh"
 Cohesion: 0.50
 Nodes (3): DB_PASSWORD, DB_USERNAME, migrate.sh script
 
 ### Community 286 - "createTripStore"
-Cohesion: 0.21
-Nodes (13): TRIP_RETENTION_MS, createTripStore(), keepTemplate(), prune(), refresh(), sync(), ADR-0006, ON_ROAD (+5 more)
+Cohesion: 0.27
+Nodes (10): TRIP_RETENTION_MS, createTripStore(), keepTemplate(), prune(), refresh(), sync(), ADR-0006, ON_ROAD (+2 more)
 
 ### Community 287 - "evidence.test.js"
 Cohesion: 0.17
 Nodes (13): createEvidence(), add(), usage(), EvidenceError, ADR-0006, PHOTO_MAX_BYTES, QUOTA_MAX_BYTES, QUOTA_WARN_BYTES (+5 more)
 
+### Community 288 - "FieldAssistSession"
+Cohesion: 0.18
+Nodes (3): FieldAssistSession, FieldAssistSessionFactory, {closure#42}()
+
 ### Community 289 - "VehicleAttachmentKind"
-Cohesion: 0.25
-Nodes (7): VehicleAttachmentKind, Contract, Insurance, Kir, Other, Photo, Stnk
+Cohesion: 0.14
+Nodes (9): VehicleAttachmentKind, Contract, Insurance, Kir, Other, Photo, Stnk, {closure#1}() (+1 more)
 
-### Community 291 - "RoleCutover.php"
-Cohesion: 0.08
-Nodes (6): {closure#3}(), {closure#6}(), {closure#1}(), {closure#3}(), RetiredRoles, OperatorIdentity
+### Community 290 - "FieldUpload"
+Cohesion: 0.13
+Nodes (5): FieldUpload, FieldUploadFactory, {closure#37}(), {closure#38}(), {closure#1}()
 
-### Community 295 - "2026_12_05_330000_033_add_loading_documents_and_trip_costs.php"
-Cohesion: 0.25
-Nodes (5): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}()
+### Community 291 - "2026_12_05_220000_022_encrypt_crew_pii.php"
+Cohesion: 0.20
+Nodes (7): audit(), {closure#2}(), migrate(), up(), widenLicenseColumn(), writeLog(), writeRow()
+
+### Community 294 - "ScheduleBoard.php"
+Cohesion: 0.13
+Nodes (3): {closure#12}(), {closure#13}(), {closure#8}()
+
+### Community 296 - "ErrorFormatTest.php"
+Cohesion: 0.12
+Nodes (3): SelectableLocation, POST /api/v1/_t/validate(), {closure#2}()
 
 ### Community 298 - ".row"
 Cohesion: 0.27
 Nodes (8): {closure#10}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), {closure#8}(), {closure#9}()
 
-### Community 299 - "Illuminate\Console\Command"
-Cohesion: 0.09
-Nodes (8): {closure#1}(), {closure#4}(), Migration013Rollback, RevokeAllTokens, RoleCutoverSignoffCommand, SecurityAlertsCommand, BootstrapAdmins, RoleCutoverSignoff
+### Community 300 - "PlanPoolQuery"
+Cohesion: 0.19
+Nodes (5): {closure#10}(), {closure#13}(), {closure#6}(), {closure#7}(), PlanPoolQuery
 
-### Community 303 - "dependencies"
-Cohesion: 0.25
-Nodes (8): dependencies, @fontsource-variable/inter@^5.3.2, react@^19.3.1, react-dom@^19.3.1, react-router-dom@^7.18.7, @tanstack/react-query@^5.108.4, @fontsource-variable/inter, react-dom
+### Community 301 - "FieldEventDiscard"
+Cohesion: 0.15
+Nodes (4): FieldEventDiscard, {closure#2}(), FieldEventDiscardFactory, {closure#1}()
 
-### Community 304 - "ErrorCatalogue"
-Cohesion: 0.17
-Nodes (3): ErrorCatalogue, {closure#13}(), {closure#14}()
+### Community 303 - "createMemoryStore"
+Cohesion: 0.24
+Nodes (8): setup(), uuid(), createIdbStore(), createDefaultStore(), createMemoryStore(), now(), setup(), template
 
-### Community 308 - "conflicts.test.js"
+### Community 308 - "VehicleAttachment"
+Cohesion: 0.28
+Nodes (4): VehicleAttachment, {closure#1}(), {closure#2}(), VehicleDocumentController
+
+### Community 309 - "RoleChangeService.php"
 Cohesion: 0.36
-Nodes (6): accepted(), ev(), uuid(), withRejectedStart(), request(), FieldApiError
+Nodes (3): {closure#3}(), {closure#5}(), {closure#6}()
 
 ### Community 310 - "2026_12_05_280000_028_add_cargo_dimensions_and_deck_area.php"
 Cohesion: 0.29
 Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}()
 
-### Community 314 - "2026_12_03_050200_create_audit_outbox_tables.php"
-Cohesion: 0.33
-Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
+### Community 314 - "VehicleNotifier"
+Cohesion: 0.24
+Nodes (3): {closure#16}(), VehicleExpiryService, VehicleNotifier
 
-### Community 315 - "2026_12_05_320000_032_add_trip_loading_point.php"
-Cohesion: 0.33
-Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
+### Community 316 - "CargoClass"
+Cohesion: 0.17
+Nodes (6): CargoClass, Fragile, General, Hazardous, LiquidGas, PressurizedGas
 
-### Community 320 - "queue.js"
-Cohesion: 0.33
-Nodes (5): BACKOFF_MS, BATCH_SIZE, EVENT_TYPES, ADR-0006, UNRESOLVED
+### Community 323 - "Illuminate\Database\Eloquent\Factories\HasFactory"
+Cohesion: 0.06
+Nodes (3): RoleMigrationBatch, DistributionPlanFactory, RoleMigrationBatchFactory
 
-### Community 326 - "2026_12_05_300000_030_create_security_alerts.php"
-Cohesion: 0.33
-Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
+### Community 331 - "session.test.js"
+Cohesion: 0.29
+Nodes (9): wipe(), createSessionService(), deviceId(), login(), logout(), ADR-0006, setup(), U1 (+1 more)
+
+### Community 332 - ".attach"
+Cohesion: 0.16
+Nodes (3): FieldAssistPgTest, FieldAuthPgTest, FieldRouteRbacMatrixTest
 
 ### Community 334 - "PlanChangeSource"
-Cohesion: 0.40
+Cohesion: 0.33
 Nodes (4): PlanChangeSource, DriverException, Planner, WarehouseDeviation
 
+### Community 335 - "services.js"
+Cohesion: 0.27
+Nodes (7): API_BASE, CLIENT_VERSION, createFieldApi(), request(), FieldApiError, ADR-0006, createServices()
+
+### Community 340 - "2026_12_05_330000_033_add_loading_documents_and_trip_costs.php"
+Cohesion: 0.25
+Nodes (5): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}()
+
+### Community 348 - "0001_01_01_000002_create_jobs_table.php"
+Cohesion: 0.33
+Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
+
+### Community 349 - "2026_12_03_050200_create_audit_outbox_tables.php"
+Cohesion: 0.33
+Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
+
+### Community 350 - "2026_12_05_300000_030_create_security_alerts.php"
+Cohesion: 0.33
+Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
+
+### Community 351 - "2026_12_05_320000_032_add_trip_loading_point.php"
+Cohesion: 0.33
+Nodes (3): {closure#1}(), {closure#2}(), {closure#3}()
+
 ## Knowledge Gaps
-- **157 isolated node(s):** `php`, `Driver`, `Helper`, `Crew`, `Vehicle` (+152 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 2209 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **171 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **157 isolated node(s):** `Draft`, `Submitted`, `InReview`, `Validated`, `Revision` (+152 more)
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 2237 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **172 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `User` connect `User` to `PlanBuilderApiTest`, `RequestStatus`, `MasterRecordRequest`, `.userWithRole`, `Illuminate\Database\Eloquent\Relations\BelongsTo`, `RequestListQuery.php`, `RoleCutover`, `.account`, `.api`, `Illuminate\Http\Request`, `RoleChangeService`, `FleetDetailSchemaTest.php`, `RoleTablesSchemaTest.php`, `FleetApiTest`, `ImmutableColumnsTest.php`, `.ev`, `TestCase`, `LocationApiTest`, `FieldTablesSchemaTest.php`, `FieldTablesPgTest.php`, `RuntimeException`, `CargoRuleHseGateTest`, `Carbon\CarbonImmutable`, `PlanLifecycleTest`, `RoleChangeRequestFactory.php`, `PgTestCase`, `PlanGherkinGapsTest`, `RouteRbacMatrixTest`, `.record`, `FleetDetailSchemaPgTest.php`, `ErpSyncServiceTest`, `RequestIntakeSchemaTest.php`, `Illuminate\Foundation\Http\FormRequest`, `RoleTablesPgTest.php`, `RoleCutoverTest.php`, `ReadinessSchemaTest.php`, `PlanChangeRequest`, `PlanStateTransitionMatrixTest`, `ErpSchemaTest.php`, `FieldConcurrencyPgTest`, `.userWith`, `Location`, `DistributionPlan`, `Illuminate\Database\Eloquent\Builder`, `RequestQueueQaTest`, `PlanningAuthorizationTest`, `ChangePasswordTest`, `TripEventController.php`, `.message`, `Illuminate\Http\JsonResponse`, `PlanChangeTest`, `AppServiceProvider.php`, `RuntimeException`, `api.php`, `RequestFilterTest`, `CrewMemberController.php`, `AdminProblem`, `RoleCutoverRollbackTest`, `ConfirmRevalidationTest`, `FieldDevice`, `CutoverScenario.php`, `FieldAssistTest`, `Trip`, `Shipment`, `VehicleBlock`, `Illuminate\Database\Eloquent\Factories\Factory`, `.withTwoOfEach`, `.activeScenario`, `RequestQueueTest`, `UserAdminService.php`, `RoleAdminPgTest`, `ErpDocumentProcessor`, `CrewLeave`, `AdminTestCase`, `VehicleEventNotification`, `ErrorCatalogueTest.php`, `ChecklistItem`, `.as`, `Vehicle.php`, `PlanController`, `ErpEndpointsTest`, `LocationApiPgTest.php`, `.issueWeb`, `FieldUploadTest`, `Illuminate\Support\Facades\DB`, `DbGrantsTest.php`, `CylinderAllocationTest`, `HardeningTest`, `UserPermissionTest`, `ErpSecretTest`, `generate-api-docs.php`, `PlanPoolTest`, `RequestIntakePgTest.php`, `LoadingDocumentsAndCostsTest`, `BootstrapAdminsTest`, `EventReviewTest`, `TripTimeAndLoadingTest`, `NotificationApiTest`, `RequestValidationSodTest`, `.createDraft`, `EligibilityOnApproveTest`, `KpiReportTest`, `AlertRulesTest`, `ReadinessServicesPgTest`, `PlanChangeQaTest`, `DistributionRequestFactory.php`, `ErrorFormatTest.php`, `AccessTokenIdleTest`, `RequestSummaryTest`, `MassAssignmentRequestTest`, `MasterDataApiTest`, `TripMonitorTest`, `NotificationEventsTest`, `FieldAuthPgTest`, `RequestFormLookupTest`, `CrewLoginLinkTest`, `.attach`?**
-  _High betweenness centrality (0.225) - this node is a cross-community bridge._
-- **What connects `php`, `Driver`, `Helper` to the rest of the system?**
+- **Why does `User` connect `User` to `PlanBuilderApiTest`, `Illuminate\Routing\Controller`, `.userWithRole`, `Illuminate\Database\Eloquent\Relations\BelongsTo`, `RequestListQuery.php`, `RoleCutover`, `.account`, `.api`, `Illuminate\Http\Request`, `.of`, `FleetDetailSchemaTest.php`, `RoleTablesSchemaTest.php`, `FleetApiTest`, `ImmutableColumnsTest.php`, `.ev`, `TestCase`, `FieldTablesSchemaTest.php`, `FieldTablesPgTest.php`, `CargoRuleHseGateTest`, `Carbon\CarbonImmutable`, `PlanLifecycleTest`, `RoleChangeRequestFactory.php`, `PlanGherkinGapsTest`, `RouteRbacMatrixTest`, `RoleChangeService`, `VehicleBlock`, `RequestIntakeSchemaTest.php`, `Illuminate\Foundation\Http\FormRequest`, `RoleTablesPgTest.php`, `RoleCutoverTest.php`, `ReadinessSchemaTest.php`, `.message`, `PlanStateTransitionMatrixTest`, `ErpSchemaTest.php`, `FieldConcurrencyPgTest`, `.userWith`, `TripService`, `Illuminate\Database\Eloquent\Builder`, `RequestQueueQaTest`, `PlanningAuthorizationTest`, `ChangePasswordTest`, `FieldEventReviewService.php`, `RequestStatus`, `Illuminate\Http\JsonResponse`, `PlanChangeTest`, `PlanChangeRequest`, `UserAdminService`, `RequestFilterTest`, `CrewMemberController.php`, `AdminProblem`, `RoleCutoverRollbackTest`, `ConfirmRevalidationTest`, `Role`, `CutoverScenario.php`, `FieldAssistTest`, `Trip`, `Shipment`, `VehicleBlockMigrationTest.php`, `Illuminate\Database\Eloquent\Factories\Factory`, `.activeScenario`, `RequestQueueTest`, `UserAdminService.php`, `RoleAdminPgTest`, `AdminTestCase`, `VehicleEventNotification`, `Illuminate\Console\Command`, `ErrorCatalogueTest.php`, `ChecklistItem`, `.userWith`, `DistributionPlan`, `ErpEndpointsTest`, `FieldEventReview`, `.issueWeb`, `ErpConnection`, `FieldUploadTest`, `User.php`, `Illuminate\Support\Facades\DB`, `DbGrantsTest.php`, `Notifier`, `Illuminate\Database\Eloquent\Model`, `CylinderAllocationTest`, `HardeningTest`, `RetentionPathPgTest.php`, `RequestService`, `ErpSecretTest`, `generate-api-docs.php`, `PlanPoolTest`, `RequestIntakePgTest.php`, `BootstrapAdminsTest`, `.create`, `TripTimeAndLoadingTest`, `RequestValidationSodTest`, `.createDraft`, `EligibilityOnApproveTest`, `KpiReportTest`, `UserAdminService`, `AlertRulesTest`, `ReadinessServicesPgTest`, `PlanChangeQaTest`, `PlanChangeTest.php`, `FieldAssistSession`, `VehicleAttachmentKind`, `FieldUpload`, `ErrorFormatTest.php`, `RuntimeException`, `FieldEventDiscard`, `RequestSummaryTest`, `RbacCatalogueTest.php`, `CargoDimensionsTest`, `MassAssignmentRequestTest`, `RoleChangeService.php`, `MasterDataApiTest`, `RequestApprovalPermissionTest.php`, `NotificationEventsTest`, `RequestFormLookupTest`, `ManualIntakeControlQuery.php`, `Illuminate\Database\Eloquent\Factories\HasFactory`, `CrewLoginLinkTest`, `.attach`, `PlanChangeSource`, `EventReviewTest`, `AppSetting`, `NotificationApiTest`, `AlertRulesTest.php`?**
+  _High betweenness centrality (0.200) - this node is a cross-community bridge._
+- **What connects `Draft`, `Submitted`, `InReview` to the rest of the system?**
   _157 weakly-connected nodes found - possible missing edges._
 - **Should `PlanBuilder.jsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.06235069278547539 - nodes in this community are weakly interconnected._
-- **Why does `TestCase` connect `TestCase` to `PlanBuilderApiTest`, `.userWithRole`, `RoleCutover`, `ReadinessSchemaTest`, `.account`, `RequestIntakeTest`, `FleetDetailSchemaTest.php`, `RoleTablesSchemaTest.php`, `ConstraintEngineTest`, `FleetApiTest`, `ImmutableColumnsTest.php`, `PlanningSchemaTest`, `AuditLogger`, `LocationApiTest`, `.count`, `FieldTablesSchemaTest.php`, `ErpCursor`, `FleetMasterDataTest.php`, `CargoRuleHseGateTest`, `Carbon\CarbonImmutable`, `LocationMigrationTest`, `PlanLifecycleTest`, `PgTestCase`, `PlanGherkinGapsTest`, `RouteRbacMatrixTest`, `FleetDetailSchemaTest`, `FieldTablesSchemaTest`, `RbacCatalogueTest`, `ErpSyncServiceTest`, `RoleTablesSchemaTest`, `RequestIntakeSchemaTest.php`, `ErpSsrfTest.php`, `CrewPiiMigrationTest`, `RoleCutoverTest.php`, `ReadinessSchemaTest.php`, `RequestDataMigrationTest`, `PlanStateTransitionMatrixTest`, `ErpSchemaTest.php`, `ProtectedRows`, `DistributionPlan`, `.buildScenario`, `RequestQueueQaTest`, `CrewPiiMigrationTest.php`, `PlanningAuthorizationTest`, `PlanChangeTest`, `AppServiceProvider.php`, `RoleCutoverSignoffTest.php`, `ReencryptCoverageTest.php`, `ErpPayloadLimitsTest.php`, `AttributionFkTest`, `RequestFilterTest`, `.rotateKeys`, `RoleCutoverRollbackTest`, `.assertTriggerRefuses`, `User`, `.setUp`, `DowntimePermissionTest`, `ErpSchemaTest`, `OpenApiCoverageTest`, `.fetchChanges`, `Shipment`, `ErpSsrfTest`, `VehicleBlockMigrationTest`, `.activeScenario`, `ErrorFormatTest`, `RequestQueueTest`, `AppServiceProvider`, `AdminTestCase`, `HardeningTest.php`, `ErrorCatalogueTest.php`, `LocationsSchemaTest`, `ErpEndpointsTest`, `CrewRoleReportTest.php`, `.issueWeb`, `ErpConnectionSecretTest`, `TokenMigrationGuardTest`, `EligibilityRulesTest`, `Illuminate\Support\Facades\DB`, `ErpAdapterException`, `ThreeDimensionCapacityTest`, `ErrorCatalogueTest`, `CylinderAllocationTest`, `RevokeAllTokensTest`, `HardeningTest`, `VehicleTestCase`, `ErpSecretTest`, `PlanPoolTest`, `ReadinessRecheckJobTest`, `RetentionTest`, `LoadingDocumentsAndCostsTest`, `RetentionScheduleTest.php`, `TripTimeAndLoadingTest`, `NotificationApiTest`, `RequestValidationSodTest`, `.createDraft`, `EligibilityOnApproveTest`, `KpiReportTest`, `T060MigrationRoundTripSqliteTest.php`, `AlertRulesTest`, `VehicleCapacityTest`, `ReadinessWarningsApiTest`, `PlanChangeQaTest`, `VehicleBlockMigrationTest.php`, `ErrorFormatTest.php`, `.row`, `RequestSummaryTest`, `CargoDimensionsTest`, `MassAssignmentRequestTest`, `ErpMockGuardTest`, `MasterDataApiTest`, `TripMonitorTest`, `NotificationEventsTest`, `RequestFormLookupTest`, `AuditCoverageTest.php`?**
-  _High betweenness centrality (0.117) - this node is a cross-community bridge._
+  _Cohesion score 0.06973684210526315 - nodes in this community are weakly interconnected._
+- **Why does `TestCase` connect `TestCase` to `PlanBuilderApiTest`, `.userWithRole`, `ReadinessSchemaTest`, `.account`, `RequestIntakeTest`, `FleetDetailSchemaTest.php`, `RoleTablesSchemaTest.php`, `ConstraintEngineTest`, `FleetApiTest`, `ImmutableColumnsTest.php`, `PlanningSchemaTest`, `LoginThrottle`, `LocationApiTest`, `FieldTablesSchemaTest.php`, `ErpCursor`, `FleetMasterDataTest.php`, `CargoRuleHseGateTest`, `LocationMigrationTest`, `PlanLifecycleTest`, `PlanGherkinGapsTest`, `RouteRbacMatrixTest`, `FleetDetailSchemaTest`, `FieldTablesSchemaTest`, `ErrorCatalogueTest`, `ErpSyncServiceTest`, `RoleTablesSchemaTest`, `RequestIntakeSchemaTest.php`, `ErpSsrfTest.php`, `CrewPiiMigrationTest`, `RoleCutoverTest.php`, `ReadinessSchemaTest.php`, `RequestDataMigrationTest`, `PlanStateTransitionMatrixTest`, `ErpSchemaTest.php`, `ProtectedRows`, `.buildScenario`, `RequestQueueQaTest`, `CrewPiiMigrationTest.php`, `PlanningAuthorizationTest`, `PlanChangeTest`, `RoleCutoverSignoffTest.php`, `ReencryptCoverageTest.php`, `ErpPayloadLimitsTest.php`, `AttributionFkTest`, `RequestFilterTest`, `.rotateKeys`, `RoleCutoverRollbackTest`, `.assertTriggerRefuses`, `User`, `.setUp`, `Role`, `DowntimePermissionTest`, `ErpSchemaTest`, `OpenApiCoverageTest`, `ErpSyncServiceTest.php`, `Trip`, `Shipment`, `VehicleBlockMigrationTest.php`, `ErpSsrfTest`, `VehicleBlockMigrationTest`, `.activeScenario`, `ErrorFormatTest`, `RequestQueueTest`, `AppServiceProvider`, `AdminTestCase`, `Illuminate\Console\Command`, `ErrorCatalogueTest.php`, `LocationsSchemaTest`, `ErpEndpointsTest`, `CrewRoleReportTest.php`, `.issueWeb`, `ErpConnection`, `TokenMigrationGuardTest`, `EligibilityRulesTest`, `Illuminate\Support\Facades\DB`, `ThreeDimensionCapacityTest`, `CylinderAllocationTest`, `RevokeAllTokensTest`, `PlanAuditTest.php`, `HardeningTest`, `VehicleTestCase`, `ErpSecretTest`, `PlanPoolTest`, `ReadinessRecheckJobTest`, `RetentionTest`, `RetentionScheduleTest.php`, `TripTimeAndLoadingTest`, `.createDraft`, `EligibilityOnApproveTest`, `KpiReportTest`, `AlertRulesTest`, `VehicleCapacityTest`, `ReadinessWarningsApiTest`, `PlanChangeQaTest`, `PlanChangeTest.php`, `ErrorFormatTest.php`, `.row`, `RuntimeException`, `RequestSummaryTest`, `CargoDimensionsTest`, `MassAssignmentRequestTest`, `MasterDataApiTest`, `NotificationEventsTest`, `ErpRealHandlerTest`, `RequestFormLookupTest`, `AuditCoverageTest.php`, `ErpSchedulerTest`, `.attach`, `ErpMockGuard`, `NotificationApiTest`, `AlertRulesTest.php`?**
+  _High betweenness centrality (0.105) - this node is a cross-community bridge._
 - **Should `Illuminate\Database\Migrations\Migration` be split into smaller, more focused modules?**
   _Cohesion score 0.058823529411764705 - nodes in this community are weakly interconnected._
-- **Why does `Trip` connect `Trip` to `Illuminate\Http\JsonResponse`, `VehicleAttachment`, `RequestStatus`, `AppServiceProvider.php`, `KpiReportTest`, `Illuminate\Database\Eloquent\Relations\BelongsTo`, `Illuminate\Support\Collection`, `CrewMemberController.php`, `User`, `.uuid`, `FleetDetailSchemaTest.php`, `Shipment`, `ConstraintEngineTest`, `Illuminate\Database\Eloquent\Factories\Factory`, `ImmutableColumnsTest.php`, `.activeScenario`, `PlanningSchemaTest`, `.ev`, `TestCase`, `ScheduleBoardTest`, `FieldTablesSchemaTest.php`, `TripMonitorTest`, `VehicleController.php`, `FieldTablesPgTest.php`, `CrewLeave`, `PlanChangeApplier`, `ChecklistItem`, `PgTestCase`, `ScheduleBoard.php`, `FleetDetailSchemaPgTest.php`, `CylinderAllocator`, `FieldUploadTest`, `EligibilityRulesTest`, `Illuminate\Support\Facades\DB`, `Illuminate\Foundation\Http\FormRequest`, `ThreeDimensionCapacityTest`, `ConstraintViolation`, `FieldConcurrencyPgTest`, `DistributionPlan`, `ReadinessRecheckJobTest`, `Illuminate\Database\Eloquent\Builder`, `ErpSyncJob`, `TripEventController.php`?**
-  _High betweenness centrality (0.038) - this node is a cross-community bridge._
-- **Should `frontend/package.json` be split into smaller, more focused modules?**
-  _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
+- **Why does `PgTestCase` connect `Illuminate\Support\Facades\DB` to `T060GrantsPgTest`, `PgHarnessTest`, `RuntimeException`, `ReadinessSchemaPgTest`, `ReadinessServicesPgTest`, `RequestIntakePgTest`, `T060MigrationRoundTripPgTest`, `FieldTablesPgTest`, `.rotateKeys`, `LocationsSchemaPgTest`, `T060CutoverPgTest`, `T060RetentionPgTest`, `Role`, `ErpSchemaTest`, `CrewPiiPgTest`, `Shipment`, `RuntimeException`, `Tests\Support\PgTestCase`, `TestCase`, `LocationApiTest`, `DbGrantsTest.php`, `FieldTablesPgTest.php`, `RoleAdminPgTest`, `Reencrypt.php`, `TokenMigrationGuardPgTest`, `VehicleApiPgTest`, `CrewApiPgTest`, `RetentionPgTest`, `.setUp`, `.attach`, `FieldEventReview`, `.issueWeb`, `FleetDetailSchemaPgTest.php`, `ErpSyncServiceTest`, `.buildScenario`, `T060TriggersPgTest`, `DbGrantsTest.php`, `RoleTablesPgTest.php`, `LoginThrottleDatabaseCachePgTest`, `TokenUuidMorphTest.php`, `RetentionPathPgTest.php`, `FieldConcurrencyPgTest`, `ProtectedRows`, `RequestIntakePgTest.php`?**
+  _High betweenness centrality (0.043) - this node is a cross-community bridge._
+- **Should `PlanDetail.jsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.07957393483709273 - nodes in this community are weakly interconnected._
