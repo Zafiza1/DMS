@@ -13,7 +13,7 @@ export default function ConstraintPanel({ validation, dirty, saved, checking, on
   const warnings = validation?.warnings ?? 0
 
   return (
-    <section aria-labelledby="constraints-heading" className="card p-5 text-sm">
+    <section aria-labelledby="constraints-heading" className="card p-3 text-[13px]">
       <div className="mb-1 flex items-center justify-between gap-2">
         <h2 id="constraints-heading" className="font-semibold text-slate-900">{tr('Pengecekan rencana', 'Plan check')}</h2>
         {saved && (
@@ -22,10 +22,8 @@ export default function ConstraintPanel({ validation, dirty, saved, checking, on
           </button>
         )}
       </div>
-      <p className="mb-3 text-xs text-slate-500">{tr('Kapasitas, muatan, kru, jadwal, dan jumlah dicek setiap kali Anda menyimpan.', 'Capacity, cargo, crew, schedule and quantities are checked each time you save.')}</p>
-
-      <div aria-live="polite" className="mb-3">
-        {!saved && <p className="rounded-lg bg-slate-50 px-3 py-2 text-slate-600">{tr('Simpan draf untuk menjalankan pengecekan.', 'Save the draft to run the check.')}</p>}
+      <div aria-live="polite" className="mb-2 last:mb-0">
+        {!saved && <p className="rounded-lg bg-slate-50 px-3 py-2 text-slate-600">{tr('Kapasitas, kru, dan jadwal dicek saat Anda menyimpan draf.', 'Capacity, crew and schedule are checked when you save the draft.')}</p>}
         {saved && dirty && <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800">{tr('Ada perubahan belum disimpan — simpan draf untuk mengeceknya.', 'You have unsaved changes — save the draft to check them.')}</p>}
         {saved && !dirty && validation && (
           errors === 0 && warnings === 0
@@ -36,8 +34,8 @@ export default function ConstraintPanel({ validation, dirty, saved, checking, on
 
       {validation && <ViolationList violations={validation.violations} />}
 
-      {previews?.length > 0 && (
-        <div className="mt-4 border-t border-slate-100 pt-3">
+      {previews?.length > 1 && (
+        <div className="mt-3 border-t border-slate-100 pt-3">
           <h3 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{tr('Perkiraan muatan (berat)', 'Estimated load (weight)')}</h3>
           <ul className="space-y-2.5">
             {previews.map((p) => {

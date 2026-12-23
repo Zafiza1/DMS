@@ -66,23 +66,24 @@ export default function PlanList() {
     <div>
       <PageHeader
         title={tr('Daftar rencana', 'Plan list')}
-        description={tr('Semua rencana yang sudah disimpan, dari draf sampai berjalan. Buka satu rencana untuk melihat trip, menyetujui, atau mengubahnya; untuk menyusun yang baru pakai Rencana distribusi.', 'Every saved plan, from draft to active. Open one to see its trips, approve or change it; to build a new one use Distribution planning.')}
+        description={tr('Pantau status, setujui, atau buka rencana yang sudah disimpan.', 'Follow, approve or open the plans that were saved.')}
         actions={builder && <Link to="/plans/new" className="btn btn-primary"><Icon name="plus" />{tr('Rencana baru', 'New plan')}</Link>}
       />
 
-      <div role="group" aria-label={tr('Status rencana', 'Plan status')} className="mb-3 flex gap-1 overflow-x-auto rounded-xl border border-line bg-white p-1 [scrollbar-width:none]">
+      <Card bodyClassName="">
+      <div role="group" aria-label={tr('Status rencana', 'Plan status')} className="flex gap-1 overflow-x-auto border-b border-line px-2 [scrollbar-width:none]">
         {['', ...PLAN_STATUSES].map((value) => {
           const current = (effective.get('status') || '') === value
           return (
             <button key={value || 'all'} type="button" aria-pressed={current} onClick={() => setFilter('status', value)}
-              className={`rounded-lg px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-colors ${current ? 'bg-navy-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+              className={`-mb-px border-b-2 px-3 py-2.5 text-[13px] font-medium whitespace-nowrap transition-colors ${current ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>
               {value ? planStatus(value).label : tr('Semua', 'All')}
             </button>
           )
         })}
       </div>
 
-      <form role="search" aria-label={tr('Filter rencana', 'Plan filters')} onSubmit={(e) => e.preventDefault()} className="card mb-4 grid gap-3 p-4 text-sm sm:grid-cols-2 lg:grid-cols-5">
+      <form role="search" aria-label={tr('Filter rencana', 'Plan filters')} onSubmit={(e) => e.preventDefault()} className="grid grid-cols-2 gap-2 border-b border-line p-3 sm:grid-cols-3 lg:grid-cols-5">
         <label className="block"><span className="field-label">{tr('Kode rencana / request', 'Plan / request code')}</span>
           <input type="search" value={params.get('request') || ''} onChange={(e) => setFilter('request', e.target.value)} placeholder="DP-… / DR-…" className="input" /></label>
         <label className="block"><span className="field-label">{tr('Tanggal trip dari', 'Trip date from')}</span>
@@ -103,7 +104,7 @@ export default function PlanList() {
         </label>
       </form>
 
-      <div className={shownChips.length ? 'mb-3 flex flex-wrap items-center gap-2' : 'hidden'}>
+      <div className={shownChips.length ? 'flex flex-wrap items-center gap-2 border-b border-line px-3 py-2' : 'hidden'}>
         {shownChips.length > 0 && <span className="text-sm text-slate-700">{tr('Filter aktif:', 'Active filters:')}</span>}
         {shownChips.map((c) => (
           <button key={c.key} type="button" onClick={() => setFilter(c.key, '')} aria-label={tr(`Hapus filter ${c.label}`, `Remove filter ${c.label}`)}
@@ -114,13 +115,15 @@ export default function PlanList() {
         {shownChips.length > 0 && <button type="button" onClick={clearAll} className="btn btn-ghost btn-sm">{tr('Hapus filter', 'Clear filters')}</button>}
       </div>
 
-      {error && <Alert tone="error" className="mb-4">{tr('Rencana tidak dapat dimuat', 'Plans could not be loaded')}: {error.message}</Alert>}
+      {error && <Alert tone="error" className="m-3">{tr('Rencana tidak dapat dimuat', 'Plans could not be loaded')}: {error.message}</Alert>}
       <p aria-live="polite" className="sr-only">{isLoading ? tr('Memuat rencana', 'Loading plans') : tr(`Menampilkan ${rows.length} rencana`, `Showing ${rows.length} plans`)}</p>
 
-      <Card bodyClassName="">
-        {isLoading ? <div className="px-5"><Loading label={tr('Memuat rencana…', 'Loading plans…')} /></div> : rows.length === 0 ? (
+        {isLoading ? <div className="px-4"><Loading label={tr('Memuat rencana…', 'Loading plans…')} /></div> : rows.length === 0 ? (
           <EmptyState icon="clipboard" title={chips.length ? tr('Tidak ada rencana yang cocok', 'No matching plans') : tr('Belum ada rencana', 'No plans yet')}
-            action={builder && <Link to="/plans/new" className="btn btn-secondary">{tr('Buat rencana', 'Create plan')}</Link>}>
+            action={<div className="flex flex-wrap justify-center gap-2">
+              {chips.length > 0 && <button type="button" onClick={clearAll} className="btn btn-secondary">{tr('Lihat semua rencana', 'Show all plans')}</button>}
+              {builder && <Link to="/plans/new" className="btn btn-secondary">{tr('Buat rencana', 'Create plan')}</Link>}
+            </div>}>
             {chips.length ? tr('Ubah atau hapus filter.', 'Change or clear the filters.') : tr('Rencana muncul di sini setelah disimpan.', 'Plans appear here once saved.')}
           </EmptyState>
         ) : (

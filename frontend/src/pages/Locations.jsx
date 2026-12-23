@@ -14,7 +14,7 @@ import { tr } from '../i18n'
 export function LocationForbidden() {
   return (
     <Card>
-      <div role="alert" className="flex flex-col items-center px-6 py-10 text-center">
+      <div role="alert" className="flex flex-col items-center px-4 py-10 text-center">
         <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-red-50 text-red-500"><Icon name="xCircle" className="size-6" /></span>
         <p className="font-medium text-slate-800">{tr('Anda tidak memiliki akses ke master lokasi', 'You do not have access to the location master')}</p>
         <p className="mt-1 max-w-md text-sm text-slate-500">{tr('Master lokasi dikelola Supervisor dan Super Admin. Admin Distribusi memilih atau menambah lokasi langsung dari formulir request.', 'The location master is maintained by Supervisors and Super Admins. Distribution Admin picks or adds locations straight from the request form.')}</p>
@@ -76,7 +76,7 @@ export default function Locations() {
       <PageHeader title={tr('Lokasi', 'Locations')} description={tr('Master lokasi pelanggan, pemasok, gudang dan lokasi proyek yang dipilih di request.', 'Master of customer, supplier, warehouse and project locations picked in requests.')} actions={addButton} />
       {!canManage ? <LocationForbidden /> : (
         <>
-          <section aria-label={tr('Filter lokasi', 'Location filters')} className="mb-4 flex flex-wrap items-end gap-3 text-sm">
+          <section aria-label={tr('Filter lokasi', 'Location filters')} className="mb-3 flex flex-wrap items-end gap-3 text-sm">
             <label className="flex min-w-60 flex-col gap-1">
               <span className="text-xs font-medium text-slate-500">{tr('Cari', 'Search')}</span>
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Kode, nama, kota, alamat', 'Code, name, city, address')} maxLength={100} className="border px-3 py-2" />
@@ -108,7 +108,7 @@ export default function Locations() {
 
           <p aria-live="polite" className="sr-only">{result.isLoading ? tr('Memuat lokasi', 'Loading locations') : tr(`${rows.length} lokasi ditampilkan`, `${rows.length} locations shown`)}</p>
           <Card bodyClassName="">
-            {result.isLoading ? <div className="px-5"><LoadingState label={tr('Memuat lokasi…', 'Loading locations…')} /></div>
+            {result.isLoading ? <div className="px-4"><LoadingState label={tr('Memuat lokasi…', 'Loading locations…')} /></div>
               : result.error ? <ErrorState error={result.error} onRetry={() => result.refetch()} title={tr('Lokasi tidak dapat dimuat', 'Locations could not be loaded')} />
                 : rows.length === 0 ? (
                   <EmptyView icon="mapPin" title={filtered ? tr('Tidak ada lokasi yang cocok', 'No matching locations') : tr('Belum ada lokasi', 'No locations yet')} action={!filtered && addButton}>

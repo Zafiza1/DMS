@@ -17,7 +17,7 @@ export default function PermissionPicker({ assignable, defaults = [], value, onC
   const changed = value.length !== defaults.length || value.some((c) => !isDefault.has(c))
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
         <span>{value.length} izin dipilih{changed ? tr(' (berbeda dari default peran)', ' (differs from the role default)') : tr(' (default peran)', ' (role default)')}</span>
         {!disabled && changed && <button type="button" className="link" onClick={() => onChange([...defaults])}>{tr('Kembalikan ke default peran', 'Reset to role defaults')}</button>}

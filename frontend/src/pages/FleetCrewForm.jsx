@@ -111,7 +111,7 @@ function CrewEditor({ member }) {
       />
 
       <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} aria-label={tr('Anggota kru', 'Crew member')}
-        className="card grid max-w-2xl gap-5 p-5 text-sm sm:grid-cols-2 sm:p-6">
+        className="card grid max-w-2xl gap-3 p-4 text-sm sm:grid-cols-2 sm:p-4">
         <fieldset disabled={!canEdit} className="contents">
           <label className="flex flex-col gap-1">
             <span className="text-xs text-gray-500">{tr('Nama *', 'Name *')}</span>

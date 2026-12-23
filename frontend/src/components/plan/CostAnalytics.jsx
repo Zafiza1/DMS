@@ -25,19 +25,19 @@ export default function CostAnalytics({ items, rates, ratesError, canManage, reg
   const incomplete = items.some((i) => !i.estimate.complete)
 
   return (
-    <section aria-labelledby="cost-heading" className="card space-y-4 p-5 text-sm">
+    <section aria-labelledby="cost-heading" className="card space-y-2 p-3 text-[13px]">
       <PanelHeader id="cost-heading" icon="wallet" tone="violet" title={tr('Analitik keuangan', 'Cost analytics')} aside={
         canManage && !editing && <button type="button" onClick={() => setEditing(true)} disabled={Boolean(ratesError)} className="btn btn-secondary btn-sm"><Icon name="pencil" className="size-3.5" />{tr('Atur tarif', 'Edit rates')}</button>}>
-        {tr('Uang tambahan sopir dan kernet per wilayah, dan biaya BBM.', 'Extra allowance for driver and helpers per region, and fuel cost.')}
+        {tr('Uang tambahan kru dan biaya BBM.', 'Crew allowance and fuel cost.')}
       </PanelHeader>
       {ratesError && <Alert tone="error">{tr('Tarif tidak dapat dimuat', 'The rates could not be loaded')}: {ratesError.message}</Alert>}
       {editing && <RatesForm rates={rates} regionNames={regionNames} onClose={() => setEditing(false)} />}
 
-      {items.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-slate-500">{tr('Muat request ke armada untuk melihat biayanya.', 'Load a request onto a vehicle to see its cost.')}</p> : (
+      {items.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 px-4 py-4 text-center text-slate-500">{tr('Muat request ke armada untuk melihat biayanya.', 'Load a request onto a vehicle to see its cost.')}</p> : (
         <>
-          <dl className="grid gap-2 sm:grid-cols-3">
+          <dl className="grid grid-cols-3 gap-2">
             {[['Total', allowance + fuel, 'bg-navy-900', 'text-slate-300', 'text-white'], [tr('Sopir & kernet', 'Driver & helpers'), allowance, 'bg-violet-50', 'text-violet-800', 'text-violet-950'], [tr('BBM', 'Fuel'), fuel, 'bg-amber-50', 'text-amber-800', 'text-amber-950']].map(([k, v, bg, muted, strong]) => (
-              <div key={k} className={`rounded-xl px-4 py-3 ${bg}`}><dt className={`text-xs ${muted}`}>{k}</dt><dd className={`text-lg font-semibold tabular-nums ${strong}`}>{rupiah(incomplete && v === 0 ? null : v)}</dd></div>
+              <div key={k} className={`rounded-md px-2.5 py-1.5 ${bg}`}><dt className={`text-xs ${muted}`}>{k}</dt><dd className={`text-[15px] font-semibold tabular-nums ${strong}`}>{rupiah(incomplete && v === 0 ? null : v)}</dd></div>
             ))}
           </dl>
           {allowance + fuel > 0 && (
@@ -47,22 +47,22 @@ export default function CostAnalytics({ items, rates, ratesError, canManage, reg
             </div>
           )}
           {incomplete && <Alert tone="warning">{tr('Total belum lengkap: baris bertanda “—” belum punya tarif, wilayah, konsumsi BBM, atau koordinat.', 'The total is incomplete: rows marked “—” lack a rate, region, fuel consumption or coordinates.')}</Alert>}
-          <div className="grid items-start gap-x-8 gap-y-4 lg:grid-cols-2">
+          <div className="grid items-start gap-x-6 gap-y-2 xl:grid-cols-[2fr_3fr]">
           <div className="overflow-x-auto">
             <table className="w-full text-left">
-              <caption className="mb-1 text-left font-medium text-slate-800">{tr('Uang tambahan per wilayah', 'Allowance per region')}</caption>
+              <caption className="text-left text-xs font-semibold text-slate-700">{tr('Uang tambahan per wilayah', 'Allowance per region')}</caption>
               <thead className="text-xs text-slate-500"><tr><th scope="col" className="py-1">{tr('Wilayah', 'Region')}</th><th scope="col" className="text-right">Trip</th><th scope="col" className="text-right">{tr('Sopir', 'Driver')}</th><th scope="col" className="text-right">{tr('Kernet', 'Helpers')}</th></tr></thead>
               <tbody>{[...byRegion.values()].map((r) => (
-                <tr key={r.region || ''} className="border-t border-slate-100"><td className="py-1.5">{r.region || tr('Wilayah belum diisi', 'Region not filled in')}</td><td className="text-right tabular-nums">{r.trips}</td><td className="text-right tabular-nums">{rupiah(r.known ? r.driver : null)}</td><td className="text-right tabular-nums">{rupiah(r.known ? r.helper : null)}</td></tr>
+                <tr key={r.region || ''} className="border-t border-slate-100"><td className="py-1">{r.region || tr('Wilayah belum diisi', 'Region not filled in')}</td><td className="text-right tabular-nums">{r.trips}</td><td className="text-right tabular-nums">{rupiah(r.known ? r.driver : null)}</td><td className="text-right tabular-nums">{rupiah(r.known ? r.helper : null)}</td></tr>
               ))}</tbody>
             </table>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left">
-              <caption className="mb-1 text-left font-medium text-slate-800">{tr('BBM per trip', 'Fuel per trip')}</caption>
+              <caption className="text-left text-xs font-semibold text-slate-700">{tr('BBM per trip', 'Fuel per trip')}</caption>
               <thead className="text-xs text-slate-500"><tr><th scope="col" className="py-1">Trip</th><th scope="col" className="text-right">km</th><th scope="col" className="text-right">Liter</th><th scope="col" className="text-right">{tr('Harga/liter', 'Price/litre')}</th><th scope="col" className="text-right">{tr('Biaya', 'Cost')}</th></tr></thead>
               <tbody>{items.map(({ trip, label, estimate: e }) => (
-                <tr key={trip.key} className="border-t border-slate-100"><td className="py-1.5">{label}</td><td className="text-right tabular-nums">{e.km === null ? '—' : formatQty(Math.round(e.km * 10) / 10)}</td><td className="text-right tabular-nums">{e.liters === null ? '—' : formatQty(Math.round(e.liters * 10) / 10)}</td><td className="text-right tabular-nums">{rupiah(e.fuel ? e.fuel.price : null)}</td><td className="text-right tabular-nums">{rupiah(e.fuelCost)}</td></tr>
+                <tr key={trip.key} className="border-t border-slate-100"><td className="py-1">{label}</td><td className="text-right tabular-nums">{e.km === null ? '—' : formatQty(Math.round(e.km * 10) / 10)}</td><td className="text-right tabular-nums">{e.liters === null ? '—' : formatQty(Math.round(e.liters * 10) / 10)}</td><td className="text-right tabular-nums">{rupiah(e.fuel ? e.fuel.price : null)}</td><td className="text-right tabular-nums">{rupiah(e.fuelCost)}</td></tr>
               ))}</tbody>
             </table>
           </div>
@@ -97,7 +97,7 @@ function RatesForm({ rates, regionNames, onClose }) {
   const remove = (set, i, label) => <button type="button" onClick={() => set((list) => list.filter((_, j) => j !== i))} aria-label={label} className="btn btn-ghost btn-sm"><Icon name="trash" className="size-4" /></button>
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} aria-label={tr('Tarif biaya', 'Cost rates')} className="space-y-4 rounded-lg border border-blue-200 bg-blue-50/40 p-4">
+    <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} aria-label={tr('Tarif biaya', 'Cost rates')} className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/40 p-4">
       <fieldset className="space-y-2">
         <legend className="field-label">{tr('Uang tambahan per wilayah (Rp per orang, per trip)', 'Allowance per region (Rp per person, per trip)')}</legend>
         {regions.map((r, i) => (

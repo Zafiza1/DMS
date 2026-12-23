@@ -43,7 +43,7 @@ export default function AdminUserDetail() {
       <PageHeader title={u?.name || tr('Pengguna', 'User')} back={{ to: '/admin/users', label: tr('Pengguna & peran', 'Users & roles') }}
         meta={u && <Badge tone={u.isActive ? 'emerald' : 'gray'}>{u.isActive ? tr('Aktif', 'Active') : tr('Nonaktif', 'Inactive')}</Badge>} />
       {notice && (
-        <div className="mb-4 space-y-2">
+        <div className="mb-3 space-y-2">
           <Banner tone={notice.tone} onDismiss={() => setNotice(null)}>{notice.text}</Banner>
           {notice.warnings.map((w) => (
             <Banner key={w.code + w.roles.join()} tone={w.tone} title={w.title}>
@@ -55,7 +55,7 @@ export default function AdminUserDetail() {
       )}
       <QueryState query={query} isEmpty={!u}>
         {u && (
-          <div className="space-y-6">
+          <div className="space-y-3">
             {u.isPrimarySuperAdmin && <Banner tone="info">{tr('Super Admin utama: peran, izin, kredensial dan statusnya terkunci. Kata sandi hanya bisa diganti oleh pemilik akun.', 'Primary Super Admin: role, permissions, credentials and status are locked. Only the account owner can change the password.')}</Banner>}
             <RolesCard key={u.roles.join()} user={u} me={me} canWrite={canWrite && !u.isPrimarySuperAdmin} onDone={outcome} />
             <PermissionsCard key={`${u.updatedAt}-${(u.permissions || []).join()}`} user={u} me={me} canWrite={canPermissions && !u.isPrimarySuperAdmin} onDone={outcome} />
@@ -82,7 +82,7 @@ function RolesCard({ user, me, canWrite, onDone }) {
   return (
     <Card title={tr('Peran', 'Role')}>
       <form onSubmit={(e) => { e.preventDefault(); if (changed) setAsking(true) }}>
-        <fieldset disabled={locked} className="space-y-4">
+        <fieldset disabled={locked} className="space-y-3">
           <legend className="sr-only">{tr('Peran', 'Roles of')} {user.name}</legend>
           <RoleGroup title={tr('Peran web', 'Web roles')} roles={group('web')} selected={selected} onToggle={toggle} />
           <RoleGroup title={tr('Peran aplikasi lapangan', 'Field app roles')} roles={group('field')} selected={selected} onToggle={toggle}
@@ -152,7 +152,7 @@ function RoleChangeDialog({ user, diff, onClose, onDone }) {
 
   return (
     <Dialog title={fourEyes ? tr('Minta konfirmasi perubahan peran', 'Ask to confirm the role change') : tr(`Ubah peran ${user.name}?`, `Change ${user.name}'s roles?`)} onClose={onClose} busy={busy} dirty={reason.trim() !== ''} initialFocus={input}>
-      <form onSubmit={submit} className="space-y-4" noValidate>
+      <form onSubmit={submit} className="space-y-3" noValidate>
         <ApiError error={error} focus />
         <p><strong>Pengguna:</strong> {user.name}. <strong>Perubahan:</strong> {describeRoleDiff(diff)}.</p>
         <Field label={tr('Alasan', 'Reason')} required id="role-reason" hint={tr(`Minimal ${min} karakter.`, `At least ${min} characters.`)} error={touched ? problem : null}>
@@ -204,9 +204,9 @@ function ProfileCard({ user, canWrite, isSelf, onDone }) {
         {user.isActive ? tr('Nonaktifkan pengguna', 'Deactivate user') : tr('Aktifkan kembali pengguna', 'Reactivate user')}
       </button>
     ) : null}>
-      <form onSubmit={save} className="max-w-md space-y-4" noValidate>
+      <form onSubmit={save} className="max-w-md space-y-3" noValidate>
         <ApiError error={error} focus />
-        <fieldset disabled={!canWrite} className="space-y-4">
+        <fieldset disabled={!canWrite} className="space-y-3">
           <legend className="sr-only">{tr('Data akun', 'Account data of')} {user.name}</legend>
           <Field label={tr('Nama', 'Name')} required error={firstError(fe, 'name')}>{(p) => <input {...p} value={form.name} onChange={set('name')} maxLength={120} className="input" />}</Field>
           <Field label={tr('Nama pengguna', 'Username')} hint={tr('Dipakai untuk masuk; tidak dapat diubah.', 'Used to sign in; cannot be changed.')}>{(p) => <input {...p} value={user.username || ''} readOnly className="input bg-slate-50" />}</Field>
@@ -247,7 +247,7 @@ function StatusDialog({ user, privileged, onClose, onDone }) {
   const roles = user.roles.map(roleName).join(', ')
   return (
     <Dialog title={deactivate ? `Nonaktifkan ${user.name}${privileged ? ` (${roles})` : ''}?` : tr(`Aktifkan kembali ${user.name}?`, `Reactivate ${user.name}?`)} onClose={onClose} busy={busy}>
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className="space-y-3">
         <ApiError error={error} focus />
         <p>{deactivate ? tr('Pengguna tidak bisa masuk; sesi aktif dicabut.', 'The user cannot sign in; active sessions are revoked.') : tr('Pengguna dapat masuk kembali.', 'The user can sign in again.')}</p>
         {privileged && <p>{tr('Akun ini memegang peran Manager atau Super Admin, jadi perubahan baru berlaku setelah Super Admin lain mengonfirmasi.', 'This account holds a Manager or Super Admin role, so the change applies only after another Super Admin confirms it.')}</p>}

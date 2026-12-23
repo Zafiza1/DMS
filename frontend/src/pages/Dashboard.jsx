@@ -23,7 +23,7 @@ const list = (path) => () => api(path).then((r) => r?.data || [])
  * @param {{ queries: Array<{ isLoading: boolean, error: any, refetch: () => void }>, empty: import('react').ReactNode, inset?: boolean }} props
  */
 export function PanelNote({ queries, empty, inset = false }) {
-  const pad = inset ? 'px-5 py-5' : ''
+  const pad = inset ? 'px-4 py-3' : ''
   const failed = queries.find((q) => q.error)
   if (failed) {
     return (
@@ -80,19 +80,19 @@ export default function Dashboard() {
         actions={<QuickActions can={can} />} />
 
       {seeRequests && (
-        <section aria-label="KPI" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <section aria-label="KPI" className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
           {summaryCards(counts).map((c, i) => (
             <Link key={c.key} to={c.tab === 'all' ? '/requests' : `/requests?tab=${c.tab}`} className={`kpi block transition-colors hover:border-blue-200 ${i === 0 ? KPI_LEAD : ''}`}>
               <span className="flex items-center justify-between text-xs font-medium text-slate-500">{c.label}<span className={`size-2 rounded-full ${c.dot}`} aria-hidden="true" /></span>
-              <span className="mt-2 block text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{c.value ?? '–'}</span>
-              {c.hint && <span className={`mt-1 block text-xs ${c.hintTone}`}>{c.hint}</span>}
+              <span className="mt-0.5 block text-xl font-semibold tracking-tight text-slate-900 tabular-nums">{c.value ?? '–'}</span>
+              {c.hint && <span className={`block text-xs ${c.hintTone}`}>{c.hint}</span>}
             </Link>
           ))}
         </section>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-6 lg:col-span-2">
+      <div className="grid gap-3 lg:grid-cols-3">
+        <div className="min-w-0 space-y-3 lg:col-span-2">
           {seeRequests && (
             <Card title={tr('Alur request', 'Request pipeline')} description={tr('Sebaran request menurut tahap proses.', 'Requests by process stage.')}
               actions={<Link to="/requests" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Semua request', 'All requests')}</Link>}>
@@ -123,7 +123,7 @@ export default function Dashboard() {
               ) : (
                 <ul className="divide-y divide-line">
                   {alerts.map((r) => (
-                    <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+                    <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
                       <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${r.alert === 'overdue' ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'}`}>
                         <Icon name={r.alert === 'overdue' ? 'clock' : 'zap'} className="size-4" />
                       </span>
@@ -152,7 +152,7 @@ export default function Dashboard() {
                     const progress = Math.round(progressOf(t) * 100)
                     const attention = attentionOf(t.attention)
                     return (
-                      <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+                      <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
                         <Icon name="truck" className={`size-4 ${attention ? 'text-red-500' : 'text-slate-400'}`} />
                         <div className="min-w-0 flex-1">
                           <span className="font-mono text-sm font-semibold text-slate-900">{t.code}</span>
@@ -175,7 +175,7 @@ export default function Dashboard() {
               {upcoming.length === 0 ? <PanelNote queries={[trips, ...later]} inset empty={tr('Tidak ada trip terjadwal dalam 3 hari ke depan.', 'No trips scheduled in the next 3 days.')} /> : (
                 <ul className="divide-y divide-line">
                   {upcoming.map((t) => (
-                    <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+                    <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
                       <Icon name="calendar" className="size-4 text-slate-400" />
                       <div className="min-w-0 flex-1">
                         <Link to={`/plans/${t.planId}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{t.code}</Link>
@@ -199,7 +199,7 @@ export default function Dashboard() {
               {(plans.data || []).length === 0 ? <PanelNote queries={[plans]} inset empty={build ? tr('Belum ada draf, rencana menunggu, atau rencana aktif.', 'No drafts, waiting or active plans.') : tr('Belum ada rencana yang menunggu atau aktif.', 'No plans waiting or active.')} /> : (
                 <ul className="divide-y divide-line">
                   {plans.data.map((p) => (
-                    <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+                    <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
                       <Icon name="clipboard" className="size-4 text-slate-400" />
                       <Link to={`/plans/${p.id}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{p.code}</Link>
                       <span className="flex-1 truncate text-xs text-slate-500">{p.createdBy ? tr(`oleh ${p.createdBy}`, `by ${p.createdBy}`) : ''}{p.submittedAt ? tr(` · diajukan ${formatDate(p.submittedAt)}`, ` · submitted ${formatDate(p.submittedAt)}`) : ''}</span>
@@ -214,13 +214,13 @@ export default function Dashboard() {
           )}
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-3">
           {can('request:enter') && (
             <Card title={tr('Perlu dilengkapi', 'To complete')} description={tr('Draf dan request yang dikembalikan untuk revisi.', 'Drafts and requests returned for revision.')} bodyClassName="">
               {(mine.data || []).length === 0 ? <PanelNote queries={[mine]} inset empty={tr('Tidak ada draf atau revisi.', 'No drafts or revisions.')} /> : (
                 <ul className="divide-y divide-line">
                   {mine.data.map((r) => (
-                    <li key={r.id} className="flex items-center gap-3 px-5 py-3">
+                    <li key={r.id} className="flex items-center gap-3 px-4 py-2">
                       <div className="min-w-0 flex-1">
                         <Link to={`/requests/${r.id}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{r.code}</Link>
                         <p className="truncate text-xs text-slate-500">{r.type?.name || '—'}</p>
@@ -256,7 +256,7 @@ export default function Dashboard() {
             <Card title={tr('Kinerja pengiriman', 'Delivery performance')} description={tr('30 hari terakhir.', 'Last 30 days.')}
               actions={<Link to="/reports" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Laporan', 'Reports')}</Link>}>
               {!kpis.data ? <PanelNote queries={[kpis]} empty={tr('Data KPI tidak tersedia.', 'KPI data not available.')} /> : (
-                <dl className="grid grid-cols-2 gap-4">
+                <dl className="grid grid-cols-2 gap-3">
                   {kpiTiles(kpis.data.data).map((k) => (
                     <div key={k.key}>
                       <dt className="text-xs text-slate-500">{k.label}</dt>
@@ -278,7 +278,7 @@ export default function Dashboard() {
                 can('readiness:view') && ['/readiness', 'checkCircle', tr('Kesiapan trip', 'Trip readiness'), tr('Kesiapan perjalanan hari ini', 'Today\'s trip readiness')],
               ].filter(Boolean).map(([to, icon, label, hint]) => (
                 <li key={to}>
-                  <Link to={to} className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 hover:bg-canvas">
+                  <Link to={to} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-canvas">
                     <span className="flex size-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icon name={icon} className="size-4" /></span>
                     <span className="min-w-0 flex-1"><span className="block text-sm font-medium text-slate-900">{label}</span><span className="block text-xs text-slate-500">{hint}</span></span>
                     <Icon name="chevronRight" className="size-4 text-slate-300" />

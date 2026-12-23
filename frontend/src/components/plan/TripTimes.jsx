@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom'
 import { formatQty } from '../../format'
 import { tr } from '../../i18n'
 import Icon from '../Icon'
-import { PLAN_TIME_ZONE_LABEL } from './planModel'
 import { LOADING_MINUTES, STOP_MINUTES } from './scheduleModel'
 
 const duration = (hours) => {
@@ -21,23 +20,23 @@ export default function TripTimes({ trip, estimate, readOnly, onEdit, onAutomati
     ['ret', 'flag', tr('Kembali ke gudang', 'Return to warehouse')],
   ]
   return (
-    <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+    <div className="space-y-2">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {cells.map(([key, icon, label, extra]) => {
           const auto = measurable && !fixed.includes(key)
           return (
-            <label key={key} className={`block rounded-xl border p-3 ${auto ? 'border-emerald-200 bg-emerald-50/50' : 'border-line bg-white'}`}>
-              <span className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                {label} ({PLAN_TIME_ZONE_LABEL})
-                <Icon name={icon} className="order-first size-4 text-slate-400" />
-                {auto && <span className="ml-auto rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">{tr('Otomatis', 'Automatic')}</span>}
+            <label key={key} className={`block min-w-0 rounded-lg border border-t-2 p-2 ${auto ? 'border-line border-t-emerald-500 bg-white' : 'border-line border-t-slate-400 bg-white'}`}>
+              <span className="mb-1 flex items-center gap-1 text-xs font-medium text-slate-600">
+                <span className="truncate">{label}</span>
+                <Icon name={icon} className="order-first size-3.5 shrink-0 text-slate-400" />
+                {auto && <span className="ml-auto text-[11px] font-semibold text-emerald-700">{tr('Otomatis', 'Auto')}</span>}
               </span>
               <input type="datetime-local" value={trip[key] || ''} onChange={(e) => onEdit(key, e.target.value)} className="input" {...extra} />
             </label>
           )
         })}
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-canvas px-3 py-2.5 text-xs text-slate-600">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-canvas px-3 py-1.5 text-xs text-slate-600">
         {measurable ? (
           <>
             <span className="inline-flex items-center gap-1.5"><Icon name="route" className="size-4 text-slate-400" /><strong className="text-slate-900">{formatQty(Math.round(estimate.km * 10) / 10)} km</strong></span>

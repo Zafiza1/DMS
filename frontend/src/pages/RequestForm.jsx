@@ -17,12 +17,12 @@ import { tr } from '../i18n'
 
 function Section({ step, title, description, children }) {
   return (
-    <Card bodyClassName="p-5 sm:p-6">
-      <div className="mb-5 flex gap-3">
+    <Card bodyClassName="p-4 sm:p-4">
+      <div className="mb-3 flex items-center gap-2.5">
         <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-blue-700">{step}</span>
         <div>
-          <h2 className="font-semibold text-slate-900">{title}</h2>
-          {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
+          <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
+          {description && <p className="text-xs text-slate-500">{description}</p>}
         </div>
       </div>
       {children}
@@ -126,20 +126,20 @@ export default function RequestForm() {
   const busy = save.isPending
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); run(false) }} noValidate className="mx-auto max-w-4xl">
+    <form onSubmit={(e) => { e.preventDefault(); run(false) }} noValidate className="mx-auto max-w-6xl">
       <PageHeader
         back={{ to: isEdit ? `/requests/${id}` : '/requests', label: isEdit ? tr('Kembali ke request', 'Back to request') : tr('Semua request', 'All requests') }}
         title={isEdit ? tr(`Ubah ${r?.code || 'request'}`, `Edit ${r?.code || 'request'}`) : tr('Input request distribusi', 'Enter distribution request')}
-        description={<>{tr('Catat permintaan dari pemohon: kebutuhan, rute, prioritas, lalu muatan. Simpan sebagai draf kapan saja; ajukan bila sudah lengkap.', 'Record what the requester needs: request, route, priority, then cargo. Save as a draft at any time; submit when complete.')} {needsApproval ? tr('Setelah diajukan, request menunggu approval.', 'A submitted request then waits for approval.') : tr('Request Anda langsung disetujui saat diajukan.', 'Your requests are approved as soon as you submit them.')}</>}
+        description={<>{tr('Isi kebutuhan, rute, prioritas, lalu muatan.', 'Enter the request, route, priority, then cargo.')} {needsApproval ? tr('Setelah diajukan, request menunggu approval.', 'A submitted request then waits for approval.') : tr('Request Anda langsung disetujui saat diajukan.', 'Your requests are approved as soon as you submit them.')}</>}
       />
 
-      {routeState?.notice && <Banner tone="warning" title={tr('Lanjutkan di sini', 'Continue here')} className="mb-5">{routeState.notice}</Banner>}
-      {SENT_BACK_STATUSES.includes(r?.status) && r.decisionNote && <Banner tone="warning" title={r.status === 'rejected' ? tr('Ditolak: perbaiki lalu ajukan lagi', 'Rejected: correct it and submit again') : tr('Dikembalikan untuk revisi', 'Returned for revision')} className="mb-5">{r.decisionNote}</Banner>}
+      {routeState?.notice && <Banner tone="warning" title={tr('Lanjutkan di sini', 'Continue here')} className="mb-3">{routeState.notice}</Banner>}
+      {SENT_BACK_STATUSES.includes(r?.status) && r.decisionNote && <Banner tone="warning" title={r.status === 'rejected' ? tr('Ditolak: perbaiki lalu ajukan lagi', 'Rejected: correct it and submit again') : tr('Dikembalikan untuk revisi', 'Returned for revision')} className="mb-3">{r.decisionNote}</Banner>}
 
       <div ref={summary} tabIndex={-1} className="outline-none">
-        {failure && !errorEntries.length && <ApiError error={failure} title={tr('Request tidak dapat disimpan', 'The request could not be saved')} className="mb-5" />}
+        {failure && !errorEntries.length && <ApiError error={failure} title={tr('Request tidak dapat disimpan', 'The request could not be saved')} className="mb-3" />}
         {errorEntries.length > 0 && (
-          <Banner tone="error" title={failure?.message && failure.code !== 'VALIDATION_FAILED' ? failure.message : tr('Periksa isian berikut', 'Check the following fields')} className="mb-5">
+          <Banner tone="error" title={failure?.message && failure.code !== 'VALIDATION_FAILED' ? failure.message : tr('Periksa isian berikut', 'Check the following fields')} className="mb-3">
             <ul className="list-disc space-y-0.5 pl-4">
               {errorEntries.map(([key, msg]) => <li key={key}><b>{fieldLabel(key)}:</b> {msg}</li>)}
             </ul>
@@ -147,9 +147,9 @@ export default function RequestForm() {
         )}
       </div>
 
-      <div className="space-y-5">
+      <div className="space-y-3">
         <Section step={1} title={tr('Permintaan', 'Request')} description={tr('Siapa yang meminta, apa jenisnya, dan kapan dibutuhkan.', 'Who asked, what type, and when it is needed.')}>
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field label={tr('Jenis request', 'Request type')} required error={err('request_type_id')} id="request_type_id">
               {(p) => (
                 <select {...p} className="input" value={form.request_type_id} disabled={isEdit} onChange={(e) => set('request_type_id', e.target.value)}>
@@ -182,9 +182,9 @@ export default function RequestForm() {
             <Field label={tr('Nomor dokumen referensi', 'Reference document number')} required={refRequired} error={err('business_ref_no')} id="business_ref_no" hint={refRequired ? tr('Wajib untuk jenis request ini.', 'Required for this request type.') : undefined}>
               {(p) => <input {...p} className="input" maxLength={60} placeholder={tr('Mis. SO-2026-0012', 'E.g. SO-2026-0012')} value={form.business_ref_no} onChange={(e) => set('business_ref_no', e.target.value)} />}
             </Field>
-            <div className="sm:col-span-2">
+            <div className="sm:col-span-2 lg:col-span-3">
               <Field label={tr('Catatan', 'Notes')} error={err('description') || err('special_requirements')} id="description" hint={tr('Untuk perencana dan sopir.', 'For planners and drivers.')}>
-                {(p) => <textarea {...p} className="input" rows={3} placeholder={tr('Jenis kendaraan, peralatan, akses lokasi, catatan keselamatan…', 'Vehicle type, equipment, site access, safety notes…')} value={form.description} onChange={(e) => set('description', e.target.value)} />}
+                {(p) => <textarea {...p} className="input" rows={2} placeholder={tr('Jenis kendaraan, peralatan, akses lokasi, catatan keselamatan…', 'Vehicle type, equipment, site access, safety notes…')} value={form.description} onChange={(e) => set('description', e.target.value)} />}
               </Field>
             </div>
           </div>
@@ -195,8 +195,8 @@ export default function RequestForm() {
           {!isEdit && <p className="field-hint mb-3">{tr('Tombol “Tambah lokasi” di pemilih aktif setelah draf pertama disimpan.', 'The “Add location” button in the picker works once the first draft is saved.')}</p>}
           <ol className="space-y-3">
             {form.stops.map((stop, i) => (
-              <li key={i} className="rounded-lg border border-slate-200 p-4">
-                <div className="mb-3 flex items-center gap-2">
+              <li key={i} className="rounded-lg border border-slate-200 p-3">
+                <div className="mb-2 flex items-center gap-2">
                   <span aria-hidden="true" className="flex size-6 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold text-white">{i + 1}</span>
                   <select aria-label={tr(`Titik ${i + 1} peran`, `Point ${i + 1} role`)} className="rounded-md border px-2 py-1 text-sm font-medium" value={stop.role} onChange={(e) => setStop(i, { role: e.target.value })}>
                     {LOCATION_ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -210,8 +210,8 @@ export default function RequestForm() {
                 {stop.keptName && !stop.location && (
                   <p className="mb-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{tr('Tersimpan:', 'Saved:')} <b>{stop.keptName}</b>{tr('. Pilih lokasi dari master untuk mengganti titik ini; bila tidak diubah, rute tetap seperti semula.', '. Pick a master location to replace this point; if unchanged, the route stays as it was.')}</p>
                 )}
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="sm:col-span-2">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_16rem]">
+                  <div className="sm:col-span-2 lg:col-span-1">
                     <LocationPicker id={`stop-${i}`} label={tr(`Lokasi titik ${i + 1}`, `Point ${i + 1} location`)} value={stop.location} requestId={id} error={err(`locations.${i}.location_id`)}
                       onChange={(loc) => setStop(i, { location: loc, keptName: '' })} />
                   </div>
@@ -221,8 +221,8 @@ export default function RequestForm() {
                   <Field label={tr('Telepon kontak', 'Contact phone')} id={`stop-${i}-phone`}>
                     {(p) => <input {...p} type="tel" className="input" value={stop.contact_phone} onChange={(e) => setStop(i, { contact_phone: e.target.value })} />}
                   </Field>
-                  <div className="sm:col-span-2">
-                    <span className="field-label text-xs" id={`stop-${i}-window`}>{tr('Jam layanan (opsional)', 'Service hours (optional)')}</span>
+                  <div className="sm:col-span-2 lg:col-span-1">
+                    <span className="field-label" id={`stop-${i}-window`}>{tr('Jam layanan (opsional)', 'Service hours (optional)')}</span>
                     <div className="flex items-center gap-2" role="group" aria-labelledby={`stop-${i}-window`}>
                       <input type="time" aria-label={tr(`Titik ${i + 1} buka`, `Point ${i + 1} opens`)} className="input max-w-36" value={stop.time_window_start} onChange={(e) => setStop(i, { time_window_start: e.target.value })} />
                       <span className="text-sm text-slate-500">{tr('sampai', 'to')}</span>
@@ -234,7 +234,7 @@ export default function RequestForm() {
               </li>
             ))}
           </ol>
-          <button type="button" className="btn btn-secondary btn-sm mt-4" onClick={addStop}><Icon name="plus" className="size-3.5" />{tr('Tambah titik', 'Add point')}</button>
+          <button type="button" className="btn btn-secondary btn-sm mt-3" onClick={addStop}><Icon name="plus" className="size-3.5" />{tr('Tambah titik', 'Add point')}</button>
         </Section>
 
         <Section step={3} title={tr('Prioritas', 'Priority')} description={tr('Prioritas yang diminta pemohon. Supervisor menetapkan prioritas operasional saat validasi.', 'Priority asked by the requester. The Supervisor sets the operational priority at validation.')}>
@@ -265,7 +265,7 @@ export default function RequestForm() {
         <Section step={4} title={tr('Muatan', 'Cargo')} description={tr('Ukuran total muatan dipakai untuk memilih kendaraan. Draf boleh disimpan tanpa ketiganya, tetapi Supervisor tidak dapat memvalidasi bila ada yang kosong.', 'Total cargo size is used to choose a vehicle. A draft can be saved without them, but the Supervisor cannot validate while any is empty.')}>
           <fieldset>
             <legend className="field-label">{tr('Dimensi muatan total', 'Total cargo dimensions')}</legend>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-3">
               {CARGO_FIELDS.map((f) => (
                 <Field key={f.key} label={`${f.label} (${f.unit})`} error={err(f.key)} id={f.key}>
                   {(p) => <input {...p} type="number" inputMode="decimal" min="0" step="any" className="input" value={form[f.key]} onChange={(e) => set(f.key, e.target.value)} />}
@@ -275,7 +275,7 @@ export default function RequestForm() {
             <p className="field-hint">{tr('Berat, volume, dan luas permukaan wajib terisi dan lebih dari 0 agar request dapat divalidasi.', 'Weight, volume and surface area must be filled in and above 0 for the request to be validated.')}</p>
           </fieldset>
 
-          <h3 className="mt-6 mb-2 text-sm font-semibold text-slate-800">{tr('Item muatan', 'Cargo items')}</h3>
+          <h3 className="mt-3 mb-2 text-sm font-semibold text-slate-800">{tr('Item muatan', 'Cargo items')}</h3>
           {err('items') && <p className="field-error mb-2">{err('items')}</p>}
           <div className="hidden grid-cols-12 gap-3 px-1 pb-2 text-xs font-medium text-slate-500 md:grid" aria-hidden="true">
             <span className="col-span-5">Item *</span><span className="col-span-1">{tr('Jumlah', 'Qty')}</span>
@@ -305,7 +305,7 @@ export default function RequestForm() {
         </Section>
       </div>
 
-      <div className="sticky bottom-0 z-10 -mx-4 mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 bg-white/95 px-4 py-4 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:shadow-sm">
+      <div className="sticky bottom-0 z-10 -mx-4 mt-3 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 bg-white/95 px-4 py-4 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:shadow-sm">
         <p className="mr-auto hidden text-sm text-slate-500 sm:block">{tr('Isian bertanda * wajib.', 'Fields marked * are required.')}</p>
         <button type="button" onClick={() => navigate(-1)} disabled={busy} className="btn btn-secondary">{tr('Batal', 'Cancel')}</button>
         <button type="submit" disabled={busy} className="btn btn-secondary">{busy && !save.variables?.submit ? tr('Menyimpan…', 'Saving…') : tr('Simpan draf', 'Save draft')}</button>

@@ -58,19 +58,21 @@ export function PageHeader({ title, description, back, actions, meta, children }
     if (typeof title === 'string') document.title = `${title} · DMS`
   }, [title])
   return (
-    <div className="mb-6">
-      {back && (
-        <Link to={back.to} className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800">
-          <Icon name="arrowLeft" className="size-4" />{back.label}
-        </Link>
-      )}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="mb-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-1 basis-72 items-start gap-2.5">
+          {back && (
+            <Link to={back.to} aria-label={back.label} title={back.label} className="btn btn-secondary mt-px size-8 shrink-0 p-0 text-slate-500">
+              <Icon name="arrowLeft" className="size-4" />
+            </Link>
+          )}
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900">{title}</h1>
             {meta}
           </div>
-          {description && <p className="mt-1 max-w-3xl text-sm text-slate-500">{description}</p>}
+          {description && <p className="text-[13px] text-slate-500">{description}</p>}
+        </div>
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -80,21 +82,21 @@ export function PageHeader({ title, description, back, actions, meta, children }
 }
 
 /** White panel with an optional header (title, description, actions). */
-export function Card({ title, description, actions, footer, className = '', bodyClassName = 'p-5', id, children, ...rest }) {
+export function Card({ title, description, actions, footer, className = '', bodyClassName = 'p-4', id, children, ...rest }) {
   const headingId = id ? `${id}-title` : undefined
   return (
     <section aria-labelledby={title ? headingId : undefined} className={`card ${className}`} {...rest}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-2.5">
           <div>
-            {title && <h2 id={headingId} className="text-base font-semibold text-slate-900">{title}</h2>}
-            {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
+            {title && <h2 id={headingId} className="text-sm font-semibold text-slate-900">{title}</h2>}
+            {description && <p className="text-xs text-slate-500">{description}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </header>
       )}
       <div className={bodyClassName}>{children}</div>
-      {footer && <footer className="border-t border-slate-100 bg-slate-50/60 px-5 py-3">{footer}</footer>}
+      {footer && <footer className="border-t border-slate-100 bg-slate-50/60 px-4 py-2.5">{footer}</footer>}
     </section>
   )
 }
@@ -109,7 +111,7 @@ const ALERTS = {
 export function Alert({ tone = 'info', title, className = '', role, children }) {
   const style = ALERTS[tone] || ALERTS.info
   return (
-    <div role={role ?? (tone === 'error' ? 'alert' : undefined)} className={`flex gap-3 rounded-lg border px-4 py-3 text-sm ${style.box} ${className}`}>
+    <div role={role ?? (tone === 'error' ? 'alert' : undefined)} className={`flex gap-3 rounded-lg border px-3 py-2 text-[13px] ${style.box} ${className}`}>
       <Icon name={style.icon} className={`mt-0.5 size-4 ${style.iconClass}`} />
       <div className="min-w-0 flex-1 space-y-1">
         {title && <p className="font-semibold">{title}</p>}
@@ -121,7 +123,7 @@ export function Alert({ tone = 'info', title, className = '', role, children }) 
 
 export function EmptyState({ icon = 'inbox', title, children, action }) {
   return (
-    <div className="flex flex-col items-center px-6 py-12 text-center">
+    <div className="flex flex-col items-center px-4 py-8 text-center">
       <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
         <Icon name={icon} className="size-6" />
       </span>
@@ -245,7 +247,7 @@ export function ProgressTracker({ steps, current, stopped = null, complete = fal
         const state = i < index ? 'done' : i === index ? (stopped ? 'stopped' : 'current') : stopped ? 'skipped' : 'upcoming'
         const look = TRACK_STATE[state]
         return (
-          <li key={step.key} aria-current={state === 'current' || state === 'stopped' ? 'step' : undefined} className="relative flex gap-3 pb-5 last:pb-0">
+          <li key={step.key} aria-current={state === 'current' || state === 'stopped' ? 'step' : undefined} className="relative flex gap-3 pb-4 last:pb-0">
             {i < steps.length - 1 && <span aria-hidden="true" className={`absolute top-7 bottom-0 left-3.5 w-0.5 -translate-x-1/2 ${i < index ? 'bg-emerald-500' : 'bg-line'}`} />}
             <span className={`relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-semibold ${look.dot}`}>
               {state === 'done' ? <Icon name="check" className="size-3.5" /> : state === 'stopped' ? <Icon name="x" className="size-3.5" /> : i + 1}

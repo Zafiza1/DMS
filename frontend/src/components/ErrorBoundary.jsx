@@ -11,7 +11,7 @@ export const isChunkError = (error) => CHUNK_ERROR.test(String(error?.message ??
 export function ErrorFallback({ error, homeHref = '/' }) {
   const chunk = isChunkError(error)
   return (
-    <div role="alert" className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-6 py-12 text-center">
+    <div role="alert" className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 py-12 text-center">
       <p className="text-lg font-semibold text-slate-900">
         {chunk ? tr('Versi baru aplikasi tersedia', 'A new version of the app is available') : tr('Terjadi kesalahan pada tampilan', 'Something went wrong on this screen')}
       </p>
@@ -20,7 +20,7 @@ export function ErrorFallback({ error, homeHref = '/' }) {
           ? tr('Halaman ini belum bisa dimuat. Muat ulang untuk memakai versi terbaru.', 'This page could not be loaded. Reload to use the latest version.')
           : tr('Data Anda yang sudah tersimpan tidak terpengaruh. Muat ulang halaman, atau kembali ke beranda.', 'Data you already saved is not affected. Reload the page or go back to the home page.')}
       </p>
-      <div className="mt-6 flex flex-wrap justify-center gap-2">
+      <div className="mt-3 flex flex-wrap justify-center gap-2">
         <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>{tr('Muat ulang', 'Reload')}</button>
         {!chunk && <a className="btn btn-secondary" href={homeHref}>{tr('Ke beranda', 'Go to home')}</a>}
       </div>

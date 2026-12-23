@@ -14,7 +14,7 @@ export default function FleetTabs({ action }) {
       description={tr('Kendaraan dan orang yang tersedia untuk trip distribusi. Perencana memilih dari sini saat menugaskan trip.', 'Vehicles and people available for distribution trips. Planners pick from these when they assign a trip.')}
       actions={action}
     >
-      <nav aria-label={tr('Bagian armada', 'Fleet sections')} className="mt-5 flex gap-6 border-b border-slate-200">
+      <nav aria-label={tr('Bagian armada', 'Fleet sections')} className="mt-3 flex gap-3 border-b border-slate-200">
         <NavLink to="/fleet/vehicles" className={tab}><Icon name="truck" />{tr('Kendaraan', 'Vehicles')}</NavLink>
         <NavLink to="/fleet/crew" className={tab}><Icon name="users" />{tr('Sopir & kru', 'Drivers & crew')}</NavLink>
       </nav>

@@ -36,7 +36,7 @@ export default function FleetCrewDetail() {
   const roleLabel = Object.fromEntries(CREW_ROLES)[m.role] || m.role
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader
         back={{ to: '/fleet/crew', label: tr('Pengemudi & kru', 'Drivers & crew') }}
         title={m.name}
@@ -67,10 +67,10 @@ export default function FleetCrewDetail() {
       )}
 
       <Card title={tr('Cuti dan ketidaktersediaan', 'Leave and unavailability')} bodyClassName="">
-        {leaves.isLoading ? <div className="px-5"><Loading /></div> : leaves.error ? (
-          <p className="p-5 text-sm text-slate-500">{tr('Cuti tidak dapat dimuat.', 'Leave could not be loaded.')}</p>
+        {leaves.isLoading ? <div className="px-4"><Loading /></div> : leaves.error ? (
+          <p className="p-4 text-sm text-slate-500">{tr('Cuti tidak dapat dimuat.', 'Leave could not be loaded.')}</p>
         ) : (leaves.data?.data || []).length === 0 ? (
-          <p className="p-5 text-sm text-slate-500">{tr('Tidak ada cuti tercatat.', 'No leave recorded.')}</p>
+          <p className="p-4 text-sm text-slate-500">{tr('Tidak ada cuti tercatat.', 'No leave recorded.')}</p>
         ) : (
           <table className="table">
             <caption className="sr-only">{tr('Daftar cuti', 'Leave list')}</caption>

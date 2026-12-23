@@ -85,10 +85,10 @@ export default function LocationDetail() {
       <PageHeader title={location.name} back={{ to: '/locations', label: tr('Lokasi', 'Locations') }}
         meta={<><span className="font-mono text-sm text-slate-500">{location.code}</span><Badge tone={location.isActive ? 'emerald' : 'gray'} dot>{location.isActive ? tr('Aktif', 'Active') : tr('Nonaktif', 'Inactive')}</Badge></>}
         actions={location.isActive && <button type="button" className="btn btn-danger-outline" onClick={() => setConfirmOff(true)}>{tr('Nonaktifkan', 'Deactivate')}</button>} />
-      {notice && <Banner tone="success" onDismiss={() => setNotice('')} className="mb-4">{notice}</Banner>}
-      {!location.isActive && <Banner tone="warning" className="mb-4">{tr('Lokasi nonaktif tidak bisa dipilih di request baru. Aktifkan kembali dengan mencentang &quot;Lokasi aktif&quot; lalu simpan.', 'An inactive location cannot be picked in new requests. Reactivate it by ticking &quot;Active location&quot; and saving.')}</Banner>}
+      {notice && <Banner tone="success" onDismiss={() => setNotice('')} className="mb-3">{notice}</Banner>}
+      {!location.isActive && <Banner tone="warning" className="mb-3">{tr('Lokasi nonaktif tidak bisa dipilih di request baru. Aktifkan kembali dengan mencentang &quot;Lokasi aktif&quot; lalu simpan.', 'An inactive location cannot be picked in new requests. Reactivate it by ticking &quot;Active location&quot; and saving.')}</Banner>}
 
-      <div className="space-y-4">
+      <div className="space-y-3">
         <Card title={tr('Pemakaian', 'Usage')} description={tr('Jumlah request yang memakai lokasi ini.', 'Number of requests using this location.')}>
           <p className="text-sm text-slate-800"><span className="text-2xl font-semibold" data-testid="used-by">{location.usedByRequests ?? 0}</span> request</p>
           {map && <p className="mt-2 text-sm"><a href={map} target="_blank" rel="noopener noreferrer" className="link">{tr('Buka di peta', 'Open in map')}<span className="sr-only"> {tr('(tab baru)', '(new tab)')}</span></a></p>}

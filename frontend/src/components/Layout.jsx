@@ -117,8 +117,8 @@ export function Layout() {
     {
       title: tr('Operasi distribusi', 'Distribution operations'),
       links: [
-        { to: '/plans/new', label: tr('Rencana distribusi', 'Distribution planning'), hint: tr('Susun muatan dan trip baru', 'Build new loads and trips'), icon: 'route', show: can('plan:build') },
-        { to: '/plans', label: tr('Daftar rencana', 'Plan list'), hint: tr('Pantau status & persetujuan', 'Follow status & approval'), icon: 'clipboard', end: true, show: can('plan:view') },
+        { to: '/plans', label: tr('Daftar rencana', 'Plan list'), icon: 'clipboard', end: true, show: can('plan:view') },
+        { to: '/plans/new', label: tr('Rencana distribusi', 'Distribution planning'), icon: 'route', show: can('plan:build') },
         { to: '/schedule', label: tr('Trip & jadwal', 'Trips & schedule'), icon: 'calendar', show: can('request:view') },
         { to: '/readiness', label: tr('Kesiapan trip', 'Trip readiness'), icon: 'clipboardCheck', show: can('readiness:view') },
       ],
@@ -169,8 +169,8 @@ export function Layout() {
     const fade = `whitespace-nowrap transition-opacity duration-200 motion-reduce:transition-none ${mini ? 'opacity-0' : 'opacity-100 delay-75'}`
     return (
       <div className="flex h-full flex-col overflow-hidden">
-        <div className="flex items-center gap-3 px-[17px] py-4">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-navy-900 text-white">
+        <div className="flex items-center gap-2.5 h-14 shrink-0 border-b border-line px-3.5">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-navy-900 text-white">
             <Icon name="truck" className="size-5" />
           </span>
           <div className={`leading-tight ${fade}`}>
@@ -179,23 +179,23 @@ export function Layout() {
           </div>
         </div>
 
-        <nav aria-label={tr('Menu utama', 'Main')} className={`flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-3 py-1 ${mini ? '[scrollbar-width:none]' : '[scrollbar-width:thin]'} pb-4`}>
+        <nav aria-label={tr('Menu utama', 'Main')} className={`flex-1 space-y-3 overflow-x-hidden overflow-y-auto px-2 pt-3 ${mini ? '[scrollbar-width:none]' : '[scrollbar-width:thin]'} pb-4`}>
           {groups.map((group) => (
             <div key={group.title}>
               <div className="relative">
                 <p className={`nav-section ${fade}`}>{group.title}</p>
                 <span aria-hidden="true" className={`absolute inset-x-2 top-1/2 border-t border-line transition-opacity duration-200 motion-reduce:transition-none ${mini ? 'opacity-100' : 'opacity-0'}`} />
               </div>
-              <ul className="space-y-0.5">
+              <ul className="space-y-px">
                 {group.links.map((l) => (
                   <li key={l.to}>
-                    <NavLink to={l.to} end={l.end} title={mini ? [l.label, l.hint].filter(Boolean).join(' — ') : undefined}
-                      className={({ isActive }) => `relative flex items-center gap-3 overflow-hidden rounded-[10px] px-[14px] py-2 text-sm font-medium transition-colors ${
+                    <NavLink to={l.to} end={l.end} title={mini ? l.label : undefined}
+                      className={({ isActive }) => `relative flex items-center gap-2.5 overflow-hidden rounded-lg px-[13px] py-1.5 text-[13px] font-medium transition-colors ${
                         isActive ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
                       {({ isActive }) => (
                         <>
                           <Icon name={l.icon} className={`size-[18px] shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
-                          <span className={`flex-1 ${fade}`}>{l.label}{l.hint && <span className={`block text-[11px] font-normal ${isActive ? 'text-blue-700' : 'text-slate-500'}`}>{l.hint}</span>}</span>
+                          <span className={`flex-1 ${fade}`}>{l.label}</span>
                           {l.count != null && l.count > 0 && (
                             <>
                               <span className={`min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums ${fade} ${
@@ -203,7 +203,7 @@ export function Layout() {
                                 {l.count}<span className="sr-only">{l.alert ? tr(' menunggu tinjauan', ' awaiting review') : tr(' request', ' requests')}</span>
                               </span>
                               {/* On the narrow rail a dot says "something is waiting"; the number is in the label. */}
-                              {l.alert && <span aria-hidden="true" className={`absolute top-1.5 left-7 size-2 rounded-full bg-amber-500 ring-2 ring-white transition-opacity duration-200 motion-reduce:transition-none ${mini ? 'opacity-100' : 'opacity-0'}`} />}
+                              {l.alert && <span aria-hidden="true" className={`absolute top-1 left-6 size-2 rounded-full bg-amber-500 ring-2 ring-white transition-opacity duration-200 motion-reduce:transition-none ${mini ? 'opacity-100' : 'opacity-0'}`} />}
                             </>
                           )}
                         </>
@@ -220,12 +220,12 @@ export function Layout() {
   }
 
   return (
-    <div className="min-h-screen" style={{ '--sidebar-width': collapsed ? '4.5rem' : '16rem' }}>
+    <div className="min-h-screen" style={{ '--sidebar-width': collapsed ? '3.75rem' : '14.5rem' }}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:shadow">{tr('Langsung ke konten', 'Skip to content')}</a>
 
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--sidebar-width)] border-r border-line bg-white transition-[width] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none lg:block">{sidebar(collapsed)}</aside>
 
-      <header inert={menuOpen || undefined} className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-white/95 px-4 backdrop-blur transition-[margin] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none sm:px-6 lg:ml-[var(--sidebar-width)] lg:px-8">
+      <header inert={menuOpen || undefined} className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-white/95 px-4 backdrop-blur transition-[margin] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none lg:ml-[var(--sidebar-width)] lg:px-5">
         <button type="button" onClick={toggleSidebar} className="btn btn-ghost btn-sm -ml-2 hidden lg:inline-flex" aria-expanded={!collapsed}
           aria-label={collapsed ? tr('Perluas sidebar', 'Expand sidebar') : tr('Ciutkan sidebar', 'Collapse sidebar')} title={collapsed ? tr('Perluas sidebar', 'Expand sidebar') : tr('Ciutkan sidebar', 'Collapse sidebar')}>
           <Icon name="chevronLeft" className={`size-5 transition-transform duration-300 motion-reduce:transition-none ${collapsed ? 'rotate-180' : ''}`} />
@@ -265,7 +265,7 @@ export function Layout() {
       )}
 
       <main id="main" inert={menuOpen || undefined} className="transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none lg:pl-[var(--sidebar-width)]">
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <div className="mx-auto max-w-[110rem] px-4 py-4 lg:px-5">
           {can('erp:sync') && !location.pathname.startsWith('/integrations/erp') && <ErpBanner />}
           <Suspense fallback={<Loading />}><Outlet /></Suspense>
         </div>

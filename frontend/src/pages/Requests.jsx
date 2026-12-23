@@ -104,21 +104,21 @@ export default function Requests() {
     <div className={selectedIds.length ? 'pb-20' : ''}>
       <PageHeader title={tr('Semua request', 'All requests')} description={tr('Pantau, tinjau dan rencanakan semua request distribusi di satu tempat.', 'Monitor, review and plan all distribution requests in one place.')} actions={newButton} />
 
-      <section aria-label={tr('Ringkasan', 'Summary')} className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <section aria-label={tr('Ringkasan', 'Summary')} className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {summaryCards(counts).map((c, i) => (
           <button key={c.key} type="button" onClick={() => setFilter('tab', c.tab)} aria-pressed={tab === c.tab}
             className={`kpi flex flex-col items-stretch justify-start text-left transition-colors hover:border-blue-200 ${i === 0 ? KPI_LEAD : ''} ${tab === c.tab ? 'border-blue-300 ring-1 ring-blue-200' : ''}`}>
             <span className="flex items-center justify-between text-xs font-medium text-slate-500">
               {c.label}<span className={`size-2 rounded-full ${c.dot}`} aria-hidden="true" />
             </span>
-            <span className="mt-2 block text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{c.value ?? '–'}</span>
-            {c.hint && <span className={`mt-1 block text-xs ${c.hintTone || 'text-slate-500'}`}>{c.hint}</span>}
+            <span className="mt-0.5 block text-xl font-semibold tracking-tight text-slate-900 tabular-nums">{c.value ?? '–'}</span>
+            {c.hint && <span className={`block text-xs ${c.hintTone || 'text-slate-500'}`}>{c.hint}</span>}
           </button>
         ))}
       </section>
 
       <Card bodyClassName="">
-        <div className="flex flex-col gap-3 border-b border-line px-4 py-4 sm:px-5">
+        <div className="flex flex-col gap-3 border-b border-line px-4 py-4 sm:px-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-slate-900">{STATUS_TABS.find((t) => t.key === tab)?.title}</h2>
@@ -157,7 +157,7 @@ export default function Requests() {
         </div>
 
         {showAdvanced && (
-          <section id="request-filters" aria-label={tr('Filter lanjutan', 'More filters')} className="grid gap-3 border-b border-line bg-canvas px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
+          <section id="request-filters" aria-label={tr('Filter lanjutan', 'More filters')} className="grid gap-3 border-b border-line bg-canvas px-4 py-4 sm:grid-cols-2 sm:px-4 lg:grid-cols-4">
             <FilterSelect label={tr('Jenis request', 'Request type')} value={params.get('type') || ''} onChange={(v) => setFilter('type', v)}
               options={[['', tr('Semua jenis', 'All types')], ...typeList.map((t) => [t.code, `${t.code} · ${t.name}`])]} />
             <FilterSelect label={tr('Prioritas', 'Priority')} value={params.get('priority') || ''} onChange={(v) => setFilter('priority', v)} options={priorityOptions()} />
@@ -177,7 +177,7 @@ export default function Requests() {
           </section>
         )}
 
-        {list.isLoading ? <div className="px-5"><LoadingState label={tr('Memuat request…', 'Loading requests…')} /></div>
+        {list.isLoading ? <div className="px-4"><LoadingState label={tr('Memuat request…', 'Loading requests…')} /></div>
           : list.error && !list.data ? <ErrorState error={list.error} onRetry={() => list.refetch()} title={tr('Request tidak dapat dimuat', 'Requests could not be loaded')} />
           : items.length === 0 ? (
             <EmptyView icon="inbox" title={filtered ? tr('Tidak ada request yang cocok', 'No matching requests') : tr('Belum ada request', 'No requests yet')}
@@ -288,7 +288,7 @@ export default function Requests() {
 
       {canPlan && selectedIds.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 shadow-lg backdrop-blur lg:left-[var(--sidebar-width)]">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3 sm:px-4 lg:px-8">
             <p className="text-sm text-slate-700">
               <span className="font-semibold">{selectedIds.length} {tr('dipilih', 'selected')}</span>
               <span className="ml-2 hidden font-mono text-xs text-slate-500 sm:inline">{selectedIds.map((id) => selected[id]).join(', ')}</span>

@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
 import { Alert, Badge, Card, EmptyState, Loading, Pagination, StatusBadge } from '../components/ui'
 import { cargoClassLabel } from '../constants'
-import { vehicleStatus } from '../labels'
+import { vehicleStatus, vehicleType } from '../labels'
 import FleetTabs from './FleetTabs'
 import { FLEET_MAINTAINERS, OWNERSHIP, VEHICLE_STATUSES, formatNumber, retryNetworkOnly } from './FleetModel'
 import { tr } from '../i18n'
@@ -54,7 +54,7 @@ export default function FleetVehicles() {
         <Link to="/fleet/vehicles/new" className="btn btn-primary"><Icon name="plus" />{tr('Tambah kendaraan', 'Add vehicle')}</Link>
       )} />
 
-      <section aria-label={tr('Filter', 'Filters')} className="mb-4 flex flex-wrap items-end gap-3 text-sm">
+      <section aria-label={tr('Filter', 'Filters')} className="mb-3 flex flex-wrap items-end gap-3 text-sm">
         <label className="flex min-w-48 flex-col gap-1">
           <span className="text-xs font-medium text-slate-500">Status</span>
           <select value={params.get('status') || ''} onChange={(e) => setFilter('status', e.target.value)} className="border px-3 py-2">
@@ -77,11 +77,11 @@ export default function FleetVehicles() {
         {filtered && <button type="button" onClick={() => setParams({})} className="btn btn-ghost btn-sm mb-1">{tr('Hapus filter', 'Clear filters')}</button>}
       </section>
 
-      {error && <Alert tone="error" className="mb-4">{tr('Kendaraan tidak dapat dimuat', 'Could not load vehicles')}: {error.message}</Alert>}
+      {error && <Alert tone="error" className="mb-3">{tr('Kendaraan tidak dapat dimuat', 'Could not load vehicles')}: {error.message}</Alert>}
       <p aria-live="polite" className="sr-only">{isLoading ? tr('Memuat kendaraan', 'Loading vehicles') : tr(`${rows.length} kendaraan ditampilkan`, `${rows.length} vehicle(s) shown`)}</p>
 
       <Card bodyClassName="">
-        {isLoading ? <div className="px-5"><Loading label={tr('Memuat kendaraan…', 'Loading vehicles…')} /></div> : rows.length === 0 ? (
+        {isLoading ? <div className="px-4"><Loading label={tr('Memuat kendaraan…', 'Loading vehicles…')} /></div> : rows.length === 0 ? (
           <EmptyState icon="truck" title={filtered ? tr('Tidak ada kendaraan yang cocok dengan filter ini', 'No vehicles match these filters') : tr('Belum ada kendaraan', 'No vehicles yet')}
             action={canEdit && !filtered && <Link to="/fleet/vehicles/new" className="btn btn-primary"><Icon name="plus" />{tr('Tambah kendaraan', 'Add vehicle')}</Link>}>
             {filtered ? tr('Coba status atau jenis lain.', 'Try another status or type.') : tr('Tambahkan truk dan van yang dapat dipakai untuk pengiriman.', 'Add the trucks and vans that can be used for deliveries.')}
@@ -105,7 +105,7 @@ export default function FleetVehicles() {
                   <tr key={v.id} data-testid="vehicle-row">
                     <td>
                       <Link to={`/fleet/vehicles/${v.id}`} className="link font-mono">{v.plateNo}</Link>
-                      <p className="text-xs text-slate-500">{v.type}</p>
+                      <p className="text-xs text-slate-500">{vehicleType(v.type)}</p>
                     </td>
                     <td className="text-slate-700">{OWNERSHIP_LABELS[v.ownership] || v.ownership}</td>
                     <td className="text-right whitespace-nowrap">{formatNumber(v.capacityWeightKg)} <span className="text-slate-500">kg</span></td>

@@ -423,18 +423,20 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
         title={plan ? <>{tr('Penyusun rencana ·', 'Plan builder ·')} <span className="font-mono">{plan.code}</span></> : step === 'trips' ? tr('Detail trip', 'Trip details') : tr('Rencana distribusi', 'Distribution planning')}
         meta={<>
           {plan && <StatusBadge kind="plan" status={plan.status} />}
-          {dirty && !submitted && (plan || state.trips.length > 0) && <Badge tone="amber" dot>{tr('Ada perubahan belum disimpan', 'Unsaved changes')}</Badge>}
+          {dirty && !submitted && (plan || (state.requestIds || []).length > 0 || analytics.length > 0) && <Badge tone="amber" dot>{tr('Ada perubahan belum disimpan', 'Unsaved changes')}</Badge>}
         </>}
-        actions={!submitted && analytics.length > 0 && step === 'canvas' && <button type="button" onClick={() => goTo('trips')} className="btn btn-primary">{tr('Lanjut ke detail trip', 'Continue to trip details')}<Icon name="arrowRight" className="size-4" /></button>}
+        actions={<>
+          <PlanSteps step={step} onStep={goTo} trips={analytics.length} errors={dirty ? 0 : errors} />
+          {!submitted && analytics.length > 0 && step === 'canvas' && <button type="button" onClick={() => goTo('trips')} className="btn btn-primary">{tr('Lanjut ke detail trip', 'Continue to trip details')}<Icon name="arrowRight" className="size-4" /></button>}
+        </>}
         description={step === 'canvas'
-          ? tr('Tempat menyusun rencana baru: seret request ke armada, lengkapi detail trip, lalu ajukan. Rencana yang sudah disimpan ada di Daftar rencana.', 'Where a new plan is built: drag requests onto vehicles, complete the trips, then submit. Saved plans are in the plan list.')
-          : tr('Isi dari atas ke bawah: kru, gudang loading, lalu periksa jam yang terisi otomatis. Simpan, kemudian ajukan.', 'Work from top to bottom: crew, loading warehouse, then check the times filled in for you. Save, then submit.')}
+          ? tr('Seret request ke kendaraan yang kosong, lalu lanjut ke detail trip.', 'Drag requests onto a free vehicle, then continue to the trip details.')
+          : tr('Lengkapi kru dan gudang, periksa jam otomatis, simpan, lalu ajukan.', 'Complete crew and warehouse, check the times, save, then submit.')}
       />
-      <PlanSteps step={step} onStep={goTo} trips={analytics.length} errors={dirty ? 0 : errors} />
-      <p role="status" className={status ? 'mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900' : 'sr-only'}>{status}</p>
+      <p role="status" className={status ? 'mb-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-[13px] text-blue-900' : 'sr-only'}>{status}</p>
 
       {submitted && (
-        <Alert tone="info" className="mb-5" title={plan.status === 'pending_approval' ? tr('Diajukan untuk persetujuan', 'Submitted for approval') : tr(`Rencana ini ${planStatus(plan.status).label.toLowerCase()}`, `This plan is ${planStatus(plan.status).label.toLowerCase()}`)}>
+        <Alert tone="info" className="mb-3" title={plan.status === 'pending_approval' ? tr('Diajukan untuk persetujuan', 'Submitted for approval') : tr(`Rencana ini ${planStatus(plan.status).label.toLowerCase()}`, `This plan is ${planStatus(plan.status).label.toLowerCase()}`)}>
           {plan.status === 'pending_approval'
             ? tr('Manager Distribusi sedang meninjaunya; rencana tidak dapat diubah di sini lagi.', 'A Distribution Manager reviews it now; it can no longer be edited here.')
             : tr('Rencana ditampilkan hanya-baca.', 'It is shown read-only.')}
@@ -446,8 +448,8 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
       <div hidden={step !== 'canvas'}>
       <PlanSummary waiting={waitingCount} items={analytics} />
 
-      <div className="mb-8 grid items-start gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" data-testid="planning-canvas">
-        <div className="min-w-0 space-y-6">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" data-testid="planning-canvas">
+        <div className="card flex min-w-0 flex-col divide-y divide-line">
           {(state.requestIds || []).length > 0 && (
             <LoadBoard
               state={state} requestsById={requestsById} tripLabels={tripLabels} readOnly={readOnly}
@@ -465,24 +467,20 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
             />
           )}
         </div>
-        <div className="min-w-0 space-y-6">
-          <FleetPanel
-            vehicles={vehicles} state={state} requestsById={requestsById} tripLabels={tripLabels} day={day} onDay={setDay}
-            rows={rows} scheduleError={schedule.error} planId={plan?.id} readOnly={readOnly} dragging={Boolean(dragging)} onDropRequest={dropOnVehicle}
-          />
-          <RouteAnalytics items={analytics} readOnly={readOnly} onApply={applyRoute} />
-        </div>
-        <div className="min-w-0 lg:col-span-2">
-          <CostAnalytics items={analytics} rates={rates} ratesError={ratesQuery.error} canManage={can('trip_costs:manage') && ratesQuery.isSuccess}
-            regionNames={[...new Set(analytics.flatMap((x) => x.estimate.regions.map((r) => r.region)).filter(Boolean))]} />
-        </div>
+        <FleetPanel
+          vehicles={vehicles} state={state} requestsById={requestsById} tripLabels={tripLabels} day={day} onDay={setDay}
+          rows={rows} scheduleError={schedule.error} planId={plan?.id} readOnly={readOnly} dragging={Boolean(dragging)} onDropRequest={dropOnVehicle}
+        />
+        <RouteAnalytics items={analytics} readOnly={readOnly} onApply={applyRoute} />
+        <CostAnalytics items={analytics} rates={rates} ratesError={ratesQuery.error} canManage={can('trip_costs:manage') && ratesQuery.isSuccess}
+          regionNames={[...new Set(analytics.flatMap((x) => x.estimate.regions.map((r) => r.region)).filter(Boolean))]} />
       </div>
       </div>
 
       <div hidden={step !== 'trips'}>
-      <div className="grid gap-6 xl:grid-cols-3">
-        <div className="min-w-0 space-y-6 xl:col-span-2">
-          <section aria-label={tr('Detail trip', 'Trip details')} className="space-y-4">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="min-w-0 space-y-3">
+          <section aria-label={tr('Detail trip', 'Trip details')} className="space-y-3">
             {state.trips.length === 0 && <div className="card"><EmptyState icon="truck" title={tr('Belum ada trip', 'No trips yet')}>{tr('Tambah trip, lalu tetapkan shipment ke trip tersebut.', 'Add a trip, then assign shipments to it.')}</EmptyState></div>}
             {state.trips.map((trip, i) => (
               <TripCard
@@ -511,7 +509,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
           </section>
 
           <details className="group">
-            <summary className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-slate-600 select-none hover:text-slate-900">
+            <summary className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-slate-600 select-none hover:text-slate-900">
               <Icon name="chevronRight" className="size-4 transition-transform group-open:rotate-90" />{tr('Atur jumlah muatan secara manual', 'Adjust loaded quantities manually')}
             </summary>
             <ShipmentsSection
@@ -520,17 +518,16 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
               onAssign={(shipmentKey, tripKey) => setState((s) => assignShipment(s, shipmentKey, tripKey))}
             />
           </details>
-
-          <label className="card block p-5 text-sm">
-            <span className="field-label">{tr('Catatan untuk penyetuju dan tim', 'Notes for the approver and the team')}</span>
-            <textarea value={state.notes} disabled={readOnly} maxLength={2000} rows={2} placeholder={tr('Hal yang perlu diketahui manager atau sopir', 'Anything the manager or the drivers should know')}
-              onChange={(e) => setState((s) => ({ ...s, notes: e.target.value }))} className="input" />
-          </label>
         </div>
 
-        <aside className="min-w-0 space-y-4 xl:sticky xl:top-6 xl:self-start">
+        <aside className="min-w-0 space-y-3 lg:sticky lg:top-17 lg:self-start">
           {!submitted && (
-            <section aria-label={tr('Simpan dan ajukan', 'Save and submit')} className="card space-y-3 p-5 text-sm">
+            <section aria-label={tr('Simpan dan ajukan', 'Save and submit')} className="card space-y-2.5 p-3 text-[13px]">
+              <label className="block">
+                <span className="field-label">{tr('Catatan untuk penyetuju dan tim', 'Notes for the approver and the team')}</span>
+                <textarea value={state.notes} disabled={readOnly} maxLength={2000} rows={2} placeholder={tr('Hal yang perlu diketahui manager atau sopir', 'Anything the manager or the drivers should know')}
+                  onChange={(e) => setState((s) => ({ ...s, notes: e.target.value }))} className="input" />
+              </label>
               {problems.length > 0 && (
                 <Alert tone="error" title={tr('Perbaiki ini sebelum menyimpan', 'Fix these before saving')}><ul className="list-disc space-y-0.5 pl-4">{problems.map((p) => <li key={p}>{p}</li>)}</ul></Alert>
               )}
@@ -565,6 +562,9 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
             </section>
           )}
 
+          {submitted && state.notes && (
+            <section className="card p-3 text-[13px]"><h2 className="field-label">{tr('Catatan untuk penyetuju dan tim', 'Notes for the approver and the team')}</h2><p className="whitespace-pre-line">{state.notes}</p></section>
+          )}
           <ConstraintPanel validation={validation} dirty={dirty} saved={Boolean(plan)} checking={recheck.isPending}
             onRecheck={() => recheck.mutate()} previews={previews} />
         </aside>

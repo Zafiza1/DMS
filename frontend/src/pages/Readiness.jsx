@@ -43,13 +43,13 @@ export default function Readiness() {
   const setStatus = (v) => setParams(v === 'open' ? {} : { status: v })
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader title={tr('Kesiapan perjalanan', 'Trip readiness')} description={tr('Peringatan dari pengecekan harian untuk perjalanan yang sudah disetujui dan belum berangkat.', 'Warnings from the daily check for approved trips that have not left yet.')} />
       <Segmented label="Status" value={status} onChange={setStatus}
         options={[['open', tr('Terbuka', 'Open')], ['resolved', tr('Selesai', 'Resolved')], ['all', tr('Semua', 'All')]]} />
       {error && <Alert tone="error">{tr('Peringatan tidak dapat dimuat', 'Warnings could not be loaded')}: {error.message}</Alert>}
       <Card bodyClassName="">
-        {isLoading ? <div className="px-5"><Loading label={tr('Memuat peringatan…', 'Loading warnings…')} /></div> : rows.length === 0 ? (
+        {isLoading ? <div className="px-4"><Loading label={tr('Memuat peringatan…', 'Loading warnings…')} /></div> : rows.length === 0 ? (
           <EmptyState icon="checkCircle" title={tr('Tidak ada peringatan', 'No warnings')}>{tr('Semua perjalanan yang akan datang memenuhi syarat kesiapan.', 'All upcoming trips meet the readiness rules.')}</EmptyState>
         ) : (
           <div className="overflow-x-auto">
@@ -65,7 +65,7 @@ export default function Readiness() {
           </div>
         )}
         {(next || cursor) && (
-          <div className="flex justify-between border-t border-slate-100 px-5 py-3">
+          <div className="flex justify-between border-t border-slate-100 px-4 py-3">
             <button type="button" className="btn btn-secondary" disabled={!cursor} onClick={() => setParams(status === 'open' ? {} : { status })}>{tr('Awal', 'First')}</button>
             <button type="button" className="btn btn-secondary" disabled={!next} onClick={() => setParams({ ...(status !== 'open' && { status }), cursor: next })}>{tr('Berikutnya', 'Next')}</button>
           </div>
