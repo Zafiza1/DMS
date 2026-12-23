@@ -1,7 +1,7 @@
 // T-036 scenario 1: validated requests -> Plan Builder -> split one request over two trucks and
-// consolidate two others on one truck, by dragging requests onto the trip cards.
+// consolidate two others on one truck, by dragging requests onto the vehicles.
 import { evidence, expect, test, uniqueTag } from '../support/fixtures.mjs'
-import { dragToTrip, dragToVehicle, loadViaSelect, saveDraft, setupTrip, statusLine, submitButton, tripCards, waitingCard } from '../support/plan-ui.mjs'
+import { dragToVehicle, loadViaSelect, openStep, saveDraft, setupTrip, statusLine, submitButton, tripCards, waitingCard } from '../support/plan-ui.mjs'
 
 test('split A over two trucks, consolidate B and C, save and submit', async ({ seed, open, api }) => {
   const place = `Depok ${uniqueTag()}`
@@ -31,17 +31,20 @@ test('split A over two trucks, consolidate B and C, save and submit', async ({ s
   })
 
   const trips = tripCards(page)
+  const truck1 = page.getByTestId('fleet-vehicle').filter({ hasText: 'Trip 1 (new)' })
   const truck2 = page.getByTestId('fleet-vehicle').filter({ hasText: 'Trip 2 (new)' })
   await test.step('two trips with a truck, a driver and a departure time each', async () => {
+    await openStep(page, 'Trip details')
     await page.getByRole('button', { name: 'Add trip' }).click()
     await expect(trips).toHaveCount(2)
     await setupTrip(trips.nth(0), { vehicleId: data.vehicles.v1.id, driverId: data.crew.d1.id, depart: '2027-04-05T08:00' })
     await setupTrip(trips.nth(1), { vehicleId: data.vehicles.v2.id, driverId: data.crew.d2.id, depart: '2027-04-05T09:00' })
     await expect(trips.nth(0).getByTestId('trip-capacity')).toContainText('0 / 900 kg (0%)')
+    await openStep(page, 'Load vehicles')
   })
 
   await test.step('drag A onto truck 1: only 60 of 100 fit, the truck is full', async () => {
-    await dragToTrip(page, waitingCard(page, A.code), trips.nth(0))
+    await dragToVehicle(page, waitingCard(page, A.code), truck1)
     await expect(statusLine(page)).toContainText(`Loaded 60 of 100 units of ${A.code} onto Trip 1 (new)`)
     await expect(statusLine(page)).toContainText('the vehicle is now full. Still waiting: 40 units')
     await expect(trips.nth(0).getByTestId('trip-capacity')).toContainText('900 / 900 kg (100%)')
@@ -50,7 +53,7 @@ test('split A over two trucks, consolidate B and C, save and submit', async ({ s
   })
 
   await test.step('dropping A on the full truck loads nothing', async () => {
-    await dragToTrip(page, waitingCard(page, A.code), trips.nth(0))
+    await dragToVehicle(page, waitingCard(page, A.code), truck1)
     await expect(statusLine(page)).toContainText('is full — nothing of')
     await expect(trips.nth(0).getByTestId('trip-capacity')).toContainText('900 / 900 kg (100%)')
   })
@@ -78,7 +81,7 @@ test('split A over two trucks, consolidate B and C, save and submit', async ({ s
   let planId
   await test.step('save the draft: the plan check is clear', async () => {
     await saveDraft(page)
-    await expect(page).toHaveURL(/\/plans\/[0-9a-f-]{36}\/edit$/)
+    await expect(page).toHaveURL(/\/plans\/[0-9a-f-]{36}\/edit(\?|$)/)
     await expect(page.getByText('All clear — no problems found')).toBeVisible()
     planId = page.url().split('/').at(-2)
   })

@@ -37,6 +37,7 @@ export const ROLE_DEFAULTS = {
   ],
   "manager": [
     "request:view",
+    "request:needs-approval",
     "request:validate",
     "request:cancel",
     "request:warnings",
@@ -74,6 +75,7 @@ export const ROLE_DEFAULTS = {
   ],
   "supervisor": [
     "request:view",
+    "request:needs-approval",
     "request:validate",
     "request:cancel",
     "request:warnings",
@@ -110,6 +112,7 @@ export const ROLE_DEFAULTS = {
   ],
   "dist_admin": [
     "request:view",
+    "request:needs-approval",
     "request:enter",
     "request:warnings",
     "request:warnings-dismiss",

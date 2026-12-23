@@ -47,9 +47,11 @@ export const CARGO_RESOURCE_KEYS = { cargo_weight_kg: 'cargoWeightKg', cargo_vol
 export const ENTRY_ROLES = ['request:enter'] // permission codes (APR-0018)
 export const VALIDATE_ROLES = ['request:validate']
 /** Statuses in which Admin Distribusi may still edit (API-SPEC 5.1). */
-export const EDITABLE_STATUSES = ['draft', 'revision']
+export const EDITABLE_STATUSES = ['draft', 'revision', 'rejected']
+/** Sent back by the Supervisor: correct it and submit again. */
+export const SENT_BACK_STATUSES = ['revision', 'rejected']
 
-export const emptyItem = () => ({ direction: 'outbound', description: '', qty: '', uom: '', weight_kg: '', cargo_class: 'general' })
+export const emptyItem = () => ({ description: '', qty: '', uom: '', weight_kg: '', cargo_class: 'general' })
 export const emptyStop = (role) => ({ role, location: null, contact_name: '', contact_phone: '', time_window_start: '', time_window_end: '' })
 
 export const EMPTY_FORM = {
@@ -91,7 +93,7 @@ export function toForm(r) {
     cargo_volume_m3: num(r.cargoVolumeM3),
     cargo_area_m2: num(r.cargoAreaM2),
     items: (r.items?.length ? r.items : [{}]).map((i) => ({
-      direction: i.direction || 'outbound', description: i.description || '', qty: num(i.qty), uom: i.uom || '',
+      description: i.description || '', qty: num(i.qty), uom: i.uom || '',
       weight_kg: num(i.weightKg), cargo_class: i.cargoClass || 'general',
     })),
     stops: (r.locations?.length ? r.locations : [{ role: 'pickup' }, { role: 'delivery' }]).map((l) => ({
@@ -131,7 +133,8 @@ export function toPayload(form, { isEdit = false, updatedAt } = {}) {
     cargo_volume_m3: numOrNull(form.cargo_volume_m3),
     cargo_area_m2: numOrNull(form.cargo_area_m2),
     items: form.items.filter((i) => i.description.trim()).map((i) => ({
-      direction: i.direction, description: i.description.trim(), qty: numOrNull(i.qty), uom: textOrNull(i.uom.trim()),
+      // No direction: the server takes it from the request type.
+      description: i.description.trim(), qty: numOrNull(i.qty), uom: textOrNull(i.uom.trim()),
       weight_kg: numOrNull(i.weight_kg), cargo_class: i.cargo_class,
     })),
   }
@@ -154,9 +157,10 @@ export const missingCargo = (values) => CARGO_FIELDS.filter((f) => !(Number(valu
 
 /**
  * Client-side checks that mirror the server so the Admin sees problems before sending. Field keys match the
- * API's. `submit` adds what a draft may leave out. The server stays the authority.
+ * API's. `submit` adds what a draft may leave out; without `needsApproval` nobody corrects the cargo size later, so it
+ * must be complete at submit. The server stays the authority.
  */
-export function checkForm(form, { submit }) {
+export function checkForm(form, { submit, needsApproval = true }) {
   const e = {}
   if (!form.request_type_id) e.request_type_id = tr('Jenis request wajib dipilih.', 'Choose a request type.')
   if (!form.department_id) e.department_id = tr('Departemen pemohon wajib ada.', 'The requester department is required.')
@@ -175,6 +179,7 @@ export function checkForm(form, { submit }) {
   if (submit) {
     if (!e.items && !form.items.some((i) => i.description.trim())) e.items = tr('Tambahkan minimal satu item muatan.', 'Add at least one cargo item.')
     if (form.stops.filter((s) => s.location).length < 2) e.stops = tr('Pilih minimal dua lokasi: titik ambil dan titik tujuan.', 'Choose at least two locations: a pickup point and a destination.')
+    if (!needsApproval) for (const f of missingCargo(form)) e[f.key] ||= tr(`${f.label} wajib diisi, lebih dari 0.`, `${f.label} is required and must be above 0.`)
   }
   return e
 }

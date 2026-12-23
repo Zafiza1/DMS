@@ -28,7 +28,7 @@ class LocationService
     private const DUPLICATE_LIMIT = 10;
 
     /** Columns audited as before/after: contact PII is only flagged, never copied into the log. */
-    private const AUDITED = ['code', 'name', 'type', 'address', 'city', 'region', 'latitude', 'longitude', 'time_window_start', 'time_window_end', 'erp_partner_code'];
+    private const AUDITED = ['code', 'name', 'type', 'address', 'city', 'region', 'latitude', 'longitude', 'time_window_start', 'time_window_end', 'erp_partner_code', 'company'];
 
     public function __construct(private readonly CodeSequence $codes) {}
 

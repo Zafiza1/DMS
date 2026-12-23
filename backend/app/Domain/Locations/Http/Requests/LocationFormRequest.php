@@ -33,6 +33,7 @@ abstract class LocationFormRequest extends FormRequest
             'time_window_end' => ['nullable', 'date_format:H:i'],
             'access_notes' => ['nullable', 'string', 'max:2000'],
             'erp_partner_code' => ['nullable', 'string', 'max:60', Rule::unique('locations', 'erp_partner_code')->ignore($this->route('location'))],
+            'company' => ['nullable', 'string', 'max:120'],
             'confirm_duplicate' => ['sometimes', 'boolean'],
         ];
     }
@@ -60,7 +61,7 @@ abstract class LocationFormRequest extends FormRequest
         if (is_string($this->input('code'))) {
             $this->merge(['code' => strtoupper(trim($this->input('code')))]);
         }
-        foreach (['latitude', 'longitude', 'contact_name', 'contact_phone', 'access_notes', 'erp_partner_code', 'time_window_start', 'time_window_end'] as $field) {
+        foreach (['latitude', 'longitude', 'contact_name', 'contact_phone', 'access_notes', 'erp_partner_code', 'company', 'time_window_start', 'time_window_end'] as $field) {
             if ($this->has($field) && $this->input($field) === '') {
                 $this->merge([$field => null]);
             }

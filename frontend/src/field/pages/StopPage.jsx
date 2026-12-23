@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import Icon from '../../components/Icon'
 import { formatQty } from '../../format'
-import { Badge, BigButton, Section, TopBar } from '../components/FieldUi.jsx'
+import { Badge, BigButton, Section, StopLinks, TopBar } from '../components/FieldUi.jsx'
 import SignaturePad from '../components/SignaturePad.jsx'
 import { compressPhoto, signaturePng } from '../media'
 import {
@@ -66,13 +66,12 @@ export default function StopPage({ session, data, actions }) {
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm font-medium text-red-800">{error}</p>}
         {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
 
-        <Section>
-          {stop.address && <p className="text-sm text-slate-600">{stop.address}</p>}
-          <div className="mt-2 flex flex-wrap gap-2">
-            {stop.mapUrl && <a href={stop.mapUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary min-h-11"><Icon name="mapPin" className="size-4" />Buka peta</a>}
-            {stop.contactPhone && <a href={`tel:${stop.contactPhone}`} className="btn btn-secondary min-h-11"><Icon name="user" className="size-4" />{stop.contactName ? `Telepon ${stop.contactName}` : 'Telepon'}</a>}
-          </div>
-        </Section>
+        {(stop.address || stop.mapUrl || stop.contactPhone) && (
+          <Section>
+            {stop.address && <p className="flex gap-2 text-base text-slate-800"><Icon name="mapPin" className="mt-0.5 size-5 text-slate-400" />{stop.address}</p>}
+            <StopLinks stop={stop} />
+          </Section>
+        )}
 
         <Section title="1. Tiba">
           {stop.arrived
@@ -111,7 +110,7 @@ export default function StopPage({ session, data, actions }) {
                   <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Hasil">
                     {resultOptions(stop).map((o) => (
                       <button key={o.value} type="button" role="radio" aria-checked={form.result === o.value} onClick={() => set({ result: o.value })}
-                        className={`btn min-h-12 text-base ${form.result === o.value ? (o.value === 'failed' ? 'border-red-600 bg-red-600 text-white' : o.value === 'partial' ? 'border-amber-500 bg-amber-500 text-white' : 'border-emerald-600 bg-emerald-600 text-white') : 'btn-secondary'}`}>{o.label}</button>
+                        className={`btn min-h-14 rounded-xl text-base font-semibold ${form.result === o.value ? (o.value === 'failed' ? 'border-red-600 bg-red-600 text-white' : o.value === 'partial' ? 'border-amber-500 bg-amber-500 text-white' : 'border-emerald-600 bg-emerald-600 text-white') : 'btn-secondary'}`}>{o.label}</button>
                     ))}
                   </div>
                 </div>
@@ -135,7 +134,7 @@ export default function StopPage({ session, data, actions }) {
           <p className="text-sm text-slate-600">{stop.photos} dari maks. {MAX_PHOTOS_PER_STOP} foto{stop.photosPending > 0 && <span className="text-amber-700"> · {stop.photosPending} belum terkirim</span>}</p>
           {can.photo && (
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <BigButton tone="secondary" onClick={() => camera.current?.click()} disabled={busy !== null}><Icon name="eye" className="size-5" />{busy === 'photo' ? 'Memproses…' : 'Ambil foto'}</BigButton>
+              <BigButton tone="secondary" onClick={() => camera.current?.click()} disabled={busy !== null}><Icon name="camera" className="size-5" />{busy === 'photo' ? 'Memproses…' : 'Ambil foto'}</BigButton>
               <BigButton tone="secondary" onClick={() => gallery.current?.click()} disabled={busy !== null}>Pilih dari galeri</BigButton>
               <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => addPhotos(e.target.files)} aria-label="Ambil foto dengan kamera" />
               <input ref={gallery} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={(e) => addPhotos(e.target.files)} aria-label="Pilih foto dari galeri" />
@@ -181,7 +180,7 @@ export default function StopPage({ session, data, actions }) {
             : (
               <>
                 {stop.arrived && stop.needsResult && !stop.completion && <p className="mb-2 text-sm text-slate-500">Simpan hasil titik ini sebelum berangkat.</p>}
-                <BigButton onClick={() => record('depart', 'stop.depart', { stop_id: stop.id })} disabled={!can.depart || busy !== null}><Icon name="send" className="size-5" />{busy === 'depart' ? 'Menyimpan…' : 'Berangkat dari lokasi'}</BigButton>
+                <BigButton onClick={() => record('depart', 'stop.depart', { stop_id: stop.id })} disabled={!can.depart || busy !== null}><Icon name="truck" className="size-5" />{busy === 'depart' ? 'Menyimpan…' : 'Berangkat dari lokasi'}</BigButton>
               </>
             )}
         </Section>

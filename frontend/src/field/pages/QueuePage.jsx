@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Icon from '../../components/Icon'
-import { Badge, BigButton, Section, TopBar } from '../components/FieldUi.jsx'
+import { Badge, BigButton, BottomNav, Section, TopBar } from '../components/FieldUi.jsx'
 import SyncStatus from '../components/SyncStatus.jsx'
 import { DISCARD_REASONS, STATUS_LABELS, actionsFor, describe, discardInput, groupQueue } from '../queueView'
 import { timeOf } from '../tripView'
@@ -25,8 +25,8 @@ export default function QueuePage({ sync, data, actions }) {
 
   return (
     <div>
-      <TopBar title="Antrean data" subtitle="Data di perangkat yang belum diterima server" back="/trips" />
-      <div className="space-y-4">
+      <TopBar title="Antrean data" subtitle="Data di perangkat yang belum diterima server" />
+      <div className="space-y-4 pb-20">
         <SyncStatus sync={sync} />
         {message && <p role="status" className={`rounded-lg p-3 text-sm ${message.tone === 'red' ? 'bg-red-50 text-red-800' : 'bg-emerald-50 text-emerald-800'}`}>{message.text}</p>}
         <BigButton tone="secondary" onClick={() => run('sync', async () => { await actions.syncNow(); return null })} disabled={busy !== null || data.outbox.length === 0}>
@@ -34,7 +34,7 @@ export default function QueuePage({ sync, data, actions }) {
         </BigButton>
 
         {groups.length === 0 && (
-          <div className="card p-6 text-center">
+          <div className="card rounded-2xl px-6 py-10 text-center">
             <Icon name="checkCircle" className="mx-auto size-8 text-emerald-500" />
             <p className="mt-2 font-medium text-slate-800">Semua data sudah terkirim</p>
           </div>
@@ -75,7 +75,7 @@ export default function QueuePage({ sync, data, actions }) {
           </Section>
         ))}
 
-        <Section title="Keluar dari aplikasi">
+        <Section title="Keluar dari aplikasi" icon="logout">
           <p className="mb-3 text-sm text-slate-600">Keluar menghapus semua data perjalanan dari perangkat ini.</p>
           <BigButton tone="secondary" onClick={() => logout(false)}><Icon name="logout" className="size-5" />Keluar</BigButton>
           {guard && (
@@ -96,6 +96,7 @@ export default function QueuePage({ sync, data, actions }) {
         </Section>
       </div>
 
+      <BottomNav unsent={sync.counts?.unsent ?? 0} />
       {discarding && <DiscardDialog record={discarding} data={data} actions={actions} onClose={(msg) => { setDiscarding(null); if (msg) setMessage(msg) }} />}
     </div>
   )

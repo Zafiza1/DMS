@@ -4349,6 +4349,51 @@
             ]
         },
         {
+            "name": "RouteMatrix",
+            "item": [
+                {
+                    "name": "POST /plans/route-matrix",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/plans/route-matrix",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "plans",
+                                "route-matrix"
+                            ],
+                            "variable": []
+                        },
+                        "description": "RouteMatrix: ",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        {
             "name": "ScheduleBoard",
             "item": [
                 {

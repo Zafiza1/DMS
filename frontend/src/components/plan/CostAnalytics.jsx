@@ -5,6 +5,7 @@ import { formatQty } from '../../format'
 import { tr } from '../../i18n'
 import Icon from '../Icon'
 import { Alert } from '../ui'
+import PanelHeader from './PanelHeader'
 
 const rupiah = (n) => (n === null ? '—' : `Rp ${formatQty(Math.round(n))}`)
 
@@ -25,24 +26,28 @@ export default function CostAnalytics({ items, rates, ratesError, canManage, reg
 
   return (
     <section aria-labelledby="cost-heading" className="card space-y-4 p-5 text-sm">
-      <div className="flex flex-wrap items-start gap-2">
-        <div className="mr-auto">
-          <h2 id="cost-heading" className="text-base font-semibold text-slate-900">{tr('Analitik keuangan', 'Cost analytics')}</h2>
-          <p className="text-slate-600">{tr('Uang tambahan sopir dan kernet per wilayah, dan biaya BBM.', 'Extra allowance for driver and helpers per region, and fuel cost.')}</p>
-        </div>
-        {canManage && !editing && <button type="button" onClick={() => setEditing(true)} disabled={Boolean(ratesError)} className="btn btn-secondary btn-sm"><Icon name="pencil" className="size-3.5" />{tr('Atur tarif', 'Edit rates')}</button>}
-      </div>
+      <PanelHeader id="cost-heading" icon="wallet" tone="violet" title={tr('Analitik keuangan', 'Cost analytics')} aside={
+        canManage && !editing && <button type="button" onClick={() => setEditing(true)} disabled={Boolean(ratesError)} className="btn btn-secondary btn-sm"><Icon name="pencil" className="size-3.5" />{tr('Atur tarif', 'Edit rates')}</button>}>
+        {tr('Uang tambahan sopir dan kernet per wilayah, dan biaya BBM.', 'Extra allowance for driver and helpers per region, and fuel cost.')}
+      </PanelHeader>
       {ratesError && <Alert tone="error">{tr('Tarif tidak dapat dimuat', 'The rates could not be loaded')}: {ratesError.message}</Alert>}
       {editing && <RatesForm rates={rates} regionNames={regionNames} onClose={() => setEditing(false)} />}
 
-      {items.length === 0 ? <p className="rounded-lg bg-slate-50 px-4 py-3 text-slate-600">{tr('Muat request ke armada untuk melihat biayanya.', 'Load a request onto a vehicle to see its cost.')}</p> : (
+      {items.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-slate-500">{tr('Muat request ke armada untuk melihat biayanya.', 'Load a request onto a vehicle to see its cost.')}</p> : (
         <>
           <dl className="grid gap-2 sm:grid-cols-3">
-            {[[tr('Sopir & kernet', 'Driver & helpers'), allowance], [tr('BBM', 'Fuel'), fuel], ['Total', allowance + fuel]].map(([k, v]) => (
-              <div key={k} className="rounded-lg bg-slate-50 px-3 py-2"><dt className="text-xs text-slate-500">{k}</dt><dd className="text-base font-semibold text-slate-900 tabular-nums">{rupiah(incomplete && v === 0 ? null : v)}</dd></div>
+            {[['Total', allowance + fuel, 'bg-navy-900', 'text-slate-300', 'text-white'], [tr('Sopir & kernet', 'Driver & helpers'), allowance, 'bg-violet-50', 'text-violet-800', 'text-violet-950'], [tr('BBM', 'Fuel'), fuel, 'bg-amber-50', 'text-amber-800', 'text-amber-950']].map(([k, v, bg, muted, strong]) => (
+              <div key={k} className={`rounded-xl px-4 py-3 ${bg}`}><dt className={`text-xs ${muted}`}>{k}</dt><dd className={`text-lg font-semibold tabular-nums ${strong}`}>{rupiah(incomplete && v === 0 ? null : v)}</dd></div>
             ))}
           </dl>
+          {allowance + fuel > 0 && (
+            <div aria-hidden="true" className="flex h-2 gap-0.5 overflow-hidden rounded-full">
+              <span className="bg-violet-500 transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${(allowance / (allowance + fuel)) * 100}%` }} />
+              <span className="flex-1 bg-amber-400" />
+            </div>
+          )}
           {incomplete && <Alert tone="warning">{tr('Total belum lengkap: baris bertanda “—” belum punya tarif, wilayah, konsumsi BBM, atau koordinat.', 'The total is incomplete: rows marked “—” lack a rate, region, fuel consumption or coordinates.')}</Alert>}
+          <div className="grid items-start gap-x-8 gap-y-4 lg:grid-cols-2">
           <div className="overflow-x-auto">
             <table className="w-full text-left">
               <caption className="mb-1 text-left font-medium text-slate-800">{tr('Uang tambahan per wilayah', 'Allowance per region')}</caption>
@@ -60,6 +65,7 @@ export default function CostAnalytics({ items, rates, ratesError, canManage, reg
                 <tr key={trip.key} className="border-t border-slate-100"><td className="py-1.5">{label}</td><td className="text-right tabular-nums">{e.km === null ? '—' : formatQty(Math.round(e.km * 10) / 10)}</td><td className="text-right tabular-nums">{e.liters === null ? '—' : formatQty(Math.round(e.liters * 10) / 10)}</td><td className="text-right tabular-nums">{rupiah(e.fuel ? e.fuel.price : null)}</td><td className="text-right tabular-nums">{rupiah(e.fuelCost)}</td></tr>
               ))}</tbody>
             </table>
+          </div>
           </div>
           <p className="text-xs text-slate-500">{tr('Perkiraan. Uang tambahan dihitung sekali per wilayah tujuan dalam satu trip: satu sopir dan setiap kernet yang dipilih.', 'Estimate. The allowance counts once per destination region in a trip: one driver and every helper chosen.')}</p>
         </>

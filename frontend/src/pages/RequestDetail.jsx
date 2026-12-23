@@ -9,9 +9,9 @@ import { Badge, Card, Details, PageHeader, PriorityBadge, ProgressTracker, Statu
 import { CARGO_CLASSES } from '../constants'
 import { formatDateTime, formatQty } from '../format'
 import { tr } from '../i18n'
-import { APPROVAL_ACTIONS, DIRECTIONS, LOCATION_ROLES, REQUEST_NEXT, pick, priority as priorityInfo } from '../labels'
+import { APPROVAL_ACTIONS, LOCATION_ROLES, REQUEST_NEXT, pick, priority as priorityInfo } from '../labels'
 import {
-  CARGO_FIELDS, CARGO_RESOURCE_KEYS, EDITABLE_STATUSES, ENTRY_ROLES, URGENT_REASON_MAX, URGENT_REASON_MIN, VALIDATE_ROLES, apiFieldErrors, cargoGap, missingCargo, noteOf, originInfo,
+  CARGO_FIELDS, CARGO_RESOURCE_KEYS, EDITABLE_STATUSES, ENTRY_ROLES, SENT_BACK_STATUSES, URGENT_REASON_MAX, URGENT_REASON_MIN, VALIDATE_ROLES, apiFieldErrors, cargoGap, missingCargo, noteOf, originInfo,
 } from './RequestModel'
 
 const STEPS = [
@@ -56,9 +56,8 @@ const PRIORITIES = [['low', ['Rendah', 'Low']], ['normal', ['Normal', 'Normal']]
 
 /** Approval choices, shown as tick cards: exactly one is ticked. */
 const DECISIONS = [
-  { value: 'validate', label: ['Setujui', 'Approve'], hint: ['Request siap direncanakan', 'The request is ready to plan'], on: 'border-emerald-500 bg-emerald-50', tick: 'border-emerald-600 bg-emerald-600 text-white' },
-  { value: 'revision', label: ['Kembalikan untuk revisi', 'Return for revision'], hint: ['Admin memperbaiki lalu mengajukan ulang', 'Admin corrects it and submits again'], on: 'border-amber-500 bg-amber-50', tick: 'border-amber-600 bg-amber-600 text-white' },
-  { value: 'reject', label: ['Tolak', 'Reject'], hint: ['Request dihentikan', 'The request stops here'], on: 'border-red-500 bg-red-50', tick: 'border-red-600 bg-red-600 text-white' },
+  { value: 'validate', label: ['Diterima', 'Accept'], hint: ['Request siap direncanakan', 'The request is ready to plan'], on: 'border-emerald-500 bg-emerald-50', tick: 'border-emerald-600 bg-emerald-600 text-white' },
+  { value: 'reject', label: ['Ditolak', 'Reject'], hint: ['Bisa direvisi lalu diajukan lagi; alasan wajib diisi', 'Can be corrected and submitted again; a reason is required'], on: 'border-red-500 bg-red-50', tick: 'border-red-600 bg-red-600 text-white' },
 ]
 
 /** Supervisor / Manager validation, with the CR-0002 correction of the three cargo dimensions. */
@@ -106,7 +105,7 @@ function ValidateForm({ r, onDone }) {
       <p className="text-sm text-slate-600">{tr('Pemohon meminta prioritas', 'The requester asked for priority')} <b>{priorityInfo(r.requestedPriority || r.priority).label}</b>.</p>
       <fieldset>
         <legend className="field-label">{tr('Keputusan', 'Decision')}</legend>
-        <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-2">
           {DECISIONS.map(({ value, label, hint, on, tick }) => {
             const chosen = decision === value
             return (
@@ -153,7 +152,7 @@ function ValidateForm({ r, onDone }) {
         {(p) => <textarea {...p} className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />}
       </Field>
       <ApiError error={mutation.error} title={mutation.error?.message ? undefined : tr('Validasi gagal', 'Validation failed')} />
-      <button type="submit" disabled={mutation.isPending} className={`btn w-full ${validating ? 'btn-success' : decision === 'reject' ? 'btn-danger' : 'btn-primary'}`}>
+      <button type="submit" disabled={mutation.isPending} className={`btn w-full ${validating ? 'btn-success' : 'btn-danger'}`}>
         {mutation.isPending ? tr('Menyimpan…', 'Saving…') : tr('Konfirmasi', 'Confirm')}
       </button>
     </form>
@@ -185,6 +184,7 @@ export default function RequestDetail() {
   if (!r) return <ErrorState title={tr('Request tidak ditemukan', 'Request not found')} />
 
   const isEntry = can(...ENTRY_ROLES)
+  const needsApproval = can('request:needs-approval')
   // SOD-01/02: the server names the rule when this viewer entered or submitted the request; then another validator decides.
   const sodBlocked = can(...VALIDATE_ROLES) && r.status === 'in_review' && Boolean(r.viewerSodBlock)
   const canValidate = can(...VALIDATE_ROLES) && r.status === 'in_review' && !sodBlocked
@@ -199,8 +199,9 @@ export default function RequestDetail() {
   const health = healthOf(r)
   const openWarnings = (r.warnings || []).filter((w) => w.status !== 'acknowledged')
   const nextText = canValidate ? tr('tinjau request, koreksi dimensi muatan bila perlu, lalu validasi di panel Tindakan.', 'review the request, correct the cargo dimensions if needed, then validate in the Actions panel.')
+    : canEdit && r.status === 'rejected' ? tr('request ditolak. Perbaiki sesuai catatan, lalu ajukan lagi untuk approval.', 'the request was rejected. Correct it as noted, then submit it for approval again.')
     : canEdit && r.status === 'revision' ? tr('Supervisor meminta perubahan. Ubah request lalu ajukan kembali.', 'The Supervisor asked for changes. Edit the request and submit it again.')
-    : canSubmit ? tr('lengkapi request, lalu ajukan ke Supervisor.', 'complete the request, then submit it to the Supervisor.') : REQUEST_NEXT[r.status]
+    : canSubmit ? (needsApproval ? tr('lengkapi request, lalu ajukan ke Supervisor.', 'complete the request, then submit it to the Supervisor.') : tr('lengkapi request, lalu ajukan; request Anda langsung disetujui.', 'complete the request, then submit it; it is approved at once.')) : REQUEST_NEXT[r.status]
 
   return (
     <div>
@@ -267,7 +268,7 @@ export default function RequestDetail() {
             <div className="relative overflow-x-auto">
               <table className="table">
                 <caption className="sr-only">{tr('Item muatan', 'Cargo items')}</caption>
-                <thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col" className="text-right">{tr('Jumlah', 'Qty')}</th><th scope="col" className="text-right">{tr('Berat', 'Weight')}</th><th scope="col">{tr('Arah', 'Direction')}</th><th scope="col">{tr('Kelas', 'Class')}</th></tr></thead>
+                <thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col" className="text-right">{tr('Jumlah', 'Qty')}</th><th scope="col" className="text-right">{tr('Berat', 'Weight')}</th><th scope="col">{tr('Kelas', 'Class')}</th></tr></thead>
                 <tbody>
                   {(r.items || []).map((i) => (
                     <tr key={i.id}>
@@ -275,7 +276,6 @@ export default function RequestDetail() {
                       <td className="font-medium text-slate-800">{i.description}</td>
                       <td className="text-right whitespace-nowrap tabular-nums">{formatQty(i.qty)} <span className="text-slate-500">{i.uom}</span></td>
                       <td className="text-right whitespace-nowrap tabular-nums">{i.weightKg != null ? `${formatQty(i.weightKg)} kg` : '—'}</td>
-                      <td className="text-slate-600">{pick(DIRECTIONS, i.direction)}</td>
                       <td className="text-slate-600">{cargoLabel[i.cargoClass] || i.cargoClass}</td>
                     </tr>
                   ))}
@@ -309,10 +309,10 @@ export default function RequestDetail() {
           {hasActions && (
             <Card title={tr('Tindakan', 'Actions')}>
               <div className="space-y-4">
-                {canEdit && <Link to={`/requests/${r.id}/edit`} className="btn btn-primary w-full"><Icon name="pencil" />{r.status === 'revision' ? tr('Ubah dan ajukan ulang', 'Edit and resubmit') : tr('Ubah request', 'Edit request')}</Link>}
+                {canEdit && <Link to={`/requests/${r.id}/edit`} className="btn btn-primary w-full"><Icon name="pencil" />{SENT_BACK_STATUSES.includes(r.status) ? tr('Ubah dan ajukan ulang', 'Edit and resubmit') : tr('Ubah request', 'Edit request')}</Link>}
                 {canSubmit && (
                   <button type="button" onClick={() => submit.mutate()} disabled={submit.isPending} className="btn btn-secondary w-full">
-                    <Icon name="send" />{submit.isPending ? tr('Mengajukan…', 'Submitting…') : tr('Ajukan ke Supervisor', 'Submit to Supervisor')}
+                    <Icon name="send" />{submit.isPending ? tr('Mengajukan…', 'Submitting…') : needsApproval ? tr('Ajukan ke Supervisor', 'Submit to Supervisor') : tr('Ajukan (langsung disetujui)', 'Submit (approved at once)')}
                   </button>
                 )}
                 {canValidate && <ValidateForm r={r} onDone={refresh} />}

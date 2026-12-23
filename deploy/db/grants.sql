@@ -137,7 +137,7 @@ DECLARE
         'field_event_reviews=id,field_event_id,needs_review,review_outcome,reviewed_by,reviewed_at,driver_confirmed_at,driver_disputed_at,created_at,updated_at',
         'field_events=id,user_id,client_event_id,trip_id,stop_id,on_behalf_of,on_behalf,type,plan_version,payload_hash,status,code,client_at,received_at,clock_skew_ms,late_after_token_expiry,token_id,device_id,assist_session_id,resend_of_event_id,original_client_at,created_at',
         'field_uploads=id,user_id,client_upload_id,trip_id,stop_id,kind,mime,size_bytes,width,height,sha256,captured_at,received_at,attached_event_id,assist_session_id,created_at',
-        'locations=id,code,name,type,city,region,latitude,longitude,time_window_start,time_window_end,is_active,erp_partner_code,source,created_via_request_id,migration_key,created_by,updated_by,created_at,updated_at',
+        'locations=id,code,name,type,city,region,latitude,longitude,time_window_start,time_window_end,is_active,erp_partner_code,company,source,created_via_request_id,migration_key,created_by,updated_by,created_at,updated_at',
         'permissions=id,code,description,created_at,updated_at',
         'plan_change_requests=id,plan_id,shipment_id,trip_id,kind,source,requested_by,requested_at,status,decided_by,decided_at,resulting_plan_version,created_at,updated_at',
         'plan_versions=id,plan_id,version,created_by,created_at',

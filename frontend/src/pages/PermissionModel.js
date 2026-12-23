@@ -8,7 +8,8 @@ export const PERMISSION_GROUPS = [
   { title: 'Request', codes: {
     'request:view': 'Lihat request, riwayat dan jadwal armada',
     'request:enter': 'Input dan ubah request (Admin Distribusi)',
-    'request:validate': 'Validasi, kembalikan atau tolak request; atur prioritas',
+    'request:needs-approval': 'Butuh approval: request yang diajukan harus disetujui dulu (Super Admin tidak perlu)',
+    'request:validate': 'Terima atau tolak request (approval); atur prioritas',
     'request:cancel': 'Batalkan request di status apa pun yang belum selesai',
     'request:warnings': 'Lihat peringatan ERP dan kesiapan',
     'request:warnings-dismiss': 'Tutup (acknowledge) peringatan',
@@ -86,7 +87,8 @@ const LABELS = Object.assign({}, ...PERMISSION_GROUPS.map((g) => g.codes))
 const EN_LABELS = {
   'request:view': 'View requests, history and the fleet schedule',
   'request:enter': 'Enter and edit requests (Distribution Admin)',
-  'request:validate': 'Validate, return or reject requests; set priority',
+  'request:needs-approval': 'Needs approval: submitted requests must be accepted first (never for Super Admin)',
+  'request:validate': 'Accept or reject requests (approval); set priority',
   'request:cancel': 'Cancel requests in any unfinished status',
   'request:warnings': 'View ERP and readiness warnings',
   'request:warnings-dismiss': 'Acknowledge warnings',

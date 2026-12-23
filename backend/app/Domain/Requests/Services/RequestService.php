@@ -30,16 +30,18 @@ class RequestService
 
     /**
      * Allowed status transitions. Anything not listed is rejected with 409 `REQUEST_STATE_INVALID`.
-     * No department approval step exists any more (CR-0001): Admin Distribusi submits straight to `in_review`.
+     * No department approval step exists any more (CR-0001): Admin Distribusi submits straight to `in_review`,
+     * or to `validated` when the submitter needs no approval (`approveOnSubmit`).
      *
      * @return array<string, string[]>
      */
     public static function transitions(): array
     {
         return [
-            RequestStatus::Draft->value => [RequestStatus::InReview->value, RequestStatus::Cancelled->value],
+            RequestStatus::Draft->value => [RequestStatus::InReview->value, RequestStatus::Validated->value, RequestStatus::Cancelled->value],
             RequestStatus::InReview->value => [RequestStatus::Validated->value, RequestStatus::Revision->value, RequestStatus::Rejected->value, RequestStatus::Cancelled->value],
-            RequestStatus::Revision->value => [RequestStatus::InReview->value, RequestStatus::Cancelled->value],
+            RequestStatus::Revision->value => [RequestStatus::InReview->value, RequestStatus::Validated->value, RequestStatus::Cancelled->value],
+            RequestStatus::Rejected->value => [RequestStatus::InReview->value, RequestStatus::Validated->value],
             RequestStatus::Validated->value => [RequestStatus::Planned->value, RequestStatus::Cancelled->value],
             // Planned → Validated when its plan is cancelled, so the request can be planned again (T-027).
             RequestStatus::Planned->value => [RequestStatus::InProgress->value, RequestStatus::Validated->value],
@@ -73,7 +75,7 @@ class RequestService
                 $request->decision_note = $note;
             }
 
-            if ($to === RequestStatus::InReview) {
+            if ($to === RequestStatus::InReview || ($to === RequestStatus::Validated && $from->isEditable())) {
                 // A (re)submission starts a fresh review: the previous return or reject note stays in `request_approvals`.
                 $request->decided_at = null;
                 $request->decided_by = null;
@@ -137,6 +139,20 @@ class RequestService
 
             return $this->transition($locked, $target, $actor, $data['note'] ?? null, $action, $attributes);
         });
+    }
+
+    /**
+     * A submitter without `request:needs-approval` skips the review: the request is validated at once, under the same
+     * cargo gate as a Supervisor's validation, and the approval history says that nobody else reviewed it.
+     * The caller holds the row lock.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function approveOnSubmit(DistributionRequest $locked, User $actor, array $attributes): DistributionRequest
+    {
+        $this->applyCargoCorrection($locked, []);
+
+        return $this->transition($locked, RequestStatus::Validated, $actor, 'Otomatis: pengaju tidak membutuhkan approval.', ApprovalAction::Validate, $attributes);
     }
 
     /** @return array{0: RequestStatus, 1: ApprovalAction, 2: array<string, mixed>} */

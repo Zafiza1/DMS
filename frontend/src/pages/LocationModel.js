@@ -21,7 +21,7 @@ export const RESERVED_PREFIXES = ['LOC-M-', 'LOC-R-', 'LOC-T-']
 
 export const EMPTY_LOCATION = {
   code: '', name: '', type: 'customer', address: '', city: '', region: '', latitude: '', longitude: '',
-  contact_name: '', contact_phone: '', time_window_start: '', time_window_end: '', access_notes: '', erp_partner_code: '', is_active: true,
+  contact_name: '', contact_phone: '', time_window_start: '', time_window_end: '', access_notes: '', erp_partner_code: '', company: '', is_active: true,
 }
 
 /** API resource (camelCase) to form values (snake_case strings). */
@@ -31,11 +31,11 @@ export function toForm(l) {
     code: s(l.code), name: s(l.name), type: l.type || 'other', address: s(l.address), city: s(l.city), region: s(l.region),
     latitude: s(l.latitude), longitude: s(l.longitude), contact_name: s(l.contactName), contact_phone: s(l.contactPhone),
     time_window_start: s(l.timeWindowStart), time_window_end: s(l.timeWindowEnd), access_notes: s(l.accessNotes),
-    erp_partner_code: s(l.erpPartnerCode), is_active: l.isActive !== false,
+    erp_partner_code: s(l.erpPartnerCode), company: s(l.company), is_active: l.isActive !== false,
   }
 }
 
-const OPTIONAL = ['latitude', 'longitude', 'contact_name', 'contact_phone', 'time_window_start', 'time_window_end', 'access_notes', 'erp_partner_code']
+const OPTIONAL = ['latitude', 'longitude', 'contact_name', 'contact_phone', 'time_window_start', 'time_window_end', 'access_notes', 'erp_partner_code', 'company']
 
 /**
  * Form values to a request body. Optional blanks become null so a cleared field is cleared on the server;

@@ -36,7 +36,7 @@ class LocationPolicy
 
     /**
      * `POST /requests/{id}/locations`: the entering user, on their own request while it is editable
-     * (`draft` or `revision`). The raw status is read because the `draft` state arrives with T-056.
+     * (`draft`, `revision` or `rejected`). The raw status is read because the `draft` state arrives with T-056.
      */
     public function createFromRequest(User $user, DistributionRequest $request): bool
     {
@@ -44,7 +44,7 @@ class LocationPolicy
             && $user->hasPermission('request:enter')
             && ($request->requester_user_id === $user->id
                 || ($request->requester_user_id === null && $request->source === 'erp')) // any Admin completes an ERP draft (SP 5.1 `request:enter`)
-            && in_array($request->getRawOriginal('status'), ['draft', 'revision'], true);
+            && in_array($request->getRawOriginal('status'), ['draft', 'revision', 'rejected'], true);
     }
 
     /** One-time migration tool: Super Admin only (SECURITY-PLAN 5.1, not every `location:manage` holder). */

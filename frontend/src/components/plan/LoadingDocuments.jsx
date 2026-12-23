@@ -50,7 +50,7 @@ export default function LoadingDocuments({ planId, tripCode, documents = [], can
         : canEdit ? (
           <label className="mt-2 block">
             <span className="sr-only">{tr(`Unggah dokumen loading ${tripCode}`, `Upload loading document ${tripCode}`)}</span>
-            <input type="file" accept={ATTACHMENT_ACCEPT} disabled={busy} onChange={(e) => { upload(e.target.files[0]); e.target.value = '' }} className="block w-full text-xs" />
+            <input type="file" accept={ATTACHMENT_ACCEPT} disabled={busy} onChange={(e) => { upload(e.target.files[0]); e.target.value = '' }} className="block w-full text-xs text-slate-500 file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-line file:bg-white file:px-3 file:py-2 file:text-xs file:font-medium file:text-slate-700 hover:file:bg-slate-50" />
             <span className="text-slate-500">{busy ? tr('Memproses…', 'Working…') : tr('PDF, JPG, atau PNG, maksimal 10 MB.', 'PDF, JPG or PNG, 10 MB at most.')}</span>
           </label>
         ) : documents.length === 0 && <p className="mt-1 text-slate-500">{tr('Belum ada dokumen.', 'No documents yet.')}</p>}

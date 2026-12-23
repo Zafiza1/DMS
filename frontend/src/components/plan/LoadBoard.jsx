@@ -1,8 +1,10 @@
 import { cargoClassLabel } from '../../constants'
 import Icon from '../Icon'
 import { PriorityBadge } from '../ui'
+import PanelHeader from './PanelHeader'
 import { DRAG_TYPE, linesLoad, unloadedLines } from './planModel'
 import { RequestPicker } from './ShipmentsSection'
+import { vehicleType } from '../../labels'
 import { formatQty } from '../../format'
 import { tr } from '../../i18n'
 
@@ -24,14 +26,11 @@ export default function LoadBoard({ state, requestsById, tripLabels, readOnly, o
 
   return (
     <section aria-labelledby="waiting-heading" className="card p-5">
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 id="waiting-heading" className="text-base font-semibold text-slate-900">{tr('Menunggu dimuat', 'Waiting to be loaded')}</h2>
-          <p className="text-sm text-slate-500">
-            {readOnly ? tr('Barang yang belum ada di trip.', 'Goods not on a trip.') : tr('Seret request ke trip (atau gunakan “Muat ke…”). Dimuat sebanyak yang masih diterima kendaraan; sisanya tetap di sini untuk trip berikutnya.', 'Drag a request onto a trip (or use “Load onto…”). It loads as much as the vehicle still takes; the rest stays here for the next trip.')}
-          </p>
-        </div>
-        {!readOnly && <RequestPicker exclude={requestIds} onPick={onAddRequest} />}
+      <div className="mb-3">
+        <PanelHeader id="waiting-heading" icon="package" tone={waiting.length ? 'amber' : 'emerald'} title={tr('Menunggu dimuat', 'Waiting to be loaded')}
+          aside={!readOnly && <RequestPicker exclude={requestIds} onPick={onAddRequest} />}>
+            {readOnly ? tr('Barang yang belum ada di trip.', 'Goods not on a trip.') : tr('Seret ke armada atau pilih “Muat ke…”. Yang tidak muat tetap di sini.', 'Drag onto a vehicle or choose “Load onto…”. What does not fit stays here.')}
+        </PanelHeader>
       </div>
 
       {waiting.length === 0 ? (
@@ -54,7 +53,7 @@ export default function LoadBoard({ state, requestsById, tripLabels, readOnly, o
                   setTimeout(() => onDragChange(request.id), 0)
                 }}
                 onDragEnd={() => onDragChange(null)}
-                className={`rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-xs ${readOnly ? '' : 'cursor-grab hover:border-blue-300 hover:shadow-sm active:cursor-grabbing'}`}>
+                className={`rounded-xl border border-l-4 border-slate-200 border-l-amber-400 bg-white p-3 text-sm shadow-xs transition-shadow ${readOnly ? '' : 'cursor-grab hover:shadow-md active:cursor-grabbing'}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   {!readOnly && <span className="text-slate-300" aria-hidden="true">⋮⋮</span>}
                   <span className="font-mono font-semibold text-slate-900">{request.code}</span>
@@ -82,7 +81,7 @@ export default function LoadBoard({ state, requestsById, tripLabels, readOnly, o
                       className="min-w-0 flex-1 border px-2 py-1 text-xs">
                       <option value="">{tr('Muat ke…', 'Load onto…')}</option>
                       {state.trips.map((t, i) => <option key={t.key} value={t.key}>{tripLabels[t.key] || `Trip ${i + 1}`}</option>)}
-                      {vehicleOptions.length > 0 && <optgroup label={tr('Armada kosong', 'Free vehicles')}>{vehicleOptions.map((v) => <option key={v.id} value={`vehicle:${v.id}`}>{v.plateNo} · {v.type}</option>)}</optgroup>}
+                      {vehicleOptions.length > 0 && <optgroup label={tr('Armada kosong', 'Free vehicles')}>{vehicleOptions.map((v) => <option key={v.id} value={`vehicle:${v.id}`}>{v.plateNo} · {vehicleType(v.type)}</option>)}</optgroup>}
                     </select>
                     <button type="button" onClick={() => onRemoveRequest(request.id)} aria-label={tr(`Hapus ${request.code} dari rencana`, `Remove ${request.code} from the plan`)}
                       className="btn btn-ghost btn-sm text-slate-500 hover:text-red-600"><Icon name="trash" className="size-3.5" /></button>

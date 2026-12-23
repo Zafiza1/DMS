@@ -1,7 +1,7 @@
 // T-036 (APR-0008 rewrite): cylinder moves from the order pool onto saved trips, and a readiness block
 // (driver on leave) that stops the plan until the crew is changed.
 import { createPlan, evidence, expect, planDate, planDoc, test } from '../support/fixtures.mjs'
-import { saveDraft, setupTrip, statusLine, submitButton, tripCards } from '../support/plan-ui.mjs'
+import { openStep, saveDraft, setupTrip, statusLine, submitButton, tripCards } from '../support/plan-ui.mjs'
 
 /**
  * A saved draft with one trip per vehicle/driver pair; a draft needs at least one shipment, so `filler` (a small
@@ -42,6 +42,7 @@ test('cylinders move from the order pool onto two trips: 8 + 4 of 12, then the p
 
   const page = await open('supervisor')
   await page.goto(`/plans/${plan.id}/edit`)
+  await openStep(page, 'Load vehicles')
   const order = page.getByTestId('pool-order').filter({ hasText: request.code })
   await order.getByRole('button', { name: request.code }).click()
 
@@ -67,6 +68,7 @@ test('cylinders move from the order pool onto two trips: 8 + 4 of 12, then the p
     .map((s) => s.plannedQty.reduce((q, line) => q + Number(line.qty), 0))
   expect(gasQty.sort((a, b) => b - a), JSON.stringify(saved.shipments)).toEqual([8, 4])
   expect(saved.validation.errors, JSON.stringify(saved.validation)).toBe(0)
+  await openStep(page, 'Trip details')
   await expect(submitButton(page)).toBeEnabled()
 })
 

@@ -92,6 +92,40 @@ describe('Request form (SCR-01)', () => {
     for (const gone of [/Saluran/, /Bukti/, /Jenis dokumen/, /Persyaratan khusus/, /^Deskripsi/]) expect(screen.queryByLabelText(gone)).toBeNull()
   })
 
+  it('has no direction field: the server takes it from the request type', async () => {
+    as(['dist_admin'])
+    const user = userEvent.setup()
+    requests.createRequest.mockResolvedValue({ data: { id: 'r9' } })
+    renderAt('/requests/new', <RequestForm />)
+    await fillBasics(user)
+    expect(screen.queryByLabelText(/arah/i)).toBeNull()
+    await user.type(screen.getByLabelText('Item 1 nama'), 'Tabung oksigen')
+    await user.click(screen.getByRole('button', { name: 'Simpan draf' }))
+    await waitFor(() => expect(requests.createRequest).toHaveBeenCalled())
+    expect(requests.createRequest.mock.calls[0][0].items[0]).not.toHaveProperty('direction')
+  })
+
+  it('asks for the cargo size at submit when nobody reviews the request afterwards', async () => {
+    as(['dist_admin'])
+    const can = auth.can
+    auth.can = (...p) => can(...p.filter((x) => x !== 'request:needs-approval'))
+    const user = userEvent.setup()
+    renderAt('/requests/new', <RequestForm />)
+    await fillBasics(user)
+    expect(screen.getByText(/langsung disetujui saat diajukan/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Simpan dan ajukan' }))
+    expect((await screen.findAllByText(/Berat total wajib diisi/)).length).toBeGreaterThan(0)
+    expect(requests.createRequest).not.toHaveBeenCalled()
+  })
+
+  it('opens a rejected request for correction with the reason', async () => {
+    as(['dist_admin'])
+    requests.getRequest.mockResolvedValue({ data: request({ status: 'rejected', decisionNote: 'Alamat salah' }) })
+    renderAt('/requests/r1/edit', <RequestForm />, '/requests/:id/edit')
+    expect(await screen.findByText('Ditolak: perbaiki lalu ajukan lagi')).toBeTruthy()
+    expect(screen.getByText('Alamat salah')).toBeTruthy()
+  })
+
   it('lets Admin enter the request for another department (QA review T-078 F1)', async () => {
     as(['dist_admin'])
     const user = userEvent.setup()
@@ -236,10 +270,11 @@ describe('Request detail (SCR-02a)', () => {
     requests.getRequest.mockResolvedValue({ data: request() })
     requests.validateRequest.mockResolvedValue({})
     renderAt('/requests/r1', <RequestDetail />, '/requests/:id')
-    const approve = await screen.findByRole('radio', { name: /Setujui/ })
+    const approve = await screen.findByRole('radio', { name: /Diterima/ })
     expect(approve.checked).toBe(true)
+    expect(screen.getAllByRole('radio')).toHaveLength(2)
     expect(screen.queryByRole('combobox', { name: 'Keputusan' })).toBeNull()
-    await user.click(screen.getByRole('radio', { name: /Tolak/ }))
+    await user.click(screen.getByRole('radio', { name: /Ditolak/ }))
     expect(approve.checked).toBe(false)
     await user.type(screen.getByLabelText(/^Alasan/), 'Data tidak sesuai')
     await user.click(screen.getByRole('button', { name: 'Konfirmasi' }))

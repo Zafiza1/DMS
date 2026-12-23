@@ -18,29 +18,21 @@ export async function setupTrip(trip, { vehicleId, driverId, depart }) {
 
 export const chooseVehicle = (trip, vehicleId) => field(trip, 'Vehicle').locator('select').selectOption(vehicleId)
 
-/**
- * Drag a waiting request card onto a trip card (the whole card is the drop target) with real mouse events.
- * locator.dragTo loses the first HTML5 drag when the page scrolls, so the viewport is tall and the mouse is moved
- * in steps; the card and target are measured right before the drag because the layout shifts after a drop.
- */
-export async function dragToTrip(page, card, trip) {
-  const target = trip.getByTestId('trip-capacity')
-  await card.scrollIntoViewIfNeeded()
-  const a = await card.boundingBox()
-  const b = await target.boundingBox()
-  await page.mouse.move(a.x + 20, a.y + 15)
-  await page.mouse.down()
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 })
-  await page.mouse.up()
+/** Switch the builder's screen: 'Load vehicles' (canvas) or 'Trip details' (trips, save, submit). */
+export async function openStep(page, name) {
+  const step = page.getByRole('navigation', { name: 'Plan steps' }).getByRole('button', { name: new RegExp(name) })
+  await step.click()
+  await expect(step).toHaveAttribute('aria-current', 'step')
 }
 
-/** Drag a request (waiting card or list row) onto a vehicle of the canvas: always near the top, unlike the trip cards below it. */
+/** Drag a request (waiting card or list row) onto a vehicle of the canvas. */
 export async function dragToVehicle(page, card, vehicle) {
   const a = await card.boundingBox()
   const b = await vehicle.boundingBox()
   await page.mouse.move(a.x + a.width / 2, a.y + 20)
   await page.mouse.down()
   await page.mouse.move(b.x + b.width / 2, b.y + 20, { steps: 12 })
+  expect(await vehicle.boundingBox()).toEqual(b) // a drop target that moves mid-drag loads the wrong vehicle
   await page.mouse.up()
 }
 
@@ -53,6 +45,7 @@ export const loadViaSelect = (card, tripLabel) => card.getByRole('combobox', { n
  * the new /edit URL and the notice is gone (known, SPRINT-BACKLOG-S2 §7a).
  */
 export async function saveDraft(page) {
+  await openStep(page, 'Trip details')
   await page.getByRole('button', { name: 'Save draft' }).click()
   await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled()
   await expect(page.getByText('Unsaved changes', { exact: true })).toHaveCount(0)

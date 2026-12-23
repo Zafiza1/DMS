@@ -41,6 +41,8 @@ class PlanResource extends JsonResource
             'approvedBy' => $this->whenLoaded('approver', fn () => $this->approver?->name),
             'submittedAt' => $this->submitted_at?->toIso8601String(),
             'approvedAt' => $this->approved_at?->toIso8601String(),
+            // List only: what the plan carries, without loading its trips.
+            'summary' => $this->when(isset($this->resource->list_summary), fn () => $this->list_summary),
             'shipments' => $this->whenLoaded('shipments', fn () => $this->shipments->map(fn (Shipment $s) => [
                 'id' => $s->id,
                 'key' => $s->code, // send back as `key` to keep the code on PATCH
@@ -60,7 +62,7 @@ class PlanResource extends JsonResource
                 'scheduledDepartAt' => $t->scheduled_depart_at?->toIso8601String(),
                 'plannedArrivalAt' => $t->planned_arrival_at?->toIso8601String(),
                 'plannedReturnAt' => $t->planned_return_at?->toIso8601String(),
-                'loadingLocation' => $t->loadingLocation ? ['id' => $t->loadingLocation->id, 'code' => $t->loadingLocation->code, 'name' => $t->loadingLocation->name] : null,
+                'loadingLocation' => $t->loadingLocation ? ['id' => $t->loadingLocation->id, 'code' => $t->loadingLocation->code, 'name' => $t->loadingLocation->name, 'company' => $t->loadingLocation->company] : null,
                 'loadingPoint' => $t->loading_point,
                 'loadingAt' => $t->loading_at?->toIso8601String(),
                 'loadingNotes' => $t->loading_notes,

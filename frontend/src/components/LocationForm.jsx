@@ -80,6 +80,7 @@ export default function LocationForm({ initial, save, onSaved, onCancel, withCod
               </select>
             )}
           </Field>
+          {form.type === 'warehouse' && text('company', tr('Perusahaan pemilik gudang', 'Company that owns the warehouse'), { maxLength: 120, hint: tr('Mengelompokkan pilihan gudang loading di detail trip.', 'Groups the loading warehouses in the trip details.') })}
           {withActive && (
             <label className="flex items-center gap-2 self-end pb-2 text-sm">
               <input type="checkbox" checked={form.is_active} onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))} disabled={busy} />
@@ -95,13 +96,13 @@ export default function LocationForm({ initial, save, onSaved, onCancel, withCod
           <div className="sm:col-span-2">{text('address', tr('Alamat', 'Address'), { required: true, maxLength: 1000 })}</div>
           {text('city', tr('Kota', 'City'), { required: true, maxLength: 80 })}
           {text('region', tr('Wilayah', 'Region'), { required: true, maxLength: 80 })}
-          {text('latitude', tr('Latitude', 'Latitude'), { type: 'number', step: 'any', inputMode: 'decimal' })}
-          {text('longitude', tr('Longitude', 'Longitude'), { type: 'number', step: 'any', inputMode: 'decimal' })}
+          {text('latitude', tr('Latitude', 'Latitude'), { type: 'number', step: 'any', inputMode: 'decimal', hint: tr('Di Google Maps: klik kanan titiknya, lalu salin angka pertama.', 'In Google Maps: right-click the place and copy the first number.') })}
+          {text('longitude', tr('Longitude', 'Longitude'), { type: 'number', step: 'any', inputMode: 'decimal', hint: tr('Angka kedua. Koordinat dipakai menghitung jarak dan jam trip.', 'The second number. Coordinates are used for trip distances and times.') })}
         </div>
       </fieldset>
 
       <fieldset className="space-y-4">
-        <legend className="mb-2 text-sm font-semibold text-slate-900">{tr('Kontak &amp; akses', 'Contact &amp; access')}</legend>
+        <legend className="mb-2 text-sm font-semibold text-slate-900">{tr('Kontak & akses', 'Contact & access')}</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           {text('contact_name', tr('Nama kontak', 'Contact name'), { maxLength: 120 })}
           {text('contact_phone', tr('Telepon', 'Phone'), { type: 'tel', maxLength: 30 })}

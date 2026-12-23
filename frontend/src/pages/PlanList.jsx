@@ -10,6 +10,13 @@ import { PLAN_STATUSES, BUILDERS, VIEWERS, formatWib } from './PlanModel'
 import { planChips, planQuery } from './PlanListModel'
 import { tr } from '../i18n'
 
+/** "28 Des 2026", or first – last date of the plan's trips. */
+function tripDates(summary) {
+  if (!summary?.firstDate) return '—'
+  const show = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString(tr('id-ID', 'en-GB'), { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })
+  return summary.firstDate === summary.lastDate ? show(summary.firstDate) : `${show(summary.firstDate)} – ${show(summary.lastDate)}`
+}
+
 /** Daftar rencana (SCR-09; T-033, T-080): filters in the URL, newest first, cursor pages; managers start on "menunggu persetujuan". */
 export default function PlanList() {
   const [params, setParams] = useSearchParams()
@@ -34,6 +41,7 @@ export default function PlanList() {
     ...Object.fromEntries((crew.data?.data || []).map((c) => [c.id, c.name])),
   }
   const chips = planChips(effective, { statusLabel: (s) => planStatus(s).label, names })
+  const shownChips = chips.filter((c) => c.key !== 'status') // the status tabs already show that one
 
   const setFilter = (key, value) => setParams((prev) => {
     const p = new URLSearchParams(prev)
@@ -58,20 +66,28 @@ export default function PlanList() {
     <div>
       <PageHeader
         title={tr('Daftar rencana', 'Plan list')}
-        description={tr('Rencana mengelompokkan order menjadi perjalanan dengan kendaraan dan kru. Rencana yang menunggu persetujuan perlu Manager Distribusi yang bukan penyusunnya.', 'A plan groups orders into trips with vehicles and crew. A plan awaiting approval needs a Distribution Manager other than its author.')}
+        description={tr('Semua rencana yang sudah disimpan, dari draf sampai berjalan. Buka satu rencana untuk melihat trip, menyetujui, atau mengubahnya; untuk menyusun yang baru pakai Rencana distribusi.', 'Every saved plan, from draft to active. Open one to see its trips, approve or change it; to build a new one use Distribution planning.')}
         actions={builder && <Link to="/plans/new" className="btn btn-primary"><Icon name="plus" />{tr('Rencana baru', 'New plan')}</Link>}
       />
 
-      <form role="search" aria-label={tr('Filter rencana', 'Plan filters')} onSubmit={(e) => e.preventDefault()} className="card mb-4 grid gap-3 p-4 text-sm sm:grid-cols-2 xl:grid-cols-3">
-        <label className="block"><span className="field-label">Status</span>
-          <select value={effective.get('status') || ''} onChange={(e) => setFilter('status', e.target.value)} className="input">
-            <option value="">{tr('Semua', 'All')}</option>
-            {PLAN_STATUSES.map((s) => <option key={s} value={s}>{planStatus(s).label}</option>)}
-          </select>
-        </label>
-        <label className="block"><span className="field-label">{tr('Tanggal perjalanan dari', 'Trip date from')}</span>
+      <div role="group" aria-label={tr('Status rencana', 'Plan status')} className="mb-3 flex gap-1 overflow-x-auto rounded-xl border border-line bg-white p-1 [scrollbar-width:none]">
+        {['', ...PLAN_STATUSES].map((value) => {
+          const current = (effective.get('status') || '') === value
+          return (
+            <button key={value || 'all'} type="button" aria-pressed={current} onClick={() => setFilter('status', value)}
+              className={`rounded-lg px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-colors ${current ? 'bg-navy-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+              {value ? planStatus(value).label : tr('Semua', 'All')}
+            </button>
+          )
+        })}
+      </div>
+
+      <form role="search" aria-label={tr('Filter rencana', 'Plan filters')} onSubmit={(e) => e.preventDefault()} className="card mb-4 grid gap-3 p-4 text-sm sm:grid-cols-2 lg:grid-cols-5">
+        <label className="block"><span className="field-label">{tr('Kode rencana / request', 'Plan / request code')}</span>
+          <input type="search" value={params.get('request') || ''} onChange={(e) => setFilter('request', e.target.value)} placeholder="DP-… / DR-…" className="input" /></label>
+        <label className="block"><span className="field-label">{tr('Tanggal trip dari', 'Trip date from')}</span>
           <input type="date" value={params.get('from') || ''} onChange={(e) => setFilter('from', e.target.value)} className="input" /></label>
-        <label className="block"><span className="field-label">{tr('Tanggal perjalanan sampai', 'Trip date to')}</span>
+        <label className="block"><span className="field-label">{tr('Sampai', 'To')}</span>
           <input type="date" value={params.get('to') || ''} onChange={(e) => setFilter('to', e.target.value)} className="input" /></label>
         <label className="block"><span className="field-label">{tr('Kendaraan', 'Vehicle')}</span>
           <select value={params.get('vehicle') || ''} onChange={(e) => setFilter('vehicle', e.target.value)} className="input">
@@ -79,25 +95,23 @@ export default function PlanList() {
             {(vehicles.data?.data || []).map((v) => <option key={v.id} value={v.id}>{v.plateNo}</option>)}
           </select>
         </label>
-        <label className="block"><span className="field-label">{tr('Supir', 'Driver')}</span>
+        <label className="block"><span className="field-label">{tr('Sopir', 'Driver')}</span>
           <select value={params.get('driver') || ''} onChange={(e) => setFilter('driver', e.target.value)} className="input">
             <option value="">{tr('Semua', 'All')}</option>
             {(crew.data?.data || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
-        <label className="block"><span className="field-label">{tr('Kode request', 'Request code')}</span>
-          <input type="search" value={params.get('request') || ''} onChange={(e) => setFilter('request', e.target.value)} placeholder="DR-…" className="input" /></label>
       </form>
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        {chips.length > 0 && <span className="text-sm text-slate-700">{tr('Filter aktif:', 'Active filters:')}</span>}
-        {chips.map((c) => (
+      <div className={shownChips.length ? 'mb-3 flex flex-wrap items-center gap-2' : 'hidden'}>
+        {shownChips.length > 0 && <span className="text-sm text-slate-700">{tr('Filter aktif:', 'Active filters:')}</span>}
+        {shownChips.map((c) => (
           <button key={c.key} type="button" onClick={() => setFilter(c.key, '')} aria-label={tr(`Hapus filter ${c.label}`, `Remove filter ${c.label}`)}
             className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-3 py-1 text-xs text-slate-800">
             {c.label}<Icon name="x" className="size-3" />
           </button>
         ))}
-        {chips.length > 0 && <button type="button" onClick={clearAll} className="btn btn-ghost btn-sm">{tr('Hapus filter', 'Clear filters')}</button>}
+        {shownChips.length > 0 && <button type="button" onClick={clearAll} className="btn btn-ghost btn-sm">{tr('Hapus filter', 'Clear filters')}</button>}
       </div>
 
       {error && <Alert tone="error" className="mb-4">{tr('Rencana tidak dapat dimuat', 'Plans could not be loaded')}: {error.message}</Alert>}
@@ -115,23 +129,25 @@ export default function PlanList() {
               <caption className="sr-only">{tr('Rencana distribusi', 'Distribution plans')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">{tr('Kode', 'Code')}</th>
+                  <th scope="col">{tr('Rencana', 'Plan')}</th>
                   <th scope="col">Status</th>
-                  <th scope="col">{tr('Versi', 'Version')}</th>
+                  <th scope="col">{tr('Tanggal trip', 'Trip date')}</th>
+                  <th scope="col">{tr('Isi rencana', 'Contents')}</th>
+                  <th scope="col">{tr('Kendaraan', 'Vehicles')}</th>
                   <th scope="col">{tr('Penyusun', 'Author')}</th>
-                  <th scope="col">{tr('Diajukan', 'Submitted')}</th>
-                  <th scope="col">{tr('Disetujui', 'Approved')}</th>
+                  <th scope="col">{tr('Langkah terakhir', 'Latest step')}</th>
                 </tr>
               </thead>
               <tbody className={isFetching && !isLoading ? 'opacity-60' : ''}>
                 {rows.map((p) => (
                   <tr key={p.id} data-testid="plan-row">
-                    <td><Link to={`/plans/${p.id}`} className="link font-mono">{p.code}</Link></td>
+                    <td><Link to={`/plans/${p.id}`} className="link font-mono whitespace-nowrap">{p.code}</Link> <span className="text-xs text-slate-500">v{p.version}</span></td>
                     <td><StatusBadge kind="plan" status={p.status} /></td>
-                    <td className="text-slate-600">v{p.version}</td>
+                    <td className="whitespace-nowrap text-slate-900">{tripDates(p.summary)}</td>
+                    <td className="whitespace-nowrap text-slate-600">{p.summary ? `${p.summary.trips} trip · ${p.summary.requests} request` : '—'}</td>
+                    <td className="text-slate-600">{p.summary?.vehicles.length ? `${p.summary.vehicles.slice(0, 2).join(', ')}${p.summary.vehicles.length > 2 ? ` +${p.summary.vehicles.length - 2}` : ''}` : '—'}</td>
                     <td className="text-slate-700">{p.createdBy || '—'}</td>
-                    <td className="text-slate-600">{formatWib(p.submittedAt)}</td>
-                    <td className="text-slate-600">{formatWib(p.approvedAt)}</td>
+                    <td className="text-xs text-slate-600">{p.approvedAt ? <>{tr('Disetujui', 'Approved')}<br />{formatWib(p.approvedAt)}</> : p.submittedAt ? <>{tr('Diajukan', 'Submitted')}<br />{formatWib(p.submittedAt)}</> : tr('Belum diajukan', 'Not submitted yet')}</td>
                   </tr>
                 ))}
               </tbody>

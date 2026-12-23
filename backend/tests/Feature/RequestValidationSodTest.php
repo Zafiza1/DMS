@@ -270,14 +270,14 @@ class RequestValidationSodTest extends TestCase
         $this->assertSame(1, DB::table('request_approvals')->where('distribution_request_id', $request->id)->where('action', 'revision')->count());
     }
 
-    public function test_reject_ends_the_request(): void
+    public function test_a_rejected_request_goes_back_to_review_when_resubmitted(): void
     {
         $request = $this->submitted();
 
         $this->actingAs($this->manager)->postJson("/api/v1/requests/{$request->id}/validate", $this->body('reject'))
             ->assertOk()->assertJsonPath('data.status', 'rejected');
         $this->actingAs($this->admin)->postJson("/api/v1/requests/{$request->id}/submit")
-            ->assertStatus(409)->assertJsonPath('error.code', 'REQUEST_STATE_INVALID');
+            ->assertOk()->assertJsonPath('data.status', 'in_review');
     }
 
     public function test_validate_only_while_in_review(): void

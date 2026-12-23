@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyOrder, bestOrder, depotOf, mergeStops, roadKm, routeKm, tripEstimate } from './routeModel'
+import { applyOrder, bestOrder, depotOf, mergeStops, roadKm, routeKm, tripEstimate, routePoints } from './routeModel'
 
 const depot = { lat: -6.2, lng: 106.8 }
 const stop = (id, lng, extra = {}) => ({ id, lat: -6.2, lng, role: 'delivery', requestId: id, ...extra })
@@ -71,5 +71,25 @@ describe('trip estimate', () => {
     const merged = mergeStops(ordered, trip.stops, [...trip.stops.slice(0, 4), extra, trip.stops.at(-1)])
     expect(merged.map((s) => s.requestLocationId || s.role)).toEqual(['depot', 'b', 'a', 'c', 'd', 'return'])
     expect(mergeStops([{ role: 'delivery', label: 'by hand', requestLocationId: '' }], trip.stops, trip.stops)).toBeNull()
+  })
+})
+
+describe('road data from the map service', () => {
+  const requestsById = { r: { id: 'r', locations: [{ id: 'a', locationName: 'A', lat: -6.3, lng: 107, timeWindowStart: '09:00' }] } }
+  const trip = { stops: [{ role: 'depot' }, { role: 'delivery', requestLocationId: 'a' }, { role: 'return' }], crew: [], loadingLocationId: 'w' }
+  const warehouses = [{ id: 'w', name: 'Gudang 1', latitude: -6.2, longitude: 106.8 }]
+  const ask = { trip, requestsById, vehicle: null, warehouses, rates: { regions: [], fuels: [] } }
+
+  it('replaces the estimate leg by leg, in the direction driven', () => {
+    const points = routePoints(tripEstimate(ask))
+    const depotFirst = points[0].lng === 106.8
+    const out = [40, 55]
+    const back = [44, 70]
+    const table = (k) => (depotFirst ? [[0, out[k]], [back[k], 0]] : [[0, back[k]], [out[k], 0]])
+    const e = tripEstimate({ ...ask, matrix: { points, km: table(0), minutes: table(1) } })
+    expect([e.measured, e.km, e.legs.map((l) => l.minutes)]).toEqual([true, 84, [55, 70]])
+    expect(e.hours).toBeCloseTo(125 / 60)
+    expect(e.stops[0].opens).toBe('09:00')
+    expect(tripEstimate(ask).measured).toBe(false)
   })
 })

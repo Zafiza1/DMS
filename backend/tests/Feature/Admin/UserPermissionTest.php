@@ -109,7 +109,7 @@ class UserPermissionTest extends AdminTestCase
         $primary = $this->primary();
         $other = $this->userWith(Role::SUPER_ADMIN);
 
-        $this->assertEqualsCanonicalizing(PermissionCatalogue::forChannel('web'), $primary->permissionCodes());
+        $this->assertEqualsCanonicalizing(array_values(array_diff(PermissionCatalogue::forChannel('web'), ['request:needs-approval'])), $primary->permissionCodes(), 'a restriction is not a right: Super Admin never needs approval');
         $this->assertFalse($primary->hasPermission('field:checkin'), 'field codes stay with Driver and Helper');
 
         $this->as($other)->putJson("/api/v1/admin/users/{$primary->id}/permissions", ['permissions' => []])->assertForbidden()->assertJsonPath('error.code', 'PRIMARY_SUPER_ADMIN_LOCKED');
