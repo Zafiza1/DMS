@@ -19,7 +19,13 @@ enum RequestStatus: string
 
     public function isTerminal(): bool
     {
-        return in_array($this, [self::Closed, self::Cancelled, self::Rejected], true);
+        return in_array($this, [self::Closed, self::Cancelled], true);
+    }
+
+    /** Statuses in which the Admin may edit, attach and (re)submit; a rejected request can be corrected (owner decision 2026-12-23). */
+    public function isEditable(): bool
+    {
+        return in_array($this, [self::Draft, self::Revision, self::Rejected], true);
     }
 
     /** Statuses in which the cancel endpoint may act (API-SPEC 5.1: not for `planned`, cancel the plan first). */

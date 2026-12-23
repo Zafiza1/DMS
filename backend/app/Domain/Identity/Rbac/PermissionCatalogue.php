@@ -22,6 +22,7 @@ final class PermissionCatalogue
     public const PERMISSIONS = [
         'request:view' => ['List, read, history, schedule board, filters', [Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN]],
         'request:enter' => ['Create, edit draft or revision, submit, complete ERP draft, cancel own draft, add location from request form', [Role::DIST_ADMIN]],
+        'request:needs-approval' => ['Own submissions wait for validation; without it a submitted request is validated at once (never applies to Super Admin)', [Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN]],
         'request:validate' => ['Validate, return for revision, reject, set operational priority', [Role::MANAGER, Role::SUPERVISOR]],
         'request:cancel' => ['Cancel a request in any non-terminal state', [Role::MANAGER, Role::SUPERVISOR]],
         'request:warnings' => ['View ERP and readiness warnings, including the cross-request feed', [Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN]],

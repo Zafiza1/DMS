@@ -11,7 +11,7 @@ final class RbacLists
 {
     /** Super Admin must hold none of these. `field:*` and `trip:field-read` are spelled out one by one. */
     public const OPERATIONAL_PERMISSIONS = [
-        'request:enter', 'request:validate', 'request:cancel', 'request:warnings-dismiss',
+        'request:enter', 'request:needs-approval', 'request:validate', 'request:cancel', 'request:warnings-dismiss',
         'plan:build', 'plan:approve', 'plan_change:approve', 'plan_change:cancel', 'plan:loading-check',
         'cargo_rules:manage', 'fleet:downtime-create', 'fleet:clear-downtime',
         'readiness:record-on-behalf', 'readiness:checklist-edit', 'readiness:checklist-confirm',

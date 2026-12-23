@@ -30,7 +30,7 @@ export const REQUEST_STATUS = {
   in_review: entry('indigo', ['Ditinjau', 'In review'], ['Menunggu validasi Supervisor.', 'Waiting for Supervisor validation.']),
   validated: entry('emerald', ['Siap direncanakan', 'Ready to plan'], ['Sudah divalidasi; menunggu masuk rencana distribusi.', 'Validated; waiting to be put on a distribution plan.']),
   revision: entry('amber', ['Perlu revisi', 'Needs revision'], ['Dikembalikan ke Admin Distribusi untuk diperbaiki dan diajukan ulang.', 'Returned to Distribution Admin to fix and resubmit.']),
-  rejected: entry('red', ['Ditolak', 'Rejected'], ['Tidak akan dikirim.', 'Will not be delivered.']),
+  rejected: entry('red', ['Ditolak', 'Rejected'], ['Admin dapat merevisi lalu mengajukan lagi untuk approval.', 'Admin can correct it and submit it for approval again.']),
   planned: entry('violet', ['Direncanakan', 'Planned'], ['Masuk rencana yang disetujui, kendaraan dan kru sudah ditetapkan.', 'On an approved plan with vehicle and crew assigned.']),
   in_progress: entry('cyan', ['Dalam pengiriman', 'In delivery'], ['Pengiriman sedang berjalan.', 'Delivery is under way.']),
   reconciliation: entry('orange', ['Rekonsiliasi', 'Reconciliation'], ['Sudah terkirim; jumlah dan dokumen sedang diperiksa.', 'Delivered; quantities and documents are being checked.']),
@@ -49,7 +49,7 @@ export const REQUEST_NEXT = wording({
   reconciliation: ['Distribusi memeriksa jumlah dan dokumen terkirim, lalu menutup request.', 'Distribution checks delivered quantities and documents, then closes the request.'],
   closed: ['tidak ada, request sudah selesai.', 'nothing, the request is finished.'],
   cancelled: ['tidak ada, request dibatalkan.', 'nothing, the request was cancelled.'],
-  rejected: ['tidak ada, request ditolak.', 'nothing, the request was rejected.'],
+  rejected: ['Admin Distribusi merevisi request dan mengajukannya lagi.', 'Distribution Admin corrects the request and submits it again.'],
 })
 
 export const PLAN_STATUS = {
@@ -111,13 +111,6 @@ export const ROLE_LABELS = wording({
   admin: ['Administrator', 'Administrator'],
   auditor: ['Auditor', 'Auditor'],
 })
-
-export const DIRECTIONS = options([
-  ['outbound', ['Keluar (kirim)', 'Outbound (send out)']],
-  ['inbound', ['Masuk (ambil)', 'Inbound (bring in)']],
-  ['transfer', ['Pindah antar lokasi', 'Transfer between sites']],
-  ['service', ['Servis / kerja di lokasi', 'Service / on-site work']],
-])
 
 export const LOCATION_ROLES = options([
   ['pickup', ['Ambil di', 'Pick up']],

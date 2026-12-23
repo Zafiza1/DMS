@@ -76,7 +76,7 @@ class IntakeService
     }
 
     /**
-     * Partial edit while `draft` or `revision` (API-SPEC 5.1). For an ERP draft any Admin edits and is recorded as
+     * Partial edit while `draft`, `revision` or `rejected` (API-SPEC 5.1). For an ERP draft any Admin edits and is recorded as
      * `completed_by` with `last_human_edit_at`.
      *
      * @param  array<string, mixed>  $data  validated body
@@ -122,7 +122,10 @@ class IntakeService
         });
     }
 
-    /** `draft` or `revision` to `in_review` (API-SPEC 5.1); records `submitted_by`. Weight missing is a warning only. */
+    /**
+     * `draft`, `revision` or `rejected` to `in_review` (API-SPEC 5.1); records `submitted_by`. Weight missing is a warning
+     * only, unless the submitter needs no approval: then the request is validated here and the cargo gate applies.
+     */
     public function submit(DistributionRequest $request, User $user): DistributionRequest
     {
         return DB::transaction(function () use ($request, $user) {
@@ -138,10 +141,11 @@ class IntakeService
 
             $this->warnings->syncWeight($locked);
 
-            return $this->requests->transition($locked, RequestStatus::InReview, $user, null, null, [
-                'submitted_by' => $user->id,
-                'submitted_at' => now(),
-            ]);
+            $submission = ['submitted_by' => $user->id, 'submitted_at' => now()];
+
+            return $user->needsRequestApproval()
+                ? $this->requests->transition($locked, RequestStatus::InReview, $user, null, null, $submission)
+                : $this->requests->approveOnSubmit($locked, $user, $submission);
         });
     }
 
@@ -177,10 +181,10 @@ class IntakeService
         return $missing;
     }
 
-    /** Edit, submit and attach are possible only while `draft` or `revision`. */
+    /** Edit, submit and attach are possible only while `draft`, `revision` or `rejected`. */
     public function assertEditable(DistributionRequest $request): void
     {
-        if (! in_array($request->status, [RequestStatus::Draft, RequestStatus::Revision], true)) {
+        if (! $request->status->isEditable()) {
             throw RequestProblem::stateInvalid($request->status);
         }
     }
@@ -218,9 +222,11 @@ class IntakeService
     /** @param  list<array<string, mixed>>  $items */
     private function syncItems(DistributionRequest $request, array $items): void
     {
+        $direction = $request->requestType()->first()?->cargoDirection();
         $request->items()->delete();
         foreach (array_values($items) as $i => $item) {
             $attributes = Arr::only($item, ['description', 'qty', 'uom', 'weight_kg', 'direction', 'asset_tracking_mode', 'cargo_class']);
+            $attributes['direction'] ??= $direction; // the request type says which way the goods go
             // Absent or null keeps the column default (`general`, `outbound`, `none`); volume is never read (FR-014).
             $request->items()->create(array_filter($attributes, fn ($v, $k) => $v !== null || ! in_array($k, ['direction', 'asset_tracking_mode', 'cargo_class'], true), ARRAY_FILTER_USE_BOTH) + ['line_no' => $i + 1]);
         }

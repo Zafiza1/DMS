@@ -8,9 +8,9 @@ import Icon from '../components/Icon'
 import LocationPicker from '../components/LocationPicker'
 import { Card, PageHeader } from '../components/ui'
 import { CARGO_CLASSES } from '../constants'
-import { DIRECTIONS, LOCATION_ROLES } from '../labels'
+import { LOCATION_ROLES } from '../labels'
 import {
-  CARGO_FIELDS, EDITABLE_STATUSES, ENTRY_ROLES, PRIORITY_OPTIONS, URGENT_REASON_MAX, URGENT_REASON_MIN,
+  CARGO_FIELDS, EDITABLE_STATUSES, ENTRY_ROLES, PRIORITY_OPTIONS, SENT_BACK_STATUSES, URGENT_REASON_MAX, URGENT_REASON_MIN,
   apiFieldErrors, checkForm, emptyItem, emptyStop, fieldLabel, newForm, toForm, toPayload, typeAvailable,
 } from './RequestModel'
 import { tr } from '../i18n'
@@ -101,8 +101,9 @@ export default function RequestForm() {
   const addStop = () => setForm((f) => ({ ...f, stopsTouched: true, stops: [...f.stops, emptyStop('delivery')] }))
   const removeStop = (i) => setForm((f) => ({ ...f, stopsTouched: true, stops: f.stops.filter((_, idx) => idx !== i) }))
 
+  const needsApproval = can('request:needs-approval')
   const run = (submit) => {
-    const found = checkForm(form, { submit })
+    const found = checkForm(form, { submit, needsApproval })
     setFailure(null)
     setErrors(found)
     if (Object.keys(found).length === 0) save.mutate({ submit })
@@ -114,7 +115,7 @@ export default function RequestForm() {
   if (isEdit && existing.isLoading) return <LoadingState label={tr('Memuat request…', 'Loading request…')} />
   if (isEdit && existing.error) return <ErrorState error={existing.error} onRetry={() => existing.refetch()} title={tr('Request tidak dapat dimuat', 'The request could not be loaded')} />
   if (isEdit && r && !EDITABLE_STATUSES.includes(r.status) && r.source !== 'erp') {
-    return <Banner tone="warning" title={tr('Request tidak dapat diubah', 'The request cannot be edited')}>{tr(`Request ini sudah berstatus ${r.status}. Admin hanya dapat mengubah request berstatus draf atau revisi.`, `This request is already ${r.status}. Admin can only edit requests in draft or revision.`)}</Banner>
+    return <Banner tone="warning" title={tr('Request tidak dapat diubah', 'The request cannot be edited')}>{tr(`Request ini sudah berstatus ${r.status}. Admin hanya dapat mengubah request berstatus draf, revisi, atau ditolak.`, `This request is already ${r.status}. Admin can only edit draft, revision or rejected requests.`)}</Banner>
   }
 
   const err = (key) => errors[key]
@@ -129,11 +130,11 @@ export default function RequestForm() {
       <PageHeader
         back={{ to: isEdit ? `/requests/${id}` : '/requests', label: isEdit ? tr('Kembali ke request', 'Back to request') : tr('Semua request', 'All requests') }}
         title={isEdit ? tr(`Ubah ${r?.code || 'request'}`, `Edit ${r?.code || 'request'}`) : tr('Input request distribusi', 'Enter distribution request')}
-        description={tr('Catat permintaan dari pemohon: kebutuhan, rute, prioritas, lalu muatan. Simpan sebagai draf kapan saja; ajukan bila sudah lengkap, lalu Supervisor memvalidasi.', 'Record what the requester needs: request, route, priority, then cargo. Save as a draft at any time; submit when complete, then the Supervisor validates it.')}
+        description={<>{tr('Catat permintaan dari pemohon: kebutuhan, rute, prioritas, lalu muatan. Simpan sebagai draf kapan saja; ajukan bila sudah lengkap.', 'Record what the requester needs: request, route, priority, then cargo. Save as a draft at any time; submit when complete.')} {needsApproval ? tr('Setelah diajukan, request menunggu approval.', 'A submitted request then waits for approval.') : tr('Request Anda langsung disetujui saat diajukan.', 'Your requests are approved as soon as you submit them.')}</>}
       />
 
       {routeState?.notice && <Banner tone="warning" title={tr('Lanjutkan di sini', 'Continue here')} className="mb-5">{routeState.notice}</Banner>}
-      {r?.status === 'revision' && r.decisionNote && <Banner tone="warning" title={tr('Dikembalikan untuk revisi', 'Returned for revision')} className="mb-5">{r.decisionNote}</Banner>}
+      {SENT_BACK_STATUSES.includes(r?.status) && r.decisionNote && <Banner tone="warning" title={r.status === 'rejected' ? tr('Ditolak: perbaiki lalu ajukan lagi', 'Rejected: correct it and submit again') : tr('Dikembalikan untuk revisi', 'Returned for revision')} className="mb-5">{r.decisionNote}</Banner>}
 
       <div ref={summary} tabIndex={-1} className="outline-none">
         {failure && !errorEntries.length && <ApiError error={failure} title={tr('Request tidak dapat disimpan', 'The request could not be saved')} className="mb-5" />}
@@ -277,16 +278,13 @@ export default function RequestForm() {
           <h3 className="mt-6 mb-2 text-sm font-semibold text-slate-800">{tr('Item muatan', 'Cargo items')}</h3>
           {err('items') && <p className="field-error mb-2">{err('items')}</p>}
           <div className="hidden grid-cols-12 gap-3 px-1 pb-2 text-xs font-medium text-slate-500 md:grid" aria-hidden="true">
-            <span className="col-span-2">{tr('Arah', 'Direction')}</span><span className="col-span-3">Item *</span><span className="col-span-1">{tr('Jumlah', 'Qty')}</span>
+            <span className="col-span-5">Item *</span><span className="col-span-1">{tr('Jumlah', 'Qty')}</span>
             <span className="col-span-1">{tr('Satuan', 'Unit')}</span><span className="col-span-2">{tr('Berat (kg)', 'Weight (kg)')}</span><span className="col-span-2">{tr('Kelas muatan', 'Cargo class')}</span>
           </div>
           <ul className="space-y-3">
             {form.items.map((item, i) => (
               <li key={i} className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3 md:grid-cols-12 md:border-0 md:bg-transparent md:p-0">
-                <select aria-label={tr(`Item ${i + 1} arah`, `Item ${i + 1} direction`)} className="input md:col-span-2" value={item.direction} onChange={(e) => setItem(i, 'direction', e.target.value)}>
-                  {DIRECTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                </select>
-                <input aria-label={tr(`Item ${i + 1} nama`, `Item ${i + 1} name`)} aria-invalid={err(`items.${i}.description`) ? true : undefined} className="input md:col-span-3" placeholder={tr('Mis. Tabung oksigen 6 m³', 'E.g. Oxygen cylinder 6 m³')}
+                <input aria-label={tr(`Item ${i + 1} nama`, `Item ${i + 1} name`)} aria-invalid={err(`items.${i}.description`) ? true : undefined} className="input col-span-2 md:col-span-5" placeholder={tr('Mis. Tabung oksigen 6 m³', 'E.g. Oxygen cylinder 6 m³')}
                   value={item.description} onChange={(e) => setItem(i, 'description', e.target.value)} />
                 <input aria-label={tr(`Item ${i + 1} jumlah`, `Item ${i + 1} quantity`)} aria-invalid={err(`items.${i}.qty`) ? true : undefined} className="input md:col-span-1" type="number" min="0" step="any" value={item.qty} onChange={(e) => setItem(i, 'qty', e.target.value)} />
                 <input aria-label={tr(`Item ${i + 1} satuan`, `Item ${i + 1} unit`)} className="input md:col-span-1" placeholder="tabung" value={item.uom} onChange={(e) => setItem(i, 'uom', e.target.value)} />

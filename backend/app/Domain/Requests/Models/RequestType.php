@@ -15,4 +15,16 @@ class RequestType extends Model
     {
         return ['requires_business_ref' => 'boolean', 'is_active' => 'boolean'];
     }
+
+    /** Which way the goods move for this type; null for a type without a fixed direction. */
+    public function cargoDirection(): ?string
+    {
+        return match ($this->code) {
+            'DLV' => 'outbound',
+            'PUP', 'RET' => 'inbound',
+            'MOV', 'TRF' => 'transfer',
+            'SRV' => 'service',
+            default => null,
+        };
+    }
 }

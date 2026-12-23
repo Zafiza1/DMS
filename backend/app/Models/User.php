@@ -23,6 +23,9 @@ use Laravel\Sanctum\HasApiTokens;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
+    /** The one permission that restricts its holder: their requests wait for validation. */
+    private const NEEDS_APPROVAL = 'request:needs-approval';
+
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasUuids, Notifiable;
 
@@ -101,7 +104,7 @@ class User extends Authenticatable
         // The primary Super Admin holds every web permission (APR-0018 amendment); per-record separation of duties
         // (own plan, own role, own request) is still enforced by the policies and services.
         if ($this->isPrimarySuperAdmin()) {
-            return PermissionCatalogue::forChannel('web');
+            return array_values(array_diff(PermissionCatalogue::forChannel('web'), [self::NEEDS_APPROVAL]));
         }
 
         $roles->loadMissing('permissions');
@@ -115,7 +118,24 @@ class User extends Authenticatable
             }
         }
 
+        if ($this->hasRole(Role::SUPER_ADMIN)) {
+            unset($codes[self::NEEDS_APPROVAL]);
+        }
+
         return array_values(array_intersect(array_keys($codes), $allowed));
+    }
+
+    /**
+     * Do this user's submitted requests wait for a Supervisor? A Super Admin's never do. The code restricts instead of
+     * granting, so while it is not seeded yet (between deploy and seeding) everybody else still needs approval.
+     */
+    public function needsRequestApproval(): bool
+    {
+        if ($this->hasRole(Role::SUPER_ADMIN)) {
+            return false;
+        }
+
+        return $this->hasPermission(self::NEEDS_APPROVAL) || Permission::query()->where('code', self::NEEDS_APPROVAL)->doesntExist();
     }
 
     public function hasPermission(string $code): bool
