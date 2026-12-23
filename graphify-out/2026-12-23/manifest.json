@@ -5024,9 +5024,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Seeding/DemoSeederTest.php": {
-    "mtime": 1798010109.3272486,
-    "seen": 1798010144.6364806,
-    "ast_hash": "dfe6bce6afebd45abc223c80e4b0c7ab",
+    "mtime": 1798010590.768026,
+    "seen": 1798010612.083777,
+    "ast_hash": "cb4dc536047b98a51f564ebb5c584cd1",
     "semantic_hash": ""
   },
   "backend/tests/Feature/ThreeDimensionCapacityTest.php": {
@@ -5120,9 +5120,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/LocationForm.jsx": {
-    "mtime": 1798010109.3282478,
-    "seen": 1798010144.658026,
-    "ast_hash": "947afe849b549e22cf11e7b92f33cf1e",
+    "mtime": 1798010590.7690394,
+    "seen": 1798010612.103023,
+    "ast_hash": "dbd9a8b2f68138e4882928327135182f",
     "semantic_hash": ""
   },
   "frontend/src/components/LocationPicker.jsx": {
@@ -6464,21 +6464,21 @@
     "semantic_hash": ""
   },
   "backend/database/migrations/2026_12_05_340000_034_add_location_company.php": {
-    "mtime": 1798010109.3272486,
-    "seen": 1798010144.5645206,
-    "ast_hash": "88266b750319ed64975e5325de2da72b",
+    "mtime": 1798010590.7690394,
+    "seen": 1798010612.02707,
+    "ast_hash": "007034e192c2a15b0710ec10071790d0",
     "semantic_hash": ""
   },
   "backend/database/seeders/WarehouseSeeder.php": {
-    "mtime": 1798010109.325246,
-    "seen": 1798010144.5657048,
-    "ast_hash": "062bd0b5476ec0e8bee8c8bb485410ff",
+    "mtime": 1798010590.7670264,
+    "seen": 1798010612.0281167,
+    "ast_hash": "867ad000b9370da53b04432da8d4eb9d",
     "semantic_hash": ""
   },
   "backend/tests/Feature/RouteMatrixTest.php": {
-    "mtime": 1798010117.2807124,
-    "seen": 1798010144.6356585,
-    "ast_hash": "b78f0b2f5ede63e2dd647954722331cd",
+    "mtime": 1798010590.768026,
+    "seen": 1798010612.0825386,
+    "ast_hash": "9232a309e85ecfa0cfe3ee7579758a84",
     "semantic_hash": ""
   },
   "frontend/src/components/UserMenu.jsx": {
