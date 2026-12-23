@@ -1,5 +1,6 @@
 import Icon from '../Icon'
 import { Badge } from '../ui'
+import LoadingDocuments from './LoadingDocuments'
 import { ViolationList } from './ConstraintPanel'
 import { useState } from 'react'
 import { DRAG_TYPE, PLAN_TIME_ZONE_LABEL, STOP_ROLES, generateStops, moveItem, tripLoad, violationsFor } from './planModel'
@@ -10,7 +11,7 @@ import { tr } from '../../i18n'
  * One trip of the plan (FR-012/015, SCR-03 "Trips"): vehicle, driver and helpers, schedule, job order
  * and the route's stops. Consolidation happens by assigning several shipments to the same trip.
  */
-export default function TripCard({ trip, label, state, requestsById, vehicles, crew, warehouses = [], validation, readOnly, onChange, onRemove, dragging, onDropRequest, onUnload }) {
+export default function TripCard({ trip, label, state, requestsById, vehicles, crew, warehouses = [], validation, readOnly, onChange, onRemove, dragging, onDropRequest, onUnload, planId, documents, onDocuments }) {
   const [over, setOver] = useState(false)
   const set = (patch) => onChange({ ...trip, ...patch })
   const field = (key) => (e) => set({ [key]: e.target.value })
@@ -187,6 +188,11 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
             <span className="text-xs font-medium text-slate-600">{tr('Waktu loading', 'Loading time')} ({PLAN_TIME_ZONE_LABEL})</span>
             <input type="datetime-local" value={trip.loadingAt || ''} max={trip.depart || undefined} onChange={field('loadingAt')} className={input} />
           </label>
+          <label className="flex flex-col gap-1 md:col-span-2">
+            <span className="text-xs font-medium text-slate-600">{tr('Deskripsi loading', 'Loading description')}</span>
+            <textarea rows={3} maxLength={2000} value={trip.loadingNotes || ''} onChange={field('loadingNotes')} placeholder={tr('mis. urutan muat, alat bantu, catatan barang', 'e.g. loading order, equipment, remarks')} className={input} />
+          </label>
+          <LoadingDocuments planId={planId} tripCode={trip.key} documents={documents} canEdit={!readOnly} onChanged={onDocuments} />
         </div>
       </fieldset>
 

@@ -14,7 +14,7 @@ import { Loading } from './ui'
 const SECTIONS = {
   dashboard: [['Dashboard', 'Dashboard'], '/dashboard'],
   requests: [['Semua request', 'All requests'], '/requests'],
-  plans: [['Rencana distribusi', 'Distribution plans'], '/plans'],
+  plans: [['Daftar rencana', 'Plan list'], '/plans'],
   schedule: [['Trip & jadwal', 'Trips & schedule'], '/schedule'],
   readiness: [['Kesiapan trip', 'Trip readiness'], '/readiness'],
   fleet: [['Armada', 'Fleet'], '/fleet/vehicles'],
@@ -114,7 +114,8 @@ export function Layout() {
     {
       title: tr('Operasi distribusi', 'Distribution operations'),
       links: [
-        { to: '/plans', label: tr('Rencana distribusi', 'Distribution plans'), icon: 'clipboard', show: can('plan:view') },
+        { to: '/plans/new', label: tr('Rencana distribusi', 'Distribution planning'), icon: 'route', show: can('plan:build') },
+        { to: '/plans', label: tr('Daftar rencana', 'Plan list'), icon: 'clipboard', end: true, show: can('plan:view') },
         { to: '/schedule', label: tr('Trip & jadwal', 'Trips & schedule'), icon: 'calendar', show: can('request:view') },
         { to: '/readiness', label: tr('Kesiapan trip', 'Trip readiness'), icon: 'checkCircle', show: can('readiness:view') },
       ],

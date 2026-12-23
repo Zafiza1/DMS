@@ -60,6 +60,7 @@ class VehicleRequest extends FormRequest
             'insurance_expires_on' => ['nullable', 'date_format:Y-m-d'],
             'tax_due_on' => ['nullable', 'date_format:Y-m-d'],
             'fuel_type' => ['nullable', 'string', 'max:20'],
+            'km_per_liter' => ['nullable', 'numeric', 'gt:0', 'max:100'],
             'odometer_km' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
             'odometer_read_on' => ['nullable', 'date_format:Y-m-d'],
             'required_license_class' => ['nullable', 'string', 'max:10'],

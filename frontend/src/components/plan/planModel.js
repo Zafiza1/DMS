@@ -8,7 +8,7 @@ import { tr } from '../../i18n'
  *   notes
  *   shipments[] { key, requestId, qty: { [requestItemId]: string } }
  *   trips[]     { key, vehicleId, tripDate, shift, depart, arrive, ret,      (times: datetime-local strings)
- *                 loadingLocationId, loadingPoint, loadingAt,               (warehouse, WMS dock code, time)
+ *                 loadingLocationId, loadingPoint, loadingAt, loadingNotes, (warehouse, WMS dock code, time, description)
  *                 crew[] { crewMemberId, role }, shipmentKeys[] (job order),
  *                 stops[] { role, label, requestLocationId, plannedArrivalAt } }
  * Keys: saved items use their code (the API keeps a code when it is sent back as key); unsaved items
@@ -111,7 +111,7 @@ export function generateStops(trip, shipments, requestsById) {
 export function emptyTrip(date) {
   return {
     key: newKey('t'), vehicleId: '', tripDate: date || todayLocal(), shift: '',
-    depart: '', arrive: '', ret: '', loadingLocationId: '', loadingPoint: '', loadingAt: '', crew: [], shipmentKeys: [], stops: [],
+    depart: '', arrive: '', ret: '', loadingLocationId: '', loadingPoint: '', loadingAt: '', loadingNotes: '', crew: [], shipmentKeys: [], stops: [],
   }
 }
 
@@ -147,6 +147,7 @@ export function planToState(plan) {
       loadingLocationId: t.loadingLocation?.id || '',
       loadingPoint: t.loadingPoint || '',
       loadingAt: toLocalInput(t.loadingAt),
+      loadingNotes: t.loadingNotes || '',
       crew: (t.crew || []).map((c) => ({ crewMemberId: c.crewMemberId, role: c.role })),
       shipmentKeys: (t.jobs || []).map((j) => j.shipmentKey),
       stops: (t.stops || []).map((s) => ({
@@ -178,6 +179,7 @@ export function toDocument(state) {
       loading_location_id: t.loadingLocationId || null,
       loading_point: t.loadingPoint?.trim() || null,
       loading_at: toIso(t.loadingAt),
+      loading_notes: t.loadingNotes?.trim() || null,
       crew: t.crew.filter((c) => c.crewMemberId).map((c) => ({ crew_member_id: c.crewMemberId, role: c.role })),
       shipment_keys: t.shipmentKeys,
       stops: t.stops.map((s) => ({

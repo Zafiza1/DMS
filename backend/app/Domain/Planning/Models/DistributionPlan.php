@@ -61,6 +61,11 @@ class DistributionPlan extends Model
         return $this->hasMany(Shipment::class, 'plan_id')->orderBy('seq');
     }
 
+    public function loadingDocuments(): HasMany
+    {
+        return $this->hasMany(TripLoadingDocument::class, 'plan_id')->orderBy('created_at');
+    }
+
     public function trips(): HasMany
     {
         return $this->hasMany(Trip::class, 'plan_id');

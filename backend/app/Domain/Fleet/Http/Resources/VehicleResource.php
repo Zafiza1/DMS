@@ -34,6 +34,7 @@ class VehicleResource extends JsonResource
             'chassisNo' => $this->chassis_no,
             'engineNo' => $this->engine_no,
             'fuelType' => $this->fuel_type,
+            'kmPerLiter' => $this->km_per_liter,
             'odometerKm' => $this->odometer_km,
             'odometerReadOn' => $this->odometer_read_on?->toDateString(),
             'requiredLicenseClass' => $this->required_license_class,

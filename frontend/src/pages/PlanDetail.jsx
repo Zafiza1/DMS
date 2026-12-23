@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
 import { ViolationList } from '../components/plan/ConstraintPanel'
+import LoadingDocuments from '../components/plan/LoadingDocuments'
 import { Alert, Badge, Card, Details, EmptyState, Loading, PageHeader, StatusBadge, Steps } from '../components/ui'
 import { changeStatus, titleCase } from '../labels'
 import PlanChangeForm from './PlanChangeForm'
@@ -83,7 +84,7 @@ export default function PlanDetail() {
   return (
     <div>
       <PageHeader
-        back={{ to: '/plans', label: tr('Rencana distribusi', 'Distribution plans') }}
+        back={{ to: '/plans', label: tr('Daftar rencana', 'Plan list') }}
         title={<>{tr('Rencana', 'Plan')} <span className="font-mono">{plan.code}</span></>}
         meta={<><StatusBadge kind="plan" status={plan.status} /><Badge tone="slate">{tr('Versi', 'Version')} {plan.version}</Badge></>}
         description={tr(`${plan.trips.length} trip · ${plan.shipments.length} shipment · disusun ${plan.createdBy || '—'}`, `${plan.trips.length} trip(s) · ${plan.shipments.length} shipment(s) · built by ${plan.createdBy || '—'}`)}
@@ -269,6 +270,9 @@ function NextStep({ plan, user, can, pendingChanges }) {
 }
 
 function PlanContent({ plan }) {
+  const qc = useQueryClient()
+  const { can } = useAuth()
+  const canAttach = can('plan:build', 'plan:loading-check') && ['draft', 'pending_approval', 'active'].includes(plan.status)
   const validation = plan.validation
   const clean = validation && validation.errors === 0 && validation.warnings === 0
   return (
@@ -299,6 +303,7 @@ function PlanContent({ plan }) {
                 <dd>{formatWib(t.scheduledDepartAt)}{t.shift ? ` · shift ${t.shift}` : ''}{t.plannedReturnAt && <span className="text-slate-500"> · {tr('kembali', 'back')} {formatWib(t.plannedReturnAt)}</span>}</dd>
                 <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="mapPin" className="size-3.5" />Loading</dt>
                 <dd>{[t.loadingLocation?.name, t.loadingPoint, t.loadingAt && formatWib(t.loadingAt)].filter(Boolean).join(' · ') || <span className="text-amber-700">{tr('Titik loading belum diisi', 'Loading point not filled in')}</span>}</dd>
+                {t.loadingNotes && <><dt className="text-slate-500">{tr('Deskripsi loading', 'Loading description')}</dt><dd className="whitespace-pre-line">{t.loadingNotes}</dd></>}
                 <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="users" className="size-3.5" />{tr('Kru', 'Crew')}</dt>
                 <dd>{t.crew.length ? t.crew.map((c) => `${c.name} (${c.role})`).join(', ') : '—'}</dd>
                 <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="package" className="size-3.5" />{tr('Membawa', 'Carries')}</dt>
@@ -306,6 +311,10 @@ function PlanContent({ plan }) {
                 <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="route" className="size-3.5" />{tr('Rute', 'Route')}</dt>
                 <dd>{t.stops.map((s) => s.label).join(' → ') || '—'}</dd>
               </dl>
+              <div className="mt-4 border-t border-slate-100 pt-3">
+                <LoadingDocuments planId={plan.id} tripCode={t.code} documents={t.loadingDocuments} canEdit={canAttach}
+                  onChanged={() => qc.invalidateQueries({ queryKey: ['plan', plan.id] })} />
+              </div>
             </article>
           ))}
           {plan.trips.length === 0 && <p className="text-slate-500">{tr('Tidak ada trip.', 'No trips.')}</p>}

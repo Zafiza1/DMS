@@ -46,6 +46,7 @@ DECLARE
         'customers=SIU', 'employees=SIU',
         -- planning (PlanBuilder::clearStructure and PlanChangeApplier delete draft structure; trips: trigger limits it to draft plans)
         'distribution_plans=SIU', 'shipments=SIUD', 'trips=SIUD', 'trip_jobs=SIUD', 'trip_stops=SIUD', 'trip_crew=SIUD',
+        'trip_loading_documents=SIUD',
         'plan_change_requests=SIU', 'cargo_compatibility_rules=SIU',
         -- fleet and readiness (vehicle_attachments: T-064 document removal, RC-1; crew_leaves: T-065 leave removal; both DELETE the row)
         'vehicles=SIU', 'vehicle_attachments=SIUD', 'vehicle_blocks=SIU', 'crew_members=SIU', 'crew_leaves=SIUD', 'shifts=SIU',
@@ -160,6 +161,7 @@ DECLARE
         'trip_crew=id,trip_id,crew_member_id,role,created_at,updated_at',
         'trip_jobs=id,trip_id,shipment_id,distribution_request_id,seq,status,completed_at,created_at,updated_at',
         'trip_loading_checks=id,trip_id,plan_id,result,checked_by,checked_at',
+        'trip_loading_documents=id,plan_id,trip_code,mime,size_bytes,uploaded_by,created_at,updated_at',
         'trip_readiness_warnings=id,trip_id,resource_type,resource_id,code,document,expires_on,raised_at,resolved_at',
         'trip_stops=id,trip_id,seq,request_location_id,role,label,planned_arrival_at,arrived_at,departed_at,created_at,updated_at',
         'trips=id,code,plan_id,vehicle_id,driver_id,status,trip_date,shift,scheduled_depart_at,planned_arrival_at,planned_return_at,actual_depart_at,actual_return_at,version,loading_location_id,loading_point,loading_at,created_at,updated_at',
@@ -168,7 +170,7 @@ DECLARE
         'users=id,email_verified_at,created_at,updated_at,department_id,is_active,is_primary_super_admin',
         'vehicle_attachments=id,vehicle_id,kind,mime,size_bytes,uploaded_by,created_at,updated_at',
         'vehicle_blocks=id,vehicle_id,block_type,starts_at,ends_at,origin,trip_checklist_id,created_by,cleared_at,cleared_by,created_at,updated_at',
-        'vehicles=id,plate_no,type,ownership,capacity_weight_kg,capacity_volume_m3,capacity_dims,equipment,eligible_cargo,status,created_at,updated_at,brand,model,year,colour,chassis_no,engine_no,stnk_no,kir_no,stnk_expires_on,kir_expires_on,insurance_expires_on,tax_due_on,fuel_type,odometer_km,odometer_read_on,required_license_class,home_depot_id,gps_device_id,vendor_name,contract_from,contract_to,updated_by'
+        'vehicles=id,plate_no,type,ownership,capacity_weight_kg,capacity_volume_m3,capacity_dims,equipment,eligible_cargo,status,created_at,updated_at,brand,model,year,colour,chassis_no,engine_no,stnk_no,kir_no,stnk_expires_on,kir_expires_on,insurance_expires_on,tax_due_on,fuel_type,km_per_liter,odometer_km,odometer_read_on,required_license_class,home_depot_id,gps_device_id,vendor_name,contract_from,contract_to,updated_by'
     ];
     entry text;
     tbl text;

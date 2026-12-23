@@ -13,7 +13,7 @@ const fmt = formatQty
  * Requests whose goods are not all on a trip yet. Drag a card onto a trip (or use "Load onto…")
  * and the builder loads as much as that vehicle still takes; whatever does not fit stays here.
  */
-export default function LoadBoard({ state, requestsById, tripLabels, readOnly, onLoad, onAddRequest, onRemoveRequest, onDragChange }) {
+export default function LoadBoard({ state, requestsById, tripLabels, readOnly, onLoad, vehicleOptions = [], onLoadVehicle, onAddRequest, onRemoveRequest, onDragChange }) {
   const requestIds = state.requestIds || []
   const waiting = requestIds
     .map((id) => requestsById[id])
@@ -39,7 +39,7 @@ export default function LoadBoard({ state, requestsById, tripLabels, readOnly, o
           <Icon name="checkCircle" />{requestIds.length ? tr('Semua sudah dimuat ke trip.', 'Everything is loaded onto trips.') : tr('Belum ada request — tambahkan request tervalidasi untuk direncanakan.', 'No requests yet — add validated requests to plan.')}
         </p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid gap-3 2xl:grid-cols-2">
           {waiting.map(({ request, lines }) => {
             const load = linesLoad(lines)
             const partly = lines.some((l) => l.qty < Number(l.item.qty))
@@ -74,10 +74,15 @@ export default function LoadBoard({ state, requestsById, tripLabels, readOnly, o
                 </p>
                 {!readOnly && (
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <select value="" aria-label={tr(`Muat ${request.code} ke trip`, `Load ${request.code} onto a trip`)} onChange={(e) => e.target.value && onLoad(request.id, e.target.value)}
+                    <select value="" aria-label={tr(`Muat ${request.code} ke trip`, `Load ${request.code} onto a trip`)} onChange={(e) => {
+                        const v = e.target.value
+                        if (v.startsWith('vehicle:')) onLoadVehicle(request.id, v.slice(8))
+                        else if (v) onLoad(request.id, v)
+                      }}
                       className="min-w-0 flex-1 border px-2 py-1 text-xs">
                       <option value="">{tr('Muat ke…', 'Load onto…')}</option>
                       {state.trips.map((t, i) => <option key={t.key} value={t.key}>{tripLabels[t.key] || `Trip ${i + 1}`}</option>)}
+                      {vehicleOptions.length > 0 && <optgroup label={tr('Armada kosong', 'Free vehicles')}>{vehicleOptions.map((v) => <option key={v.id} value={`vehicle:${v.id}`}>{v.plateNo} · {v.type}</option>)}</optgroup>}
                     </select>
                     <button type="button" onClick={() => onRemoveRequest(request.id)} aria-label={tr(`Hapus ${request.code} dari rencana`, `Remove ${request.code} from the plan`)}
                       className="btn btn-ghost btn-sm text-slate-500 hover:text-red-600"><Icon name="trash" className="size-3.5" /></button>

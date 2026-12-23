@@ -33,7 +33,7 @@ class DistributionRequestController extends Controller
 {
     use AuthorizesRequests;
 
-    private const DETAIL = ['requestType', 'requester.department', 'department', 'items', 'locations', 'attachments', 'approvals.approver', 'validator', 'enteredBy', 'openWarnings'];
+    private const DETAIL = ['requestType', 'requester.department', 'department', 'items', 'locations.master:id,region,city,latitude,longitude', 'attachments', 'approvals.approver', 'validator', 'enteredBy', 'openWarnings'];
 
     public function __construct(
         private readonly RequestService $requests,

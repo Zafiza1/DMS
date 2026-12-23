@@ -363,6 +363,10 @@ Constraint engine (`PlanConstraintChecker`, used by validate/submit/approve and 
 
 **Plan trips (2026-12-23).** `trips[]` of `POST /plans` and `PATCH /plans/{id}` also take `loading_location_id` (active warehouse), `loading_point` (dock code of the WMS, max 60) and `loading_at` (not after `scheduled_depart_at`). Two trips of one vehicle or crew member clash when their planned times overlap; without both a departure and a return time on both trips, the same date and shift decides, as before.
 
+Loading also takes `loading_notes` (max 2000). Files of the loading step: `POST /plans/{plan}/trips/{tripCode}/loading-documents` (`file`: pdf/jpg/png, max 10 MB, 10 per trip; `plan:build` or `plan:loading-check`; plan draft, pending or active), `GET` and `DELETE /plans/{plan}/loading-documents/{documentId}`. They hang on the trip code, because saving a draft gives its trips new ids.
+
+**Cost rates.** `GET /plans/cost-rates` (`plan:view`) and `PUT /plans/cost-rates` (`trip_costs:manage`): `{regions: [{region, driver, helper}], fuels: [{type, price}]}`, whole rupiah, replaced as a whole. The planning canvas combines them with the vehicle's `km_per_liter` and the coordinates of the locations; the result is an estimate and is not stored.
+
 ### 5.5 Trips & Driver Execution (`/trips`, `/driver/*`)
 | Method & path | Permission | Purpose |
 |---|---|---|

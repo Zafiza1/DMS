@@ -33,6 +33,7 @@ final class PermissionCatalogue
         'plan_change:approve' => ['Decide plan change', [Role::MANAGER]],
         'plan:loading-check' => ['Record the loading check', [Role::SUPERVISOR]],
         'plan_change:cancel' => ['Withdraw own plan change request', [Role::MANAGER, Role::SUPERVISOR]],
+        'trip_costs:manage' => ['Edit crew allowance per region and fuel prices', [Role::SUPER_ADMIN, Role::MANAGER]],
         'cargo_rules:view' => ['Read cargo rules', [Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN]],
         'cargo_rules:manage' => ['Edit rules (never add or delete; HSE reference gate)', [Role::MANAGER]],
         'fleet:view' => ['Vehicles, availability, documents status, crew list (masked PII)', [Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN]],

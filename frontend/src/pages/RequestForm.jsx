@@ -202,7 +202,7 @@ export default function RequestForm() {
                   </select>
                   {form.stops.length > 2 && (
                     <button type="button" className="btn btn-ghost btn-sm ml-auto text-slate-500 hover:text-red-600" onClick={() => removeStop(i)} aria-label={tr(`Hapus titik ${i + 1}`, `Remove point ${i + 1}`)}>
-                      <Icon name="trash" className="size-4" />Hapus
+                      <Icon name="trash" className="size-4" />{tr('Hapus', 'Remove')}
                     </button>
                   )}
                 </div>
@@ -312,7 +312,7 @@ export default function RequestForm() {
         <button type="button" onClick={() => navigate(-1)} disabled={busy} className="btn btn-secondary">{tr('Batal', 'Cancel')}</button>
         <button type="submit" disabled={busy} className="btn btn-secondary">{busy && !save.variables?.submit ? tr('Menyimpan…', 'Saving…') : tr('Simpan draf', 'Save draft')}</button>
         <button type="button" disabled={busy} onClick={() => run(true)} className="btn btn-primary">
-          <Icon name="send" />{busy && save.variables?.submit ? 'Mengajukan…' : tr('Simpan dan ajukan', 'Save and submit')}
+          <Icon name="send" />{busy && save.variables?.submit ? tr('Mengajukan…', 'Submitting…') : tr('Simpan dan ajukan', 'Save and submit')}
         </button>
       </div>
     </form>

@@ -22,6 +22,8 @@ class RequestLocationResource extends JsonResource
             'timeWindowEnd' => $this->time_window_end ? substr($this->time_window_end, 0, 5) : null,
             'lat' => $this->lat,
             'lng' => $this->lng,
+            // Current master data, for the route and cost estimate of the planning canvas (detail view only).
+            'master' => $this->whenLoaded('master', fn () => $this->master ? ['region' => $this->master->region, 'city' => $this->master->city, 'lat' => $this->master->latitude, 'lng' => $this->master->longitude] : null),
         ];
     }
 }

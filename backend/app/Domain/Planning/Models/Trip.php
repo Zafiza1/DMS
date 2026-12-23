@@ -26,7 +26,7 @@ class Trip extends Model
         'code', 'plan_id', 'vehicle_id', 'driver_id', 'status', 'trip_date', 'shift',
         'scheduled_depart_at', 'planned_arrival_at', 'planned_return_at',
         'actual_depart_at', 'actual_return_at', 'version',
-        'loading_location_id', 'loading_point', 'loading_at',
+        'loading_location_id', 'loading_point', 'loading_at', 'loading_notes',
     ];
 
     protected function casts(): array

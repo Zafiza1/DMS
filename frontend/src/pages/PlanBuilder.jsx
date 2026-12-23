@@ -1,29 +1,37 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
-import { moveCylinders } from '../api/plans'
+import { getScheduleBoard } from '../api/fleet'
+import { fetchCostRates, moveCylinders } from '../api/plans'
 import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
 import ConstraintPanel from '../components/plan/ConstraintPanel'
+import CostAnalytics from '../components/plan/CostAnalytics'
+import FleetPanel from '../components/plan/FleetPanel'
 import LoadBoard from '../components/plan/LoadBoard'
 import OrderPool from '../components/plan/OrderPool'
+import RouteAnalytics from '../components/plan/RouteAnalytics'
+import { canTake, tripForVehicle, vehicleDay } from '../components/plan/fleetModel'
+import { applyOrder, mergeStops, tripEstimate } from '../components/plan/routeModel'
 import { fmtNum, unitWord } from '../components/plan/cylinderModel'
 import { Alert, Badge, EmptyState, Loading, PageHeader, StatusBadge } from '../components/ui'
 import { planStatus, requestStatus } from '../labels'
 import ShipmentsSection from '../components/plan/ShipmentsSection'
 import TripCard from '../components/plan/TripCard'
 import {
-  assignShipment, emptyTrip, generateStops, initialState, loadOntoTrip, planToState, readableErrors, structuralProblems, toDocument, tripLoad, unloadShipment,
+  assignShipment, emptyTrip, generateStops, initialState, loadOntoTrip, planToState, readableErrors, structuralProblems, toDocument, todayLocal, tripLoad, unloadShipment,
 } from '../components/plan/planModel'
 import { formatQty } from '../format'
 import { tr } from '../i18n'
 
 const networkOnly = (count, error) => !error?.status && count < 2
 const BUILDERS = ['plan:build'] // permission code (APR-0018)
+const NO_RATES = { regions: [], fuels: [] }
 
 /**
- * SCR-03 Distribution Plan Builder (T-032; FR-011..016; APR-0005 D-01/D-02/D-03).
+ * SCR-03 Distribution Plan Builder: the planning canvas. Requests on the left, fleet with route and cost analytics on
+ * the right, trip details below (T-032; FR-011..016; APR-0005 D-01/D-02/D-03).
  * `/plans/new?requests=id,id` starts from requests chosen in the queue; `/plans/:id/edit` opens a
  * saved plan (editable while draft, read-only once submitted). Loads the requests, usable vehicles
  * and active crew, then hands a fully loaded snapshot to the editor.
@@ -148,6 +156,18 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
   const [acknowledged, setAcknowledged] = useState(false)
   const [status, setStatus] = useState(notice)
   const [dragging, setDragging] = useState(null)
+  const { can } = useAuth()
+  const [day, setDay] = useState(() => state.trips[0]?.tripDate || todayLocal())
+  const schedule = useQuery({
+    queryKey: ['schedule-board', day, 'canvas'],
+    queryFn: () => getScheduleBoard({ from: day, to: day, view: 'day', resource: 'vehicle' }),
+    retry: networkOnly,
+  })
+  const ratesQuery = useQuery({ queryKey: ['cost-rates'], queryFn: fetchCostRates, retry: networkOnly })
+  const rates = ratesQuery.data?.data || NO_RATES
+  // A drop may first have to fetch the request; the load then applies to the state of that moment, not of the drop.
+  const latest = useRef(state)
+  useEffect(() => { latest.current = state }, [state])
 
   const dirty = savedDoc === null || JSON.stringify(toDocument(state)) !== savedDoc
   const submitted = Boolean(plan) && plan.status !== 'draft'
@@ -223,13 +243,17 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
     if (found.length === 0) save.mutate()
   }
 
-  const addRequest = async (requestId) => {
+  const fetchPlannable = async (requestId) => {
     const res = await qc.fetchQuery({ queryKey: ['request', requestId], queryFn: () => api(`/requests/${requestId}`) })
     const request = res.data
     if (request.status !== 'validated') throw new Error(tr(`${request.code} berstatus “${requestStatus(request.status).label}”; hanya request yang siap direncanakan yang dapat ditambahkan.`, `${request.code} is “${requestStatus(request.status).label}”; only requests that are ready to plan can be added.`))
     setRequestsById((m) => ({ ...m, [request.id]: request }))
+    return request
+  }
+  const addRequest = async (requestId) => {
+    const request = await fetchPlannable(requestId)
     setState((s) => ({ ...s, requestIds: [...(s.requestIds || []).filter((x) => x !== request.id), request.id] }))
-    setStatus(tr(`${request.code} ditambahkan — seret ke trip untuk memuatnya.`, `${request.code} added — drag it onto a trip to load it.`))
+    setStatus(tr(`${request.code} ditambahkan — seret ke armada untuk memuatnya.`, `${request.code} added — drag it onto a vehicle to load it.`))
   }
   const removeRequest = (requestId) => {
     setStatus(tr(`${requestsById[requestId]?.code || 'Request'} dihapus dari rencana.`, `${requestsById[requestId]?.code || 'Request'} removed from the plan.`))
@@ -245,24 +269,27 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
   }
 
   /** Stops the planner has not edited follow the trip's loads; edited stops are left alone. */
-  const withAutoStops = (before, after) => ({
+  const withAutoStops = (before, after, known = requestsById) => ({
     ...after,
     trips: after.trips.map((t) => {
       const old = before.trips.find((x) => x.key === t.key)
       if (!old || old.shipmentKeys.join() === t.shipmentKeys.join()) return t
       const shape = (stops) => JSON.stringify(stops.map((x) => [x.role, x.label, x.requestLocationId, x.plannedArrivalAt || '']))
-      const untouched = old.stops.length === 0 || shape(old.stops) === shape(generateStops(old, before.shipments, requestsById))
-      if (!untouched) return t
-      return { ...t, stops: t.shipmentKeys.length ? generateStops(t, after.shipments, requestsById) : [] }
+      const untouched = old.stops.length === 0 || shape(old.stops) === shape(generateStops(old, before.shipments, known))
+      if (!untouched) {
+        const merged = mergeStops(old.stops, generateStops(old, before.shipments, known), generateStops(t, after.shipments, known))
+        return merged ? { ...t, stops: t.shipmentKeys.length ? merged : [] } : t
+      }
+      return { ...t, stops: t.shipmentKeys.length ? generateStops(t, after.shipments, known) : [] }
     }),
   })
 
   /** Drag-and-drop (or "Load onto…"): load as much of the request as the trip's vehicle still takes. */
-  const loadRequest = (requestId, tripKey) => {
+  const loadRequest = (requestId, tripKey, base = latest.current, known = requestsById, name = tripLabels[tripKey]) => {
     setDragging(null)
-    const request = requestsById[requestId]
-    const label = tripLabels[tripKey] || tr('trip ini', 'the trip')
-    const result = loadOntoTrip(state, requestId, tripKey, requestsById, vehicles)
+    const request = known[requestId]
+    const label = name || tr('trip ini', 'the trip')
+    const result = loadOntoTrip(base, requestId, tripKey, known, vehicles)
     const fmt = formatQty
     const unit = (item, n) => (item.uom || 'unit') + ((item.uom || 'unit') === 'unit' && n !== 1 ? 's' : '')
     // Per line, so different units are never added together: "50 of 100 tabung + 10 of 40 drum".
@@ -278,7 +305,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
           : tr(`${label} penuh — tidak ada ${request?.code} yang muat. Lepas di trip lain atau pilih kendaraan lebih besar.`, `${label} is full — nothing of ${request?.code} fits. Drop it on another trip or choose a bigger vehicle.`))
       return
     }
-    setState(withAutoStops(state, result.state))
+    setState(withAutoStops(base, result.state, known))
     const kg = result.load.weightUnknown ? '' : ` (≈ ${fmt(result.load.kg)} kg)`
     if (result.noVehicle) {
       setStatus(tr(`Semua ${loadedText} dari ${request.code} dimuat ke ${label}${kg}. Pilih kendaraan untuk trip ini agar muatan dapat dicek.`, `Loaded all ${loadedText} of ${request.code} onto ${label}${kg}. Choose a vehicle for this trip to check the load.`))
@@ -289,6 +316,36 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
       setStatus(tr(`${loadedText} dari ${request.code} dimuat ke ${label}${kg}.`, `Loaded ${loadedText} of ${request.code} onto ${label}${kg}.`))
     }
   }
+  /** The request as loaded in this plan, fetched first when it was dragged straight from the list. */
+  const withRequest = async (requestId, then) => {
+    try {
+      const request = requestsById[requestId] || await fetchPlannable(requestId)
+      then({ ...requestsById, [requestId]: request })
+    } catch (e) {
+      setDragging(null)
+      setStatus(e.message)
+    }
+  }
+  const dropOnTrip = (requestId, tripKey) => withRequest(requestId, (known) => loadRequest(requestId, tripKey, latest.current, known))
+  /** Drop on a vehicle: use its trip of that day, or an untouched trip, or start a new one. */
+  const dropOnVehicle = (requestId, vehicleId) => withRequest(requestId, (known) => {
+    const now = latest.current
+    const plate = vehicles.find((v) => v.id === vehicleId)?.plateNo
+    const found = tripForVehicle(now, vehicleId, day)
+    const trip = found ? { ...found, vehicleId, tripDate: day, ...(found.depart && found.depart.slice(0, 10) !== day ? { depart: '', arrive: '', ret: '', loadingAt: '' } : {}) } : { ...emptyTrip(day), vehicleId }
+    const base = { ...now, trips: found ? now.trips.map((t) => (t.key === found.key ? trip : t)) : [...now.trips, trip] }
+    loadRequest(requestId, trip.key, base, known, found ? `${tripLabels[trip.key]} · ${plate}` : plate)
+  })
+  const applyRoute = (tripKey, order) => {
+    setState((s) => ({ ...s, trips: s.trips.map((t) => (t.key === tripKey ? { ...t, stops: applyOrder(t.stops, order) } : t)) }))
+    setStatus(tr(`Rute paling efisien dipakai untuk ${tripLabels[tripKey]}.`, `The most efficient route is used for ${tripLabels[tripKey]}.`))
+  }
+  const setDocuments = (tripKey, loadingDocuments) => {
+    const next = { ...plan, trips: plan.trips.map((t) => (t.key === tripKey ? { ...t, loadingDocuments } : t)) }
+    setPlan(next)
+    qc.setQueryData(['plan', plan.id], { data: next })
+  }
+
   const unload = (shipmentKey) => {
     const code = requestsById[state.shipments.find((x) => x.key === shipmentKey)?.requestId]?.code
     setState(withAutoStops(state, unloadShipment(state, shipmentKey)))
@@ -302,6 +359,17 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
     return { key: t.key, label: tripLabels[t.key], ...load, capacityKg: v?.capacityWeightKg ? Number(v.capacityWeightKg) : null }
   })
 
+  const estimates = useMemo(() => state.trips.filter((t) => t.shipmentKeys.length > 0).map((trip) => ({
+    trip, estimate: tripEstimate({ trip, requestsById, vehicle: vehicles.find((v) => v.id === trip.vehicleId), warehouses, rates }),
+  })), [state.trips, requestsById, vehicles, warehouses, rates])
+  const analytics = estimates.map((x) => {
+    const plate = vehicles.find((v) => v.id === x.trip.vehicleId)?.plateNo
+    return { ...x, label: plate ? `${tripLabels[x.trip.key]} · ${plate}` : tripLabels[x.trip.key] }
+  })
+  const saved = (tripKey) => plan?.trips.find((t) => t.key === tripKey)
+  const rows = schedule.data?.data?.rows
+  const freeVehicles = vehicles.filter((v) => canTake(vehicleDay(rows?.find((r) => r.resourceId === v.id), day, plan?.id).kind))
+
   const errors = validation?.errors ?? 0
   const warnings = validation?.warnings ?? 0
   const canSubmit = plan && !readOnly && !dirty && validation && errors === 0 && (warnings === 0 || acknowledged)
@@ -313,13 +381,13 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
   return (
     <div>
       <PageHeader
-        back={plan ? { to: `/plans/${plan.id}`, label: tr(`Rencana ${plan.code}`, `Plan ${plan.code}`) } : { to: '/requests?tab=ready', label: tr('Semua request', 'All requests') }}
+        back={plan ? { to: `/plans/${plan.id}`, label: tr(`Rencana ${plan.code}`, `Plan ${plan.code}`) } : { to: '/plans', label: tr('Daftar rencana', 'Plan list') }}
         title={plan ? <>{tr('Penyusun rencana ·', 'Plan builder ·')} <span className="font-mono">{plan.code}</span></> : tr('Rencana distribusi baru', 'New distribution plan')}
         meta={<>
           {plan && <StatusBadge kind="plan" status={plan.status} />}
           {dirty && !submitted && <Badge tone="amber" dot>{tr('Ada perubahan belum disimpan', 'Unsaved changes')}</Badge>}
         </>}
-        description={tr('Seret setiap request ke trip — kendaraan diisi sampai kapasitasnya dan sisanya menunggu trip berikutnya. Tetapkan sopir dan waktu berangkat untuk setiap trip, lalu ajukan rencana untuk persetujuan.', 'Drag each request onto a trip — the vehicle is filled up to its capacity and the rest waits for the next trip. Give each trip a driver and a departure time, then submit the plan for approval.')}
+        description={tr('Seret request dari kiri ke armada di kanan. Lengkapi sopir dan jam di detail trip, simpan, lalu ajukan.', 'Drag requests from the left onto a vehicle on the right. Fill in the driver and times in the trip details, save, then submit.')}
       />
       <p role="status" className={status ? 'mb-4 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700' : 'sr-only'}>{status}</p>
 
@@ -332,44 +400,42 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
         </Alert>
       )}
 
-      {!submitted && (
-        <ol aria-label={tr('Cara menyusun rencana', 'How to build a plan')} className="mb-6 grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            [tr('Pilih kendaraan', 'Choose vehicles'), tr('Tambah satu trip per kendaraan dan pilih kendaraannya, agar kapasitasnya diketahui.', 'Add a trip per vehicle and pick the vehicle, so its capacity is known.')],
-            [tr('Seret untuk memuat', 'Drag to load'), tr('Seret request ke trip. Setiap lepasan memuat yang muat; sisanya tetap menunggu.', 'Drag requests onto trips. Each drop loads what fits; the rest stays waiting.')],
-            [tr('Simpan dan cek', 'Save and check'), tr('Menyimpan menjalankan pengecekan rencana. Perbaiki setiap error; tinjau peringatan.', 'Saving runs the plan check. Fix every error; review warnings.')],
-            [tr('Ajukan', 'Submit'), tr('Kirim rencana ke Manager Distribusi untuk persetujuan.', 'Send the plan to a Distribution Manager for approval.')],
-          ].map(([title, text], i) => (
-            <li key={title} className="flex gap-3 rounded-xl border border-slate-200 bg-white p-3">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-semibold text-blue-700">{i + 1}</span>
-              <span><span className="font-medium text-slate-900">{title}</span><span className="block text-xs text-slate-500">{text}</span></span>
-            </li>
-          ))}
-        </ol>
-      )}
-
-      <div className="grid gap-6 xl:grid-cols-3">
-        <div className="min-w-0 space-y-6 xl:col-span-2">
+      <div className="mb-6 grid items-start gap-6 lg:grid-cols-2" data-testid="planning-canvas">
+        <div className="min-w-0 space-y-6">
+          {(state.requestIds || []).length > 0 && (
+            <LoadBoard
+              state={state} requestsById={requestsById} tripLabels={tripLabels} readOnly={readOnly}
+              vehicleOptions={freeVehicles} onLoadVehicle={dropOnVehicle}
+              onLoad={dropOnTrip} onAddRequest={addRequest} onRemoveRequest={removeRequest} onDragChange={setDragging}
+            />
+          )}
           {!submitted && (
             <OrderPool
               trips={state.trips.filter((t) => !t.key.startsWith('new-')).map((t) => ({ key: t.key, label: tripLabels[t.key] }))}
               canMove={Boolean(plan) && !dirty && !readOnly}
               blockedReason={!plan ? tr('Simpan draf dulu; pemindahan tabung berlaku pada rencana yang sudah disimpan.', 'Save the draft first; cylinder moves apply to a saved plan.') : dirty ? tr('Simpan perubahan dulu sebelum memindahkan tabung.', 'Save your changes before moving cylinders.') : null}
-              onMove={moveUnits}
-              onAdd={(rid) => addRequest(rid).catch((e) => setStatus(e.message))}
+              onMove={moveUnits} placed={state.requestIds || []} onDragChange={readOnly ? undefined : setDragging}
+              onAdd={readOnly ? undefined : (rid) => addRequest(rid).catch((e) => setStatus(e.message))}
             />
           )}
-          <div>
-            <LoadBoard
-              state={state} requestsById={requestsById} tripLabels={tripLabels} readOnly={readOnly}
-              onLoad={loadRequest} onAddRequest={addRequest} onRemoveRequest={removeRequest} onDragChange={setDragging}
-            />
-          </div>
+        </div>
+        <div className="min-w-0 space-y-6">
+          <FleetPanel
+            vehicles={vehicles} state={state} requestsById={requestsById} tripLabels={tripLabels} day={day} onDay={setDay}
+            rows={rows} scheduleError={schedule.error} planId={plan?.id} readOnly={readOnly} dragging={Boolean(dragging)} onDropRequest={dropOnVehicle}
+          />
+          <RouteAnalytics items={analytics} readOnly={readOnly} onApply={applyRoute} />
+          <CostAnalytics items={analytics} rates={rates} ratesError={ratesQuery.error} canManage={can('trip_costs:manage') && ratesQuery.isSuccess}
+            regionNames={[...new Set(analytics.flatMap((x) => x.estimate.regions.map((r) => r.region)).filter(Boolean))]} />
+        </div>
+      </div>
 
+      <div className="grid gap-6 xl:grid-cols-3">
+        <div className="min-w-0 space-y-6 xl:col-span-2">
           <section aria-labelledby="trips-heading" className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
-                <h2 id="trips-heading" className="text-base font-semibold text-slate-900">{tr('Trip', 'Trips')}</h2>
+                <h2 id="trips-heading" className="text-base font-semibold text-slate-900">{tr('Detail trip', 'Trip details')}</h2>
                 <p className="text-sm text-slate-500">{tr('Satu trip adalah satu kendaraan yang berangkat. Beberapa shipment di trip yang sama berjalan bersama.', 'One trip is one vehicle going out. Several shipments on the same trip travel together.')}</p>
               </div>
               {!readOnly && (
@@ -382,7 +448,10 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
               <TripCard
                 key={trip.key} trip={trip} label={tripLabels[trip.key]} state={state} requestsById={requestsById}
                 vehicles={vehicles} crew={crew} warehouses={warehouses} validation={dirty ? null : validation} readOnly={readOnly}
-                onChange={(next) => setState((s) => ({ ...s, trips: s.trips.map((t, j) => (j === i ? next : t)) }))}
+                onChange={(next) => {
+                  if (next.tripDate && next.tripDate !== trip.tripDate) setDay(next.tripDate) // the fleet panel shows the day being planned
+                  setState((s) => ({ ...s, trips: s.trips.map((t, j) => (j === i ? next : t)) }))
+                }}
                 onRemove={() => {
                   setStatus(tr(`${tripLabels[trip.key]} dihapus; barangnya menunggu dimuat lagi.`, `${tripLabels[trip.key]} removed; its goods are waiting to be loaded again.`))
                   setState((s) => {
@@ -391,7 +460,8 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
                   return { ...s, shipments: s.shipments.filter((x) => !keys.includes(x.key)), trips: s.trips.filter((_, j) => j !== i) }
                   })
                 }}
-                dragging={Boolean(dragging)} onDropRequest={(requestId) => loadRequest(requestId, trip.key)} onUnload={unload}
+                dragging={Boolean(dragging)} onDropRequest={(requestId) => dropOnTrip(requestId, trip.key)} onUnload={unload}
+                planId={saved(trip.key) ? plan.id : null} documents={saved(trip.key)?.loadingDocuments} onDocuments={(docs) => setDocuments(trip.key, docs)}
               />
             ))}
           </section>

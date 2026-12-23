@@ -1566,6 +1566,34 @@ paths:
           description: Success
         422:
           $ref: '#/components/responses/ValidationFailed'
+  /plans/cost-rates:
+    get:
+      tags:
+        - TripCostRate
+      operationId: tripCostRateShow
+      summary: 'TripCostRate: show'
+      security: []
+      responses:
+        200:
+          description: Success
+    put:
+      tags:
+        - TripCostRate
+      operationId: tripCostRateUpdatePut
+      summary: 'TripCostRate: update'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        422:
+          $ref: '#/components/responses/ValidationFailed'
   /plans/pool:
     get:
       tags:
@@ -1780,6 +1808,55 @@ paths:
           $ref: '#/components/responses/NotFound'
         422:
           $ref: '#/components/responses/ValidationFailed'
+  '/plans/{plan}/loading-documents/{documentId}':
+    get:
+      tags:
+        - LoadingDocument
+      operationId: loadingDocumentDownload
+      summary: 'LoadingDocument: download'
+      parameters:
+        -
+          name: plan
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+        - LoadingDocument
+      operationId: loadingDocumentDestroy
+      summary: 'LoadingDocument: destroy'
+      parameters:
+        -
+          name: plan
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
   '/plans/{plan}/reject':
     post:
       tags:
@@ -1817,6 +1894,40 @@ paths:
       parameters:
         -
           name: plan
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  '/plans/{plan}/trips/{tripCode}/loading-documents':
+    post:
+      tags:
+        - LoadingDocument
+      operationId: loadingDocumentStore
+      summary: 'LoadingDocument: store'
+      parameters:
+        -
+          name: plan
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: tripCode
           in: path
           required: true
           schema:

@@ -457,6 +457,14 @@ trip_loading_checks.id
 trip_loading_checks.plan_id
 trip_loading_checks.result
 trip_loading_checks.trip_id
+trip_loading_documents.created_at
+trip_loading_documents.id
+trip_loading_documents.mime
+trip_loading_documents.plan_id
+trip_loading_documents.size_bytes
+trip_loading_documents.trip_code
+trip_loading_documents.updated_at
+trip_loading_documents.uploaded_by
 trip_readiness_warnings.code
 trip_readiness_warnings.document
 trip_readiness_warnings.expires_on
@@ -552,6 +560,7 @@ vehicles.id
 vehicles.insurance_expires_on
 vehicles.kir_expires_on
 vehicles.kir_no
+vehicles.km_per_liter
 vehicles.model
 vehicles.odometer_km
 vehicles.odometer_read_on

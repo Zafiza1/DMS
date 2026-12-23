@@ -1,0 +1,104 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dateInPlanZone } from '../components/plan/planModel'
+
+vi.mock('../api/client', () => ({ api: vi.fn(), getToken: () => 't' }))
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ can: () => true }) }))
+const { api } = await import('../api/client')
+const { default: PlanBuilder } = await import('./PlanBuilder')
+
+const day = dateInPlanZone()
+const point = (id, name, lng, region) => ({ id, role: 'delivery', locationName: name, lat: '-6.2', lng, master: { region } })
+const request = {
+  id: 'r1', code: 'DR-001', status: 'validated', priority: 'normal',
+  items: [{ id: 'i1', description: 'Oksigen', qty: '10.000', uom: 'tabung', weightKg: '100.00', cargoClass: 'general' }],
+  locations: [point('l1', 'Karawang Jaya', '107.3', 'Karawang'), point('l2', 'Bekasi Medika', '107.0', 'Bekasi')],
+}
+const vehicle = (id, plateNo) => ({ id, plateNo, type: 'box_truck', capacityWeightKg: '1000.00', eligibleCargo: ['general'], status: 'available', fuelType: 'Solar', kmPerLiter: '6.00' })
+const trip = { kind: 'trip', from: `${day}T08:00:00+07:00`, to: `${day}T10:00:00+07:00`, planId: 'other' }
+const sent = []
+
+beforeEach(() => {
+  sent.length = 0
+  localStorage.setItem('dms.lang', 'id')
+  api.mockImplementation(async (path, options = {}) => {
+    if (options.method && options.method !== 'GET') { sent.push([options.method, path, options.body]); return { data: options.body } }
+    if (path.startsWith('/plans/pool')) return { data: [{ ...request, source: 'manual' }], meta: { shown: 1, total: 1 } }
+    if (path === '/plans/cost-rates') return { data: { regions: [{ region: 'Bekasi', driver: 100000, helper: 50000 }], fuels: [{ type: 'solar', price: 6800 }] } }
+    if (path === '/requests/r1') return { data: request }
+    if (path.startsWith('/vehicles')) return { data: [vehicle('v1', 'B 1 FREE'), vehicle('v2', 'B 2 BUSY'), vehicle('v3', 'B 3 HOURS')] }
+    if (path.startsWith('/locations')) return { data: [{ id: 'w1', code: 'GD', name: 'Gudang Utama', latitude: -6.2, longitude: 106.8 }] }
+    if (path.startsWith('/schedule-board')) {
+      return { data: { rows: [{ resourceId: 'v1', entries: [] }, { resourceId: 'v2', entries: [trip] }, { resourceId: 'v3', entries: [{ ...trip, departAt: trip.from, returnAt: trip.to }] }] } }
+    }
+    return { data: [] }
+  })
+})
+afterEach(cleanup)
+
+function show() {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/plans/new']}><Routes><Route path="/plans/new" element={<PlanBuilder />} /></Routes></MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+/** jsdom has no DataTransfer: one shared object stands in for it. */
+function drag(from, to) {
+  const store = {}
+  const dataTransfer = { setData: (k, v) => { store[k] = v }, getData: (k) => store[k] || '', get types() { return Object.keys(store) } }
+  const fire = (type, el) => { const e = createEvent[type](el); Object.defineProperty(e, 'dataTransfer', { value: dataTransfer }); fireEvent(el, e) }
+  fire('dragStart', from)
+  fire('dragOver', to)
+  fire('drop', to)
+}
+const card = (plate) => screen.getAllByTestId('fleet-vehicle').find((el) => within(el).queryByText(plate))
+
+describe('planning canvas', () => {
+  it('lists only vehicles that are free that day, also those free outside their hours', async () => {
+    show()
+    await waitFor(() => expect(screen.getAllByTestId('fleet-vehicle')).toHaveLength(2))
+    expect(card('B 2 BUSY')).toBeUndefined()
+    expect(card('B 3 HOURS').textContent).toContain('08.00–10.00')
+    await userEvent.selectOptions(screen.getByLabelText('Ketersediaan'), 'used')
+    expect(screen.getAllByTestId('fleet-vehicle')).toHaveLength(1)
+    expect(card('B 2 BUSY').textContent).toContain('Dipakai seharian')
+  })
+
+  it('loads a request dropped from the list, then shows route, fuel and allowance, and uses the better route', async () => {
+    show()
+    const order = await screen.findByTestId('pool-order')
+    await waitFor(() => expect(screen.getAllByTestId('fleet-vehicle')).toHaveLength(2))
+    drag(order.firstChild, card('B 1 FREE'))
+
+    const route = await screen.findByRole('article', { name: /^Rute Trip 1/ })
+    expect(route.textContent).toContain('Gudang Utama → Karawang Jaya → Bekasi Medika → Gudang Utama')
+    expect(card('B 1 FREE').textContent).toContain('10%')
+    expect(screen.getByRole('region', { name: 'Analitik keuangan' }).textContent).toContain('Total belum lengkap')
+    expect(screen.getByRole('row', { name: /^Bekasi 1 Rp 100\.000 Rp 0/ })).toBeTruthy()
+    expect(screen.getByRole('row', { name: /^Karawang 1 — —/ })).toBeTruthy()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan draf' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    const [method, path, body] = sent[0]
+    expect([method, path]).toEqual(['POST', '/plans'])
+    expect(body.trips).toHaveLength(1)
+    expect(body.trips[0]).toMatchObject({ vehicle_id: 'v1', trip_date: day })
+    expect(body.trips[0].stops.map((s) => s.request_location_id)).toEqual([null, 'l1', 'l2', null])
+  })
+
+  it('lets the manager set rates; a row without amounts is not sent as zero', async () => {
+    show()
+    await userEvent.click(await screen.findByRole('button', { name: 'Atur tarif' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tambah wilayah' }))
+    await userEvent.type(screen.getByLabelText('Wilayah 2'), 'Bogor')
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan tarif' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toEqual(['PUT', '/plans/cost-rates', { regions: [{ region: 'Bekasi', driver: 100000, helper: 50000 }], fuels: [{ type: 'solar', price: 6800 }] }])
+  })
+})

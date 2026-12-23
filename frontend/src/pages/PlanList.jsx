@@ -57,7 +57,7 @@ export default function PlanList() {
   return (
     <div>
       <PageHeader
-        title={tr('Rencana distribusi', 'Distribution plans')}
+        title={tr('Daftar rencana', 'Plan list')}
         description={tr('Rencana mengelompokkan order menjadi perjalanan dengan kendaraan dan kru. Rencana yang menunggu persetujuan perlu Manager Distribusi yang bukan penyusunnya.', 'A plan groups orders into trips with vehicles and crew. A plan awaiting approval needs a Distribution Manager other than its author.')}
         actions={builder && <Link to="/plans/new" className="btn btn-primary"><Icon name="plus" />{tr('Rencana baru', 'New plan')}</Link>}
       />

@@ -60,6 +60,7 @@ class PlanRequest extends FormRequest
             // Loading point of the WMS: warehouse, dock code and time (before departure).
             'trips.*.loading_location_id' => ['nullable', 'uuid', Rule::exists('locations', 'id')->where('type', 'warehouse')->where('is_active', true)],
             'trips.*.loading_point' => ['nullable', 'string', 'max:60'],
+            'trips.*.loading_notes' => ['nullable', 'string', 'max:2000'],
             'trips.*.loading_at' => ['nullable', 'date', 'before_or_equal:trips.*.scheduled_depart_at'],
             'trips.*.crew' => ['present', 'array', 'max:10'],
             // Uniqueness per trip is checked in after(): `distinct` on a nested wildcard spans all trips,

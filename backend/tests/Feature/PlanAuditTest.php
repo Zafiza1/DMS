@@ -8,10 +8,13 @@ use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Planning\Audit\PlanEditorTrail;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Trip;
+use App\Domain\Planning\Models\TripLoadingDocument;
 use App\Domain\Requests\Models\RequestItem;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\PlanFixtures;
 use Tests\TestCase;
 
@@ -94,6 +97,14 @@ class PlanAuditTest extends TestCase
         $this->actingAs($mgr)->postJson("/api/v1/trips/{$trip->id}/cancel", ['note' => 'Truk rusak'])->assertOk();
         $this->assertContains('plan.trip_cancelled', $this->actions($id));
 
+        Storage::fake(TripLoadingDocument::DISK);
+        $code = DistributionPlan::findOrFail($id)->trips()->firstOrFail()->code;
+        $document = $this->actingAs($sup)->postJson("/api/v1/plans/{$id}/trips/{$code}/loading-documents", ['file' => UploadedFile::fake()->create('picking.pdf', 5, 'application/pdf')])
+            ->assertCreated()->json('data.id');
+        $this->assertContains('plan.loading_document_attached', $this->actions($id));
+        $this->deleteJson("/api/v1/plans/{$id}/loading-documents/{$document}")->assertNoContent();
+        $this->assertContains('plan.loading_document_removed', $this->actions($id));
+
         $this->actingAs($mgr)->postJson("/api/v1/plans/{$id}/cancel", ['note' => 'Batal total'])->assertOk();
         $this->assertContains('plan.cancelled', $this->actions($id));
 
@@ -102,6 +113,8 @@ class PlanAuditTest extends TestCase
             'POST api/v1/plans', 'PATCH api/v1/plans/{plan}', 'POST api/v1/plans/{plan}/allocations', 'POST api/v1/plans/{plan}/submit', 'POST api/v1/plans/{plan}/approve',
             'POST api/v1/plans/{plan}/reject', 'POST api/v1/plans/{plan}/cancel', 'POST api/v1/trips/{trip}/assign',
             'POST api/v1/trips/{trip}/cancel', 'POST api/v1/plan-changes/{planChange}/approve',
+            'POST api/v1/plans/{plan}/trips/{tripCode}/loading-documents', 'DELETE api/v1/plans/{plan}/loading-documents/{documentId}',
+            'PUT api/v1/plans/cost-rates', // audited as trip_costs.updated: LoadingDocumentsAndCostsTest
         ];
         $mutating = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($r) => preg_match('#^api/v1/(plans|trips|plan-changes)#', $r->uri()))

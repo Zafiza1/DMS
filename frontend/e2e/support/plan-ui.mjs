@@ -34,6 +34,16 @@ export async function dragToTrip(page, card, trip) {
   await page.mouse.up()
 }
 
+/** Drag a request (waiting card or list row) onto a vehicle of the canvas: always near the top, unlike the trip cards below it. */
+export async function dragToVehicle(page, card, vehicle) {
+  const a = await card.boundingBox()
+  const b = await vehicle.boundingBox()
+  await page.mouse.move(a.x + a.width / 2, a.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(b.x + b.width / 2, b.y + 20, { steps: 12 })
+  await page.mouse.up()
+}
+
 /** "Load onto…" select on a waiting card (keyboard / touch alternative to dragging). */
 export const loadViaSelect = (card, tripLabel) => card.getByRole('combobox', { name: /^Load .* onto a trip$/ }).selectOption({ label: tripLabel })
 
