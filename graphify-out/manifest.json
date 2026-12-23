@@ -156,9 +156,9 @@
     "semantic_hash": "25a307335c0719bc9a91b3f7babd186d"
   },
   "backend/app/Models/User.php": {
-    "mtime": 1798000423.755157,
-    "seen": 1798000933.2985759,
-    "ast_hash": "87d1a12111ce28201a7921362fb7a5c9",
+    "mtime": 1798015710.958918,
+    "seen": 1798016471.1428716,
+    "ast_hash": "5ace124f538528ab23bc556543edeef4",
     "semantic_hash": ""
   },
   "backend/app/Providers/AppServiceProvider.php": {
@@ -776,9 +776,9 @@
     "semantic_hash": ""
   },
   "docs/api/API-SPEC.md": {
-    "mtime": 1798010617.2711601,
-    "seen": 1798011852.7209783,
-    "ast_hash": "d368e6e052722548a4250fc2a25bfacd",
+    "mtime": 1798015557.9644804,
+    "seen": 1798016471.278851,
+    "ast_hash": "0aa7852c7dce81fa8f9f9cba66f2565b",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0001.md": {
@@ -854,9 +854,9 @@
     "semantic_hash": ""
   },
   "docs/security/SECURITY-PLAN.md": {
-    "mtime": 1798000433.8956797,
-    "seen": 1798000933.7133048,
-    "ast_hash": "8d3f0051ac07c6a0deb8c2bc7a74d4ff",
+    "mtime": 1798015557.9644804,
+    "seen": 1798016471.29863,
+    "ast_hash": "73b262ddc148653f2351ebe8d54b9b27",
     "semantic_hash": ""
   },
   "frontend/README.md": {
@@ -2006,9 +2006,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Rbac/PermissionCatalogue.php": {
-    "mtime": 1798000423.7274446,
-    "seen": 1798000933.2226539,
-    "ast_hash": "dbc7423fe92d2ef57bab40314c43a9f9",
+    "mtime": 1798015557.9644804,
+    "seen": 1798016471.0894516,
+    "ast_hash": "ad1371a3f8d92b2465565fb4b84da526",
     "semantic_hash": ""
   },
   "backend/database/seeders/RbacSeeder.php": {
@@ -2036,15 +2036,15 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Rbac/RbacCatalogueTest.php": {
-    "mtime": 1798000690.4548788,
-    "seen": 1798000933.4085708,
-    "ast_hash": "1920670d5c49e3d4a47fea7bbcb8aa1f",
+    "mtime": 1798015710.958918,
+    "seen": 1798016471.2081704,
+    "ast_hash": "d038f976c7b84c39ada717ce861fb17d",
     "semantic_hash": ""
   },
   "backend/tests/Support/RbacLists.php": {
-    "mtime": 1798000423.7561512,
-    "seen": 1798000933.5127814,
-    "ast_hash": "523126414eb8335ab88428118caa5d5b",
+    "mtime": 1798015557.9644804,
+    "seen": 1798016471.2210343,
+    "ast_hash": "caf363ae74256112933383fc1f36b280",
     "semantic_hash": ""
   },
   "docs/audits/T-049-QA-REVIEW.md": {
@@ -4478,9 +4478,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Readiness/Services/LoadingCheckService.php": {
-    "mtime": 1797989804.0911016,
-    "seen": 1797995887.282467,
-    "ast_hash": "4e80b0dc56657d45f8d98466c9a94deb",
+    "mtime": 1798015557.9644804,
+    "seen": 1798016471.1259263,
+    "ast_hash": "374c18f1364db796a1e5371a22c395cd",
     "semantic_hash": ""
   },
   "backend/app/Domain/Readiness/Services/ReadinessNotifier.php": {
@@ -4490,9 +4490,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Readiness/Services/StartGate.php": {
-    "mtime": 1797989804.0911016,
-    "seen": 1797995887.282471,
-    "ast_hash": "19c73f2edc253eb11b14e06da037c9eb",
+    "mtime": 1798015557.9644804,
+    "seen": 1798016471.126129,
+    "ast_hash": "47536007f336c73df30a6d37e1764bc8",
     "semantic_hash": ""
   },
   "backend/app/Domain/Readiness/Services/StartGateResult.php": {
@@ -4502,9 +4502,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Readiness/Services/TripCargo.php": {
-    "mtime": 1797989804.0991087,
-    "seen": 1797995887.2824748,
-    "ast_hash": "b8473acfabb833edbfd1cacb905a0793",
+    "mtime": 1798015557.9644804,
+    "seen": 1798016471.1263158,
+    "ast_hash": "8c664c6a6e21e347e5111d1730e60e16",
     "semantic_hash": ""
   },
   "backend/app/Support/RetentionPolicy.php": {
@@ -4568,9 +4568,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Admin/UserPermissionTest.php": {
-    "mtime": 1798000690.4548788,
-    "seen": 1798000933.3228278,
-    "ast_hash": "22d5c2b940fc3fcfb06d223d862ac8f7",
+    "mtime": 1798015557.9644804,
+    "seen": 1798016471.1738126,
+    "ast_hash": "7e03ebab24edcc2d84c37e4599b82b93",
     "semantic_hash": ""
   },
   "backend/tests/Feature/CargoDimensionsTest.php": {
@@ -4994,9 +4994,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Readiness/StartGateTest.php": {
-    "mtime": 1797989804.4118745,
-    "seen": 1797995887.2831788,
-    "ast_hash": "dc89477cf49d81fd6d60fa20ea1ae6f5",
+    "mtime": 1798015710.958918,
+    "seen": 1798016471.2106276,
+    "ast_hash": "741b4c898e8e05c3ed63015972ded358",
     "semantic_hash": ""
   },
   "backend/tests/Feature/RequestFormLookupTest.php": {
@@ -5390,9 +5390,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/PermissionModel.js": {
-    "mtime": 1798000582.6565454,
-    "seen": 1798000933.6626356,
-    "ast_hash": "04cfe7a6b501a54a0eae7cc9d96af038",
+    "mtime": 1798015557.9644804,
+    "seen": 1798016471.2603135,
+    "ast_hash": "b2eb89c51d90d0216ab11aabae05f65b",
     "semantic_hash": ""
   },
   "frontend/src/pages/PermissionPicker.jsx": {
@@ -5474,9 +5474,9 @@
     "semantic_hash": ""
   },
   "frontend/src/test/roleDefaults.js": {
-    "mtime": 1798000582.6565454,
-    "seen": 1798000933.6669102,
-    "ast_hash": "4a86ceca26971ef46f1cc305e0ac757f",
+    "mtime": 1798015557.9644804,
+    "seen": 1798016471.2656798,
+    "ast_hash": "812dcee3b0d7e3b94bc84423c01a9ae1",
     "semantic_hash": ""
   },
   "deploy/gcp/README.md": {
@@ -6428,9 +6428,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/plan/PlanSummary.jsx": {
-    "mtime": 1798013709.2595017,
-    "seen": 1798014502.7539527,
-    "ast_hash": "d93c0da42b05b6ce3dae138ce263c976",
+    "mtime": 1798014527.418854,
+    "seen": 1798016471.2390811,
+    "ast_hash": "f8d565c44bcca2635bb55385f946c531",
     "semantic_hash": ""
   },
   "backend/tests/Feature/RequestApprovalPermissionTest.php": {
