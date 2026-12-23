@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Domain\Identity\Models\Permission;
-use App\Domain\Identity\Models\Role;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestType;
 use App\Models\User;
@@ -53,7 +52,7 @@ class RequestApprovalPermissionTest extends TestCase
         $this->assertSame('draft', $draft->fresh()->status->value);
     }
 
-    public function test_super_admin_never_needs_approval_and_everybody_else_does_until_the_code_is_seeded(): void
+    public function test_super_admin_never_needs_approval_and_others_do_unless_it_is_cleared(): void
     {
         $granted = $this->override($this->superAdmin, 'request:needs-approval', 'grant');
         $this->assertFalse($granted->needsRequestApproval());
@@ -63,11 +62,19 @@ class RequestApprovalPermissionTest extends TestCase
         $this->assertNotContains('request:needs-approval', $this->superAdmin->fresh()->permissionCodes());
 
         $this->assertTrue($this->admin->fresh()->needsRequestApproval());
-        Role::where('code', Role::DIST_ADMIN)->first()->permissions()->detach(Permission::where('code', 'request:needs-approval')->value('id'));
+        $this->assertFalse($this->override($this->admin, 'request:needs-approval', 'revoke')->needsRequestApproval());
+    }
+
+    public function test_everybody_else_needs_approval_until_the_code_is_seeded(): void
+    {
+        if (DB::getDriverName() === 'pgsql') {
+            $this->markTestSkipped('SQLite only: dms_app may not write the role tables, so the missing seed cannot be staged on PostgreSQL.');
+        }
+        $permission = Permission::where('code', 'request:needs-approval')->firstOrFail();
+        DB::table('role_permission')->where('permission_id', $permission->id)->delete();
         $this->assertFalse($this->admin->fresh()->needsRequestApproval());
-        DB::table('user_permission_overrides')->delete();
-        DB::table('role_permission')->whereIn('permission_id', Permission::where('code', 'request:needs-approval')->select('id'))->delete();
-        Permission::where('code', 'request:needs-approval')->delete();
+
+        $permission->delete();
         $this->assertTrue($this->admin->fresh()->needsRequestApproval());
     }
 
