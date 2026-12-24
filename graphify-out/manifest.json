@@ -144,9 +144,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Requests/Services/RequestService.php": {
-    "mtime": 1798000423.7254453,
-    "seen": 1798000933.296034,
-    "ast_hash": "71e0323e5365f81df7e0fd03b47b1d50",
+    "mtime": 1798077085.3973725,
+    "seen": 1798078011.7163296,
+    "ast_hash": "55a7388f8ccc55b70afa82d9ec335e77",
     "semantic_hash": ""
   },
   "backend/app/Http/Controllers/Controller.php": {
@@ -464,9 +464,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/RequestForm.jsx": {
-    "mtime": 1798013870.5856109,
-    "seen": 1798014502.7718074,
-    "ast_hash": "58095c4223439528c6adba0f634cfbe0",
+    "mtime": 1798077085.3973725,
+    "seen": 1798078011.8685353,
+    "ast_hash": "56c885eddcfb26dff836c79edda5c3c6",
     "semantic_hash": ""
   },
   "frontend/src/pages/Requests.jsx": {
@@ -854,9 +854,9 @@
     "semantic_hash": ""
   },
   "docs/security/SECURITY-PLAN.md": {
-    "mtime": 1798015557.9644804,
-    "seen": 1798016471.29863,
-    "ast_hash": "73b262ddc148653f2351ebe8d54b9b27",
+    "mtime": 1798077085.3973725,
+    "seen": 1798078011.9017463,
+    "ast_hash": "0406a5877e754e1129ce188f111abb89",
     "semantic_hash": ""
   },
   "frontend/README.md": {
@@ -5480,9 +5480,9 @@
     "semantic_hash": ""
   },
   "deploy/gcp/README.md": {
-    "mtime": 1797989804.5784361,
-    "seen": 1797995887.283786,
-    "ast_hash": "de1af265a0fe386e8e8c932f829862ba",
+    "mtime": 1798077995.275822,
+    "seen": 1798078011.8804474,
+    "ast_hash": "4b13a4406e23944b2b20ae21d05b0052",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0014.md": {
@@ -6434,9 +6434,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/RequestApprovalPermissionTest.php": {
-    "mtime": 1798002189.2804158,
-    "seen": 1798010020.9835422,
-    "ast_hash": "dc6b2887dd7fe81b7828f8af49c208de",
+    "mtime": 1798077197.212662,
+    "seen": 1798078011.7945259,
+    "ast_hash": "91b0bcf59b84a895b8d9af92140d3abb",
     "semantic_hash": ""
   },
   "frontend/src/components/plan/PlanSteps.jsx": {
@@ -6503,6 +6503,36 @@
     "mtime": 1798009111.5615647,
     "seen": 1798010021.0108833,
     "ast_hash": "ad6daeb0073c282015193fc5d4ec3686",
+    "semantic_hash": ""
+  },
+  "backend/app/Console/Commands/ResetOperationalData.php": {
+    "mtime": 1798077240.638427,
+    "seen": 1798078011.6441967,
+    "ast_hash": "cd642d368ffea5f5be6eab4b72e81e51",
+    "semantic_hash": ""
+  },
+  "backend/database/seeders/SampleOperationsSeeder.php": {
+    "mtime": 1798077240.638427,
+    "seen": 1798078011.742095,
+    "ast_hash": "0e75d03bacbe4534bb9fe6aac996be92",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/Pg/ResetOperationalDataPgTest.php": {
+    "mtime": 1798077197.1196048,
+    "seen": 1798078011.7823777,
+    "ast_hash": "4aaaaf5ca22c602aeebe264cf19b5eb2",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/ResetOperationalDataTest.php": {
+    "mtime": 1798077199.4728427,
+    "seen": 1798078011.7969685,
+    "ast_hash": "fea8096e0eebdbca75c4e4bb3115c8f6",
+    "semantic_hash": ""
+  },
+  "deploy/gcp/reset-data.sh": {
+    "mtime": 1798077196.8389397,
+    "seen": 1798078011.8093343,
+    "ast_hash": "22176ea9b5416e486b0156aa559dbcd8",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
