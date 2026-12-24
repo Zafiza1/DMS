@@ -24,7 +24,6 @@ class StockwiseWarehousesTest extends TestCase
     {
         parent::setUp();
         $this->seed(DmsSeeder::class);
-        Location::query()->delete();
         config(['erp.driver' => 'http', 'erp.allowed_hosts' => ['erp.example.test']]);
         $this->app->instance(HostResolver::class, new FakeHostResolver(['erp.example.test' => [['93.184.216.34']]]));
         (new ErpConnection)->forceFill([
