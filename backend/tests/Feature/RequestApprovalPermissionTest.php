@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Domain\Identity\Models\Permission;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestType;
+use App\Domain\Requests\Services\RequestService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -63,6 +64,20 @@ class RequestApprovalPermissionTest extends TestCase
 
         $this->assertTrue($this->admin->fresh()->needsRequestApproval());
         $this->assertFalse($this->override($this->admin, 'request:needs-approval', 'revoke')->needsRequestApproval());
+    }
+
+    public function test_only_a_user_exempt_from_approval_may_decide_their_own_request_in_review(): void
+    {
+        $request = $this->submitted();
+        $request->forceFill(['entered_by' => $this->supervisor->id])->save();
+        $service = app(RequestService::class);
+
+        $this->assertSame('SOD_OWN_ENTRY', $service->separationOfDutiesBlock($request, $this->supervisor));
+        $exempt = $this->override($this->supervisor, 'request:needs-approval', 'revoke');
+        $this->assertNull($service->separationOfDutiesBlock($request, $exempt));
+
+        $request->forceFill(['entered_by' => $this->superAdmin->id])->save();
+        $this->assertNull($service->separationOfDutiesBlock($request, $this->superAdmin));
     }
 
     public function test_everybody_else_needs_approval_until_the_code_is_seeded(): void

@@ -126,7 +126,7 @@ export default function RequestForm() {
   const busy = save.isPending
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); run(false) }} noValidate className="mx-auto max-w-6xl">
+    <form onSubmit={(e) => { e.preventDefault(); run(false) }} noValidate>
       <PageHeader
         back={{ to: isEdit ? `/requests/${id}` : '/requests', label: isEdit ? tr('Kembali ke request', 'Back to request') : tr('Semua request', 'All requests') }}
         title={isEdit ? tr(`Ubah ${r?.code || 'request'}`, `Edit ${r?.code || 'request'}`) : tr('Input request distribusi', 'Enter distribution request')}
