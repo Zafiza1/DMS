@@ -73,6 +73,7 @@ final class PermissionCatalogue
         'trip:view' => ['Trip board, trip detail', [Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN]],
         'trip:events' => ['Supervisor review read: accepted and rejected events with codes, discard notices, flags (`onBehalf`, `lateAfterTokenExpiry`, `uploadedByAssist`), review status', [Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR]],
         'trip:evidence-view' => ['View evidence photos and signatures', [Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR]],
+        'trip:loading' => ['Record warehouse stock and loaded quantities of a trip; buy a shortage from a supplier', [Role::DIST_ADMIN]],
         'trip:assign' => ['Assign vehicle, crew, schedule, stop order to a trip', [Role::MANAGER, Role::SUPERVISOR]],
         'trip:dispatch-check' => ['Verify loading and documents, set trip `Ready`', [Role::MANAGER, Role::SUPERVISOR]],
         'trip:cancel' => ['Cancel a trip that has not started', [Role::MANAGER, Role::SUPERVISOR]],

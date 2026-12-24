@@ -47,6 +47,7 @@ use App\Domain\Readiness\Models\ChecklistItemChange;
 use App\Domain\Readiness\Models\TripCheckIn;
 use App\Domain\Readiness\Models\TripChecklist;
 use App\Domain\Readiness\Models\TripLoadingCheck;
+use App\Domain\Readiness\Models\TripLoadingLine;
 use App\Domain\Readiness\Policies\ReadinessPolicy;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Policies\DistributionRequestPolicy;
@@ -107,7 +108,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Employee::class, EmployeePolicy::class);
         Gate::policy(Vehicle::class, FleetPolicy::class);
         Gate::policy(CrewMember::class, FleetPolicy::class);
-        foreach ([ChecklistItem::class, ChecklistItemChange::class, TripChecklist::class, TripCheckIn::class, TripLoadingCheck::class] as $readinessModel) {
+        foreach ([ChecklistItem::class, ChecklistItemChange::class, TripChecklist::class, TripCheckIn::class, TripLoadingCheck::class, TripLoadingLine::class] as $readinessModel) {
             Gate::policy($readinessModel, ReadinessPolicy::class); // T-067: class-level readiness permissions
         }
         // Global for `User`: owned by the admin feature (see the UserAdminPolicy docblock, SEC-T053-09).

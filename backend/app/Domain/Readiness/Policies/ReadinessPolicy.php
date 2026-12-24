@@ -35,4 +35,10 @@ class ReadinessPolicy
     {
         return $user->is_active && $user->hasPermission('plan:loading-check');
     }
+
+    /** Stock and loaded quantities of a trip, and buying a shortage. */
+    public function recordLoading(User $user): bool
+    {
+        return $user->is_active && $user->hasPermission('trip:loading');
+    }
 }

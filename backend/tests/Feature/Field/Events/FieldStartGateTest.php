@@ -3,6 +3,7 @@
 namespace Tests\Feature\Field\Events;
 
 use App\Domain\Fleet\Models\VehicleBlock;
+use App\Domain\Locations\Models\Location;
 use App\Domain\Planning\Models\Shipment;
 use App\Domain\Planning\Models\TripJob;
 use App\Domain\Requests\Models\DistributionRequest;
@@ -49,6 +50,10 @@ class FieldStartGateTest extends FieldEventTestCase
             'planned_qty' => [['request_item_id' => $request->items->first()->id, 'qty' => 10]]]);
         TripJob::create(['trip_id' => $this->trip->id, 'shipment_id' => $shipment->id, 'distribution_request_id' => $request->id, 'seq' => 1, 'status' => 'pending']);
         $this->assertSame('LOADING_CHECK_MISSING', $this->one($this->ev('trip.start'))['code']);
+
+        // Goods from a warehouse must be loaded first.
+        $this->trip->update(['loading_location_id' => Location::factory()->warehouse()->create()->id]);
+        $this->assertSame('LOADING_INCOMPLETE', $this->one($this->ev('trip.start'))['code']);
     }
 
     public function test_double_start_only_one_departs(): void

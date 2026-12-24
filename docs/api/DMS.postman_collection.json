@@ -4939,6 +4939,140 @@
             ]
         },
         {
+            "name": "TripLoading",
+            "item": [
+                {
+                    "name": "GET /readiness/trips/{trip}/loading",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/readiness/trips/:trip/loading",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "readiness",
+                                "trips",
+                                ":trip",
+                                "loading"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "trip",
+                                    "value": ""
+                                }
+                            ]
+                        },
+                        "description": "TripLoading: show",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "PUT /readiness/trips/{trip}/loading",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/readiness/trips/:trip/loading",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "readiness",
+                                "trips",
+                                ":trip",
+                                "loading"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "trip",
+                                    "value": ""
+                                }
+                            ]
+                        },
+                        "description": "TripLoading: update",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "POST /readiness/trips/{trip}/loading/purchase",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/readiness/trips/:trip/loading/purchase",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "readiness",
+                                "trips",
+                                ":trip",
+                                "loading",
+                                "purchase"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "trip",
+                                    "value": ""
+                                }
+                            ]
+                        },
+                        "description": "TripLoading: purchase",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        {
             "name": "TripMonitor",
             "item": [
                 {

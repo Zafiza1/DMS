@@ -20,7 +20,8 @@ use App\Models\User;
  *  - the checklist of this trip and vehicle is submitted with no failed critical item (CHECKLIST_INCOMPLETE);
  *  - every assigned crew member has checked in (CREW_NOT_CHECKED_IN);
  *  - trips with any cargo class except general/fragile have a loading check `ok` (LOADING_CHECK_MISSING),
- *    unless the plan's submitter is exempt from it (TripCargo).
+ *    unless the plan's submitter is exempt from it (TripCargo);
+ *  - goods leaving a warehouse are in stock and fully loaded (LOADING_INCOMPLETE, TripLoadingService).
  *
  * A failed non-critical item is a warning (`CHECKLIST_NONCRITICAL_FAILED`), never a reason.
  */
@@ -28,7 +29,7 @@ class StartGate
 {
     public const WARNING_NONCRITICAL = 'CHECKLIST_NONCRITICAL_FAILED';
 
-    public function __construct(private readonly TripCargo $cargo) {}
+    public function __construct(private readonly TripCargo $cargo, private readonly TripLoadingService $loading) {}
 
     /** @param  ?User  $actor  the user who tries to start; null when only the readiness picture is wanted */
     public function evaluate(Trip $trip, ?User $actor = null): StartGateResult
@@ -56,6 +57,10 @@ class StartGate
         $checkedIn = TripCheckIn::query()->where('trip_id', $trip->id)->pluck('crew_member_id');
         if ($crewIds->isEmpty() || $crewIds->diff($checkedIn)->isNotEmpty()) {
             $reasons[] = 'CREW_NOT_CHECKED_IN';
+        }
+
+        if (! $this->loading->complete($trip)) {
+            $reasons[] = 'LOADING_INCOMPLETE';
         }
 
         $loadingRequired = $this->cargo->requiresLoadingCheck($trip);

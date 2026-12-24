@@ -28,7 +28,7 @@ class ResetOperationalData extends Command
     /** Children first. */
     private const TABLES = [
         'trip_checklist_results', 'vehicle_blocks', 'trip_checklists', 'trip_check_ins', 'trip_loading_checks',
-        'trip_loading_documents', 'trip_readiness_warnings', 'field_event_reviews', 'field_uploads',
+        'trip_loading_lines', 'trip_loading_documents', 'trip_readiness_warnings', 'field_event_reviews', 'field_uploads',
         'field_event_discards', 'field_events', 'plan_change_requests', 'plan_versions', 'trip_assignment_history',
         'trip_crew', 'trip_jobs', 'trip_stops', 'trips', 'shipments', 'distribution_plans', 'request_warnings',
         'request_approvals', 'request_attachments', 'request_items', 'request_locations', 'vehicle_attachments',

@@ -8,6 +8,7 @@ import { formatDateTime } from '../format'
 import { violationTitle } from '../labels'
 import { BLOCK_LABELS, loadErrorMessage, retryNetworkOnly } from './FleetModel'
 import { tr } from '../i18n'
+import TripLoading from './TripLoading'
 
 const codeOf = (r) => (typeof r === 'string' ? r : r?.code)
 
@@ -81,6 +82,8 @@ export default function ReadinessTrip() {
           </table>
         )}
       </Card>
+
+      <TripLoading tripId={tripId} />
 
       <LoadingCheck readiness={r} tripId={tripId} planId={planId} canRecord={canLoadingCheck} />
     </div>

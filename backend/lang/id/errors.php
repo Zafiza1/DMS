@@ -81,6 +81,7 @@ return [
     'CYLINDER_MOVE_INVALID' => 'Jumlah harus bilangan bulat lebih dari 0',
 
     // B2. Plan lifecycle (T-058, for product confirmation)
+    'STOCK_SHORT' => 'Stok :item untuk :trip belum cukup. Lengkapi stok dulu sebelum rencana disetujui',
     'PLAN_STATE_INVALID' => 'Status rencana tidak mengizinkan aksi ini (:status)',
     'PLAN_CHANGE_STALE' => 'Rencana sudah berubah sejak permintaan perubahan ini diajukan. Tolak permintaan ini dan minta permintaan baru',
     'PLAN_CHANGE_LIMIT_REACHED' => 'Rencana ini sudah punya :n permintaan perubahan yang menunggu. Putuskan atau tarik sebagian dulu',
@@ -98,6 +99,7 @@ return [
     'VEHICLE_DOWNTIME' => 'Kendaraan sedang downtime',
     'CHECKLIST_INCOMPLETE' => 'Checklist kendaraan belum selesai atau ada item kritis gagal',
     'CREW_NOT_CHECKED_IN' => ':role :name belum check-in',
+    'LOADING_INCOMPLETE' => 'Barang belum selesai dimuat',
     'LOADING_CHECK_MISSING' => 'Pemeriksaan muat belum dicatat',
     'ONLY_DRIVER_CAN_START' => 'Hanya supir yang dapat memulai perjalanan',
     'CHECKIN_TOO_EARLY' => 'Check-in dibuka :n jam sebelum berangkat',
