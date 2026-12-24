@@ -19,7 +19,8 @@ use App\Models\User;
  *  - the vehicle is not retired and has no active block (VEHICLE_DOWNTIME);
  *  - the checklist of this trip and vehicle is submitted with no failed critical item (CHECKLIST_INCOMPLETE);
  *  - every assigned crew member has checked in (CREW_NOT_CHECKED_IN);
- *  - trips with any cargo class except general/fragile have a loading check `ok` (LOADING_CHECK_MISSING).
+ *  - trips with any cargo class except general/fragile have a loading check `ok` (LOADING_CHECK_MISSING),
+ *    unless the plan's submitter is exempt from it (TripCargo).
  *
  * A failed non-critical item is a warning (`CHECKLIST_NONCRITICAL_FAILED`), never a reason.
  */

@@ -49,6 +49,7 @@ final class PermissionCatalogue
         'employee:view' => ['Read the employee master (incl. phone and e-mail)', [Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN]],
         'employee:manage' => ['Add, edit, deactivate employees', [Role::SUPER_ADMIN, Role::SUPERVISOR]],
         'readiness:view' => ['Readiness status, warnings, checklist template', [Role::SUPER_ADMIN, Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN]],
+        'readiness:needs-approval' => ['Trips of own submitted plans need the loading check before they start; without it the check is skipped (never applies to Super Admin)', [Role::MANAGER, Role::SUPERVISOR, Role::DIST_ADMIN]],
         'readiness:record-on-behalf' => ['Web check-in on behalf of crew without device', [Role::SUPERVISOR]],
         'readiness:checklist-edit' => ['Edit checklist template items and labels; propose a change of a `critical` flag', [Role::SUPERVISOR]],
         'readiness:checklist-confirm' => ['Confirm a critical-flag change of the template', [Role::MANAGER]],

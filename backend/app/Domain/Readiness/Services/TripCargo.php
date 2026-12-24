@@ -5,12 +5,15 @@ namespace App\Domain\Readiness\Services;
 use App\Domain\Planning\Enums\ShipmentStatus;
 use App\Domain\Planning\Enums\TripJobStatus;
 use App\Domain\Planning\Models\Trip;
+use App\Domain\Readiness\Models\TripLoadingCheck;
 use App\Domain\Requests\Enums\CargoClass;
 use App\Domain\Requests\Models\RequestItem;
+use App\Models\User;
 
 /**
  * Cargo classes a trip carries (CR-10, OQ-9): from the planned lines of its live jobs. A line without a class is
- * `general`. A trip needs a loading check when any class is not general or fragile.
+ * `general`. A trip needs a loading check when any class is not general or fragile, unless whoever submitted the plan
+ * is exempt (`readiness:needs-approval` cleared, or Super Admin). A check already recorded as not ok keeps counting.
  */
 class TripCargo
 {
@@ -45,6 +48,18 @@ class TripCargo
 
     public function requiresLoadingCheck(Trip $trip): bool
     {
-        return array_diff($this->classes($trip), self::NO_CHECK) !== [];
+        if (array_diff($this->classes($trip), self::NO_CHECK) === []) {
+            return false;
+        }
+
+        return $this->submitterNeedsApproval($trip)
+            || TripLoadingCheck::query()->where('trip_id', $trip->id)->where('result', '!=', 'ok')->exists();
+    }
+
+    private function submitterNeedsApproval(Trip $trip): bool
+    {
+        $submitter = User::query()->find($trip->plan?->submitted_by ?? $trip->plan?->created_by);
+
+        return $submitter === null || $submitter->needsReadinessApproval();
     }
 }

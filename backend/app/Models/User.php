@@ -23,8 +23,12 @@ use Laravel\Sanctum\HasApiTokens;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
-    /** The one permission that restricts its holder: their requests wait for validation. */
-    private const NEEDS_APPROVAL = 'request:needs-approval';
+    /** Permissions that restrict their holder instead of granting something: another person has to approve first. */
+    private const REQUEST_APPROVAL = 'request:needs-approval';
+
+    private const READINESS_APPROVAL = 'readiness:needs-approval';
+
+    private const RESTRICTIONS = [self::REQUEST_APPROVAL, self::READINESS_APPROVAL];
 
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasUuids, Notifiable;
@@ -104,7 +108,7 @@ class User extends Authenticatable
         // The primary Super Admin holds every web permission (APR-0018 amendment); per-record separation of duties
         // (own plan, own role, own request) is still enforced by the policies and services.
         if ($this->isPrimarySuperAdmin()) {
-            return array_values(array_diff(PermissionCatalogue::forChannel('web'), [self::NEEDS_APPROVAL]));
+            return array_values(array_diff(PermissionCatalogue::forChannel('web'), self::RESTRICTIONS));
         }
 
         $roles->loadMissing('permissions');
@@ -119,23 +123,37 @@ class User extends Authenticatable
         }
 
         if ($this->hasRole(Role::SUPER_ADMIN)) {
-            unset($codes[self::NEEDS_APPROVAL]);
+            $codes = array_diff_key($codes, array_flip(self::RESTRICTIONS));
         }
 
         return array_values(array_intersect(array_keys($codes), $allowed));
     }
 
-    /**
-     * Do this user's submitted requests wait for a Supervisor? A Super Admin's never do. The code restricts instead of
-     * granting, so while it is not seeded yet (between deploy and seeding) everybody else still needs approval.
-     */
+    /** Do this user's submitted requests wait for a Supervisor? */
     public function needsRequestApproval(): bool
+    {
+        return $this->isRestrictedBy(self::REQUEST_APPROVAL);
+    }
+
+    /** Do the trips of plans this user submitted need a loading check by somebody else before they start? */
+    public function needsReadinessApproval(): bool
+    {
+        return $this->isRestrictedBy(self::READINESS_APPROVAL);
+    }
+
+    /**
+     * Never true for a Super Admin. A restriction that is not seeded yet (between deploy and seeding) applies to
+     * everybody else, and so does any restriction to a user who has lost all roles: neither can open anything.
+     */
+    private function isRestrictedBy(string $code): bool
     {
         if ($this->hasRole(Role::SUPER_ADMIN)) {
             return false;
         }
 
-        return $this->hasPermission(self::NEEDS_APPROVAL) || Permission::query()->where('code', self::NEEDS_APPROVAL)->doesntExist();
+        $codes = $this->permissionCodes();
+
+        return $codes === [] || in_array($code, $codes, true) || Permission::query()->where('code', $code)->doesntExist();
     }
 
     public function hasPermission(string $code): bool

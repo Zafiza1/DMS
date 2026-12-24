@@ -49,7 +49,7 @@ class LoadingCheckService
                 throw ApiProblem::of('TRIP_STARTED', ['trip' => $trip->code]);
             }
             if (! $this->cargo->requiresLoadingCheck($trip)) {
-                throw ValidationException::withMessages(['trip_id' => 'Muatan perjalanan ini (umum atau mudah pecah) tidak memerlukan pemeriksaan muat.']);
+                throw ValidationException::withMessages(['trip_id' => 'Perjalanan ini tidak memerlukan pemeriksaan muat.']);
             }
 
             $check = TripLoadingCheck::query()->where('trip_id', $trip->id)->first();
