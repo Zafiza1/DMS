@@ -34,7 +34,7 @@ class StockwiseOrdersTest extends TestCase
     private function order(string $number, string $status, string $updatedAt, array $over = []): array
     {
         return $over + [
-            'number' => $number, 'date' => '2026-12-11', 'status' => $status, 'customer' => 'PT PELANGGAN', 'customer_po' => 'PO-77', 'delivery_date' => '2026-12-20',
+            'number' => $number, 'date' => '2026-12-11', 'status' => $status, 'customer' => 'PT PELANGGAN', 'customer_po' => 'PO-77', 'delivery_method' => 'DELIVERY', 'delivery_date' => '2026-12-20',
             'delivery_address' => 'Jl. Contoh 1', 'subtotal' => 1.5, 'tax' => 0.1, 'total' => 1.6, 'updated_at' => $updatedAt,
             'items' => [['line' => 1, 'item_code' => 'SSP.0001', 'description' => 'Selang', 'qty' => 2, 'unit' => 'PCS', 'price' => 1, 'discount_percent' => 0, 'total' => 2.0]],
         ];
@@ -121,6 +121,26 @@ class StockwiseOrdersTest extends TestCase
         config(['erp.orders_from_date' => '2026-12-10']);
         $this->assertSame('succeeded', $this->syncNow());
         $this->assertSame(['SO/2', 'SO/4'], DistributionRequest::query()->where('source', 'erp')->orderBy('business_ref_no')->pluck('business_ref_no')->all());
+    }
+
+    public function test_only_orders_the_company_delivers_itself_are_taken(): void
+    {
+        $orders = [];
+        foreach (['DELIVERY', 'PICKUP', 'COURIER', null] as $i => $method) {
+            $orders[] = $this->order("SO/{$i}", 'CONFIRMED', '2026-12-12T09:00:00+00:00', ['delivery_method' => $method]);
+        }
+        $this->serve($orders);
+        $this->assertSame('succeeded', $this->syncNow());
+        $this->assertSame('SO/0', DistributionRequest::query()->where('source', 'erp')->sole()->business_ref_no);
+    }
+
+    public function test_orders_without_a_delivery_method_field_fail_the_run(): void
+    {
+        $order = $this->order('SO/1', 'CONFIRMED', '2026-12-12T09:00:00+00:00');
+        unset($order['delivery_method']);
+        $this->serve([$order]);
+        $this->assertSame('failed', $this->syncNow());
+        $this->assertSame(0, DistributionRequest::query()->where('source', 'erp')->count());
     }
 
     public function test_a_cancelled_order_warns_on_its_request(): void

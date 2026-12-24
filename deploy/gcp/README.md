@@ -72,7 +72,7 @@ gcloud run services update dms --region asia-southeast2 \
 ```
 Then a Super Admin enters the base URL (`https://<host>/api/v1`), `bearer` and the API key under ERP integration > Connection.
 Rights of the key: `warehouses.read`, `sales_orders.read`, `purchase_orders.read`, `stock.read` and nothing else. Scheduled sync turns
-CONFIRMED sales orders (not yet handed over) and SENT purchase orders into requests when they are dated on or after
+CONFIRMED sales orders (`delivery_method` DELIVERY, not yet handed over) and SENT purchase orders into requests when they are dated on or after
 `ERP_ORDERS_FROM_DATE=YYYY-MM-DD` (DMS go-live). Without that date no order is read. `ERP_DEFAULT_DEPARTMENT_CODE` and `ERP_HOME_LOCATION_CODE` (the company warehouse,
 used until STOCKWISE names the one that prepares the goods in `pickups`) fill those fields, otherwise the request waits as a draft. A customer is matched by its STOCKWISE name in the ERP partner code of
 a location. The key never goes into an env variable, a file or a chat.
