@@ -24,7 +24,7 @@ class StockwiseOrdersTest extends TestCase
     {
         parent::setUp();
         $this->setUpErp();
-        config(['erp.driver' => 'http', 'erp.allowed_hosts' => ['erp.example.test']]);
+        config(['erp.driver' => 'http', 'erp.orders_from_date' => '2026-12-10', 'erp.allowed_hosts' => ['erp.example.test']]);
         $this->app->instance(HostResolver::class, new FakeHostResolver(['erp.example.test' => [['93.184.216.34']]]));
         ErpConnection::query()->firstOrFail()->forceFill(['base_url' => 'https://erp.example.test/api/v1', 'auth_type' => 'bearer', 'secret' => 'test-key-123'])->save();
         Location::factory()->erpMapped('PT PELANGGAN')->create(['name' => 'Pabrik Pelanggan']);
@@ -34,7 +34,7 @@ class StockwiseOrdersTest extends TestCase
     private function order(string $number, string $status, string $updatedAt, array $over = []): array
     {
         return $over + [
-            'number' => $number, 'date' => '2026-12-10', 'status' => $status, 'customer' => 'PT PELANGGAN', 'customer_po' => 'PO-77', 'delivery_date' => '2026-12-20',
+            'number' => $number, 'date' => '2026-12-11', 'status' => $status, 'customer' => 'PT PELANGGAN', 'customer_po' => 'PO-77', 'delivery_date' => '2026-12-20',
             'delivery_address' => 'Jl. Contoh 1', 'subtotal' => 1.5, 'tax' => 0.1, 'total' => 1.6, 'updated_at' => $updatedAt,
             'items' => [['line' => 1, 'item_code' => 'SSP.0001', 'description' => 'Selang', 'qty' => 2, 'unit' => 'PCS', 'price' => 1, 'discount_percent' => 0, 'total' => 2.0]],
         ];
@@ -76,6 +76,53 @@ class StockwiseOrdersTest extends TestCase
         Http::assertSent(fn (Request $r) => str_contains(urldecode($r->url()), 'updated_since=2026-12-14T08:55:00Z'));
     }
 
+    public function test_the_warehouse_that_prepares_the_goods_becomes_the_pickup_stop(): void
+    {
+        $warehouse = Location::factory()->warehouse()->erpMapped('GUDANG 1')->create(['name' => 'Gudang Satu']);
+        $pickup = fn (string $code): array => ['delivery_order' => 'NPBG/1', 'status' => 'PREPARED', 'warehouse_code' => $code];
+        $this->serve([$this->order('SO/1', 'CONFIRMED', '2026-12-12T09:00:00+00:00', ['pickups' => []])]);
+        $this->syncNow();
+        $request = DistributionRequest::query()->where('source', 'erp')->sole();
+        $origin = fn (): ?string => $request->locations()->where('role', 'pickup')->firstOrFail()->location_id;
+        $this->assertSame($this->home->id, $origin(), 'no warehouse named yet: the configured one');
+
+        $this->serve([$this->order('SO/1', 'CONFIRMED', '2026-12-12T10:00:00+00:00', ['pickups' => [$pickup('GUDANG 1'), $pickup('GUDANG 1')]])]);
+        $this->syncNow();
+        $this->assertSame($warehouse->id, $origin());
+
+        // Partly handed over: only the change time moves. The validated request must not be flagged as revised.
+        $request->refresh()->forceFill(['status' => 'validated'])->save();
+        $this->serve([$this->order('SO/1', 'CONFIRMED', '2026-12-12T11:00:00+00:00', ['pickups' => [['status' => 'HANDED_OVER'] + $pickup('GUDANG 1'), $pickup('GUDANG 1')]])]);
+        $this->syncNow();
+        $this->assertDatabaseMissing('request_warnings', ['code' => 'ERP_REVISION_AFTER_VALIDATION']);
+
+        $changed = $this->order('SO/1', 'CONFIRMED', '2026-12-12T11:30:00+00:00', ['pickups' => [$pickup('GUDANG 1')]]);
+        $changed['items'][0]['qty'] = 5;
+        $this->serve([$changed]);
+        $this->syncNow();
+        $this->assertDatabaseHas('request_warnings', ['code' => 'ERP_REVISION_AFTER_VALIDATION']);
+    }
+
+    public function test_only_new_sales_orders_are_taken(): void
+    {
+        $left = fn (string ...$statuses): array => ['pickups' => array_map(fn (string $s): array => ['status' => $s, 'warehouse_code' => 'GUDANG 1'], $statuses)];
+        $orders = [
+            $this->order('SO/4', 'CONFIRMED', '2026-12-14T09:00:00+00:00', $left('HANDED_OVER', 'PREPARED')),
+            $this->order('SO/3', 'CONFIRMED', '2026-12-13T09:00:00+00:00', $left('HANDED_OVER', 'HANDED_OVER')),
+            $this->order('SO/2', 'CONFIRMED', '2026-12-12T09:00:00+00:00', ['date' => '2026-12-10']),
+            $this->order('SO/1', 'CONFIRMED', '2026-12-12T08:00:00+00:00', ['date' => '2026-12-09']),
+        ];
+        config(['erp.orders_from_date' => null]);
+        $this->serve($orders);
+        $this->assertSame('succeeded', $this->syncNow());
+        Http::assertNothingSent();
+        $this->assertSame(0, DistributionRequest::query()->where('source', 'erp')->count(), 'no go-live date, no orders');
+
+        config(['erp.orders_from_date' => '2026-12-10']);
+        $this->assertSame('succeeded', $this->syncNow());
+        $this->assertSame(['SO/2', 'SO/4'], DistributionRequest::query()->where('source', 'erp')->orderBy('business_ref_no')->pluck('business_ref_no')->all());
+    }
+
     public function test_a_cancelled_order_warns_on_its_request(): void
     {
         $this->serve([$this->order('SO/1', 'CONFIRMED', '2026-12-12T09:00:00+00:00')]);
@@ -92,11 +139,6 @@ class StockwiseOrdersTest extends TestCase
         Location::factory()->erpMapped('CV PEMASOK')->create(['name' => 'Gudang Pemasok']);
         Http::fake(fn (Request $r) => Http::response(['data' => str_contains($r->url(), '/purchase-orders') ? $purchases : [], 'meta' => ['last_page' => 1]]));
 
-        $this->assertSame('succeeded', $this->syncNow());
-        $this->assertSame(0, DistributionRequest::query()->where('source', 'erp')->count(), 'no go-live date, no purchase orders');
-        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/purchase-orders'));
-
-        config(['erp.po_from_date' => '2026-12-10']);
         $this->assertSame('succeeded', $this->syncNow());
         $request = DistributionRequest::query()->where('source', 'erp')->sole();
         $this->assertSame(['PO/3', 'PUP'], [$request->business_ref_no, $request->requestType->code]);

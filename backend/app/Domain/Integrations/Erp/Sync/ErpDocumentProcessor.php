@@ -128,6 +128,10 @@ class ErpDocumentProcessor
             return ErpOutcome::skipped('STALE_REVISION', $existing->id);
         }
 
+        if ($this->isUnchanged($doc, $existing)) {
+            return ErpOutcome::skipped('UNCHANGED', $existing->id);
+        }
+
         if (! in_array($existing->status, self::EDITABLE, true)) {
             $this->raise($existing, 'ERP_REVISION_AFTER_VALIDATION', ['revision' => $doc->revision], $run);
 
@@ -146,6 +150,21 @@ class ErpDocumentProcessor
         }
 
         return $this->update($run, $doc, $existing);
+    }
+
+    /** The same order as last seen (on the request, or in a newer revision warning), leaving from the warehouse the request already uses. */
+    private function isUnchanged(ErpDocument $doc, DistributionRequest $existing): bool
+    {
+        $warned = RequestWarning::query()->where('distribution_request_id', $existing->id)->where('code', 'ERP_REVISION_AVAILABLE')->get()
+            ->sortByDesc(fn (RequestWarning $w) => (int) ($w->data['revision'] ?? 0))->first();
+        $seen = $warned !== null && (int) ($warned->data['revision'] ?? 0) > (int) $existing->erp_revision ? ($warned->data['snapshot'] ?? null) : $existing->erp_snapshot;
+        if (! is_array($seen) || ! $doc->sameContentAs($seen)) {
+            return false;
+        }
+        $warehouse = $this->mapper->warehouse($doc);
+        $ownRole = $this->mapper->requestTypeCode($doc->docType) === 'PUP' ? 'delivery' : 'pickup';
+
+        return $warehouse === null || $existing->locations()->where('role', $ownRole)->where('location_id', $warehouse->id)->exists();
     }
 
     private function update(ErpSyncRun $run, ErpDocument $doc, DistributionRequest $existing): ErpOutcome

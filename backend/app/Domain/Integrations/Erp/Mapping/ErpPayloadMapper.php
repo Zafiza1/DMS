@@ -37,6 +37,7 @@ class ErpPayloadMapper
         'lines.*.uom' => 'required|string|max:20',
         'lines.*.weight_kg' => 'nullable|numeric|gt:0|max:1000000',
         'remarks' => 'nullable|string|max:2000',
+        'warehouse' => 'nullable|string|max:60',
     ];
 
     /** @param  array<string, mixed>  $payload */
@@ -81,6 +82,7 @@ class ErpPayloadMapper
             'partner' => ['code' => trim((string) $validated['partner']['code']), 'name' => $this->nullableString($validated['partner']['name'] ?? null)],
             'lines' => array_map(fn (ErpLine $line) => $line->toArray(), $lineObjects),
             'remarks' => $this->nullableString($validated['remarks'] ?? null),
+            'warehouse' => $this->nullableString($validated['warehouse'] ?? null),
         ];
 
         return new ErpDocument(
@@ -95,6 +97,7 @@ class ErpPayloadMapper
             lines: $lineObjects,
             remarks: $canonical['remarks'],
             rawHash: hash('sha256', json_encode($canonical, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)),
+            warehouseCode: $canonical['warehouse'],
         );
     }
 

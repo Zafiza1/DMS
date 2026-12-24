@@ -24,8 +24,8 @@ return [
         'max_json_depth' => 16,
     ],
 
-    /** STOCKWISE purchase orders dated from this day on (`YYYY-MM-DD`, the go-live date) are taken. Not set or not a date: none. */
-    'po_from_date' => env('ERP_PO_FROM_DATE'),
+    /** STOCKWISE orders dated from this day on (`YYYY-MM-DD`, the DMS go-live date) are taken. Not set or not a date: none. */
+    'orders_from_date' => env('ERP_ORDERS_FROM_DATE'),
 
     /** ERP document type to DMS request type code (ADR-0005 D1). Any other type is skipped as UNMAPPED_DOC_TYPE. */
     'doc_types' => ['SO' => 'DLV', 'PO' => 'PUP'],
