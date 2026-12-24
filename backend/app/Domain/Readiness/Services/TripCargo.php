@@ -20,8 +20,8 @@ class TripCargo
     /** Classes that do not need a loading check (FR-025a, CR-10). */
     private const NO_CHECK = [CargoClass::General->value, CargoClass::Fragile->value];
 
-    /** @return list<string> distinct cargo class values, sorted */
-    public function classes(Trip $trip): array
+    /** @return array<string, float> planned quantity per request item id over the live jobs of the trip */
+    public function plannedQuantities(Trip $trip): array
     {
         $qtyByItem = [];
         foreach ($trip->jobs()->with('shipment')->get() as $job) {
@@ -32,10 +32,18 @@ class TripCargo
                 $itemId = is_array($line) ? ($line['request_item_id'] ?? null) : null;
                 $qty = is_array($line) ? ($line['qty'] ?? null) : null;
                 if (is_string($itemId) && is_numeric($qty) && $qty > 0) {
-                    $qtyByItem[$itemId] = true;
+                    $qtyByItem[$itemId] = ($qtyByItem[$itemId] ?? 0.0) + (float) $qty;
                 }
             }
         }
+
+        return $qtyByItem;
+    }
+
+    /** @return list<string> distinct cargo class values, sorted */
+    public function classes(Trip $trip): array
+    {
+        $qtyByItem = $this->plannedQuantities($trip);
         if ($qtyByItem === []) {
             return [];
         }

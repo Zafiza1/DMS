@@ -28,6 +28,7 @@ export const PERMISSION_GROUPS = [
   } },
   { title: 'Perjalanan', codes: {
     'trip:view': 'Lihat papan dan detail perjalanan',
+    'trip:loading': 'Isi stok dan jumlah dimuat trip, beli kekurangan ke supplier',
     'trip:assign': 'Atur kendaraan, kru, jadwal dan urutan stop',
     'trip:dispatch-check': 'Periksa muatan dan dokumen, set perjalanan Ready',
     'trip:cancel': 'Batalkan perjalanan yang belum mulai',
@@ -104,6 +105,7 @@ const EN_LABELS = {
   'cargo_rules:view': 'View cargo rules',
   'cargo_rules:manage': 'Edit cargo rules',
   'trip:view': 'View the trip board and trip details',
+  'trip:loading': 'Enter trip stock and loaded quantities, buy shortages from a supplier',
   'trip:assign': 'Set vehicle, crew, schedule and stop order',
   'trip:dispatch-check': 'Check cargo and documents, set trips Ready',
   'trip:cancel': 'Cancel trips that have not started',

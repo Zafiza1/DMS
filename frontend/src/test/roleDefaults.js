@@ -125,6 +125,7 @@ export const ROLE_DEFAULTS = {
     "customer:view",
     "employee:view",
     "readiness:view",
+    "trip:loading",
     "readiness:needs-approval",
     "erp:sync",
     "erp:log-view",

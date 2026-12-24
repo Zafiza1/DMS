@@ -10,7 +10,7 @@ const auth = { user: null, hasRole: () => false, can: () => false }
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('../api/fleet', () => ({
   getVehicle: vi.fn(), getCrewMember: vi.fn(), listCrewLeaves: vi.fn(), revealCrewPii: vi.fn(), getScheduleBoard: vi.fn(),
-  listReadinessWarnings: vi.fn(), clearReadinessWarning: vi.fn(), getTripReadiness: vi.fn(), checkInOnBehalf: vi.fn(), recordLoadingCheck: vi.fn(),
+  listReadinessWarnings: vi.fn(), clearReadinessWarning: vi.fn(), getTripReadiness: vi.fn(), checkInOnBehalf: vi.fn(), recordLoadingCheck: vi.fn(), getTripLoading: vi.fn(), recordTripLoading: vi.fn(), buyShortage: vi.fn(),
 }))
 const api = await import('../api/fleet')
 const { default: FleetCrewDetail } = await import('./FleetCrewDetail')

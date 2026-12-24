@@ -45,6 +45,7 @@ use App\Domain\Planning\Monitoring\TripMonitorController;
 use App\Domain\Readiness\Http\Controllers\LoadingCheckController;
 use App\Domain\Readiness\Http\Controllers\ReadinessController;
 use App\Domain\Readiness\Http\Controllers\ReadinessWarningController;
+use App\Domain\Readiness\Http\Controllers\TripLoadingController;
 use App\Domain\Requests\Http\Controllers\DistributionRequestController;
 use App\Domain\Requests\Models\RequestType;
 use Illuminate\Http\Request;
@@ -215,6 +216,9 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         // Day-of readiness (T-067, FR-025a): loading check (SOD-05), checklist template (SOD-18), trip readiness, web check-in on behalf.
         Route::put('/plans/{plan}/loading-check', [LoadingCheckController::class, 'update'])->middleware('throttle:60,1');
         Route::get('/readiness/trips/{trip}', [ReadinessController::class, 'show'])->whereUuid('trip');
+        Route::get('/readiness/trips/{trip}/loading', [TripLoadingController::class, 'show'])->whereUuid('trip');
+        Route::put('/readiness/trips/{trip}/loading', [TripLoadingController::class, 'update'])->whereUuid('trip')->middleware('throttle:60,1');
+        Route::post('/readiness/trips/{trip}/loading/purchase', [TripLoadingController::class, 'purchase'])->whereUuid('trip')->middleware('throttle:30,1');
         Route::post('/readiness/trips/{trip}/check-in', [ReadinessController::class, 'checkIn'])->whereUuid('trip')->middleware('throttle:60,1');
         Route::get('/readiness/checklist-template', [ReadinessController::class, 'template']);
         Route::put('/readiness/checklist-template', [ReadinessController::class, 'updateTemplate'])->middleware('throttle:30,1');

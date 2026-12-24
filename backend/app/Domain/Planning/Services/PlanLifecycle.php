@@ -20,6 +20,7 @@ use App\Domain\Planning\Models\PlanChangeRequest;
 use App\Domain\Planning\Models\Shipment;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripCrew;
+use App\Domain\Readiness\Services\TripLoadingService;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Services\RequestService;
@@ -50,6 +51,7 @@ class PlanLifecycle
         private readonly RequestService $requests,
         private readonly PlanSnapshot $snapshots,
         private readonly WorkflowNotifier $notifier,
+        private readonly TripLoadingService $loading,
     ) {}
 
     /**
@@ -101,6 +103,7 @@ class PlanLifecycle
 
             $violations = $this->checker->check($locked);
             $this->blockOnErrors($locked, $violations, 'approved');
+            $this->loading->assertNoKnownShortage($locked);
 
             $locked->update(['status' => PlanStatus::Active, 'approved_by' => $actor->id, 'approved_at' => now()]);
             $this->activeTrips($locked)->each(fn (Trip $trip) => $trip->update(['status' => TripStatus::Planned]));

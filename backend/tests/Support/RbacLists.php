@@ -15,7 +15,7 @@ final class RbacLists
         'plan:build', 'plan:approve', 'plan_change:approve', 'plan_change:cancel', 'plan:loading-check',
         'cargo_rules:manage', 'fleet:downtime-create', 'fleet:clear-downtime',
         'readiness:needs-approval', 'readiness:record-on-behalf', 'readiness:checklist-edit', 'readiness:checklist-confirm',
-        'trip:assign', 'trip:dispatch-check', 'trip:cancel', 'erp:sync', 'recon:manage',
+        'trip:loading', 'trip:assign', 'trip:dispatch-check', 'trip:cancel', 'erp:sync', 'recon:manage',
         'field:assist', 'field:checkin', 'field:checklist', 'field:trip-start-finish', 'field:stop-events',
         'trip:field-read',
     ];

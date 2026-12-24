@@ -46,7 +46,7 @@ DECLARE
         'customers=SIU', 'employees=SIU',
         -- planning (PlanBuilder::clearStructure and PlanChangeApplier delete draft structure; trips: trigger limits it to draft plans)
         'distribution_plans=SIU', 'shipments=SIUD', 'trips=SIUD', 'trip_jobs=SIUD', 'trip_stops=SIUD', 'trip_crew=SIUD',
-        'trip_loading_documents=SIUD',
+        'trip_loading_documents=SIUD', 'trip_loading_lines=SIUD',
         'plan_change_requests=SIU', 'cargo_compatibility_rules=SIU',
         -- fleet and readiness (vehicle_attachments: T-064 document removal, RC-1; crew_leaves: T-065 leave removal; both DELETE the row)
         'vehicles=SIU', 'vehicle_attachments=SIUD', 'vehicle_blocks=SIU', 'crew_members=SIU', 'crew_leaves=SIUD', 'shifts=SIU',
@@ -162,6 +162,7 @@ DECLARE
         'trip_jobs=id,trip_id,shipment_id,distribution_request_id,seq,status,completed_at,created_at,updated_at',
         'trip_loading_checks=id,trip_id,plan_id,result,checked_by,checked_at',
         'trip_loading_documents=id,plan_id,trip_code,mime,size_bytes,uploaded_by,created_at,updated_at',
+        'trip_loading_lines=id,plan_id,trip_code,request_item_id,location_id,available_qty,stock_source,stock_checked_by,stock_checked_at,loaded_qty,loaded_by,loaded_at,purchase_request_id,created_at,updated_at',
         'trip_readiness_warnings=id,trip_id,resource_type,resource_id,code,document,expires_on,raised_at,resolved_at',
         'trip_stops=id,trip_id,seq,request_location_id,role,label,planned_arrival_at,arrived_at,departed_at,created_at,updated_at',
         'trips=id,code,plan_id,vehicle_id,driver_id,status,trip_date,shift,scheduled_depart_at,planned_arrival_at,planned_return_at,actual_depart_at,actual_return_at,version,loading_location_id,loading_point,loading_at,created_at,updated_at',

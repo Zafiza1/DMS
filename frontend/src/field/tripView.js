@@ -24,6 +24,7 @@ export const REASONS = {
   VEHICLE_DOWNTIME: 'Kendaraan sedang diblokir (downtime). Hubungi Supervisor.',
   CHECKLIST_INCOMPLETE: 'Checklist kendaraan belum diisi.',
   CREW_NOT_CHECKED_IN: 'Belum semua kru check-in.',
+  LOADING_INCOMPLETE: 'Barang belum selesai dimuat di gudang.',
   LOADING_CHECK_MISSING: 'Pemeriksaan muat belum disetujui gudang.',
 }
 export const reasonText = (code) => REASONS[code] || code

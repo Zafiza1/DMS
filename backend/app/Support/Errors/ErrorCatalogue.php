@@ -182,6 +182,7 @@ final class ErrorCatalogue
         // B2. Plan lifecycle conflicts and separation of duties (T-058, for product confirmation): the plan services
         // used generic 409/403 HTTP exceptions whose English text said what happened; the codes keep that meaning.
         $add('PLAN_STATE_INVALID', self::HTTP, 409);
+        $add('STOCK_SHORT', self::HTTP, 409);
         $add('PLAN_CHANGE_STALE', self::HTTP, 409);
         $add('PLAN_CHANGE_LIMIT_REACHED', self::HTTP, 409);
         $add('PLAN_CHANGE_ALREADY_DECIDED', self::HTTP, 409);
@@ -194,7 +195,7 @@ final class ErrorCatalogue
         $add('SOD_OWN_PLAN', self::HTTP, 403);
 
         // C. Field app and day of trip (AD-03)
-        foreach (['PLAN_CHANGED', 'VEHICLE_DOWNTIME', 'CHECKLIST_INCOMPLETE', 'CREW_NOT_CHECKED_IN', 'LOADING_CHECK_MISSING', 'ONLY_DRIVER_CAN_START', 'CHECKIN_TOO_EARLY', 'TRIP_ALREADY_STARTED', 'STOP_ALREADY_COMPLETED', 'TRIP_NOT_STARTED', 'TRIP_CANCELLED', 'TRIP_NOT_ASSIGNED', 'DEPENDS_ON_REJECTED_EVENT'] as $code) {
+        foreach (['PLAN_CHANGED', 'VEHICLE_DOWNTIME', 'CHECKLIST_INCOMPLETE', 'CREW_NOT_CHECKED_IN', 'LOADING_INCOMPLETE', 'LOADING_CHECK_MISSING', 'ONLY_DRIVER_CAN_START', 'CHECKIN_TOO_EARLY', 'TRIP_ALREADY_STARTED', 'STOP_ALREADY_COMPLETED', 'TRIP_NOT_STARTED', 'TRIP_CANCELLED', 'TRIP_NOT_ASSIGNED', 'DEPENDS_ON_REJECTED_EVENT'] as $code) {
             $add($code, self::EVENT, null); // T-074 emits them (FieldEventProcessor)
         }
         $add('TRIP_NOT_FOUND', self::HTTP, 404);

@@ -297,6 +297,7 @@ function PlanContent({ plan }) {
                   <p className="text-xs text-slate-500">{t.vehicle ? `${t.vehicle.plateNo} · ${t.vehicle.type}` : tr('Belum ada kendaraan', 'No vehicle assigned')}</p>
                 </div>
                 <StatusBadge kind="trip" status={t.status} />
+                <Link to={`/readiness/trips/${t.id}?plan=${plan.id}`} className="btn btn-secondary btn-sm">{tr('Loading & kesiapan', 'Loading & readiness')}</Link>
               </header>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
                 <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="calendar" className="size-3.5" />{tr('Waktu', 'When')}</dt>

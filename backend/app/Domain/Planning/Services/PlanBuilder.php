@@ -10,6 +10,7 @@ use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Shipment;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripJob;
+use App\Domain\Readiness\Models\TripLoadingLine;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Shared\Services\CodeSequence;
@@ -93,6 +94,7 @@ class PlanBuilder
             $this->writeStructure($locked, $document, $shipmentCodes, $tripCodes);
             // Files of a trip that is no longer in the plan go with it (one by one: the model event removes the file).
             $locked->loadingDocuments()->whereNotIn('trip_code', $locked->trips()->pluck('code'))->get()->each->delete();
+            TripLoadingLine::query()->where('plan_id', $locked->id)->whereNotIn('trip_code', $locked->trips()->pluck('code'))->delete();
             AuditLogger::record('plan.updated', $locked, $before, $this->auditSummary($locked) + ['notes_changed' => array_key_exists('notes', $document)]);
 
             return $locked;

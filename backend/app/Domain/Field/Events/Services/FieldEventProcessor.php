@@ -226,6 +226,7 @@ class FieldEventProcessor
                 'VEHICLE_DOWNTIME' => ApiProblem::of('VEHICLE_DOWNTIME'),
                 'CHECKLIST_INCOMPLETE' => ApiProblem::of('CHECKLIST_INCOMPLETE'),
                 'CREW_NOT_CHECKED_IN' => ApiProblem::of('CREW_NOT_CHECKED_IN'),
+                'LOADING_INCOMPLETE' => ApiProblem::of('LOADING_INCOMPLETE'),
                 default => ApiProblem::of('LOADING_CHECK_MISSING'),
             };
         }
