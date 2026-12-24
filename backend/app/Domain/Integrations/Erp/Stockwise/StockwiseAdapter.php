@@ -20,7 +20,7 @@ use Throwable;
 
 /**
  * STOCKWISE API v1 (`ERP_DRIVER=http`; base URL ends in `/api/v1`, Bearer key). Needs the rights `warehouses.read`,
- * `sales_orders.read` and `stock.read`, plus `purchase_orders.read` once `erp.po_from_date` is set.
+ * `sales_orders.read`, `purchase_orders.read` and `stock.read`.
  */
 class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouseSource
 {
@@ -40,20 +40,22 @@ class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouse
     }
 
     /**
-     * Sales orders that are confirmed and purchase orders that are sent and dated on or after go-live (owner decision
-     * 2026-12-24), plus cancellations of both. The API lists newest first, the sync needs oldest first: read all
-     * changes, then sort.
+     * New orders only (owner decisions 2026-12-24): dated on or after go-live, sales orders that are confirmed and not
+     * yet handed over, purchase orders that are sent, plus cancellations of both. The API lists newest first, the sync
+     * needs oldest first: read all changes, then sort.
      */
     public function fetchChanges(?ErpCursor $since, int $limit): ErpPage
     {
-        $changed = $since === null ? [] : ['updated_since' => $since->changedAt->utc()->format('Y-m-d\TH:i:s\Z')];
-        $from = $this->purchaseOrdersFrom();
-        $rows = $this->orders('SO', '/sales-orders', 'CONFIRMED', $changed);
-        if ($from !== null) {
-            // The date filter is the API's; an older order must not get in if it is ever ignored.
-            $rows = $rows->concat($this->orders('PO', '/purchase-orders', 'SENT', $changed + ['date_from' => $from])
-                ->filter(fn (array $row) => is_string($row['date'] ?? null) && substr($row['date'], 0, 10) >= $from));
+        $from = config('erp.orders_from_date');
+        if (! is_string($from) || ! CarbonImmutable::hasFormat($from, 'Y-m-d')) {
+            return new ErpPage([], $since, false);
         }
+        $query = ['date_from' => $from] + ($since === null ? [] : ['updated_since' => $since->changedAt->utc()->format('Y-m-d\TH:i:s\Z')]);
+        $rows = $this->orders('SO', '/sales-orders', 'CONFIRMED', $query)
+            ->reject(fn (array $row) => $row['status'] !== 'CANCELLED' && $this->handedOver($row))
+            ->concat($this->orders('PO', '/purchase-orders', 'SENT', $query))
+            // The date filter is the API's; an older order must not get in if it is ever ignored.
+            ->filter(fn (array $row) => substr($row['date'], 0, 10) >= $from);
 
         $entries = $rows
             ->map(fn (array $row) => ['at' => CarbonImmutable::parse($row['updated_at']), 'entry' => $this->mapper->map($this->connection->system, $this->document($row))])
@@ -96,12 +98,16 @@ class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouse
         return $row === null ? null : new ErpStock((float) $row['on_hand'], (float) $row['reserved'], (float) $row['available'], (string) $row['unit']);
     }
 
-    /** First purchase order date to take (`YYYY-MM-DD`), or null when purchase orders are off. */
-    private function purchaseOrdersFrom(): ?string
+    /**
+     * True when every pickup of the order has left the warehouse: nothing remains for DMS to deliver.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function handedOver(array $row): bool
     {
-        $date = config('erp.po_from_date');
+        $pickups = collect(is_array($row['pickups'] ?? null) ? $row['pickups'] : []);
 
-        return is_string($date) && CarbonImmutable::hasFormat($date, 'Y-m-d') ? $date : null;
+        return $pickups->isNotEmpty() && $pickups->every(fn (mixed $p) => is_array($p) && ($p['status'] ?? null) === 'HANDED_OVER');
     }
 
     /**
@@ -112,6 +118,7 @@ class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouse
     {
         return collect($this->rows($path, [
             'data.*.number' => 'required|string',
+            'data.*.date' => 'required|string',
             'data.*.status' => 'required|string',
             'data.*.updated_at' => 'required|date',
             'data.*.items' => 'present|array',
