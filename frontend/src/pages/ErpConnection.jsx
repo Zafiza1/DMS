@@ -5,6 +5,7 @@ import Icon from '../components/Icon'
 import { Alert, Badge, Card, Loading, PageHeader } from '../components/ui'
 import { formatDateTime } from '../format'
 import { tr } from '../i18n'
+import ErpWarehouses from './ErpWarehouses'
 import { AUTH_TYPES, MAX_INTERVAL, MIN_INTERVAL, connectionBody, needsNewSecret, reasonText, toConnectionForm } from './ErpModel'
 
 /** Field-level messages for the URL policy issues (T-071): the server message stays the fallback. */
@@ -106,6 +107,7 @@ function ConnectionEditor({ saved }) {
           {test.error && <Alert tone="error" className="mt-3" role="alert">{test.error.message}</Alert>}
         </Card>
       </div>
+      {saved?.hasSecret && <ErpWarehouses />}
     </div>
   )
 }

@@ -1275,6 +1275,34 @@ paths:
           description: Success
         404:
           $ref: '#/components/responses/NotFound'
+  /integrations/erp/warehouses:
+    get:
+      tags:
+        - Warehouse
+      operationId: warehouseIndex
+      summary: 'Warehouse: index'
+      security: []
+      responses:
+        200:
+          description: Success
+    post:
+      tags:
+        - Warehouse
+      operationId: warehouseStore
+      summary: 'Warehouse: store'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        422:
+          $ref: '#/components/responses/ValidationFailed'
   /locations:
     get:
       tags:
@@ -2190,6 +2218,25 @@ paths:
           $ref: '#/components/responses/NotFound'
         422:
           $ref: '#/components/responses/ValidationFailed'
+  '/readiness/trips/{trip}/loading/stock':
+    get:
+      tags:
+        - TripLoading
+      operationId: tripLoadingStock
+      summary: 'TripLoading: stock'
+      parameters:
+        -
+          name: trip
+          in: path
+          required: true
+          schema:
+            type: string
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
   /readiness/warnings:
     get:
       tags:

@@ -59,6 +59,7 @@ trait IndonesianMessages
             'items' => 'Item muatan',
             'items.*.description' => 'Nama item',
             'items.*.qty' => 'Jumlah item',
+            'items.*.item_code' => 'Kode item',
             'items.*.uom' => 'Satuan item',
             'items.*.weight_kg' => 'Berat item (kg)',
             'items.*.cargo_class' => 'Kelas muatan',

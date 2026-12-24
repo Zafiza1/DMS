@@ -27,6 +27,7 @@ use App\Domain\Identity\Http\Controllers\AuthController;
 use App\Domain\Identity\Http\Controllers\DepartmentController;
 use App\Domain\Integrations\Erp\Http\ConnectionController;
 use App\Domain\Integrations\Erp\Http\SyncController;
+use App\Domain\Integrations\Erp\Http\WarehouseController;
 use App\Domain\Locations\Http\Controllers\LocationController;
 use App\Domain\Locations\Http\Controllers\LocationMigrationController;
 use App\Domain\Locations\Http\Controllers\RequestLocationController;
@@ -155,6 +156,8 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         // ERP connection settings, super_admin only (T-071, API-SPEC 5.8). The secret is write-only.
         Route::get('/integrations/erp/connection', [ConnectionController::class, 'show']);
         Route::put('/integrations/erp/connection', [ConnectionController::class, 'update'])->middleware('throttle:20,1,erp-connection');
+        Route::get('/integrations/erp/warehouses', [WarehouseController::class, 'index'])->middleware('throttle:20,1,erp-warehouses');
+        Route::post('/integrations/erp/warehouses', [WarehouseController::class, 'store'])->middleware('throttle:10,1,erp-warehouses-import');
         Route::post('/integrations/erp/connection/test', [ConnectionController::class, 'test'])->middleware('throttle:6,1,erp-connection-test');
         // ERP sync (T-072, API-SPEC 5.8). Run ids are read as plain strings and looked up after authorization (no binding before `abilities:web`).
         Route::post('/integrations/erp/sync', [SyncController::class, 'store'])->middleware('throttle:6,1,erp-sync');
@@ -218,6 +221,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/readiness/trips/{trip}', [ReadinessController::class, 'show'])->whereUuid('trip');
         Route::get('/readiness/trips/{trip}/loading', [TripLoadingController::class, 'show'])->whereUuid('trip');
         Route::put('/readiness/trips/{trip}/loading', [TripLoadingController::class, 'update'])->whereUuid('trip')->middleware('throttle:60,1');
+        Route::get('/readiness/trips/{trip}/loading/stock', [TripLoadingController::class, 'stock'])->whereUuid('trip')->middleware('throttle:20,1,erp-stock');
         Route::post('/readiness/trips/{trip}/loading/purchase', [TripLoadingController::class, 'purchase'])->whereUuid('trip')->middleware('throttle:30,1');
         Route::post('/readiness/trips/{trip}/check-in', [ReadinessController::class, 'checkIn'])->whereUuid('trip')->middleware('throttle:60,1');
         Route::get('/readiness/checklist-template', [ReadinessController::class, 'template']);

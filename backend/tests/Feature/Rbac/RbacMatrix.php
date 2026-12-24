@@ -237,6 +237,7 @@ final class RbacMatrix
             'PUT /plans/{plan}/loading-check' => self::row('office', 'plan:loading-check (SOD-05 inside the service)', 'office', [['roles' => [self::SV], 'ok' => 422, 'payload' => 'loading_check', 'with' => ['plan' => 'active', 'plan_builder' => 'other']]]),
             'GET /readiness/trips/{trip}' => self::row('office', 'readiness:view', 'office', [['roles' => $W4, 'ok' => 200]]),
             'GET /readiness/trips/{trip}/loading' => self::row('office', 'readiness:view', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'GET /readiness/trips/{trip}/loading/stock' => self::row('office', 'trip:loading', 'office', [['roles' => [self::DA], 'ok' => 200]]),
             'PUT /readiness/trips/{trip}/loading' => self::row('office', 'trip:loading', 'office', [['roles' => [self::DA], 'ok' => 422]]),
             'POST /readiness/trips/{trip}/loading/purchase' => self::row('office', 'trip:loading and request:enter', 'office', [['roles' => [self::DA], 'ok' => 422]]),
             'POST /readiness/trips/{trip}/check-in' => self::row('office', 'readiness:record-on-behalf', 'office', [['roles' => [self::SV], 'ok' => 201, 'payload' => 'check_in', 'with' => ['plan' => 'active']]]),
@@ -253,6 +254,8 @@ final class RbacMatrix
             'GET /integrations/erp/connection' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
             'PUT /integrations/erp/connection' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 422]]),
             'POST /integrations/erp/connection/test' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
+            'GET /integrations/erp/warehouses' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
+            'POST /integrations/erp/warehouses' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 422]]),
             // T-072 ERP sync. The matrix has no active connection, so Sync now answers 422 ERP_NOT_CONFIGURED once authorised.
             'POST /integrations/erp/sync' => self::row('office', 'erp:sync', 'office', [['roles' => [self::MG, self::DA], 'ok' => 422]]),
             'GET /integrations/erp/sync-runs' => self::row('office', 'erp:log-view', 'office', [['roles' => self::WEB4, 'ok' => 200]]),

@@ -47,6 +47,7 @@ trait IntakeRules
             'items' => ['sometimes', 'array', 'max:100'],
             'items.*' => ['array'],
             'items.*.description' => ['required', 'string', 'max:500'],
+            'items.*.item_code' => ['sometimes', 'nullable', 'string', 'max:100'],
             'items.*.qty' => ['sometimes', 'nullable', 'numeric', 'gt:0', 'max:999999999'],
             'items.*.uom' => ['sometimes', 'nullable', 'string', 'max:20'],
             'items.*.weight_kg' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:99999999'],

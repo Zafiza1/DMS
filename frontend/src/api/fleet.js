@@ -28,5 +28,6 @@ export const checkInOnBehalf = (tripId, crewMemberId) =>
 /** Loading check by the Supervisor; `result` is `ok` or `not_ok`. */
 export const getTripLoading = (tripId) => api(`/readiness/trips/${tripId}/loading`)
 export const recordTripLoading = (tripId, lines) => api(`/readiness/trips/${tripId}/loading`, { method: 'PUT', body: { lines } })
+export const getErpStock = (tripId) => api(`/readiness/trips/${tripId}/loading/stock`)
 export const buyShortage = (tripId, body) => api(`/readiness/trips/${tripId}/loading/purchase`, { method: 'POST', body })
 export const recordLoadingCheck = (planId, body) => api(`/plans/${planId}/loading-check`, { method: 'PUT', body })

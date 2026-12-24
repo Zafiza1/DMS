@@ -278,14 +278,15 @@ export default function RequestForm() {
           <h3 className="mt-3 mb-2 text-sm font-semibold text-slate-800">{tr('Item muatan', 'Cargo items')}</h3>
           {err('items') && <p className="field-error mb-2">{err('items')}</p>}
           <div className="hidden grid-cols-12 gap-3 px-1 pb-2 text-xs font-medium text-slate-500 md:grid" aria-hidden="true">
-            <span className="col-span-5">Item *</span><span className="col-span-1">{tr('Jumlah', 'Qty')}</span>
+            <span className="col-span-3">Item *</span><span className="col-span-2">{tr('Kode ERP', 'ERP code')}</span><span className="col-span-1">{tr('Jumlah', 'Qty')}</span>
             <span className="col-span-1">{tr('Satuan', 'Unit')}</span><span className="col-span-2">{tr('Berat (kg)', 'Weight (kg)')}</span><span className="col-span-2">{tr('Kelas muatan', 'Cargo class')}</span>
           </div>
           <ul className="space-y-3">
             {form.items.map((item, i) => (
               <li key={i} className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3 md:grid-cols-12 md:border-0 md:bg-transparent md:p-0">
-                <input aria-label={tr(`Item ${i + 1} nama`, `Item ${i + 1} name`)} aria-invalid={err(`items.${i}.description`) ? true : undefined} className="input col-span-2 md:col-span-5" placeholder={tr('Mis. Tabung oksigen 6 m³', 'E.g. Oxygen cylinder 6 m³')}
+                <input aria-label={tr(`Item ${i + 1} nama`, `Item ${i + 1} name`)} aria-invalid={err(`items.${i}.description`) ? true : undefined} className="input col-span-2 md:col-span-3" placeholder={tr('Mis. Tabung oksigen 6 m³', 'E.g. Oxygen cylinder 6 m³')}
                   value={item.description} onChange={(e) => setItem(i, 'description', e.target.value)} />
+                <input aria-label={tr(`Item ${i + 1} kode ERP`, `Item ${i + 1} ERP code`)} aria-invalid={err(`items.${i}.item_code`) ? true : undefined} className="input col-span-2 md:col-span-2" maxLength={100} placeholder={tr('Kode ERP (opsional)', 'ERP code (optional)')} value={item.item_code} onChange={(e) => setItem(i, 'item_code', e.target.value)} />
                 <input aria-label={tr(`Item ${i + 1} jumlah`, `Item ${i + 1} quantity`)} aria-invalid={err(`items.${i}.qty`) ? true : undefined} className="input md:col-span-1" type="number" min="0" step="any" value={item.qty} onChange={(e) => setItem(i, 'qty', e.target.value)} />
                 <input aria-label={tr(`Item ${i + 1} satuan`, `Item ${i + 1} unit`)} className="input md:col-span-1" placeholder="tabung" value={item.uom} onChange={(e) => setItem(i, 'uom', e.target.value)} />
                 <input aria-label={tr(`Item ${i + 1} berat total dalam kg`, `Item ${i + 1} total weight in kg`)} aria-invalid={err(`items.${i}.weight_kg`) ? true : undefined} className="input md:col-span-2" type="number" min="0" step="any" placeholder="kg" value={item.weight_kg} onChange={(e) => setItem(i, 'weight_kg', e.target.value)} />

@@ -14,6 +14,7 @@ class RequestItemResource extends JsonResource
             'lineNo' => $this->line_no,
             'direction' => $this->direction,
             'description' => $this->description,
+            'itemCode' => $this->item_code,
             'qty' => $this->qty,
             'uom' => $this->uom,
             'weightKg' => $this->weight_kg,

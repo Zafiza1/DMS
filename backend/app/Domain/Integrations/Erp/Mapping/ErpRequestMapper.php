@@ -54,7 +54,7 @@ class ErpRequestMapper
         ];
 
         $items = array_map(fn (ErpLine $line) => [
-            'description' => $line->description, 'qty' => $line->qty, 'uom' => $line->uom, 'weight_kg' => $line->weightKg,
+            'description' => $line->description, 'item_code' => $line->itemCode, 'qty' => $line->qty, 'uom' => $line->uom, 'weight_kg' => $line->weightKg,
         ], $document->lines);
 
         // A delivery (SO) leaves the company's site for the customer; a pickup (PO) goes the other way.
