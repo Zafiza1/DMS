@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Identity\Models\Department;
+use App\Domain\Locations\Enums\LocationType;
 use App\Domain\Locations\Models\Location;
 use App\Domain\Requests\Models\RequestType;
 use App\Domain\Requests\Services\IntakeService;
@@ -35,10 +36,10 @@ class SampleOperationsSeeder
         $sig = WarehouseSeeder::OWNER;
         // code, name, type, company, address, city, region, latitude, longitude, contact, phone, opens, closes, access
         $rows = [
-            ['GDG-1', 'Gudang 1', 'warehouse', $sig, 'Jl. Contoh Industri I No. 1', 'Bekasi', 'Jawa Barat', -6.2920, 107.1470, 'Rahmat Hidayat', '0812-0000-1001', '07:00', '18:00', 'Dock 1-4, tinggi maksimum 4 m, lapor pos satpam'],
-            ['GDG-2', 'Gudang 2', 'warehouse', $sig, 'Jl. Contoh Industri II No. 8', 'Karawang', 'Jawa Barat', -6.3630, 107.2950, 'Yuli Astuti', '0812-0000-1002', '07:00', '18:00', 'Dock 1-3, khusus tabung gas, wajib APD lengkap'],
-            ['GDG-3', 'Gudang 3', 'warehouse', $sig, 'Jl. Contoh Pelabuhan No. 15', 'Jakarta Utara', 'DKI Jakarta', -6.1250, 106.8900, 'Bambang Setiawan', '0812-0000-1003', '06:00', '20:00', 'Dock 1-6, truk besar masuk dari gerbang timur'],
-            ['GDG-4', 'Gudang 4', 'warehouse', $sig, 'Jl. Contoh Raya Serang KM 12', 'Tangerang', 'Banten', -6.2020, 106.5300, 'Dewi Lestari', '0812-0000-1004', '07:00', '17:00', 'Dock 1-2, tersedia forklift 3 ton'],
+            ['GDG-1', 'Gudang 1', LocationType::Warehouse->value, $sig, 'Jl. Contoh Industri I No. 1', 'Bekasi', 'Jawa Barat', -6.2920, 107.1470, 'Rahmat Hidayat', '0812-0000-1001', '07:00', '18:00', 'Dock 1-4, tinggi maksimum 4 m, lapor pos satpam'],
+            ['GDG-2', 'Gudang 2', LocationType::Warehouse->value, $sig, 'Jl. Contoh Industri II No. 8', 'Karawang', 'Jawa Barat', -6.3630, 107.2950, 'Yuli Astuti', '0812-0000-1002', '07:00', '18:00', 'Dock 1-3, khusus tabung gas, wajib APD lengkap'],
+            ['GDG-3', 'Gudang 3', LocationType::Warehouse->value, $sig, 'Jl. Contoh Pelabuhan No. 15', 'Jakarta Utara', 'DKI Jakarta', -6.1250, 106.8900, 'Bambang Setiawan', '0812-0000-1003', '06:00', '20:00', 'Dock 1-6, truk besar masuk dari gerbang timur'],
+            ['GDG-4', 'Gudang 4', LocationType::Warehouse->value, $sig, 'Jl. Contoh Raya Serang KM 12', 'Tangerang', 'Banten', -6.2020, 106.5300, 'Dewi Lestari', '0812-0000-1004', '07:00', '17:00', 'Dock 1-2, tersedia forklift 3 ton'],
             ['CUS-001', 'RS Contoh Sehat', 'customer', 'PT Contoh Medika', 'Jl. Contoh Kesehatan No. 21', 'Jakarta Selatan', 'DKI Jakarta', -6.2615, 106.8106, 'Sari Wulandari', '0812-0000-2001', ...self::CUSTOMER_HOURS, 'Bongkar di pintu belakang, hubungi bagian gas medis'],
             ['CUS-002', 'Pabrik Contoh Logam', 'customer', 'PT Contoh Logam', 'Kawasan Contoh Blok C2', 'Bekasi', 'Jawa Barat', -6.3130, 107.1080, 'Hendra Gunawan', '0812-0000-2002', ...self::CUSTOMER_HOURS, 'Wajib helm dan sepatu keselamatan'],
             ['CUS-003', 'Bengkel Contoh Las', 'customer', 'CV Contoh Teknik', 'Jl. Contoh Bengkel No. 7', 'Depok', 'Jawa Barat', -6.4025, 106.7942, 'Agus Prasetyo', '0812-0000-2003', '08:00', '17:00', 'Jalan sempit, gunakan pikap atau truk kecil'],
