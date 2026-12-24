@@ -85,6 +85,25 @@ class StockwiseOrdersTest extends TestCase
         $this->assertDatabaseHas('request_warnings', ['code' => 'ERP_DOCUMENT_CANCELLED']);
     }
 
+    public function test_only_sent_purchase_orders_from_go_live_become_pickups(): void
+    {
+        $vendor = fn (string $number, string $status, string $date): array => ['date' => $date, 'vendor' => 'CV PEMASOK', 'expected_date' => '2026-12-18'] + $this->order($number, $status, '2026-12-14T09:00:00+00:00');
+        $purchases = [$vendor('PO/3', 'SENT', '2026-12-13'), $vendor('PO/2', 'RECEIVED', '2026-12-13'), $vendor('PO/1', 'SENT', '2026-12-09')];
+        Location::factory()->erpMapped('CV PEMASOK')->create(['name' => 'Gudang Pemasok']);
+        Http::fake(fn (Request $r) => Http::response(['data' => str_contains($r->url(), '/purchase-orders') ? $purchases : [], 'meta' => ['last_page' => 1]]));
+
+        $this->assertSame('succeeded', $this->syncNow());
+        $this->assertSame(0, DistributionRequest::query()->where('source', 'erp')->count(), 'no go-live date, no purchase orders');
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/purchase-orders'));
+
+        config(['erp.po_from_date' => '2026-12-10']);
+        $this->assertSame('succeeded', $this->syncNow());
+        $request = DistributionRequest::query()->where('source', 'erp')->sole();
+        $this->assertSame(['PO/3', 'PUP'], [$request->business_ref_no, $request->requestType->code]);
+        $this->assertSame('Gudang Pemasok', $request->locations()->where('role', 'pickup')->firstOrFail()->location_name);
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/purchase-orders') && str_contains($r->url(), 'date_from=2026-12-10'));
+    }
+
     public function test_stock_is_read_for_the_exact_item_and_warehouse(): void
     {
         $row = ['id' => 'x', 'item_code' => 'SSP.0001', 'item_name' => 'Selang', 'unit' => 'PCS', 'warehouse_code' => 'GUDANG 1', 'on_hand' => 65, 'reserved' => 1, 'available' => 64];

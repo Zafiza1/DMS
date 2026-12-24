@@ -14,13 +14,13 @@ use App\Domain\Integrations\Erp\Mapping\ErpPayloadMapper;
 use App\Domain\Integrations\Erp\Security\GuardedErpHttp;
 use App\Domain\Integrations\Models\ErpConnection;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
 
 /**
  * STOCKWISE API v1 (`ERP_DRIVER=http`; base URL ends in `/api/v1`, Bearer key). Needs the rights `warehouses.read`,
- * `sales_orders.read` and `stock.read`. Purchase orders are not read: STOCKWISE holds over a thousand old ones and
- * nothing in the payload says which of them DMS should collect.
+ * `sales_orders.read` and `stock.read`, plus `purchase_orders.read` once `erp.po_from_date` is set.
  */
 class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouseSource
 {
@@ -39,19 +39,24 @@ class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouse
         $this->http->getJson($this->connection, '/ping');
     }
 
-    /** Confirmed and cancelled sales orders. The API lists newest first, the sync needs oldest first: read all changes, then sort. */
+    /**
+     * Sales orders that are confirmed and purchase orders that are sent and dated on or after go-live (owner decision
+     * 2026-12-24), plus cancellations of both. The API lists newest first, the sync needs oldest first: read all
+     * changes, then sort.
+     */
     public function fetchChanges(?ErpCursor $since, int $limit): ErpPage
     {
-        $rows = $this->rows('/sales-orders', [
-            'data.*.number' => 'required|string',
-            'data.*.status' => 'required|string',
-            'data.*.updated_at' => 'required|date',
-            'data.*.items' => 'present|array',
-        ], $since === null ? [] : ['updated_since' => $since->changedAt->utc()->format('Y-m-d\TH:i:s\Z')]);
+        $changed = $since === null ? [] : ['updated_since' => $since->changedAt->utc()->format('Y-m-d\TH:i:s\Z')];
+        $from = $this->purchaseOrdersFrom();
+        $rows = $this->orders('SO', '/sales-orders', 'CONFIRMED', $changed);
+        if ($from !== null) {
+            // The date filter is the API's; an older order must not get in if it is ever ignored.
+            $rows = $rows->concat($this->orders('PO', '/purchase-orders', 'SENT', $changed + ['date_from' => $from])
+                ->filter(fn (array $row) => is_string($row['date'] ?? null) && substr($row['date'], 0, 10) >= $from));
+        }
 
-        $entries = collect($rows)
-            ->filter(fn (array $row) => in_array($row['status'], ['CONFIRMED', 'CANCELLED'], true))
-            ->map(fn (array $row) => ['at' => CarbonImmutable::parse($row['updated_at']), 'entry' => $this->mapper->map($this->connection->system, $this->salesOrder($row))])
+        $entries = $rows
+            ->map(fn (array $row) => ['at' => CarbonImmutable::parse($row['updated_at']), 'entry' => $this->mapper->map($this->connection->system, $this->document($row))])
             ->filter(fn (array $e) => $since === null || $since->isBefore($e['at'], $e['entry']->key()))
             ->sort(fn (array $a, array $b) => [$a['at']->getTimestamp(), $a['entry']->key()] <=> [$b['at']->getTimestamp(), $b['entry']->key()])
             ->values();
@@ -91,17 +96,43 @@ class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouse
         return $row === null ? null : new ErpStock((float) $row['on_hand'], (float) $row['reserved'], (float) $row['available'], (string) $row['unit']);
     }
 
+    /** First purchase order date to take (`YYYY-MM-DD`), or null when purchase orders are off. */
+    private function purchaseOrdersFrom(): ?string
+    {
+        $date = config('erp.po_from_date');
+
+        return is_string($date) && CarbonImmutable::hasFormat($date, 'Y-m-d') ? $date : null;
+    }
+
     /**
-     * A sales order in the field names of `ErpPayloadMapper`. The API has no revision number and names the customer
-     * without a code: the change time is the revision, the customer name is the partner code.
+     * @param  array<string, string>  $query
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function orders(string $docType, string $path, string $openStatus, array $query): Collection
+    {
+        return collect($this->rows($path, [
+            'data.*.number' => 'required|string',
+            'data.*.status' => 'required|string',
+            'data.*.updated_at' => 'required|date',
+            'data.*.items' => 'present|array',
+        ], $query))
+            ->filter(fn (array $row) => in_array($row['status'], [$openStatus, 'CANCELLED'], true))
+            ->map(fn (array $row) => ['doc_type' => $docType] + $row)->values();
+    }
+
+    /**
+     * An order in the field names of `ErpPayloadMapper`. The API has no revision number and names the customer or
+     * vendor without a code: the change time is the revision, the name is the partner code.
      *
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
      */
-    private function salesOrder(array $row): array
+    private function document(array $row): array
     {
         $text = fn (string $key): ?string => is_string($row[$key] ?? null) && trim($row[$key]) !== '' ? trim($row[$key]) : null;
-        $delivery = $text('delivery_date');
+        $isPurchase = $row['doc_type'] === 'PO';
+        $partner = $text($isPurchase ? 'vendor' : 'customer');
+        $delivery = $text($isPurchase ? 'expected_date' : 'delivery_date');
         try {
             // A date without a time means that day in Indonesia: due at the end of office hours.
             $neededBy = $delivery === null ? null : CarbonImmutable::parse(substr($delivery, 0, 10).' 17:00:00', 'Asia/Jakarta')->toIso8601String();
@@ -114,13 +145,13 @@ class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouse
         ]);
 
         return [
-            'doc_type' => 'SO',
+            'doc_type' => $row['doc_type'],
             'doc_no' => $row['number'],
             'revision' => CarbonImmutable::parse($row['updated_at'])->getTimestamp(),
             'changed_at' => $row['updated_at'],
             'cancelled' => $row['status'] === 'CANCELLED',
             'needed_by' => $neededBy,
-            'partner' => ['code' => $text('customer'), 'name' => $text('customer')],
+            'partner' => ['code' => $partner, 'name' => $partner],
             'lines' => array_map(fn (mixed $line): mixed => ! is_array($line) ? $line : [
                 'item_code' => $line['item_code'] ?? null,
                 'description' => mb_substr((string) (($line['description'] ?? null) ?: ($line['item_code'] ?? '')), 0, 255),

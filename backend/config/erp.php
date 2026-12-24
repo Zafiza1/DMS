@@ -25,6 +25,9 @@ return [
     ],
 
     /** ERP document type to DMS request type code (ADR-0005 D1). Any other type is skipped as UNMAPPED_DOC_TYPE. */
+    /** STOCKWISE purchase orders dated from this day on (`YYYY-MM-DD`, the go-live date) are taken. Not set or not a date: none. */
+    'po_from_date' => env('ERP_PO_FROM_DATE'),
+
     'doc_types' => ['SO' => 'DLV', 'PO' => 'PUP'],
 
     /**
