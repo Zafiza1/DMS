@@ -13,6 +13,7 @@ use App\Domain\Requests\Models\RequestItem;
 use App\Domain\Requests\Models\RequestLocation;
 use App\Domain\Requests\Models\RequestType;
 use App\Domain\Requests\Services\IntakeService;
+use Illuminate\Support\Collection;
 
 /**
  * `ErpDocument` to request columns, lines and stops by an explicit list (ADR-0005 D7: nothing is mass-assigned from
@@ -39,8 +40,8 @@ class ErpRequestMapper
         $department = $this->configured('erp.default_department_code') === null ? null
             : Department::query()->where('code', $this->configured('erp.default_department_code'))->first();
         $partner = Location::query()->where('erp_partner_code', $document->partner->code)->first();
-        $home = $this->warehouse($document) ?? ($this->configured('erp.home_location_code') === null ? null
-            : Location::query()->where('code', $this->configured('erp.home_location_code'))->first());
+        $home = $this->configured('erp.home_location_code') === null ? null
+            : Location::query()->where('code', $this->configured('erp.home_location_code'))->first();
 
         $attributes = [
             'request_type_id' => $type?->id,
@@ -58,21 +59,27 @@ class ErpRequestMapper
             'description' => $line->description, 'item_code' => $line->itemCode, 'qty' => $line->qty, 'uom' => $line->uom, 'weight_kg' => $line->weightKg,
         ], $document->lines);
 
-        // A delivery (SO) leaves the company's site for the customer; a pickup (PO) goes the other way.
-        $stops = $typeCode === 'PUP'
-            ? [$this->stop('pickup', $partner, $document->partner->name ?? $document->partner->code), $this->stop('delivery', $home, 'Lokasi sendiri')]
-            : [$this->stop('pickup', $home, 'Lokasi sendiri'), $this->stop('delivery', $partner, $document->partner->name ?? $document->partner->code)];
+        // A delivery (SO) leaves the company's site for the customer; a pickup (PO) goes the other way. The warehouses the
+        // ERP names come before the configured one; one that is not linked stays an open stop for a person to fill in.
+        $isPickup = $typeCode === 'PUP';
+        $ownRole = $isPickup ? 'delivery' : 'pickup';
+        $own = $document->warehouseCodes === []
+            ? [$this->stop($ownRole, $home, 'Lokasi sendiri')]
+            : $this->warehouses($document)->map(fn (?Location $warehouse, string $code) => $this->stop($ownRole, $warehouse, $code))->values()->all();
+        $other = [$this->stop($isPickup ? 'pickup' : 'delivery', $partner, $document->partner->name ?? $document->partner->code)];
+        $stops = $isPickup ? [...$other, ...$own] : [...$own, ...$other];
 
         $missing = $this->missing($attributes, $items, $stops);
 
         return new ErpRequestDraft($attributes, $items, $stops, $missing);
     }
 
-    /** The DMS location linked to the warehouse the ERP names, or null when it names none or it is not linked. */
-    public function warehouse(ErpDocument $document): ?Location
+    /** @return Collection<string, ?Location> by ERP warehouse code, in the ERP's order; null when the warehouse is not linked */
+    public function warehouses(ErpDocument $document): Collection
     {
-        return $document->warehouseCode === null ? null
-            : Location::query()->where('type', LocationType::Warehouse->value)->where('erp_partner_code', $document->warehouseCode)->first();
+        $linked = Location::query()->where('type', LocationType::Warehouse->value)->whereIn('erp_partner_code', $document->warehouseCodes)->get()->keyBy('erp_partner_code');
+
+        return collect($document->warehouseCodes)->mapWithKeys(fn (string $code) => [$code => $linked->get($code)]);
     }
 
     /** @return array<string, mixed> */

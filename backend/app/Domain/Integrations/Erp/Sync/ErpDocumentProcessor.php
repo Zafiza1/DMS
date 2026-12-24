@@ -8,6 +8,7 @@ use App\Domain\Integrations\Erp\Dto\ErpOutcome;
 use App\Domain\Integrations\Erp\Dto\ErpRequestDraft;
 use App\Domain\Integrations\Erp\Mapping\ErpRequestMapper;
 use App\Domain\Integrations\Models\ErpSyncRun;
+use App\Domain\Locations\Models\Location;
 use App\Domain\Requests\Enums\RequestPriority;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
@@ -152,7 +153,7 @@ class ErpDocumentProcessor
         return $this->update($run, $doc, $existing);
     }
 
-    /** The same order as last seen (on the request, or in a newer revision warning), leaving from the warehouse the request already uses. */
+    /** The same order as last seen (on the request, or in a newer revision warning), leaving from warehouses the request already uses. */
     private function isUnchanged(ErpDocument $doc, DistributionRequest $existing): bool
     {
         $warned = RequestWarning::query()->where('distribution_request_id', $existing->id)->where('code', 'ERP_REVISION_AVAILABLE')->get()
@@ -161,10 +162,12 @@ class ErpDocumentProcessor
         if (! is_array($seen) || ! $doc->sameContentAs($seen)) {
             return false;
         }
-        $warehouse = $this->mapper->warehouse($doc);
-        $ownRole = $this->mapper->requestTypeCode($doc->docType) === 'PUP' ? 'delivery' : 'pickup';
+        $stops = $existing->locations()->where('role', $this->mapper->requestTypeCode($doc->docType) === 'PUP' ? 'delivery' : 'pickup')->get();
 
-        return $warehouse === null || $existing->locations()->where('role', $ownRole)->where('location_id', $warehouse->id)->exists();
+        // A warehouse that is not linked is matched by name, until a person has filled in the stop.
+        return $this->mapper->warehouses($doc)->every(fn (?Location $warehouse, string $code) => $warehouse !== null
+            ? $stops->contains('location_id', $warehouse->id)
+            : $existing->last_human_edit_at !== null || $stops->contains('location_name', $code));
     }
 
     private function update(ErpSyncRun $run, ErpDocument $doc, DistributionRequest $existing): ErpOutcome

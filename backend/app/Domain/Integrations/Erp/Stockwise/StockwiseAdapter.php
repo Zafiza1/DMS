@@ -41,7 +41,7 @@ class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouse
 
     /**
      * New orders only (owner decisions 2026-12-24): dated on or after go-live, sales orders that are confirmed and not
-     * yet handed over, purchase orders that are sent, plus cancellations of both. The API lists newest first, the sync
+     * yet handed over and that the company delivers itself (`delivery_method` DELIVERY, not PICKUP or COURIER), purchase orders that are sent, plus cancellations of both. The API lists newest first, the sync
      * needs oldest first: read all changes, then sort.
      */
     public function fetchChanges(?ErpCursor $since, int $limit): ErpPage
@@ -51,7 +51,11 @@ class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouse
             return new ErpPage([], $since, false);
         }
         $query = ['date_from' => $from] + ($since === null ? [] : ['updated_since' => $since->changedAt->utc()->format('Y-m-d\TH:i:s\Z')]);
-        $rows = $this->orders('SO', '/sales-orders', 'CONFIRMED', $query)
+        $rows = $this->orders('SO', '/sales-orders', 'CONFIRMED', $query, [
+            // Without this field nobody can tell whose delivery it is: fail visibly rather than take every order.
+            'data.*.delivery_method' => 'present|nullable|string',
+        ])
+            ->filter(fn (array $row) => mb_strtoupper(trim((string) $row['delivery_method'])) === 'DELIVERY')
             ->reject(fn (array $row) => $row['status'] !== 'CANCELLED' && $this->handedOver($row))
             ->concat($this->orders('PO', '/purchase-orders', 'SENT', $query))
             // The date filter is the API's; an older order must not get in if it is ever ignored.
@@ -112,9 +116,10 @@ class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouse
 
     /**
      * @param  array<string, string>  $query
+     * @param  array<string, string>  $rules
      * @return Collection<int, array<string, mixed>>
      */
-    private function orders(string $docType, string $path, string $openStatus, array $query): Collection
+    private function orders(string $docType, string $path, string $openStatus, array $query, array $rules = []): Collection
     {
         return collect($this->rows($path, [
             'data.*.number' => 'required|string',
@@ -122,7 +127,7 @@ class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouse
             'data.*.status' => 'required|string',
             'data.*.updated_at' => 'required|date',
             'data.*.items' => 'present|array',
-        ], $query))
+        ] + $rules, $query))
             ->filter(fn (array $row) => in_array($row['status'], [$openStatus, 'CANCELLED'], true))
             ->map(fn (array $row) => ['doc_type' => $docType] + $row)->values();
     }
@@ -146,8 +151,7 @@ class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouse
         } catch (Throwable) {
             $neededBy = $delivery; // the mapper rejects it by field name
         }
-        // One warehouse only: goods prepared in several need a person to plan the stops.
-        $warehouses = collect(is_array($row['pickups'] ?? null) ? $row['pickups'] : [])->pluck('warehouse_code')->filter()->unique();
+        $warehouses = collect(is_array($row['pickups'] ?? null) ? $row['pickups'] : [])->pluck('warehouse_code')->filter()->unique()->values();
         $remarks = array_filter([
             $text('delivery_address') === null ? null : 'Alamat kirim: '.$text('delivery_address'),
             $text('customer_po') === null ? null : 'PO customer: '.$text('customer_po'),
@@ -167,7 +171,7 @@ class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouse
                 'qty' => $line['qty'] ?? null,
                 'uom' => $line['unit'] ?? null,
             ], array_values($row['items'])),
-            'warehouse' => $warehouses->count() === 1 ? $warehouses->first() : null,
+            'warehouses' => $warehouses->all(),
             'remarks' => $remarks === [] ? null : mb_substr(implode("\n", $remarks), 0, 2000),
         ];
     }
