@@ -5700,6 +5700,80 @@
                     }
                 }
             ]
+        },
+        {
+            "name": "Warehouse",
+            "item": [
+                {
+                    "name": "GET /integrations/erp/warehouses",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/integrations/erp/warehouses",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "integrations",
+                                "erp",
+                                "warehouses"
+                            ],
+                            "variable": []
+                        },
+                        "description": "Warehouse: index",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "POST /integrations/erp/warehouses",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/integrations/erp/warehouses",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "integrations",
+                                "erp",
+                                "warehouses"
+                            ],
+                            "variable": []
+                        },
+                        "description": "Warehouse: store",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
         }
     ],
     "variable": [

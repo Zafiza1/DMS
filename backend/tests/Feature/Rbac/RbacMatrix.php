@@ -253,6 +253,8 @@ final class RbacMatrix
             'GET /integrations/erp/connection' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
             'PUT /integrations/erp/connection' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 422]]),
             'POST /integrations/erp/connection/test' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
+            'GET /integrations/erp/warehouses' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
+            'POST /integrations/erp/warehouses' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 422]]),
             // T-072 ERP sync. The matrix has no active connection, so Sync now answers 422 ERP_NOT_CONFIGURED once authorised.
             'POST /integrations/erp/sync' => self::row('office', 'erp:sync', 'office', [['roles' => [self::MG, self::DA], 'ok' => 422]]),
             'GET /integrations/erp/sync-runs' => self::row('office', 'erp:log-view', 'office', [['roles' => self::WEB4, 'ok' => 200]]),

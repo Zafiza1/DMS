@@ -65,6 +65,14 @@ gcloud run jobs execute dms-migrate --region asia-southeast2 --wait --update-env
 gcloud run jobs update dms-migrate --region asia-southeast2 --command=/var/www/deploy/gcp/migrate.sh --args=""
 ```
 
+## Connect STOCKWISE (once)
+```bash
+gcloud run services update dms --region asia-southeast2 \
+  --update-env-vars=ERP_DRIVER=http,ERP_ALLOWED_HOSTS=stockwise-1031870546421.asia-southeast2.run.app
+```
+Then a Super Admin enters the base URL (`https://<host>/api/v1`), `bearer` and the API key under ERP integration > Connection.
+Keep scheduled sync off until the key may read orders. The key never goes into an env variable, a file or a chat.
+
 ## Notes
 - `max-instances=1`: one scheduler and one queue worker; the pilot load fits one instance. Raise only after moving
   the scheduler and worker out of the service.
