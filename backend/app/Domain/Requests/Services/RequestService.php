@@ -217,6 +217,11 @@ class RequestService
      */
     public function separationOfDutiesBlock(DistributionRequest $request, User $actor): ?string
     {
+        // Same exemption as on submit: a Super Admin, or a user whose `request:needs-approval` is cleared.
+        if (! $actor->needsRequestApproval()) {
+            return null;
+        }
+
         $audited = AuditLog::query()
             ->where('entity_type', $request->getMorphClass())
             ->where('entity_id', $request->getKey())
