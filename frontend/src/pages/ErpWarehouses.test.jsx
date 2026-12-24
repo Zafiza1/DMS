@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
-import ErpWarehouses from './ErpWarehouses'
+import ErpWarehouses, { ErpCustomers } from './ErpWarehouses'
 
 vi.mock('../api/client', () => ({ api: vi.fn(), getToken: () => 't' }))
 const w = (name, status, location = null) => ({ code: name, name, isActive: true, status, location })
@@ -24,6 +24,17 @@ describe('ErpWarehouses', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Hubungkan yang dipilih' }))
     await waitFor(() => expect(api).toHaveBeenLastCalledWith('/integrations/erp/warehouses', { method: 'POST', body: { codes: ['GUDANG 1'] } }))
     expect(await screen.findByText('Terhubung')).toBeTruthy()
+  })
+
+  it('links customers with their address shown', async () => {
+    const row = { ...w('PT A', 'new'), address: 'Jl. Contoh 1' }
+    api.mockResolvedValue({ data: { ok: true, customers: [row] } })
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><ErpCustomers /></MemoryRouter></QueryClientProvider>)
+    await userEvent.click(screen.getByRole('button', { name: 'Ambil daftar customer' }))
+    expect(await screen.findByText('Jl. Contoh 1')).toBeTruthy()
+    await userEvent.click(screen.getByLabelText('PT A'))
+    await userEvent.click(screen.getByRole('button', { name: 'Hubungkan yang dipilih' }))
+    await waitFor(() => expect(api).toHaveBeenLastCalledWith('/integrations/erp/customers', { method: 'POST', body: { codes: ['PT A'] } }))
   })
 
   it('explains an ERP failure', async () => {

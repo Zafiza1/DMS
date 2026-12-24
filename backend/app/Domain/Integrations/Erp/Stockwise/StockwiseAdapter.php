@@ -3,9 +3,12 @@
 namespace App\Domain\Integrations\Erp\Stockwise;
 
 use App\Domain\Integrations\Erp\Dto\ErpCursor;
+use App\Domain\Integrations\Erp\Dto\ErpCustomer;
+use App\Domain\Integrations\Erp\Dto\ErpCustomerAddress;
 use App\Domain\Integrations\Erp\Dto\ErpPage;
 use App\Domain\Integrations\Erp\Dto\ErpStock;
 use App\Domain\Integrations\Erp\Dto\ErpWarehouse;
+use App\Domain\Integrations\Erp\ErpCustomerSource;
 use App\Domain\Integrations\Erp\ErpSourceAdapter;
 use App\Domain\Integrations\Erp\ErpStockSource;
 use App\Domain\Integrations\Erp\ErpWarehouseSource;
@@ -20,9 +23,9 @@ use Throwable;
 
 /**
  * STOCKWISE API v1 (`ERP_DRIVER=http`; base URL ends in `/api/v1`, Bearer key). Needs the rights `warehouses.read`,
- * `sales_orders.read`, `purchase_orders.read` and `stock.read`.
+ * `sales_orders.read`, `purchase_orders.read`, `stock.read` and `partners.read`.
  */
-class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouseSource
+class StockwiseAdapter implements ErpCustomerSource, ErpSourceAdapter, ErpStockSource, ErpWarehouseSource
 {
     private const PER_PAGE = 100;
 
@@ -82,6 +85,34 @@ class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouse
             'data.*.code' => 'required|string|max:60',
             'data.*.name' => 'required|string|max:200',
             'data.*.address' => 'nullable|string|max:1000',
+            'data.*.is_active' => 'required|boolean',
+        ]));
+    }
+
+    public function customers(): array
+    {
+        $addresses = collect($this->rows('/customer-addresses', [
+            'data.*.id' => 'required|integer',
+            'data.*.customer_id' => 'required|integer',
+            'data.*.name' => 'nullable|string|max:200',
+            'data.*.address' => 'required|string|max:1000',
+            'data.*.contact_person' => 'nullable|string|max:200',
+            'data.*.phone' => 'nullable|string|max:60',
+            'data.*.is_active' => 'required|boolean',
+        ]))->groupBy('customer_id');
+        $text = fn (mixed $value): ?string => trim((string) $value) === '' ? null : trim((string) $value);
+
+        return array_map(fn (array $row): ErpCustomer => new ErpCustomer(
+            (int) $row['id'], trim($row['name']), $text($row['address'] ?? null), $text($row['phone'] ?? null), $text($row['email'] ?? null), (bool) $row['is_active'],
+            $addresses->get($row['id'], collect())->map(fn (array $a) => new ErpCustomerAddress(
+                (int) $a['id'], $text($a['name'] ?? null) ?? "Alamat {$a['id']}", trim($a['address']), $text($a['contact_person'] ?? null), $text($a['phone'] ?? null), (bool) $a['is_active'],
+            ))->values()->all(),
+        ), $this->rows('/customers', [
+            'data.*.id' => 'required|integer',
+            'data.*.name' => 'required|string|max:200',
+            'data.*.address' => 'nullable|string|max:1000',
+            'data.*.phone' => 'nullable|string|max:60',
+            'data.*.email' => 'nullable|string|max:190',
             'data.*.is_active' => 'required|boolean',
         ]));
     }
@@ -164,7 +195,7 @@ class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouse
             'changed_at' => $row['updated_at'],
             'cancelled' => $row['status'] === 'CANCELLED',
             'needed_by' => $neededBy,
-            'partner' => ['code' => $partner, 'name' => $partner],
+            'partner' => ['code' => $partner, 'name' => $partner, 'address' => $isPurchase ? null : $text('delivery_address')],
             'lines' => array_map(fn (mixed $line): mixed => ! is_array($line) ? $line : [
                 'item_code' => $line['item_code'] ?? null,
                 'description' => mb_substr((string) (($line['description'] ?? null) ?: ($line['item_code'] ?? '')), 0, 255),

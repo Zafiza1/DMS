@@ -8,5 +8,7 @@ final class ErpPartner
     public function __construct(
         public readonly string $code,
         public readonly ?string $name,
+        /** Where this document goes, when the ERP says so; tells apart the places of one partner. */
+        public readonly ?string $address = null,
     ) {}
 }

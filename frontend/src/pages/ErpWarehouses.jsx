@@ -12,32 +12,32 @@ const STATUS = {
   new: ['slate', () => tr('Belum ada di DMS', 'Not in DMS yet')],
 }
 
-/** Warehouses of the ERP next to the DMS location master; the reader picks which ones DMS uses. */
-export default function ErpWarehouses() {
+/** ERP records next to the DMS location master; the reader picks which ones DMS uses. `path` is also the key of the rows in the answer. */
+function ErpPicker({ path, title, description, loadLabel, emptyText, invalidates }) {
   const qc = useQueryClient()
   const [chosen, setChosen] = useState([])
-  const key = ['erp', 'warehouses']
-  const list = useQuery({ queryKey: key, queryFn: () => api('/integrations/erp/warehouses').then((r) => r.data), enabled: false, retry: false })
+  const key = ['erp', path]
+  const list = useQuery({ queryKey: key, queryFn: () => api(`/integrations/erp/${path}`).then((r) => r.data), enabled: false, retry: false })
   const save = useMutation({
-    mutationFn: () => api('/integrations/erp/warehouses', { method: 'POST', body: { codes: chosen } }).then((r) => r.data),
+    mutationFn: () => api(`/integrations/erp/${path}`, { method: 'POST', body: { codes: chosen } }).then((r) => r.data),
     onSuccess: (data) => {
       if (data.ok) { qc.setQueryData(key, data); setChosen([]) }
-      return qc.invalidateQueries({ queryKey: ['locations'] })
+      return Promise.all(invalidates.map((k) => qc.invalidateQueries({ queryKey: [k] })))
     },
   })
-  const rows = list.data?.warehouses || []
+  const rows = list.data?.[path] || []
   const failure = [list.data, save.data].find((d) => d?.ok === false)
   const toggle = (code) => setChosen((c) => (c.includes(code) ? c.filter((x) => x !== code) : [...c, code]))
 
   return (
-    <Card title={tr('Gudang dari ERP', 'Warehouses from the ERP')} className="mt-3"
-      description={tr('Pilih gudang yang dipakai DMS. Gudang dengan nama sama dihubungkan, yang lain ditambahkan ke Lokasi.', 'Choose the warehouses DMS uses. One with the same name is linked, others are added to Locations.')}
-      actions={<button type="button" className="btn btn-secondary" disabled={list.isFetching} onClick={() => list.refetch()}>{list.isFetching ? tr('Mengambil…', 'Loading…') : tr('Ambil daftar gudang', 'Get warehouses')}</button>}
+    <Card title={title} className="mt-3"
+      description={description}
+      actions={<button type="button" className="btn btn-secondary" disabled={list.isFetching} onClick={() => list.refetch()}>{list.isFetching ? tr('Mengambil…', 'Loading…') : loadLabel}</button>}
       bodyClassName="">
       {(failure || list.error || save.error) && (
         <div className="p-4"><Alert tone="error" role="alert">{failure ? reasonText(failure.error) : (list.error || save.error).message}</Alert></div>
       )}
-      {list.data?.ok && rows.length === 0 && <p className="p-4 text-sm text-slate-500">{tr('ERP tidak memiliki gudang.', 'The ERP has no warehouses.')}</p>}
+      {list.data?.ok && rows.length === 0 && <p className="p-4 text-sm text-slate-500">{emptyText}</p>}
       {rows.length > 0 && (
         <>
           <ul className="divide-y divide-slate-100 text-sm">
@@ -50,6 +50,7 @@ export default function ErpWarehouses() {
                 <Badge tone={STATUS[w.status][0]} dot>{STATUS[w.status][1]()}</Badge>
                 {!w.isActive && <Badge tone="slate">{tr('Nonaktif di ERP', 'Inactive in the ERP')}</Badge>}
                 {w.location && <Link to={`/locations/${w.location.id}`} className="text-blue-700 hover:underline">{w.location.code} · {w.location.name}</Link>}
+                {w.address && <span className="basis-full pl-6 text-xs text-slate-500">{w.address}</span>}
               </li>
             ))}
           </ul>
@@ -61,5 +62,21 @@ export default function ErpWarehouses() {
         </>
       )}
     </Card>
+  )
+}
+
+export default function ErpWarehouses() {
+  return (
+    <ErpPicker path="warehouses" invalidates={['locations']} title={tr('Gudang dari ERP', 'Warehouses from the ERP')}
+      description={tr('Pilih gudang yang dipakai DMS. Gudang dengan nama sama dihubungkan, yang lain ditambahkan ke Lokasi.', 'Choose the warehouses DMS uses. One with the same name is linked, others are added to Locations.')}
+      loadLabel={tr('Ambil daftar gudang', 'Get warehouses')} emptyText={tr('ERP tidak memiliki gudang.', 'The ERP has no warehouses.')} />
+  )
+}
+
+export function ErpCustomers() {
+  return (
+    <ErpPicker path="customers" invalidates={['locations', 'customers']} title={tr('Customer dari ERP', 'Customers from the ERP')}
+      description={tr('Pilih alamat kirim yang dipakai DMS. Customer dan lokasinya dihubungkan bila namanya sama, atau ditambahkan. Data yang sudah ada tidak diubah.', 'Choose the delivery addresses DMS uses. The customer and its location are linked when the name is the same, or added. Existing data is not changed.')}
+      loadLabel={tr('Ambil daftar customer', 'Get customers')} emptyText={tr('ERP tidak memiliki customer.', 'The ERP has no customers.')} />
   )
 }
