@@ -123,6 +123,28 @@ class StockwiseOrdersTest extends TestCase
         $this->assertSame(['SO/2', 'SO/4'], DistributionRequest::query()->where('source', 'erp')->orderBy('business_ref_no')->pluck('business_ref_no')->all());
     }
 
+    public function test_goods_from_several_warehouses_get_a_pickup_stop_each(): void
+    {
+        $one = Location::factory()->warehouse()->erpMapped('GUDANG 1')->create(['name' => 'Gudang Satu']);
+        $three = Location::factory()->warehouse()->erpMapped('GUDANG 3')->create(['name' => 'Gudang Tiga']);
+        $from = fn (string ...$codes): array => ['pickups' => array_map(fn (string $c): array => ['status' => 'PREPARED', 'warehouse_code' => $c], $codes)];
+        $this->serve([
+            $this->order('SO/1', 'CONFIRMED', '2026-12-12T08:00:00+00:00', $from('GUDANG 1', 'GUDANG 3', 'GUDANG 1')),
+            $this->order('SO/2', 'CONFIRMED', '2026-12-12T09:00:00+00:00', $from('GUDANG 1', 'GUDANG 5')),
+        ]);
+        $this->syncNow();
+        $stops = fn (string $number) => DistributionRequest::query()->where('business_ref_no', $number)->sole()->locations()->orderBy('seq')->get();
+
+        $this->assertSame([[$one->id, 'pickup'], [$three->id, 'pickup']], $stops('SO/1')->take(2)->map(fn ($s) => [$s->location_id, $s->role])->all());
+        $this->assertSame('delivery', $stops('SO/1')->last()->role);
+        $this->assertCount(3, $stops('SO/1'));
+
+        // Not linked: an open stop, never the configured warehouse in its place.
+        $this->assertSame(['Gudang Satu', 'GUDANG 5'], $stops('SO/2')->take(2)->pluck('location_name')->all());
+        $this->assertNull($stops('SO/2')[1]->location_id);
+        $this->assertSame('draft', DistributionRequest::query()->where('business_ref_no', 'SO/2')->sole()->status->value);
+    }
+
     public function test_only_orders_the_company_delivers_itself_are_taken(): void
     {
         $orders = [];

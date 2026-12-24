@@ -151,8 +151,7 @@ class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouse
         } catch (Throwable) {
             $neededBy = $delivery; // the mapper rejects it by field name
         }
-        // One warehouse only: goods prepared in several need a person to plan the stops.
-        $warehouses = collect(is_array($row['pickups'] ?? null) ? $row['pickups'] : [])->pluck('warehouse_code')->filter()->unique();
+        $warehouses = collect(is_array($row['pickups'] ?? null) ? $row['pickups'] : [])->pluck('warehouse_code')->filter()->unique()->values();
         $remarks = array_filter([
             $text('delivery_address') === null ? null : 'Alamat kirim: '.$text('delivery_address'),
             $text('customer_po') === null ? null : 'PO customer: '.$text('customer_po'),
@@ -172,7 +171,7 @@ class StockwiseAdapter implements ErpSourceAdapter, ErpStockSource, ErpWarehouse
                 'qty' => $line['qty'] ?? null,
                 'uom' => $line['unit'] ?? null,
             ], array_values($row['items'])),
-            'warehouse' => $warehouses->count() === 1 ? $warehouses->first() : null,
+            'warehouses' => $warehouses->all(),
             'remarks' => $remarks === [] ? null : mb_substr(implode("\n", $remarks), 0, 2000),
         ];
     }
