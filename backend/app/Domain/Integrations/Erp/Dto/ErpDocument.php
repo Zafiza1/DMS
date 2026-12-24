@@ -3,6 +3,7 @@
 namespace App\Domain\Integrations\Erp\Dto;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Arr;
 
 /**
  * One ERP document in DMS names (ADR-0005 D1). Immutable; only an adapter builds it, through `ErpPayloadMapper`.
@@ -23,6 +24,8 @@ final class ErpDocument
         public readonly array $lines,
         public readonly ?string $remarks,
         public readonly string $rawHash,
+        /** ERP code of the company warehouse the goods leave from or arrive at, when the ERP names one. */
+        public readonly ?string $warehouseCode = null,
     ) {}
 
     /** Trim, collapse inner whitespace, uppercase: `so-1001 ` and `SO-1001` are one document. */
@@ -52,6 +55,20 @@ final class ErpDocument
             'partner' => ['code' => $this->partner->code, 'name' => $this->partner->name],
             'lines' => array_map(fn (ErpLine $line) => $line->toArray(), $this->lines),
             'remarks' => $this->remarks,
+            'warehouseCode' => $this->warehouseCode,
         ];
+    }
+
+    /**
+     * True when `$snapshot` holds the same order. Revision and change time do not count: an ERP may move them for its own
+     * steps (goods prepared, handed over). Nor does the warehouse, which is compared with the request's own stop.
+     *
+     * @param  array<string, mixed>  $snapshot
+     */
+    public function sameContentAs(array $snapshot): bool
+    {
+        $content = fn (array $s): array => Arr::except($s, ['revision', 'changedAt', 'warehouseCode']);
+
+        return $content($snapshot) == $content($this->snapshot()); // loose on purpose: a JSON column does not keep key order
     }
 }

@@ -42,6 +42,7 @@ export function itemOutcome(outcome) {
 const REASONS = {
   UNMAPPED_DOC_TYPE: ['Jenis dokumen ERP belum dipetakan ke jenis request', 'ERP document type is not mapped to a request type'],
   STALE_REVISION: ['Revisi lebih lama dari yang sudah ada', 'Older revision than the one already imported'],
+  UNCHANGED: ['Isi dokumen tidak berubah', 'Document content did not change'],
   CANCELLED_BEFORE_IMPORT: ['Dibatalkan di ERP sebelum diimpor', 'Cancelled in the ERP before import'],
   REQUEST_TERMINAL: ['Request sudah selesai/dibatalkan; revisi tidak diterapkan', 'Request already closed; revision not applied'],
   PAYLOAD_INVALID: ['Data dari ERP tidak valid', 'Invalid data from the ERP'],

@@ -76,6 +76,33 @@ class StockwiseOrdersTest extends TestCase
         Http::assertSent(fn (Request $r) => str_contains(urldecode($r->url()), 'updated_since=2026-12-14T08:55:00Z'));
     }
 
+    public function test_the_warehouse_that_prepares_the_goods_becomes_the_pickup_stop(): void
+    {
+        $warehouse = Location::factory()->warehouse()->erpMapped('GUDANG 1')->create(['name' => 'Gudang Satu']);
+        $pickup = fn (string $code): array => ['delivery_order' => 'NPBG/1', 'status' => 'PREPARED', 'warehouse_code' => $code];
+        $this->serve([$this->order('SO/1', 'CONFIRMED', '2026-12-12T09:00:00+00:00', ['pickups' => []])]);
+        $this->syncNow();
+        $request = DistributionRequest::query()->where('source', 'erp')->sole();
+        $origin = fn (): ?string => $request->locations()->where('role', 'pickup')->firstOrFail()->location_id;
+        $this->assertSame($this->home->id, $origin(), 'no warehouse named yet: the configured one');
+
+        $this->serve([$this->order('SO/1', 'CONFIRMED', '2026-12-12T10:00:00+00:00', ['pickups' => [$pickup('GUDANG 1'), $pickup('GUDANG 1')]])]);
+        $this->syncNow();
+        $this->assertSame($warehouse->id, $origin());
+
+        // Handed over: only the change time moves. The validated request must not be flagged as revised.
+        $request->refresh()->forceFill(['status' => 'validated'])->save();
+        $this->serve([$this->order('SO/1', 'CONFIRMED', '2026-12-12T11:00:00+00:00', ['pickups' => [['status' => 'HANDED_OVER'] + $pickup('GUDANG 1')]])]);
+        $this->syncNow();
+        $this->assertDatabaseMissing('request_warnings', ['code' => 'ERP_REVISION_AFTER_VALIDATION']);
+
+        $changed = $this->order('SO/1', 'CONFIRMED', '2026-12-12T11:30:00+00:00', ['pickups' => [$pickup('GUDANG 1')]]);
+        $changed['items'][0]['qty'] = 5;
+        $this->serve([$changed]);
+        $this->syncNow();
+        $this->assertDatabaseHas('request_warnings', ['code' => 'ERP_REVISION_AFTER_VALIDATION']);
+    }
+
     public function test_a_cancelled_order_warns_on_its_request(): void
     {
         $this->serve([$this->order('SO/1', 'CONFIRMED', '2026-12-12T09:00:00+00:00')]);

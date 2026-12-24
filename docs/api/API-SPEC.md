@@ -91,7 +91,7 @@ Messages are the default Indonesian texts; `{x}` marks values filled by the serv
 | warning | ERP_DOCUMENT_CANCELLED | Dokumen ERP dibatalkan di ERP, putuskan batalkan atau pertahankan request | |
 | warning | ERP_SYNC_FAILED | Sinkronisasi ERP gagal: {reason} | banner for Admin and Manager |
 | warning | WEIGHT_MISSING_ENTRY | Berat belum diisi, wajib sebelum perencanaan | on request entry (warning) |
-| run item | UNMAPPED_DOC_TYPE, STALE_REVISION, CANCELLED_BEFORE_IMPORT, REQUEST_TERMINAL, PAYLOAD_INVALID, RUN_ABANDONED, CHANGED_AT_IN_FUTURE, ERP_ORDER_VIOLATION, RUN_CAP_REACHED, QUARANTINED | sync-run item and run reasons (ADR-0005); `error_message` holds only a code plus fixed text | |
+| run item | UNMAPPED_DOC_TYPE, STALE_REVISION, UNCHANGED, CANCELLED_BEFORE_IMPORT, REQUEST_TERMINAL, PAYLOAD_INVALID, RUN_ABANDONED, CHANGED_AT_IN_FUTURE, ERP_ORDER_VIOLATION, RUN_CAP_REACHED, QUARANTINED | sync-run item and run reasons (ADR-0005); `error_message` holds only a code plus fixed text | |
 | 404 | QUARANTINE_NOT_FOUND | Dokumen karantina tidak ditemukan | retry of unknown id |
 | 403 | ERP_MOCK_IN_PRODUCTION | Mode contoh (mock) tidak diizinkan di produksi | production guard (ADR-0005 D9); answered by `POST /integrations/erp/connection/test` and by the adapter resolver when `APP_ENV=production` and the driver is the mock, unless `ERP_ALLOW_MOCK_IN_PRODUCTION=true` (T-071) |
 | 422 | SECRET_REQUIRED_FOR_NEW_HOST | Host ERP diubah: masukkan secret baru | **addition (T-071)**: `PUT /integrations/erp/connection` with a changed host, port or scheme and no `secret`; the old secret is discarded |

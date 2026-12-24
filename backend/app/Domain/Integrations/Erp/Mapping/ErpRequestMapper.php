@@ -6,6 +6,7 @@ use App\Domain\Identity\Models\Department;
 use App\Domain\Integrations\Erp\Dto\ErpDocument;
 use App\Domain\Integrations\Erp\Dto\ErpLine;
 use App\Domain\Integrations\Erp\Dto\ErpRequestDraft;
+use App\Domain\Locations\Enums\LocationType;
 use App\Domain\Locations\Models\Location;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestItem;
@@ -38,8 +39,8 @@ class ErpRequestMapper
         $department = $this->configured('erp.default_department_code') === null ? null
             : Department::query()->where('code', $this->configured('erp.default_department_code'))->first();
         $partner = Location::query()->where('erp_partner_code', $document->partner->code)->first();
-        $home = $this->configured('erp.home_location_code') === null ? null
-            : Location::query()->where('code', $this->configured('erp.home_location_code'))->first();
+        $home = $this->warehouse($document) ?? ($this->configured('erp.home_location_code') === null ? null
+            : Location::query()->where('code', $this->configured('erp.home_location_code'))->first());
 
         $attributes = [
             'request_type_id' => $type?->id,
@@ -65,6 +66,13 @@ class ErpRequestMapper
         $missing = $this->missing($attributes, $items, $stops);
 
         return new ErpRequestDraft($attributes, $items, $stops, $missing);
+    }
+
+    /** The DMS location linked to the warehouse the ERP names, or null when it names none or it is not linked. */
+    public function warehouse(ErpDocument $document): ?Location
+    {
+        return $document->warehouseCode === null ? null
+            : Location::query()->where('type', LocationType::Warehouse->value)->where('erp_partner_code', $document->warehouseCode)->first();
     }
 
     /** @return array<string, mixed> */

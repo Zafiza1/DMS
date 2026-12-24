@@ -45,7 +45,7 @@ class ErpFollowUpTest extends TestCase
         $this->sync($this->setOf(new MockErpAdapter('ERP-A'), $this->erpDoc('SO', 'SO-8', 1, '2026-12-15T05:00:00+00:00')));
         DistributionRequest::where('erp_doc_no', 'SO-8')->update(['last_human_edit_at' => now()]);
 
-        $revise = fn (int $rev, string $at) => $this->sync($this->setOf(new MockErpAdapter('ERP-A'), $this->erpDoc('SO', 'SO-8', $rev, $at)));
+        $revise = fn (int $rev, string $at) => $this->sync($this->setOf(new MockErpAdapter('ERP-A'), $this->erpDoc('SO', 'SO-8', $rev, $at, ['remarks' => "Revisi {$rev}"])));
         $revise(2, '2026-12-15T05:10:00+00:00');
         $revise(2, '2026-12-15T05:11:00+00:00'); // same revision again: no second notice
         $this->assertSame(1, DB::table('notifications')->where('notifiable_id', $admin->id)->count());
