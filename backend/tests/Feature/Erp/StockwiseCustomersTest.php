@@ -35,6 +35,11 @@ class StockwiseCustomersTest extends TestCase
         $this->actingAs(User::where('email', 'superadmin@dms.local')->firstOrFail());
     }
 
+    private function key(string $name, string $address): string
+    {
+        return ErpPartnerLocations::key($name, $address);
+    }
+
     private function serve(): void
     {
         $customer = fn (int $id, string $name, ?string $address): array => ['id' => $id, 'code' => null, 'name' => $name, 'tax_no' => null, 'address' => $address, 'phone' => '021', 'email' => null, 'is_active' => true];
@@ -54,7 +59,7 @@ class StockwiseCustomersTest extends TestCase
         Location::factory()->create(['type' => 'customer', 'name' => 'pt satu', 'erp_partner_code' => null]);
 
         $this->getJson(self::URL)->assertOk()
-            ->assertJsonPath('data.customers.*.code', ['PT Banyak', 'PT Banyak #5', 'PT Banyak #8', 'PT Kosong', 'PT Sama #9', 'PT Satu'])
+            ->assertJsonPath('data.customers.*.code', [$this->key('PT Banyak', 'Jl. Kantor'), $this->key('PT Banyak', 'Jl. Gudang 5'), $this->key('PT Banyak', 'Jl. Pabrik 8, Bogor'), 'PT Kosong', $this->key('PT Sama', 'Jl. Sama, 4'), $this->key('PT Satu', 'Jl. Satu')])
             ->assertJsonPath('data.customers.*.name', ['PT Banyak', 'PT Banyak - Gudang', 'PT Banyak - Pabrik', 'PT Kosong', 'PT Sama', 'PT Satu'])
             ->assertJsonPath('data.customers.*.address', ['Jl. Kantor', 'Jl. Gudang 5', 'Jl. Pabrik 8, Bogor', null, 'Jl. Sama, 4', 'Jl. Satu'])
             ->assertJsonPath('data.customers.*.status', ['new', 'new', 'new', 'new', 'new', 'match']);
@@ -66,13 +71,13 @@ class StockwiseCustomersTest extends TestCase
         $this->serve();
         $known = Location::factory()->create(['type' => 'customer', 'name' => 'PT Satu', 'address' => 'Alamat DMS', 'erp_partner_code' => null]);
         $master = Customer::factory()->create(['name' => 'PT SATU', 'contact_phone' => '0800', 'erp_partner_code' => null]);
-        $codes = ['PT Banyak', 'PT Banyak #5', 'PT Banyak #8', 'PT Satu', 'PT Kosong'];
+        $codes = [$this->key('PT Banyak', 'Jl. Kantor'), $this->key('PT Banyak', 'Jl. Gudang 5'), $this->key('PT Banyak', 'Jl. Pabrik 8, Bogor'), $this->key('PT Satu', 'Jl. Satu'), 'PT Kosong'];
 
         $this->postJson(self::URL, ['codes' => $codes])->assertOk()->assertJsonPath('data.customers.*.status', ['linked', 'linked', 'linked', 'linked', 'new', 'linked']);
 
-        $this->assertSame(['PT Satu', 'Alamat DMS'], [$known->fresh()->erp_partner_code, $known->fresh()->address]);
+        $this->assertSame([$this->key('PT Satu', 'Jl. Satu'), 'Alamat DMS'], [$known->fresh()->erp_partner_code, $known->fresh()->address]);
         $this->assertSame(['PT Satu', '0800'], [$master->fresh()->erp_partner_code, $master->fresh()->contact_phone]);
-        $this->assertDatabaseHas('locations', ['erp_partner_code' => 'PT Banyak #8', 'type' => 'customer', 'address' => 'Jl. Pabrik 8, Bogor', 'contact_name' => 'Budi Contoh']);
+        $this->assertDatabaseHas('locations', ['erp_partner_code' => $this->key('PT Banyak', 'Jl. Pabrik 8, Bogor'), 'type' => 'customer', 'address' => 'Jl. Pabrik 8, Bogor', 'contact_name' => 'Budi Contoh']);
         $this->assertDatabaseHas('locations', ['erp_partner_code' => 'PT Kosong', 'address' => 'Belum diisi']);
         $this->assertSame(3, Customer::count(), 'three places, one customer');
         $this->assertDatabaseHas('audit_logs', ['action' => 'erp.customer_linked']);
@@ -85,15 +90,18 @@ class StockwiseCustomersTest extends TestCase
     public function test_an_order_finds_the_location_by_its_address(): void
     {
         $this->serve();
-        $this->postJson(self::URL, ['codes' => ['PT Banyak', 'PT Banyak #5', 'PT Banyak #8', 'PT Sama #9', 'PT Satu']])->assertOk();
+        $this->postJson(self::URL, ['codes' => [$this->key('PT Banyak', 'Jl. Kantor'), $this->key('PT Banyak', 'Jl. Gudang 5'), $this->key('PT Banyak', 'Jl. Pabrik 8, Bogor'), $this->key('PT Sama', 'Jl. Sama, 4'), $this->key('PT Satu', 'Jl. Satu')]])->assertOk();
         $find = fn (string $name, ?string $address): ?string => ErpPartnerLocations::resolve(new ErpPartner($name, $name, $address))?->erp_partner_code;
 
-        $this->assertSame('PT Banyak #8', $find('PT Banyak', "jl pabrik 8\nBOGOR"));
-        $this->assertSame('PT Banyak #5', $find('PT Banyak', 'Jl. Gudang 5'));
-        $this->assertSame('PT Banyak', $find('PT Banyak', 'Jl. Kantor'), 'the own address of the customer');
-        $this->assertSame('PT Sama #9', $find('PT Sama', 'Jl Sama 4'));
+        $this->assertSame($this->key('PT Banyak', 'Jl. Pabrik 8, Bogor'), $find('PT Banyak', "jl pabrik 8\nBOGOR"));
+        $this->assertSame($this->key('PT Banyak', 'Jl. Gudang 5'), $find('PT Banyak', 'Jl. Gudang 5'));
+        $this->assertSame($this->key('PT Banyak', 'Jl. Kantor'), $find('PT Banyak', 'Jl. Kantor'), 'the own address of the customer');
+        $this->assertSame($this->key('PT Sama', 'Jl. Sama, 4'), $find('PT Sama', 'Jl Sama 4'));
         $this->assertNull($find('PT Banyak', 'Jl. Lain'), 'several places and none fits: a person picks');
-        $this->assertSame('PT Satu', $find('PT Satu', 'Jl. Lain'), 'the only place known');
+        $this->assertNull($find('PT Satu', 'Jl. Lain'), 'another address is another place');
+        $this->assertSame($this->key('PT Satu', 'Jl. Satu'), $find('PT Satu', ' - '), 'no address: the only place known');
+        Location::query()->where('erp_partner_code', $this->key('PT Satu', 'Jl. Satu'))->update(['address' => 'Jalan Satu Nomor 1']);
+        $this->assertSame($this->key('PT Satu', 'Jl. Satu'), $find('PT Satu', 'Jl. Satu'), 'corrected in DMS, still the same place');
         $this->assertNull($find('PT', null));
     }
 
