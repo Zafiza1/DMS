@@ -1179,6 +1179,34 @@ paths:
           description: Success
         422:
           $ref: '#/components/responses/ValidationFailed'
+  /integrations/erp/customers:
+    get:
+      tags:
+        - CustomerImport
+      operationId: customerImportIndex
+      summary: 'CustomerImport: index'
+      security: []
+      responses:
+        200:
+          description: Success
+    post:
+      tags:
+        - CustomerImport
+      operationId: customerImportStore
+      summary: 'CustomerImport: store'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        422:
+          $ref: '#/components/responses/ValidationFailed'
   /integrations/erp/quarantine:
     get:
       tags:

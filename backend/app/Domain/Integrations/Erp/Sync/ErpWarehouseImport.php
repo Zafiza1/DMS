@@ -55,7 +55,7 @@ class ErpWarehouseImport
                     continue;
                 }
                 $location = $row['location'] ?? new Location([
-                    'code' => $this->freeCode($warehouse->code), 'name' => $warehouse->name, 'type' => LocationType::Warehouse->value,
+                    'code' => FreeCode::for(Location::class, $warehouse->code, 'GUDANG'), 'name' => $warehouse->name, 'type' => LocationType::Warehouse->value,
                     'address' => $warehouse->address ?? self::UNKNOWN, 'city' => self::UNKNOWN, 'region' => self::UNKNOWN, 'is_active' => $warehouse->isActive,
                 ]);
                 $before = $location->exists ? ['erp_partner_code' => $location->erp_partner_code] : null;
@@ -83,16 +83,5 @@ class ErpWarehouseImport
 
             return ['warehouse' => $warehouse, 'location' => $match, 'status' => $linked !== null ? 'linked' : ($match !== null ? 'match' : 'new')];
         });
-    }
-
-    /** A DMS location code (`A-Z 0-9 . _ -`, 30 characters) from the ERP code, numbered when it is taken. */
-    private function freeCode(string $erpCode): string
-    {
-        $base = trim(substr((string) preg_replace('/[^A-Z0-9._-]+/', '-', strtoupper($erpCode)), 0, 26), '-._') ?: 'GUDANG';
-        for ($code = $base, $n = 2; Location::query()->where('code', $code)->exists(); $n++) {
-            $code = "{$base}-{$n}";
-        }
-
-        return $code;
     }
 }

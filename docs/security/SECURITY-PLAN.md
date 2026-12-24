@@ -228,7 +228,7 @@ The matrix is **authoritative (F5)**: when API-SPEC v0.8 says something else, th
 | `erp:sync` | "Sync now" | — | Y | — | Y | — | — | `POST /integrations/erp/sync` | `ErpSyncPolicy::trigger` (**new**); 6/min |
 | `erp:log-view` | Sync runs, status, quarantine list | Y | Y | Y | Y | — | — | `GET /integrations/erp/sync-runs`, `/status`, `/quarantine` | `ErpSyncPolicy::view`; no payloads |
 | `erp:quarantine-retry` | Retry quarantined document | Y | Y | — | — | — | — | `POST /integrations/erp/quarantine/{id}/retry` | `ErpSyncPolicy::retry`; audited |
-| `erp:connection` | Read (secret write-only), change, test connection | Y | — | — | — | — | — | `GET/PUT /integrations/erp/connection`, `/connection/test`, `GET/POST /integrations/erp/warehouses` | `ErpConnectionPolicy` (**new**); audited |
+| `erp:connection` | Read (secret write-only), change, test connection | Y | — | — | — | — | — | `GET/PUT /integrations/erp/connection`, `/connection/test`, `GET/POST /integrations/erp/warehouses`, `GET/POST /integrations/erp/customers` | `ErpConnectionPolicy` (**new**); audited |
 | `admin:users-view` | Read users, roles and role changes (APR-0011: the Manager needs them to confirm) | Y | Y | — | — | — | — | `GET /admin/users`, `GET /admin/users/{id}`, `GET /admin/roles`, `GET /admin/role-changes` | `UserAdminPolicy::viewAny`, `RoleChangePolicy::viewAny` |
 | `admin:users` | Create, update, deactivate users, reset password, link crew | Y | — | — | — | — | — | `POST/PATCH /admin/users` | `UserAdminPolicy` (**new**); SOD-06, SOD-07 |
 | `admin:roles` | Request role change | Y | — | — | — | — | — | `POST /admin/users/{id}/roles` | `UserAdminPolicy::changeRoles` |

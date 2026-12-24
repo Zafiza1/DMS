@@ -39,7 +39,7 @@ class ErpRequestMapper
         $type = RequestType::query()->where('code', $typeCode)->first();
         $department = $this->configured('erp.default_department_code') === null ? null
             : Department::query()->where('code', $this->configured('erp.default_department_code'))->first();
-        $partner = Location::query()->where('erp_partner_code', $document->partner->code)->first();
+        $partner = ErpPartnerLocations::resolve($document->partner);
         $home = $this->configured('erp.home_location_code') === null ? null
             : Location::query()->where('code', $this->configured('erp.home_location_code'))->first();
 
