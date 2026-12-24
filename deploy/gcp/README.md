@@ -54,6 +54,17 @@ gcloud run jobs execute dms-migrate --region asia-southeast2 --wait
 gcloud run jobs update dms-migrate --region asia-southeast2 --command=/var/www/deploy/gcp/migrate.sh --args=""
 ```
 
+## Reset vehicles, crew, locations and requests (pre-operational only)
+`dms:reset-operational-data` deletes them **with all plans, trips and field records** and enters a complete invented
+sample set. Users, roles, settings, customers, employees and the audit log stay; uploaded files stay in the bucket.
+Back up first. The first run only counts; `RESET_CONFIRM=dms` runs it, in one transaction.
+```bash
+gcloud run jobs update dms-migrate --region asia-southeast2 --command=/var/www/deploy/gcp/reset-data.sh --args=""
+gcloud run jobs execute dms-migrate --region asia-southeast2 --wait
+gcloud run jobs execute dms-migrate --region asia-southeast2 --wait --update-env-vars=RESET_CONFIRM=dms
+gcloud run jobs update dms-migrate --region asia-southeast2 --command=/var/www/deploy/gcp/migrate.sh --args=""
+```
+
 ## Notes
 - `max-instances=1`: one scheduler and one queue worker; the pilot load fits one instance. Raise only after moving
   the scheduler and worker out of the service.
