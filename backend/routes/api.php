@@ -221,6 +221,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/readiness/trips/{trip}', [ReadinessController::class, 'show'])->whereUuid('trip');
         Route::get('/readiness/trips/{trip}/loading', [TripLoadingController::class, 'show'])->whereUuid('trip');
         Route::put('/readiness/trips/{trip}/loading', [TripLoadingController::class, 'update'])->whereUuid('trip')->middleware('throttle:60,1');
+        Route::get('/readiness/trips/{trip}/loading/stock', [TripLoadingController::class, 'stock'])->whereUuid('trip')->middleware('throttle:20,1,erp-stock');
         Route::post('/readiness/trips/{trip}/loading/purchase', [TripLoadingController::class, 'purchase'])->whereUuid('trip')->middleware('throttle:30,1');
         Route::post('/readiness/trips/{trip}/check-in', [ReadinessController::class, 'checkIn'])->whereUuid('trip')->middleware('throttle:60,1');
         Route::get('/readiness/checklist-template', [ReadinessController::class, 'template']);

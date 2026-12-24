@@ -11,7 +11,7 @@ class RequestItem extends Model
     use HasUuids;
 
     protected $fillable = [
-        'distribution_request_id', 'line_no', 'direction', 'description',
+        'distribution_request_id', 'line_no', 'direction', 'description', 'item_code',
         'qty', 'uom', 'weight_kg', 'volume_m3', 'asset_tracking_mode', 'cargo_class',
     ];
 

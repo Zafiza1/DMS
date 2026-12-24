@@ -273,7 +273,7 @@ export default function RequestDetail() {
                   {(r.items || []).map((i) => (
                     <tr key={i.id}>
                       <td className="text-slate-500">{i.lineNo}</td>
-                      <td className="font-medium text-slate-800">{i.description}</td>
+                      <td className="font-medium text-slate-800">{i.description}{i.itemCode && <span className="block text-xs font-normal text-slate-500">{i.itemCode}</span>}</td>
                       <td className="text-right whitespace-nowrap tabular-nums">{formatQty(i.qty)} <span className="text-slate-500">{i.uom}</span></td>
                       <td className="text-right whitespace-nowrap tabular-nums">{i.weightKg != null ? `${formatQty(i.weightKg)} kg` : '—'}</td>
                       <td className="text-slate-600">{cargoLabel[i.cargoClass] || i.cargoClass}</td>

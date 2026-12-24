@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { buyShortage, getTripLoading, recordTripLoading } from '../api/fleet'
+import { buyShortage, getErpStock, getTripLoading, recordTripLoading } from '../api/fleet'
 import { listLocations } from '../api/locations'
 import { useAuth } from '../auth/AuthContext'
 import { Alert, Badge, Card, StatusBadge } from '../components/ui'
 import { formatDateTime } from '../format'
 import { tr } from '../i18n'
+import { reasonText } from './ErpModel'
 import { loadErrorMessage, retryNetworkOnly } from './FleetModel'
 
 const STATUS = {
@@ -19,6 +20,25 @@ const STATUS = {
 const qty = (n) => (n === null || n === undefined ? '—' : Number(Number(n).toFixed(3)).toLocaleString('id-ID'))
 const text = (n) => (n === null || n === undefined ? '' : String(Number(n)))
 const number = (s) => (s.trim() === '' ? null : Number(s))
+
+const NO_STOCK = {
+  NO_ITEM_CODE: () => tr('Kode ERP barang belum diisi di request', 'The item has no ERP code on its request'),
+  WAREHOUSE_NOT_LINKED: () => tr('Gudang belum dihubungkan ke ERP', 'The warehouse is not linked to the ERP'),
+  NOT_IN_ERP: () => tr('Tidak ada di gudang ini menurut ERP', 'Not in this warehouse according to the ERP'),
+}
+
+/** ERP stock of one line. It is copied into the field only on request, and only when both sides count in the same unit. */
+function ErpFigure({ stock, uom, onUse }) {
+  if (stock.reason) return <span className="mt-1 block text-xs text-slate-500">{NO_STOCK[stock.reason]?.() || stock.reason}</span>
+  return (
+    <span className="mt-1 block text-xs text-slate-600">
+      ERP: {qty(stock.available)} {stock.uom} ({tr('fisik', 'on hand')} {qty(stock.onHand)}, {tr('dipesan', 'reserved')} {qty(stock.reserved)})
+      {stock.sameUnit
+        ? <button type="button" className="ml-1.5 font-medium text-blue-700 hover:underline" onClick={onUse}>{tr('Pakai', 'Use')}</button>
+        : <span className="block text-amber-700">{tr(`Satuan berbeda dengan request (${uom || '—'})`, `Unit differs from the request (${uom || '—'})`)}</span>}
+    </span>
+  )
+}
 
 /** What the reader should do next, in one line. */
 function nextStep(d) {
@@ -47,6 +67,10 @@ export default function TripLoading({ tripId }) {
     }))),
     onSuccess: () => { setEdits({}); return refresh() },
   })
+
+  const erp = useMutation({ mutationFn: () => getErpStock(tripId).then((r) => r.data) })
+  const erpStock = Object.fromEntries((erp.data?.lines || []).map((s) => [s.requestItemId, s]))
+  const erpProblem = erp.data?.ok === false ? reasonText(erp.data.error) : erp.error?.message
 
   if (error) return <Alert tone="error" title={tr('Data loading tidak dapat dibuka', 'Loading data could not be opened')}>{loadErrorMessage(error)}</Alert>
   const d = data?.data
@@ -86,7 +110,12 @@ export default function TripLoading({ tripId }) {
                       <Link to={`/requests/${l.requestId}`} className="block text-xs text-blue-700 hover:underline">{l.requestCode}</Link>
                     </td>
                     <td className="whitespace-nowrap text-right tabular-nums">{qty(l.plannedQty)} {l.uom}</td>
-                    <td className="text-right tabular-nums">{cell('available_qty', l.availableQty, tr('Tersedia', 'Available'), true)}</td>
+                    <td className="text-right tabular-nums">
+                      {cell('available_qty', l.availableQty, tr('Tersedia', 'Available'), true)}
+                      {canEdit && erpStock[l.requestItemId] && (
+                        <ErpFigure stock={erpStock[l.requestItemId]} uom={l.uom} onUse={() => edit(l.requestItemId, 'available_qty', text(erpStock[l.requestItemId].available))} />
+                      )}
+                    </td>
                     <td className="text-right tabular-nums">{cell('loaded_qty', l.loadedQty, tr('Dimuat', 'Loaded'), d.planStatus === 'active')}</td>
                     <td>
                       <Badge tone={STATUS[l.status].tone} dot>{STATUS[l.status].label(l)}</Badge>
@@ -106,6 +135,10 @@ export default function TripLoading({ tripId }) {
         {canEdit && (
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line px-4 py-3">
             {save.error && <span role="alert" className="mr-auto text-sm font-medium text-red-600">{save.error.message}</span>}
+            {erpProblem && <span role="alert" className="mr-auto text-sm font-medium text-red-600">{erpProblem}</span>}
+            <button type="button" className="btn btn-secondary" disabled={erp.isPending} onClick={() => erp.mutate()}>
+              {erp.isPending ? tr('Mengambil…', 'Loading…') : tr('Ambil stok ERP', 'Get ERP stock')}
+            </button>
             <button type="submit" className="btn btn-primary" disabled={save.isPending || Object.keys(edits).length === 0}>
               {save.isPending ? tr('Menyimpan…', 'Saving…') : tr('Simpan jumlah', 'Save quantities')}
             </button>

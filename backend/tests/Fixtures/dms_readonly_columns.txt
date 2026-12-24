@@ -312,6 +312,7 @@ request_items.created_at
 request_items.direction
 request_items.distribution_request_id
 request_items.id
+request_items.item_code
 request_items.line_no
 request_items.qty
 request_items.uom

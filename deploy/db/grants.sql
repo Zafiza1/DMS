@@ -143,7 +143,7 @@ DECLARE
         'plan_versions=id,plan_id,version,created_by,created_at',
         'request_approvals=id,distribution_request_id,approver_user_id,action,decided_at',
         'request_attachments=id,distribution_request_id,mime,size_bytes,uploaded_by,created_at,updated_at,purpose',
-        'request_items=id,distribution_request_id,line_no,direction,qty,uom,weight_kg,volume_m3,asset_tracking_mode,created_at,updated_at,cargo_class',
+        'request_items=id,distribution_request_id,line_no,direction,qty,uom,weight_kg,volume_m3,asset_tracking_mode,created_at,updated_at,cargo_class,item_code',
         'request_locations=id,distribution_request_id,seq,role,location_name,lat,lng,created_at,updated_at,time_window_start,time_window_end,location_id',
         'request_types=id,code,name,requires_business_ref,is_active,created_at,updated_at',
         'request_warnings=id,distribution_request_id,code,severity,status,raised_by_run_id,raised_at,acknowledged_by,acknowledged_at,resolved_at',

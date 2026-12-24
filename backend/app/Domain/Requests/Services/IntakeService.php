@@ -225,7 +225,7 @@ class IntakeService
         $direction = $request->requestType()->first()?->cargoDirection();
         $request->items()->delete();
         foreach (array_values($items) as $i => $item) {
-            $attributes = Arr::only($item, ['description', 'qty', 'uom', 'weight_kg', 'direction', 'asset_tracking_mode', 'cargo_class']);
+            $attributes = Arr::only($item, ['description', 'item_code', 'qty', 'uom', 'weight_kg', 'direction', 'asset_tracking_mode', 'cargo_class']);
             $attributes['direction'] ??= $direction; // the request type says which way the goods go
             // Absent or null keeps the column default (`general`, `outbound`, `none`); volume is never read (FR-014).
             $request->items()->create(array_filter($attributes, fn ($v, $k) => $v !== null || ! in_array($k, ['direction', 'asset_tracking_mode', 'cargo_class'], true), ARRAY_FILTER_USE_BOTH) + ['line_no' => $i + 1]);

@@ -9,7 +9,7 @@ import TripLoading from './TripLoading'
 
 let codes = []
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ can: (...c) => c.some((x) => codes.includes(x)) }) }))
-vi.mock('../api/fleet', () => ({ getTripLoading: vi.fn(), recordTripLoading: vi.fn(), buyShortage: vi.fn() }))
+vi.mock('../api/fleet', () => ({ getTripLoading: vi.fn(), recordTripLoading: vi.fn(), buyShortage: vi.fn(), getErpStock: vi.fn() }))
 vi.mock('../api/locations', () => ({ listLocations: vi.fn(async () => ({ data: [{ id: 's1', name: 'Pemasok A' }] })) }))
 
 const line = (over) => ({ requestItemId: 'i1', requestId: 'r1', requestCode: 'DR-1', description: 'Tabung argon', uom: 'tabung', plannedQty: 25, availableQty: null, loadedQty: null, status: 'unchecked', purchase: null, ...over })
@@ -28,6 +28,26 @@ describe('TripLoading', () => {
     await userEvent.type(await screen.findByLabelText('Tersedia Tabung argon'), '25')
     await userEvent.click(screen.getByRole('button', { name: 'Simpan jumlah' }))
     await waitFor(() => expect(api.recordTripLoading).toHaveBeenCalledWith('t1', [{ request_item_id: 'i1', available_qty: 25 }]))
+  })
+
+  it('shows the ERP stock and copies it only on request', async () => {
+    api.getErpStock.mockResolvedValue({ data: { ok: true, lines: [
+      { requestItemId: 'i1', reason: null, onHand: 65, reserved: 1, available: 64, uom: 'PCS', sameUnit: true },
+      { requestItemId: 'i2', reason: null, onHand: 3, reserved: 2, available: 1, uom: 'PCS', sameUnit: false },
+    ] } })
+    show([line({ uom: 'PCS' }), line({ requestItemId: 'i2', description: 'Regulator', uom: 'BOX' })])
+    await userEvent.click(await screen.findByRole('button', { name: 'Ambil stok ERP' }))
+    expect(await screen.findByText(/Satuan berbeda dengan request \(BOX\)/)).toBeTruthy()
+    expect(screen.getByLabelText('Tersedia Tabung argon').value).toBe('')
+    await userEvent.click(screen.getByRole('button', { name: 'Pakai' }))
+    expect(screen.getByLabelText('Tersedia Tabung argon').value).toBe('64')
+  })
+
+  it('says why the ERP stock is missing', async () => {
+    api.getErpStock.mockResolvedValue({ data: { ok: false, error: 'ERP_UNREACHABLE' } })
+    show([line()])
+    await userEvent.click(await screen.findByRole('button', { name: 'Ambil stok ERP' }))
+    expect(await screen.findByText('ERP tidak dapat dihubungi')).toBeTruthy()
   })
 
   it('buys a shortage from a supplier', async () => {

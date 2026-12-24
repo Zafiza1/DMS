@@ -5069,6 +5069,41 @@
                             }
                         }
                     }
+                },
+                {
+                    "name": "GET /readiness/trips/{trip}/loading/stock",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/readiness/trips/:trip/loading/stock",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "readiness",
+                                "trips",
+                                ":trip",
+                                "loading",
+                                "stock"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "trip",
+                                    "value": ""
+                                }
+                            ]
+                        },
+                        "description": "TripLoading: stock",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
                 }
             ]
         },

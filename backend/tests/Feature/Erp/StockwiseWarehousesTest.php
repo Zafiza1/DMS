@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Erp;
 
-use App\Domain\Integrations\Erp\ErpAdapterResolver;
-use App\Domain\Integrations\Erp\Exceptions\ErpAdapterException;
 use App\Domain\Integrations\Erp\Security\HostResolver;
 use App\Domain\Integrations\Models\ErpConnection;
 use App\Domain\Locations\Models\Location;
@@ -89,13 +87,10 @@ class StockwiseWarehousesTest extends TestCase
         $this->getJson(self::URL)->assertOk()->assertJsonPath('data.error', 'PAYLOAD_INVALID');
     }
 
-    public function test_the_connection_test_pings_and_orders_are_refused(): void
+    public function test_the_connection_test_pings(): void
     {
         Http::fake(['https://erp.example.test/api/v1/ping' => Http::response(['data' => ['scopes' => ['warehouses.read']]])]);
         $this->postJson('/api/v1/integrations/erp/connection/test')->assertOk()->assertJsonPath('data.ok', true);
-
-        $this->expectException(ErpAdapterException::class);
-        app(ErpAdapterResolver::class)->make(config('erp.system'))->fetchChanges(null, 10);
     }
 
     public function test_only_who_manages_the_connection_may_use_it(): void

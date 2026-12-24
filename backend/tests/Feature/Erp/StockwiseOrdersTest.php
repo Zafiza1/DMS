@@ -1,0 +1,97 @@
+<?php
+
+namespace Tests\Feature\Erp;
+
+use App\Domain\Integrations\Erp\ErpAdapterResolver;
+use App\Domain\Integrations\Erp\Security\HostResolver;
+use App\Domain\Integrations\Models\ErpConnection;
+use App\Domain\Locations\Models\Location;
+use App\Domain\Requests\Models\DistributionRequest;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Tests\Support\ErpSyncFixtures;
+use Tests\Support\FakeHostResolver;
+use Tests\TestCase;
+
+/** STOCKWISE sales orders into requests, with faked HTTP in the shape of the real API. */
+class StockwiseOrdersTest extends TestCase
+{
+    use ErpSyncFixtures, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpErp();
+        config(['erp.driver' => 'http', 'erp.allowed_hosts' => ['erp.example.test']]);
+        $this->app->instance(HostResolver::class, new FakeHostResolver(['erp.example.test' => [['93.184.216.34']]]));
+        ErpConnection::query()->firstOrFail()->forceFill(['base_url' => 'https://erp.example.test/api/v1', 'auth_type' => 'bearer', 'secret' => 'test-key-123'])->save();
+        Location::factory()->erpMapped('PT PELANGGAN')->create(['name' => 'Pabrik Pelanggan']);
+    }
+
+    /** @param array<string, mixed> $over */
+    private function order(string $number, string $status, string $updatedAt, array $over = []): array
+    {
+        return $over + [
+            'number' => $number, 'date' => '2026-12-10', 'status' => $status, 'customer' => 'PT PELANGGAN', 'customer_po' => 'PO-77', 'delivery_date' => '2026-12-20',
+            'delivery_address' => 'Jl. Contoh 1', 'subtotal' => 1.5, 'tax' => 0.1, 'total' => 1.6, 'updated_at' => $updatedAt,
+            'items' => [['line' => 1, 'item_code' => 'SSP.0001', 'description' => 'Selang', 'qty' => 2, 'unit' => 'PCS', 'price' => 1, 'discount_percent' => 0, 'total' => 2.0]],
+        ];
+    }
+
+    /** @param list<array<string, mixed>> $orders */
+    private function serve(array $orders): void
+    {
+        Http::swap(new Factory);
+        Http::fake(fn () => Http::response(['data' => $orders, 'meta' => ['page' => 1, 'per_page' => 100, 'total' => count($orders), 'last_page' => 1]]));
+    }
+
+    private function syncNow(): string
+    {
+        return $this->sync(app(ErpAdapterResolver::class)->make('ERP-A'))->status;
+    }
+
+    public function test_confirmed_orders_become_requests_oldest_first_and_only_once(): void
+    {
+        $orders = [
+            $this->order('SO/XII/26/003', 'CONFIRMED', '2026-12-14T09:00:00+00:00'),
+            $this->order('SO/XII/26/002', 'DRAFT', '2026-12-13T09:00:00+00:00'),
+            $this->order('SO/XII/26/001', 'CONFIRMED', '2026-12-12T09:00:00+00:00'),
+        ];
+        $this->serve($orders);
+
+        $this->assertSame('succeeded', $this->syncNow());
+        $requests = DistributionRequest::query()->where('source', 'erp')->orderBy('code')->get();
+        $this->assertSame(['SO/XII/26/001', 'SO/XII/26/003'], $requests->pluck('business_ref_no')->all(), 'a draft order is not taken');
+        $first = $requests[0];
+        $this->assertSame('SSP.0001', $first->items()->firstOrFail()->item_code);
+        $this->assertSame('Pabrik Pelanggan', $first->locations()->where('role', 'delivery')->firstOrFail()->location_name);
+        $this->assertStringContainsString('PO customer: PO-77', $first->description);
+        $this->assertSame('2026-12-20 10:00', $first->needed_by->utc()->format('Y-m-d H:i'));
+
+        $this->serve($orders);
+        $this->assertSame('succeeded', $this->syncNow());
+        $this->assertSame(2, DistributionRequest::query()->where('source', 'erp')->count());
+        Http::assertSent(fn (Request $r) => str_contains(urldecode($r->url()), 'updated_since=2026-12-14T08:55:00Z'));
+    }
+
+    public function test_a_cancelled_order_warns_on_its_request(): void
+    {
+        $this->serve([$this->order('SO/1', 'CONFIRMED', '2026-12-12T09:00:00+00:00')]);
+        $this->syncNow();
+        $this->serve([$this->order('SO/1', 'CANCELLED', '2026-12-13T09:00:00+00:00')]);
+        $this->syncNow();
+        $this->assertDatabaseHas('request_warnings', ['code' => 'ERP_DOCUMENT_CANCELLED']);
+    }
+
+    public function test_stock_is_read_for_the_exact_item_and_warehouse(): void
+    {
+        $row = ['id' => 'x', 'item_code' => 'SSP.0001', 'item_name' => 'Selang', 'unit' => 'PCS', 'warehouse_code' => 'GUDANG 1', 'on_hand' => 65, 'reserved' => 1, 'available' => 64];
+        $this->serve([['item_code' => 'SSP.00010', 'on_hand' => 9, 'available' => 9] + $row, $row]);
+        $adapter = app(ErpAdapterResolver::class)->make('ERP-A');
+
+        $this->assertSame([65.0, 1.0, 64.0, 'PCS'], array_values(get_object_vars($adapter->stock('SSP.0001', 'GUDANG 1'))));
+        $this->assertNull($adapter->stock('SSP.0001', 'GUDANG 2'));
+    }
+}

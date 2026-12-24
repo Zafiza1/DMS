@@ -2,9 +2,11 @@
 
 namespace App\Domain\Readiness\Http\Controllers;
 
+use App\Domain\Integrations\Erp\Exceptions\ErpAdapterException;
 use App\Domain\Locations\Enums\LocationType;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Readiness\Models\TripLoadingLine;
+use App\Domain\Readiness\Services\ErpStockLookup;
 use App\Domain\Readiness\Services\TripLoadingService;
 use App\Domain\Requests\Models\DistributionRequest;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -39,6 +41,17 @@ class TripLoadingController extends Controller
         $this->loading->record($trip, $request->user(), $data['lines']);
 
         return $this->answer($trip->refresh());
+    }
+
+    /** ERP stock per line, on request. An ERP failure answers `{ok: false, error: code}` so the manual count stays usable. */
+    public function stock(Trip $trip, ErpStockLookup $lookup): JsonResponse
+    {
+        $this->authorize('recordLoading', TripLoadingLine::class);
+        try {
+            return response()->json(['data' => ['ok' => true, 'lines' => $lookup->forTrip($trip)]]);
+        } catch (ErpAdapterException $e) {
+            return response()->json(['data' => ['ok' => false, 'error' => $e->reason]]);
+        }
     }
 
     public function purchase(Request $request, Trip $trip): JsonResponse

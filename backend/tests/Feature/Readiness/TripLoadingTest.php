@@ -3,6 +3,12 @@
 namespace Tests\Feature\Readiness;
 
 use App\Domain\Identity\Models\Role;
+use App\Domain\Integrations\Erp\Dto\ErpCursor;
+use App\Domain\Integrations\Erp\Dto\ErpPage;
+use App\Domain\Integrations\Erp\Dto\ErpStock;
+use App\Domain\Integrations\Erp\ErpAdapterResolver;
+use App\Domain\Integrations\Erp\ErpSourceAdapter;
+use App\Domain\Integrations\Erp\ErpStockSource;
 use App\Domain\Locations\Models\Location;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Trip;
@@ -10,6 +16,7 @@ use App\Domain\Readiness\Models\TripLoadingLine;
 use App\Domain\Readiness\Services\StartGate;
 use App\Domain\Readiness\Services\TripLoadingService;
 use App\Domain\Requests\Models\DistributionRequest;
+use App\Domain\Requests\Models\RequestItem;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -65,6 +72,34 @@ class TripLoadingTest extends TestCase
         $this->record(['loaded_qty' => 100])->assertOk()->assertJsonPath('data.lines.0.status', 'loaded');
         $this->assertNotContains('LOADING_INCOMPLETE', $this->reasons());
         $this->assertDatabaseHas('audit_logs', ['action' => 'trip_loading.recorded', 'actor_user_id' => $this->distribution->id]);
+    }
+
+    public function test_erp_stock_is_shown_beside_the_lines_and_stores_nothing(): void
+    {
+        $url = "/api/v1/readiness/trips/{$this->trip->id}/loading/stock";
+        $adapter = new class implements ErpSourceAdapter, ErpStockSource
+        {
+            public function fetchChanges(?ErpCursor $since, int $limit): ErpPage
+            {
+                return new ErpPage([], $since, false);
+            }
+
+            public function ping(): void {}
+
+            public function stock(string $itemCode, string $warehouseCode): ?ErpStock
+            {
+                return $itemCode === 'A1' && $warehouseCode === 'GUDANG 1' ? new ErpStock(65, 1, 64, 'PCS') : null;
+            }
+        };
+        $this->mock(ErpAdapterResolver::class)->shouldReceive('make')->andReturn($adapter);
+        $this->actingAs($this->distribution)->getJson($url)->assertOk()->assertJsonPath('data.lines.0.reason', 'NO_ITEM_CODE');
+
+        RequestItem::query()->whereKey($this->itemId)->update(['item_code' => 'A1', 'uom' => 'pcs']);
+        $this->getJson($url)->assertJsonPath('data.lines.0.reason', 'WAREHOUSE_NOT_LINKED');
+
+        Location::query()->whereKey($this->trip->loading_location_id)->update(['erp_partner_code' => 'GUDANG 1']);
+        $this->getJson($url)->assertJsonPath('data.lines.0.available', 64)->assertJsonPath('data.lines.0.sameUnit', true);
+        $this->assertDatabaseCount('trip_loading_lines', 0);
     }
 
     public function test_goods_that_do_not_leave_a_warehouse_need_no_loading(): void

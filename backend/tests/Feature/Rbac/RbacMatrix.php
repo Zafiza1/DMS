@@ -237,6 +237,7 @@ final class RbacMatrix
             'PUT /plans/{plan}/loading-check' => self::row('office', 'plan:loading-check (SOD-05 inside the service)', 'office', [['roles' => [self::SV], 'ok' => 422, 'payload' => 'loading_check', 'with' => ['plan' => 'active', 'plan_builder' => 'other']]]),
             'GET /readiness/trips/{trip}' => self::row('office', 'readiness:view', 'office', [['roles' => $W4, 'ok' => 200]]),
             'GET /readiness/trips/{trip}/loading' => self::row('office', 'readiness:view', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'GET /readiness/trips/{trip}/loading/stock' => self::row('office', 'trip:loading', 'office', [['roles' => [self::DA], 'ok' => 200]]),
             'PUT /readiness/trips/{trip}/loading' => self::row('office', 'trip:loading', 'office', [['roles' => [self::DA], 'ok' => 422]]),
             'POST /readiness/trips/{trip}/loading/purchase' => self::row('office', 'trip:loading and request:enter', 'office', [['roles' => [self::DA], 'ok' => 422]]),
             'POST /readiness/trips/{trip}/check-in' => self::row('office', 'readiness:record-on-behalf', 'office', [['roles' => [self::SV], 'ok' => 201, 'payload' => 'check_in', 'with' => ['plan' => 'active']]]),

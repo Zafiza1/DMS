@@ -71,7 +71,10 @@ gcloud run services update dms --region asia-southeast2 \
   --update-env-vars=ERP_DRIVER=http,ERP_ALLOWED_HOSTS=stockwise-1031870546421.asia-southeast2.run.app
 ```
 Then a Super Admin enters the base URL (`https://<host>/api/v1`), `bearer` and the API key under ERP integration > Connection.
-Keep scheduled sync off until the key may read orders. The key never goes into an env variable, a file or a chat.
+Rights of the key: `warehouses.read`, `sales_orders.read`, `stock.read` and nothing else. Scheduled sync turns CONFIRMED sales orders
+into requests; the first run takes all of them. `ERP_DEFAULT_DEPARTMENT_CODE` and `ERP_HOME_LOCATION_CODE` (the warehouse goods leave
+from) fill those fields, otherwise the request waits as a draft. A customer is matched by its STOCKWISE name in the ERP partner code of
+a location. Purchase orders are not read. The key never goes into an env variable, a file or a chat.
 
 ## Notes
 - `max-instances=1`: one scheduler and one queue worker; the pilot load fits one instance. Raise only after moving

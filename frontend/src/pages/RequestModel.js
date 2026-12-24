@@ -51,7 +51,7 @@ export const EDITABLE_STATUSES = ['draft', 'revision', 'rejected']
 /** Sent back by the Supervisor: correct it and submit again. */
 export const SENT_BACK_STATUSES = ['revision', 'rejected']
 
-export const emptyItem = () => ({ description: '', qty: '', uom: '', weight_kg: '', cargo_class: 'general' })
+export const emptyItem = () => ({ description: '', item_code: '', qty: '', uom: '', weight_kg: '', cargo_class: 'general' })
 export const emptyStop = (role) => ({ role, location: null, contact_name: '', contact_phone: '', time_window_start: '', time_window_end: '' })
 
 export const EMPTY_FORM = {
@@ -94,7 +94,7 @@ export function toForm(r) {
     cargo_area_m2: num(r.cargoAreaM2),
     items: (r.items?.length ? r.items : [{}]).map((i) => ({
       description: i.description || '', qty: num(i.qty), uom: i.uom || '',
-      weight_kg: num(i.weightKg), cargo_class: i.cargoClass || 'general',
+      item_code: i.itemCode || '', weight_kg: num(i.weightKg), cargo_class: i.cargoClass || 'general',
     })),
     stops: (r.locations?.length ? r.locations : [{ role: 'pickup' }, { role: 'delivery' }]).map((l) => ({
       role: l.role,
@@ -135,7 +135,7 @@ export function toPayload(form, { isEdit = false, updatedAt } = {}) {
     items: form.items.filter((i) => i.description.trim()).map((i) => ({
       // No direction: the server takes it from the request type.
       description: i.description.trim(), qty: numOrNull(i.qty), uom: textOrNull(i.uom.trim()),
-      weight_kg: numOrNull(i.weight_kg), cargo_class: i.cargo_class,
+      item_code: i.item_code?.trim() || null, weight_kg: numOrNull(i.weight_kg), cargo_class: i.cargo_class,
     })),
   }
   if (!isEdit || form.stopsTouched) {

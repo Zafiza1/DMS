@@ -141,7 +141,7 @@ class TripLoadingService
                 $item = $row['item'];
 
                 return [
-                    'description' => $item->description, 'qty' => $missing, 'uom' => $item->uom, 'cargo_class' => $item->cargo_class,
+                    'description' => $item->description, 'item_code' => $item->item_code, 'qty' => $missing, 'uom' => $item->uom, 'cargo_class' => $item->cargo_class,
                     'weight_kg' => $item->weight_kg !== null && (float) $item->qty > 0 ? round((float) $item->weight_kg * $missing / (float) $item->qty, 2) : null,
                 ];
             })->all();
