@@ -10,6 +10,7 @@ use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\ReadinessScenario;
 use Tests\TestCase;
 
@@ -74,7 +75,7 @@ class DeliveryStatusApiTest extends TestCase
         $this->assertStringNotContainsString($key, json_encode($connection->getAttributes()), 'only a hash is stored');
         $this->assertStringNotContainsString('status_key_hash', $connection->toJson());
         $this->assertDatabaseHas('audit_logs', ['action' => 'erp.status_key.issued']);
-        $this->assertDatabaseMissing('audit_logs', ['after' => $key]);
+        $this->assertStringNotContainsString($key, DB::table('audit_logs')->get()->toJson(), 'the audit log never holds the key');
 
         $shown = $this->actingAs($this->seededUser('superadmin@dms.local'))->getJson('/api/v1/integrations/erp/connection')->assertOk()->json('data.statusKey');
         $this->assertSame(substr($key, 0, 8), $shown['prefix']);
