@@ -339,6 +339,22 @@ describe('Request detail (SCR-02a)', () => {
     expect(screen.queryByRole('button', { name: /setujui|approve/i })).toBeNull()
   })
 
+  it('marks a warning as read, only for a role that may', async () => {
+    const warnings = [{ code: 'ERP_ANOMALY', message: 'Dokumen ERP tidak biasa', severity: 'warning', status: 'open' }]
+    as(['super_admin'])
+    requests.getRequest.mockResolvedValue({ data: request({ warnings }) })
+    renderAt('/requests/r1', <RequestDetail />, '/requests/:id')
+    await screen.findByText('Dokumen ERP tidak biasa')
+    expect(screen.queryByRole('button', { name: 'Tandai sudah dibaca' })).toBeNull()
+    cleanup()
+
+    as(['dist_admin'])
+    requests.dismissWarning.mockResolvedValue({ data: {} })
+    renderAt('/requests/r1', <RequestDetail />, '/requests/:id')
+    await userEvent.click(await screen.findByRole('button', { name: 'Tandai sudah dibaca' }))
+    expect(requests.dismissWarning).toHaveBeenCalledWith('r1', 'ERP_ANOMALY')
+  })
+
   it('lets Admin edit and submit a draft but never validate', async () => {
     as(['dist_admin'])
     requests.getRequest.mockResolvedValue({ data: request({ status: 'draft' }) })

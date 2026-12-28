@@ -134,6 +134,17 @@ class DistributionRequestController extends Controller
         return RequestWarningResource::collection($this->warnings->active($distributionRequest)->each->setRelation('request', $distributionRequest));
     }
 
+    /** "Tandai sudah dibaca": acknowledge one warning; 404 when the request has no such warning. */
+    public function dismissWarning(Request $request, DistributionRequest $distributionRequest, string $code): JsonResponse
+    {
+        $this->authorize('dismissWarning', $distributionRequest);
+
+        $distributionRequest->loadMissing(['items', 'locations']);
+
+        // Wrapped by hand: Laravel does not wrap a resource that has a `data` field of its own.
+        return response()->json(['data' => new RequestWarningResource($this->warnings->dismiss($distributionRequest, $code, $request->user())->setRelation('request', $distributionRequest))]);
+    }
+
     public function storeAttachment(UploadRequestAttachment $request, DistributionRequest $distributionRequest): JsonResponse
     {
         $this->authorize('update', $distributionRequest);

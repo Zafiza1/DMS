@@ -128,6 +128,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::post('/requests/{distributionRequest}/emergency-approve', [DistributionRequestController::class, 'retired'])->middleware('throttle:30,1,request-emergency');
         Route::post('/requests/{distributionRequest}/cancel', [DistributionRequestController::class, 'cancel'])->middleware('throttle:60,1,request-cancel');
         Route::get('/requests/{distributionRequest}/warnings', [DistributionRequestController::class, 'warnings'])->whereUuid('distributionRequest');
+        Route::post('/requests/{distributionRequest}/warnings/{code}/dismiss', [DistributionRequestController::class, 'dismissWarning'])->whereUuid('distributionRequest')->middleware('throttle:60,1,request-warning-dismiss');
         Route::post('/requests/{distributionRequest}/attachments', [DistributionRequestController::class, 'storeAttachment'])->whereUuid('distributionRequest')->middleware('throttle:30,1');
         // Locations master data (T-055, API-SPEC 5.4a). No DELETE route by design (405); uuid params 404 on other input.
         Route::get('/locations', [LocationController::class, 'index']);

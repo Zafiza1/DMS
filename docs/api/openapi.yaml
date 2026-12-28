@@ -2688,6 +2688,40 @@ paths:
           description: Success
         404:
           $ref: '#/components/responses/NotFound'
+  '/requests/{distributionRequest}/warnings/{code}/dismiss':
+    post:
+      tags:
+        - DistributionRequest
+      operationId: distributionRequestDismissWarning
+      summary: 'DistributionRequest: dismiss Warning'
+      parameters:
+        -
+          name: distributionRequest
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
   /schedule-board:
     get:
       tags:

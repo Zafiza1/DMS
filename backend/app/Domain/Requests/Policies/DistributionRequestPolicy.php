@@ -93,4 +93,9 @@ class DistributionRequestPolicy
     {
         return $user->is_active && $user->hasPermission('request:warnings');
     }
+
+    public function dismissWarning(User $user, DistributionRequest $request): bool
+    {
+        return $user->is_active && $user->hasPermission('request:warnings-dismiss');
+    }
 }
