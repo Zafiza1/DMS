@@ -29,6 +29,9 @@ use Illuminate\Validation\ValidationException;
  */
 class PlanPoolQuery
 {
+    /** ERP warnings that may make the trip pointless. */
+    private const ERP_NOTICES = ['ERP_DOCUMENT_CANCELLED', 'ERP_PO_RECEIVED', 'ERP_PO_PARTLY_RECEIVED', 'ERP_PO_CLOSED'];
+
     /** @return array{data: list<array<string, mixed>>, meta: array{shown: int, total: int, limit: int}} */
     public function run(Request $request): array
     {
@@ -74,7 +77,7 @@ class PlanPoolQuery
 
         $limit = (int) ($f['limit'] ?? 50);
         $rows = $filtered
-            ->with(['requestType', 'department', 'items', 'locations'])
+            ->with(['requestType', 'department', 'items', 'locations', 'warnings' => fn ($q) => $q->whereIn('code', self::ERP_NOTICES)->whereIn('status', ['open', 'acknowledged'])->orderByDesc('raised_at')])
             ->orderByRaw('needed_by IS NULL')->orderBy('needed_by')->orderBy('code')
             ->limit($limit)->get();
 
@@ -230,6 +233,7 @@ class PlanPoolQuery
             'isEmergency' => $r->is_emergency,
             'neededBy' => $r->needed_by?->toIso8601String(),
             'source' => $r->source,
+            'erpNotice' => $r->warnings->first()?->code,
             'urgentReason' => $r->urgent_reason,
             'businessRef' => ['type' => $r->business_ref_type, 'no' => $r->business_ref_no],
             'requesterName' => $r->requester_name,

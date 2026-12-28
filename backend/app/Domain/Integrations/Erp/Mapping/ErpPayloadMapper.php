@@ -5,6 +5,7 @@ namespace App\Domain\Integrations\Erp\Mapping;
 use App\Domain\Integrations\Erp\Dto\ErpDocument;
 use App\Domain\Integrations\Erp\Dto\ErpLine;
 use App\Domain\Integrations\Erp\Dto\ErpPartner;
+use App\Domain\Integrations\Erp\Dto\ErpReceipt;
 use App\Domain\Integrations\Erp\Dto\ErpRejectedDocument;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Validator;
@@ -40,6 +41,10 @@ class ErpPayloadMapper
         'remarks' => 'nullable|string|max:2000',
         'warehouses' => 'nullable|array|max:20',
         'warehouses.*' => 'required|string|max:60',
+        'receipt' => 'nullable|array',
+        'receipt.state' => 'required_with:receipt|string|in:partial,full,closed',
+        'receipt.outstanding' => 'nullable|array|max:500',
+        'receipt.outstanding.*' => 'required|string|max:200',
     ];
 
     /** @param  array<string, mixed>  $payload */
@@ -100,6 +105,7 @@ class ErpPayloadMapper
             remarks: $canonical['remarks'],
             rawHash: hash('sha256', json_encode($canonical, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)),
             warehouseCodes: $canonical['warehouses'],
+            receipt: isset($validated['receipt']) ? new ErpReceipt($validated['receipt']['state'], array_values($validated['receipt']['outstanding'] ?? [])) : null,
         );
     }
 

@@ -26,6 +26,8 @@ final class ErpDocument
         public readonly string $rawHash,
         /** @var list<string> ERP codes of the company warehouses the goods leave from or arrive at, when the ERP names them */
         public readonly array $warehouseCodes = [],
+        /** Purchase orders only, null while nothing came in. Not part of the content: it is the ERP's own step. */
+        public readonly ?ErpReceipt $receipt = null,
     ) {}
 
     /** Trim, collapse inner whitespace, uppercase: `so-1001 ` and `SO-1001` are one document. */

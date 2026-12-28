@@ -42,6 +42,11 @@ describe('OrderPool', () => {
     expect(await screen.findByText('Menampilkan 1 dari 87 order')).toBeTruthy()
   })
 
+  it('shows on the card that the ERP already received the goods', async () => {
+    show([{ ...order([cyl(10)]), erpNotice: 'ERP_PO_RECEIVED' }, { ...order([cyl(5)]), id: 'r2', code: 'DR-021', erpNotice: null }])
+    expect(await screen.findAllByText('Barang PO sudah diterima gudang')).toHaveLength(1)
+  })
+
   it('moves N cylinders with the keyboard-reachable form', async () => {
     const user = userEvent.setup()
     const { onMove } = show([order([cyl(10)])])
