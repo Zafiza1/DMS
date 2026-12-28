@@ -47,6 +47,12 @@ describe('OrderPool', () => {
     expect(await screen.findAllByText('Barang PO sudah diterima gudang')).toHaveLength(1)
   })
 
+  it('tells ERP and manual orders apart', async () => {
+    show([order([cyl(10)]), { ...order([cyl(5)]), id: 'r2', code: 'DR-021', source: 'manual' }])
+    expect(await screen.findAllByText('ERP', { selector: 'span' })).toHaveLength(1)
+    expect(screen.getAllByText('Manual', { selector: 'span' })).toHaveLength(1)
+  })
+
   it('moves N cylinders with the keyboard-reachable form', async () => {
     const user = userEvent.setup()
     const { onMove } = show([order([cyl(10)])])

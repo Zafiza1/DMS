@@ -400,11 +400,33 @@ describe('Request list', () => {
     renderAt('/requests?source=erp', <Requests />)
     // Rendered twice: the mobile card list and the desktop table (CSS decides which one shows).
     expect(await screen.findAllByText('DR-001')).toHaveLength(2)
-    expect(screen.getByText('ERP', { selector: 'span' })).toBeTruthy()
+    expect(screen.getAllByText('ERP', { selector: 'span' })).toHaveLength(2)
     expect(screen.getByRole('link', { name: /Request baru/ })).toBeTruthy()
     // List and summary both carry the URL filters.
     expect(api.mock.calls.map((c) => c[0]).filter((u) => u.startsWith('/requests')).every((u) => u.includes('source=erp'))).toBe(true)
     expect(api.mock.calls.some((c) => c[0].startsWith('/requests/summary'))).toBe(true)
+  })
+
+  it('tells ERP and manual requests apart and shows one kind with one click', async () => {
+    as(['dist_admin'])
+    const row = (id, source) => ({ id, code: id, status: 'draft', source, priority: 'normal', type: { name: 'Pengiriman' }, requesterName: 'Budi' })
+    api.mockImplementation(async () => ({ data: [row('DR-001', 'erp'), row('DR-002', 'manual')], meta: {} }))
+    renderAt('/requests', <Requests />)
+    await screen.findAllByText('DR-001')
+    const [erp, manual] = screen.getAllByTestId('request-row')
+    expect(within(erp).getByText('ERP')).toBeTruthy()
+    expect(within(manual).getByText('Manual')).toBeTruthy()
+
+    const origin = within(screen.getByRole('group', { name: 'Asal request' }))
+    expect(origin.getByRole('button', { name: 'Semua asal' }).getAttribute('aria-pressed')).toBe('true')
+    const lastList = () => api.mock.calls.map((c) => c[0]).findLast((u) => u.startsWith('/requests?'))
+    await userEvent.click(origin.getByRole('button', { name: 'Manual' }))
+    await waitFor(() => expect(lastList()).toContain('source=manual'))
+    await userEvent.click(origin.getByRole('button', { name: 'Dari ERP' }))
+    await waitFor(() => expect(lastList()).toContain('source=erp'))
+    expect(origin.getByRole('button', { name: 'Dari ERP' }).getAttribute('aria-pressed')).toBe('true')
+    await userEvent.click(origin.getByRole('button', { name: 'Semua asal' }))
+    await waitFor(() => expect(lastList()).not.toContain('source='))
   })
 
   it('renders in English when English is chosen, and shared labels follow the language', async () => {

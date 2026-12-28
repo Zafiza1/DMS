@@ -7,6 +7,7 @@ import { CARGO_CLASSES } from '../../constants'
 import { formatDate } from '../../format'
 import { reasonText } from '../../pages/ErpModel'
 import Icon from '../Icon'
+import SourceBadge from '../SourceBadge'
 import { Alert, Badge, EmptyState, Loading } from '../ui'
 import {
   POOL_FILTER_KEYS, PRIORITY_LABELS, SOURCE_LABELS, buildMove, cardsFor, fmtNum, isCylinderItem, moveErrorText, parseMoveCount, remainingOf, unitWord,
@@ -167,7 +168,7 @@ function OrderRow({ order, trips, canMove, blockedReason, open, onToggle, onMove
             <Icon name="chevronRight" className={`size-4 text-slate-400 transition-transform ${open ? 'rotate-90' : ''}`} />{order.code}
           </button>
           <Badge tone={order.priority === 'urgent' ? 'red' : order.priority === 'high' ? 'amber' : 'slate'}>{PRIORITY_LABELS[order.priority] || order.priority}</Badge>
-          {order.source && order.source !== 'manual' && <Badge tone="slate">{SOURCE_LABELS[order.source] || order.source}</Badge>}
+          <SourceBadge source={order.source} />
           <span className="ml-auto flex items-center gap-1.5">
             {placed && <Badge tone="blue"><Icon name="check" className="size-3" />{tr('Di rencana ini', 'In this plan')}</Badge>}
             {!placed && onAdd && <button type="button" onClick={() => onAdd(order.id)} aria-label={tr('Tambah ke rencana', 'Add to the plan')} aria-describedby={codeId} title={tr('Tambah ke rencana', 'Add to the plan')} className="btn btn-secondary btn-sm px-1.5"><Icon name="plus" className="size-4" /></button>}

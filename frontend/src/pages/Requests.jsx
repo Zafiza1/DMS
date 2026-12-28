@@ -6,18 +6,19 @@ import { listDepartments, listRequestTypes } from '../api/requests'
 import { useAuth } from '../auth/AuthContext'
 import { EmptyView, ErrorState, LoadingState } from '../components/feedback'
 import Icon from '../components/Icon'
+import SourceBadge from '../components/SourceBadge'
 import { Badge, Card, PageHeader, Pagination, PriorityBadge, StatusBadge } from '../components/ui'
 import { formatDate } from '../format'
 import { tr } from '../i18n'
 import { CARGO_CLASSES } from '../constants'
 import { planStatus } from '../labels'
-import { ENTRY_ROLES, cargoGap, originInfo } from './RequestModel'
+import { ENTRY_ROLES, cargoGap } from './RequestModel'
 import { KPI_LEAD, STATUS_TABS, defaultSort, destinationOf, filterQuery, isOverdue, isPlannable, summaryCards, tabCount } from './RequestListModel'
 
 const priorityOptions = () => [['', tr('Semua prioritas', 'All priorities')], ['urgent', 'Urgent'], ['high', tr('Tinggi', 'High')], ['normal', 'Normal'], ['low', tr('Rendah', 'Low')]]
-const sourceOptions = () => [['', tr('Semua asal', 'All sources')], ['manual', 'Manual'], ['erp', 'ERP']]
+const sourceOptions = () => [['', tr('Semua asal', 'All sources')], ['erp', tr('Dari ERP', 'From ERP')], ['manual', 'Manual']]
 /** Filters other than the tab and search; they open the advanced panel when set. */
-const ADVANCED = ['type', 'priority', 'source', 'department', 'neededFrom', 'neededTo', 'createdFrom', 'createdTo', 'cargoClass', 'inPlan', 'overdue']
+const ADVANCED = ['type', 'priority', 'department', 'neededFrom', 'neededTo', 'createdFrom', 'createdTo', 'cargoClass', 'inPlan', 'overdue']
 
 /**
  * All requests in one place (SCR-02 and SCR-02a, merged 2026-12-23): summary cards, status tabs, search and filters
@@ -125,6 +126,12 @@ export default function Requests() {
               <p className="text-xs text-slate-500">{counts ? tr(`${tabCount(counts, tab)} data`, `${tabCount(counts, tab)} records`) : ' '}</p>
             </div>
             <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+              <div role="group" aria-label={tr('Asal request', 'Request source')} className="flex rounded-lg border border-line p-0.5">
+                {sourceOptions().map(([v, label]) => (
+                  <button key={v} type="button" aria-pressed={(params.get('source') || '') === v} onClick={() => setFilter('source', v)}
+                    className={`rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${(params.get('source') || '') === v ? 'bg-blue-50 text-blue-700' : 'text-slate-500 hover:text-slate-800'}`}>{label}</button>
+                ))}
+              </div>
               <label className="relative min-w-56 flex-1 sm:max-w-80">
                 <span className="sr-only">{tr('Cari request', 'Search requests')}</span>
                 <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
@@ -163,7 +170,6 @@ export default function Requests() {
             <FilterSelect label={tr('Prioritas', 'Priority')} value={params.get('priority') || ''} onChange={(v) => setFilter('priority', v)} options={priorityOptions()} />
             <FilterSelect label={tr('Departemen', 'Department')} value={params.get('department') || ''} onChange={(v) => setFilter('department', v)}
               options={[['', tr('Semua departemen', 'All departments')], ...(departments.data || []).map((d) => [d.id, d.name])]} />
-            <FilterSelect label={tr('Asal', 'Source')} value={params.get('source') || ''} onChange={(v) => setFilter('source', v)} options={sourceOptions()} />
             <FilterSelect label={tr('Kelas muatan', 'Cargo class')} value={params.get('cargoClass') || ''} onChange={(v) => setFilter('cargoClass', v)} options={[['', tr('Semua kelas', 'All classes')], ...CARGO_CLASSES.map(([v, l]) => [v, l])]} />
             <FilterSelect label={tr('Perencanaan', 'Planning')} value={params.get('inPlan') || ''} onChange={(v) => setFilter('inPlan', v)}
               options={[['', tr('Semua', 'All')], ['0', tr('Belum masuk rencana', 'Not in a plan')], ['1', tr('Sudah masuk rencana', 'In a plan')]]} />
@@ -195,7 +201,7 @@ export default function Requests() {
                     <div className="min-w-0 flex-1">
                     <Link to={`/requests/${r.id}`} className="block px-4 py-3.5 hover:bg-canvas">
                       <div className="flex items-start justify-between gap-3">
-                        <span className="font-mono text-sm font-semibold text-slate-900">{r.code}</span>
+                        <span className="flex items-center gap-2"><span className="font-mono text-sm font-semibold text-slate-900">{r.code}</span><SourceBadge source={r.source} /></span>
                         <StatusBadge status={r.status} />
                       </div>
                       <p className="mt-1 truncate text-sm text-slate-700">
@@ -231,7 +237,6 @@ export default function Requests() {
                 </thead>
                 <tbody>
                   {items.map((r) => {
-                    const o = originInfo(r.source)
                     const gaps = ['draft', 'revision', 'in_review'].includes(r.status) ? cargoGap(r) : []
                     const dest = destinationOf(r)
                     return (
@@ -240,7 +245,7 @@ export default function Requests() {
                         <td>
                           <div className="flex items-center gap-2">
                             <Link to={`/requests/${r.id}`} className="font-mono text-sm font-semibold whitespace-nowrap text-slate-900 hover:text-blue-700">{r.code}</Link>
-                            {r.source === 'erp' && <Badge tone={o.tone} title={o.hint}>{o.label}</Badge>}
+                            <SourceBadge source={r.source} />
                           </div>
                           {gaps.length > 0 && <p className="text-xs text-amber-700">{tr('Belum lengkap', 'Incomplete')}: {gaps.join(', ')}</p>}
                         </td>
