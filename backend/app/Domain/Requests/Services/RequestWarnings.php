@@ -15,6 +15,8 @@ class RequestWarnings
 {
     public const WEIGHT_MISSING_ENTRY = 'WEIGHT_MISSING_ENTRY';
 
+    public const ERP_NEEDS_COMPLETION = 'ERP_NEEDS_COMPLETION';
+
     /** Open or close the weight warning to match the request's lines. Call inside the transaction that saved them. */
     public function syncWeight(DistributionRequest $request): void
     {
@@ -33,6 +35,17 @@ class RequestWarnings
         } elseif ($open !== null) {
             $open->update(['status' => 'resolved', 'resolved_at' => now()]);
         }
+    }
+
+    /**
+     * Keep the completion warning of an ERP draft to what a person has not filled in yet; the ERP pull raises it.
+     *
+     * @param  list<string>  $missing
+     */
+    public function syncCompletion(DistributionRequest $request, array $missing): void
+    {
+        $open = $request->warnings()->where('code', self::ERP_NEEDS_COMPLETION)->where('status', 'open')->first();
+        $open?->update($missing === [] ? ['status' => 'resolved', 'resolved_at' => now()] : ['data' => ['fields' => $missing]]);
     }
 
     /** @return Collection<int, RequestWarning> open and acknowledged, oldest first */
