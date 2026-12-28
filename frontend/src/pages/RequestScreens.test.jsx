@@ -12,7 +12,7 @@ const auth = { user: null, hasRole: () => false, can: () => false }
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('../api/requests', () => ({
   listRequestTypes: vi.fn(), listDepartments: vi.fn(), getRequest: vi.fn(), createRequest: vi.fn(), updateRequest: vi.fn(), submitRequest: vi.fn(), cancelRequest: vi.fn(),
-  validateRequest: vi.fn(), listRequestWarnings: vi.fn(), dismissWarning: vi.fn(), uploadAttachment: vi.fn(), openAttachment: vi.fn(),
+  validateRequest: vi.fn(), listRequestWarnings: vi.fn(), dismissWarning: vi.fn(), uploadAttachment: vi.fn(), openAttachment: vi.fn(), searchErpItems: vi.fn(async () => ({ ok: true, items: [] })),
 }))
 vi.mock('../api/client', () => ({ api: vi.fn() }))
 // The picker has its own tests (LocationScreens.test.jsx); here it only reports a chosen location.
@@ -103,6 +103,20 @@ describe('Request form (SCR-01)', () => {
     await user.click(screen.getByRole('button', { name: 'Simpan draf' }))
     await waitFor(() => expect(requests.createRequest).toHaveBeenCalled())
     expect(requests.createRequest.mock.calls[0][0].items[0]).not.toHaveProperty('direction')
+  })
+
+  it('fills the name, ERP code and unit from the chosen ERP item', async () => {
+    as(['dist_admin'])
+    const user = userEvent.setup()
+    requests.createRequest.mockResolvedValue({ data: { id: 'r9' } })
+    requests.searchErpItems.mockResolvedValue({ ok: true, items: [{ code: 'AUT.0088', name: 'BAN DALAM', uom: 'PCS' }] })
+    renderAt('/requests/new', <RequestForm />)
+    await fillBasics(user)
+    await user.type(screen.getByLabelText('Item 1 nama'), 'ban')
+    await user.click(await screen.findByRole('option', { name: /BAN DALAM/ }))
+    await user.click(screen.getByRole('button', { name: 'Simpan draf' }))
+    await waitFor(() => expect(requests.createRequest).toHaveBeenCalled())
+    expect(requests.createRequest.mock.calls[0][0].items[0]).toMatchObject({ description: 'BAN DALAM', item_code: 'AUT.0088', uom: 'PCS' })
   })
 
   it('asks for the cargo size at submit when nobody reviews the request afterwards', async () => {

@@ -2552,6 +2552,38 @@
             ]
         },
         {
+            "name": "Item",
+            "item": [
+                {
+                    "name": "GET /requests/erp-items",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/requests/erp-items",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "requests",
+                                "erp-items"
+                            ],
+                            "variable": []
+                        },
+                        "description": "Item: index",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                }
+            ]
+        },
+        {
             "name": "KpiReport",
             "item": [
                 {

@@ -5,10 +5,12 @@ namespace App\Domain\Integrations\Erp\Stockwise;
 use App\Domain\Integrations\Erp\Dto\ErpCursor;
 use App\Domain\Integrations\Erp\Dto\ErpCustomer;
 use App\Domain\Integrations\Erp\Dto\ErpCustomerAddress;
+use App\Domain\Integrations\Erp\Dto\ErpItem;
 use App\Domain\Integrations\Erp\Dto\ErpPage;
 use App\Domain\Integrations\Erp\Dto\ErpStock;
 use App\Domain\Integrations\Erp\Dto\ErpWarehouse;
 use App\Domain\Integrations\Erp\ErpCustomerSource;
+use App\Domain\Integrations\Erp\ErpItemSource;
 use App\Domain\Integrations\Erp\ErpSourceAdapter;
 use App\Domain\Integrations\Erp\ErpStockSource;
 use App\Domain\Integrations\Erp\ErpWarehouseSource;
@@ -23,13 +25,15 @@ use Throwable;
 
 /**
  * STOCKWISE API v1 (`ERP_DRIVER=http`; base URL ends in `/api/v1`, Bearer key). Needs the rights `warehouses.read`,
- * `sales_orders.read`, `purchase_orders.read`, `stock.read` and `partners.read`.
+ * `sales_orders.read`, `purchase_orders.read`, `stock.read`, `partners.read` and `items.read`.
  */
-class StockwiseAdapter implements ErpCustomerSource, ErpSourceAdapter, ErpStockSource, ErpWarehouseSource
+class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAdapter, ErpStockSource, ErpWarehouseSource
 {
     private const PER_PAGE = 100;
 
     private const MAX_PAGES = 10;
+
+    private const ITEM_MATCHES = 20;
 
     public function __construct(
         private readonly ErpConnection $connection,
@@ -115,6 +119,20 @@ class StockwiseAdapter implements ErpCustomerSource, ErpSourceAdapter, ErpStockS
             'data.*.email' => 'nullable|string|max:190',
             'data.*.is_active' => 'required|boolean',
         ]));
+    }
+
+    public function searchItems(string $words): array
+    {
+        $body = $this->page('/items', [
+            'data.*.code' => 'required|string|max:100',
+            'data.*.name' => 'required|string|max:500',
+            'data.*.kind' => 'nullable|string',
+            'data.*.unit' => 'nullable|string|max:20',
+            'data.*.is_active' => 'required|boolean',
+        ], ['search' => $words, 'is_active' => 'true', 'page' => 1, 'per_page' => self::ITEM_MATCHES]);
+        $goods = array_filter($body['data'], fn (array $row) => $row['is_active'] && ($row['kind'] ?? null) !== 'JASA');
+
+        return array_values(array_map(fn (array $row) => new ErpItem(trim($row['code']), mb_substr(trim($row['name']), 0, 255), trim((string) ($row['unit'] ?? '')) ?: null), $goods));
     }
 
     public function stock(string $itemCode, string $warehouseCode): ?ErpStock
@@ -223,14 +241,28 @@ class StockwiseAdapter implements ErpCustomerSource, ErpSourceAdapter, ErpStockS
             if ($page > self::MAX_PAGES) {
                 throw ErpAdapterException::because(ErpAdapterException::PAYLOAD_INVALID);
             }
-            $body = $this->http->getJson($this->connection, $path, $query + ['page' => $page, 'per_page' => self::PER_PAGE]);
-            if (Validator::make($body, ['data' => 'present|array|max:'.self::PER_PAGE, 'data.*' => 'array', 'meta.last_page' => 'required|integer|min:1'] + $rules)->fails()) {
-                throw ErpAdapterException::because(ErpAdapterException::PAYLOAD_INVALID);
-            }
+            $body = $this->page($path, $rules, $query + ['page' => $page, 'per_page' => self::PER_PAGE]);
             $last = (int) $body['meta']['last_page'];
             array_push($rows, ...array_values($body['data']));
         }
 
         return $rows;
+    }
+
+    /**
+     * @param  array<string, string>  $rules
+     * @param  array<string, mixed>  $query
+     * @return array{data: array<array<string, mixed>>, meta: array<string, mixed>}
+     *
+     * @throws ErpAdapterException
+     */
+    private function page(string $path, array $rules, array $query): array
+    {
+        $body = $this->http->getJson($this->connection, $path, $query);
+        if (Validator::make($body, ['data' => 'present|array|max:'.self::PER_PAGE, 'data.*' => 'array', 'meta.last_page' => 'required|integer|min:1'] + $rules)->fails()) {
+            throw ErpAdapterException::because(ErpAdapterException::PAYLOAD_INVALID);
+        }
+
+        return $body;
     }
 }
