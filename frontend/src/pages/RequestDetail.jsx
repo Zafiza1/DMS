@@ -217,7 +217,7 @@ export default function RequestDetail() {
           {openWarnings.map((w) => (
             <Banner key={w.code} tone={w.severity === 'error' ? 'error' : 'warning'} title={w.code === 'ERP_NEEDS_COMPLETION' ? tr('Draf ERP perlu dilengkapi', 'ERP draft needs completing') : tr('Perhatian', 'Attention')}>
               <p>{w.message}</p>
-              {(isEntry || can(...VALIDATE_ROLES)) && (
+              {can('request:warnings-dismiss') && (
                 <button type="button" className="btn btn-secondary btn-sm mt-2" disabled={dismiss.isPending} onClick={() => dismiss.mutate(w.code)}>{tr('Tandai sudah dibaca', 'Mark as read')}</button>
               )}
             </Banner>

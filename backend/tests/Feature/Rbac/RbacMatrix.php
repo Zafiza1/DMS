@@ -189,6 +189,8 @@ final class RbacMatrix
             'GET /reports/kpis' => self::row('office', 'kpi:view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
             'GET /requests/control-view' => self::row('office', 'request:control-view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
             'GET /requests/{distributionRequest}/warnings' => self::row('office', 'request:warnings', 'office', [['roles' => $W4, 'ok' => 200]]),
+            // The code in the path is made up, so an allowed role gets 404.
+            'POST /requests/{distributionRequest}/warnings/{code}/dismiss' => self::row('office', 'request:warnings-dismiss', 'office', [['roles' => [self::MG, self::SV, self::DA], 'ok' => 404]]),
             'POST /requests/{distributionRequest}/attachments' => self::row('office', 'request:enter (own request or ERP draft)', 'office', [
                 ['label' => 'own revision request, with file', 'roles' => [self::DA], 'ok' => 201, 'payload' => 'upload', 'with' => ['request' => ['status' => 'revision', 'owner' => self::DA]]],
             ]),

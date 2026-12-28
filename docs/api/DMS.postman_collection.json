@@ -1577,6 +1577,58 @@
                             "type": "noauth"
                         }
                     }
+                },
+                {
+                    "name": "POST /requests/{distributionRequest}/warnings/{code}/dismiss",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/requests/:distributionRequest/warnings/:code/dismiss",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "requests",
+                                ":distributionRequest",
+                                "warnings",
+                                ":code",
+                                "dismiss"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "distributionRequest",
+                                    "value": ""
+                                },
+                                {
+                                    "key": "code",
+                                    "value": ""
+                                }
+                            ]
+                        },
+                        "description": "DistributionRequest: dismiss Warning",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
                 }
             ]
         },

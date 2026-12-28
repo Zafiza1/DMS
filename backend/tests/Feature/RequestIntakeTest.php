@@ -168,6 +168,32 @@ class RequestIntakeTest extends TestCase
         $this->actingAs($this->admin)->getJson("/api/v1/requests/{$draft->id}/warnings")->assertOk()->assertJsonCount(0, 'data');
     }
 
+    public function test_a_warning_can_be_marked_as_read_and_stays_so_until_it_changes(): void
+    {
+        $body = $this->payload();
+        unset($body['items'][0]['weight_kg']);
+        $draft = $this->createDraft(null, $body);
+        $url = "/api/v1/requests/{$draft->id}/warnings/WEIGHT_MISSING_ENTRY/dismiss";
+
+        $this->actingAs($this->superAdmin)->postJson($url)->assertForbidden();
+        $this->actingAs($this->supervisor)->postJson($url)->assertOk()
+            ->assertJsonPath('data.code', 'WEIGHT_MISSING_ENTRY')->assertJsonPath('data.status', 'acknowledged')->assertJsonPath('data.acknowledgedBy', $this->supervisor->id);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'request.warning_dismissed', 'actor_user_id' => $this->supervisor->id]);
+
+        $this->actingAs($this->admin)->postJson($url)->assertOk()->assertJsonPath('data.acknowledgedBy', $this->supervisor->id);
+        $this->postJson("/api/v1/requests/{$draft->id}/warnings/ERP_ANOMALY/dismiss")->assertNotFound();
+
+        // Saved again with the same gap: still read. A new gap opens it again; a filled one closes it.
+        $save = fn (array $items) => $this->patchJson("/api/v1/requests/{$draft->id}", ['expected_updated_at' => $this->stamp($draft->fresh()), 'items' => $items])->assertOk();
+        $statuses = fn (): array => $draft->warnings()->where('code', 'WEIGHT_MISSING_ENTRY')->orderBy('status')->pluck('status')->all();
+        $save($body['items']);
+        $this->assertSame(['acknowledged'], $statuses());
+        $save([$body['items'][0], $body['items'][0]]);
+        $this->assertSame(['open'], $statuses());
+        $save($this->payload()['items']);
+        $this->assertSame(['resolved'], $statuses());
+    }
+
     public function test_stops_from_location_master(): void
     {
         $body = $this->payload();
