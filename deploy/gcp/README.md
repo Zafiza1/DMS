@@ -77,6 +77,10 @@ CONFIRMED sales orders (`delivery_method` DELIVERY, not yet handed over) and SEN
 used until STOCKWISE names the ones that prepare the goods in `pickups`; link every warehouse) fill those fields, otherwise the request waits as a draft. Unknown customers and delivery
 addresses of an order are copied into DMS; a vendor is matched by its STOCKWISE name in the ERP partner code of a location. The key never goes into an env variable, a file or a chat.
 
+Warehouse transfers are built but **off** (only Sales Delivery and Purchase Pickup are in use). To switch them on: confirm which STOCKWISE
+transfer statuses mean "goods still have to be moved", give the key `transfers.read`, set `ERP_TRANSFER_STATUSES=<status>[,<status>]`, and open `MOV` in
+`frontend/src/pages/RequestModel.js`. Without `transfers.read` the whole sync fails. Transfers last changed before the switch are not read afterwards.
+
 ## Notes
 - `max-instances=1`: one scheduler and one queue worker; the pilot load fits one instance. Raise only after moving
   the scheduler and worker out of the service.

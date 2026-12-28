@@ -244,9 +244,10 @@ class ErpDocumentProcessor
 
     private function replaceLines(DistributionRequest $request, ErpRequestDraft $draft): void
     {
+        $direction = $request->requestType()->first()?->cargoDirection(); // null: the column default
         $request->items()->delete();
         foreach (array_values($draft->items) as $i => $item) {
-            $request->items()->create($item + ['line_no' => $i + 1]);
+            $request->items()->create($item + ['line_no' => $i + 1] + ($direction === null ? [] : ['direction' => $direction]));
         }
         $request->locations()->delete();
         foreach (array_values($draft->stops) as $i => $stop) {

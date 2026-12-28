@@ -26,7 +26,8 @@ use Throwable;
 
 /**
  * STOCKWISE API v1 (`ERP_DRIVER=http`; base URL ends in `/api/v1`, Bearer key). Needs the rights `warehouses.read`,
- * `sales_orders.read`, `purchase_orders.read`, `stock.read`, `partners.read` and `items.read`.
+ * `sales_orders.read`, `purchase_orders.read`, `stock.read`, `partners.read` and `items.read`; also `transfers.read` once
+ * warehouse transfers are switched on (`erp.transfer_statuses`).
  */
 class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAdapter, ErpStockSource, ErpWarehouseSource
 {
@@ -69,6 +70,7 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
             ->filter(fn (array $row) => mb_strtoupper(trim((string) $row['delivery_method'])) === 'DELIVERY')
             ->reject(fn (array $row) => $row['status'] !== 'CANCELLED' && $this->handedOver($row))
             ->concat($this->orders('PO', '/purchase-orders', ['SENT', ...array_keys(self::RECEIPTS)], $query, ['data.*.items.*.qty_received' => 'nullable|numeric']))
+            ->concat($this->transfers($query))
             // The date filter is the API's; an older order must not get in if it is ever ignored.
             ->filter(fn (array $row) => substr($row['date'], 0, 10) >= $from);
 
@@ -168,6 +170,19 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
     }
 
     /**
+     * Warehouse transfers, only in the statuses the configuration names; none named: the ERP is not asked.
+     *
+     * @param  array<string, string>  $query
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function transfers(array $query): Collection
+    {
+        $statuses = (array) config('erp.transfer_statuses', []);
+
+        return $statuses === [] ? collect() : $this->orders('TRF', '/stock-transfers', $statuses, $query);
+    }
+
+    /**
      * @param  array<string, string>  $query
      * @param  array<string, string>  $rules
      * @return Collection<int, array<string, mixed>>
@@ -188,6 +203,7 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
     /**
      * An order in the field names of `ErpPayloadMapper`. The API has no revision number and names the customer or
      * vendor without a code: the change time is the revision, the name is the partner code.
+     * A transfer has no partner: the warehouse that receives the goods takes that place.
      *
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
@@ -196,7 +212,12 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
     {
         $text = fn (string $key): ?string => is_string($row[$key] ?? null) && trim($row[$key]) !== '' ? trim($row[$key]) : null;
         $isPurchase = $row['doc_type'] === 'PO';
-        $partner = $text($isPurchase ? 'vendor' : 'customer');
+        $isTransfer = $row['doc_type'] === 'TRF';
+        $partner = $text(match ($row['doc_type']) {
+            'PO' => 'vendor',
+            'TRF' => 'to_warehouse_code',
+            default => 'customer',
+        });
         $delivery = $text($isPurchase ? 'expected_date' : 'delivery_date');
         try {
             // A date without a time means that day in Indonesia: due at the end of office hours.
@@ -204,9 +225,11 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
         } catch (Throwable) {
             $neededBy = $delivery; // the mapper rejects it by field name
         }
-        $warehouses = collect(is_array($row['pickups'] ?? null) ? $row['pickups'] : [])->pluck('warehouse_code')->filter()->unique()->values();
+        // A transfer without an origin is refused by the mapper; it must not leave from the configured warehouse.
+        $warehouses = $isTransfer ? collect([$text('from_warehouse_code')]) : collect(is_array($row['pickups'] ?? null) ? $row['pickups'] : [])->pluck('warehouse_code')->filter()->unique()->values();
         $remarks = array_filter([
             $text('delivery_address') === null ? null : 'Alamat kirim: '.$text('delivery_address'),
+            $isTransfer ? $text('note') : null,
             $text('customer_po') === null ? null : 'PO customer: '.$text('customer_po'),
         ]);
 
