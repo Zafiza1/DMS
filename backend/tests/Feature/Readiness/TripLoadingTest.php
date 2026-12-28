@@ -4,11 +4,13 @@ namespace Tests\Feature\Readiness;
 
 use App\Domain\Identity\Models\Role;
 use App\Domain\Integrations\Erp\Dto\ErpCursor;
+use App\Domain\Integrations\Erp\Dto\ErpItemUnit;
 use App\Domain\Integrations\Erp\Dto\ErpPage;
 use App\Domain\Integrations\Erp\Dto\ErpStock;
 use App\Domain\Integrations\Erp\ErpAdapterResolver;
 use App\Domain\Integrations\Erp\ErpSourceAdapter;
 use App\Domain\Integrations\Erp\ErpStockSource;
+use App\Domain\Integrations\Erp\Exceptions\ErpAdapterException;
 use App\Domain\Locations\Models\Location;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Trip;
@@ -88,6 +90,49 @@ class TripLoadingTest extends TestCase
         $this->assertDatabaseCount('trip_loading_lines', 0);
     }
 
+    /**
+     * @param  list<ErpItemUnit>|null  $units
+     * @return array<string, mixed>
+     */
+    private function stockFor(string $uom, ?array $units): array
+    {
+        Location::query()->whereKey($this->trip->loading_location_id)->update(['erp_partner_code' => 'GUDANG 1']);
+        RequestItem::query()->whereKey($this->itemId)->update(['item_code' => 'A1', 'uom' => $uom]);
+        $this->erpHolds(['GUDANG 1' => 64], $units);
+
+        return $this->actingAs($this->distribution)->getJson("/api/v1/readiness/trips/{$this->trip->id}/loading/stock")->assertOk()->json('data.lines.0.warehouses.0');
+    }
+
+    public function test_erp_stock_in_another_unit_is_converted_with_the_units_of_the_erp(): void
+    {
+        $units = [new ErpItemUnit('BOX', 12, 'PCS'), new ErpItemUnit('GROSS', 144, 'PCS')];
+        $stock = $this->stockFor('box', $units);
+        $this->assertSame([false, false], [$stock['sameUnit'], $stock['unitsFailed']]);
+        $this->assertEquals(64, $stock['available'], 'the figure of the ERP stays as it is');
+        $this->assertEquals(5.333, $stock['converted']['available'], 'rounded down: never more than there is');
+        $this->assertEqualsWithDelta(1 / 12, $stock['converted']['factor'], 0.000001);
+
+        $this->assertEquals(128, $this->stockFor('LBR', [new ErpItemUnit('PCS', 2, 'LBR')])['converted']['available']);
+    }
+
+    public function test_a_unit_the_erp_does_not_know_is_not_converted(): void
+    {
+        foreach ([[], [new ErpItemUnit('BOX', 12, 'PCS')], [new ErpItemUnit('ROLL', 5, 'M')], [new ErpItemUnit('ROLL', 5, 'M'), new ErpItemUnit('BOX', 12, 'PCS')]] as $units) {
+            $stock = $this->stockFor('ROLL', $units);
+            $this->assertNull($stock['converted']);
+            $this->assertFalse($stock['unitsFailed']);
+        }
+    }
+
+    public function test_the_stock_is_still_shown_when_the_units_cannot_be_read(): void
+    {
+        $stock = $this->stockFor('BOX', null);
+        $this->assertEquals(64, $stock['available']);
+        $this->assertSame([null, true], [$stock['converted'], $stock['unitsFailed']]);
+
+        $this->assertFalse($this->stockFor('PCS', null)['unitsFailed'], 'the same unit: nothing to ask');
+    }
+
     public function test_erp_stock_is_read_in_every_warehouse_the_goods_may_leave_from(): void
     {
         $third = $this->pickupAt('GUDANG 3');
@@ -142,13 +187,24 @@ class TripLoadingTest extends TestCase
         return $warehouse;
     }
 
-    /** @param array<string, float> $stock available quantity of every item by ERP warehouse code */
-    private function erpHolds(array $stock): void
+    /**
+     * @param  array<string, float>  $stock  available quantity of every item by ERP warehouse code
+     * @param  list<ErpItemUnit>|null  $units  null: the ERP refuses to tell
+     */
+    private function erpHolds(array $stock, ?array $units = []): void
     {
-        $adapter = new class($stock) implements ErpSourceAdapter, ErpStockSource
+        $adapter = new class($stock, $units) implements ErpSourceAdapter, ErpStockSource
         {
-            /** @param array<string, float> $stock */
-            public function __construct(private readonly array $stock) {}
+            /**
+             * @param  array<string, float>  $stock
+             * @param  list<ErpItemUnit>|null  $units
+             */
+            public function __construct(private readonly array $stock, private readonly ?array $units) {}
+
+            public function itemUnits(string $itemCode): array
+            {
+                return $this->units ?? throw ErpAdapterException::because(ErpAdapterException::AUTH_FAILED);
+            }
 
             public function fetchChanges(?ErpCursor $since, int $limit): ErpPage
             {

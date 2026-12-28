@@ -2,6 +2,7 @@
 
 namespace App\Domain\Integrations\Erp;
 
+use App\Domain\Integrations\Erp\Dto\ErpItemUnit;
 use App\Domain\Integrations\Erp\Dto\ErpStock;
 use App\Domain\Integrations\Erp\Exceptions\ErpAdapterException;
 
@@ -14,4 +15,11 @@ interface ErpStockSource
      * @throws ErpAdapterException
      */
     public function stock(string $itemCode, string $warehouseCode): ?ErpStock;
+
+    /**
+     * @return list<ErpItemUnit> the other units the item is counted in; empty when the ERP has none
+     *
+     * @throws ErpAdapterException
+     */
+    public function itemUnits(string $itemCode): array;
 }

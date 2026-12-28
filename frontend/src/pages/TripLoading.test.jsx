@@ -43,6 +43,20 @@ describe('TripLoading', () => {
     expect(screen.getByLabelText('Tersedia Tabung argon').value).toBe('64')
   })
 
+  it('copies the ERP stock converted to the unit of the request', async () => {
+    const box = (over) => ({ warehouseId: 'w1', reason: null, onHand: 64, reserved: 0, available: 64, uom: 'PCS', sameUnit: false, unitsFailed: false, converted: null, ...over })
+    api.getErpStock.mockResolvedValue({ data: { ok: true, lines: [
+      { requestItemId: 'i1', reason: null, warehouses: [box({ converted: { available: 5.333, factor: 1 / 12 } })] },
+      { requestItemId: 'i2', reason: null, warehouses: [box({ unitsFailed: true })] },
+    ] } })
+    show([line({ uom: 'BOX' }), line({ requestItemId: 'i2', description: 'Regulator', uom: 'BOX' })])
+    await userEvent.click(await screen.findByRole('button', { name: 'Ambil stok ERP' }))
+    expect(await screen.findByText(/= 5,333 BOX \(1 BOX = 12 PCS\)/)).toBeTruthy()
+    expect(screen.getByText(/konversinya tidak bisa dibaca dari ERP/)).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Pakai' }))
+    expect(screen.getByLabelText('Tersedia Tabung argon').value).toBe('5.333')
+  })
+
   it('takes the goods from the warehouse whose ERP stock is used', async () => {
     const warehouses = [{ id: 'w1', name: 'Gudang 1' }, { id: 'w3', name: 'Gudang 3' }]
     api.recordTripLoading.mockResolvedValue({ data: {} })
