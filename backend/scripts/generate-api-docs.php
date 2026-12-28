@@ -35,7 +35,7 @@ foreach (Route::getRoutes() as $route) {
     $short = preg_replace('/Controller$/', '', class_basename($class));
     $mw = $route->gatherMiddleware();
     $mws = array_filter($mw, 'is_string');
-    $authed = (bool) array_filter($mws, fn ($m) => str_contains($m, 'Authenticate'));
+    $authed = (bool) array_filter($mws, fn ($m) => str_contains($m, 'Authenticate') || str_contains($m, 'RequireErpStatusKey'));
     $ability = collect($mws)->first(fn ($m) => str_contains($m, 'RequireTokenAbility'));
     $throttle = collect($mws)->first(fn ($m) => str_contains($m, 'ThrottleRequests'));
     preg_match_all('/\{(\w+)\??\}/', $path, $m);

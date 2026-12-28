@@ -30,13 +30,15 @@ class ErpConnection extends Model
 
     protected $fillable = ['system', 'base_url', 'auth_type', 'is_active', 'interval_minutes'];
 
-    protected $hidden = ['secret'];
+    protected $hidden = ['secret', 'status_key_hash'];
 
     protected function casts(): array
     {
         return [
             'secret' => 'encrypted',
             'secret_changed_at' => 'datetime',
+            'status_key_issued_at' => 'datetime',
+            'status_key_used_at' => 'datetime',
             'is_active' => 'boolean',
             'interval_minutes' => 'integer',
         ];

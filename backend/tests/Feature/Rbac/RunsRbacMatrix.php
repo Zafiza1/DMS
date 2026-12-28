@@ -124,6 +124,7 @@ trait RunsRbacMatrix
             $isInactive = str_starts_with($name, 'inactive_');
             [$expected, $label] = match (true) {
                 $name === 'anonymous' => [$kind === 'public' ? 'not401' : 401, 'anonymous'],
+                $kind === 'erp_key' => [401, 'a user, not the ERP'],
                 $kind === 'public' => [null, null], // login is called by anonymous only
                 $isInactive => ['401or403', 'deactivated'],
                 in_array($name, $allowed, true) => [$case['ok'] ?? 'reaches', 'allowed'],

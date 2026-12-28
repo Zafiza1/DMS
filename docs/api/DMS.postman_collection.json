@@ -961,6 +961,45 @@
             ]
         },
         {
+            "name": "DeliveryStatus",
+            "item": [
+                {
+                    "name": "GET /erp/delivery-status",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/erp/delivery-status",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "erp",
+                                "delivery-status"
+                            ],
+                            "variable": []
+                        },
+                        "description": "DeliveryStatus: index",
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
             "name": "Department",
             "item": [
                 {
@@ -4575,6 +4614,80 @@
                             "variable": []
                         },
                         "description": "ScheduleBoard: index",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "StatusKey",
+            "item": [
+                {
+                    "name": "POST /integrations/erp/status-key",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/integrations/erp/status-key",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "integrations",
+                                "erp",
+                                "status-key"
+                            ],
+                            "variable": []
+                        },
+                        "description": "StatusKey: store",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "DELETE /integrations/erp/status-key",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/integrations/erp/status-key",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "integrations",
+                                "erp",
+                                "status-key"
+                            ],
+                            "variable": []
+                        },
+                        "description": "StatusKey: destroy",
                         "auth": {
                             "type": "noauth"
                         }

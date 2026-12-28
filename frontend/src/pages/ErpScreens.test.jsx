@@ -35,6 +35,7 @@ function route(path, opts) {
   if (path === '/integrations/erp/sync') return Promise.resolve({ data: { runId: 'r2', status: 'queued' } })
   if (path === '/integrations/erp/connection' && opts?.method === 'PUT') return Promise.resolve({ data: { ...CONN, baseUrl: opts.body.base_url } })
   if (path === '/integrations/erp/connection') return Promise.resolve({ data: CONN })
+  if (path === '/integrations/erp/status-key') return Promise.resolve(opts.method === 'POST' ? { data: { key: 'dms_rahasia123' } } : null)
   if (path === '/integrations/erp/connection/test') return Promise.resolve({ data: { ok: false, error: 'ERP_UNREACHABLE' } })
   return Promise.reject(new Error('unexpected ' + path))
 }
@@ -103,6 +104,29 @@ describe('ERP connection screen (SCR-19)', () => {
     await userEvent.type(screen.getByLabelText(/Kunci rahasia baru/), 'rahasia-baru-123')
     await userEvent.click(screen.getByRole('button', { name: /Simpan koneksi/ }))
     await waitFor(() => expect(api).toHaveBeenCalledWith('/integrations/erp/connection', { method: 'PUT', body: { base_url: 'https://erp2.example.com/api', auth_type: 'api_key', is_active: true, interval_minutes: 15, secret: 'rahasia-baru-123' } }))
+  })
+
+  it('makes the key for the ERP and shows it once', async () => {
+    as('super_admin')
+    show(<ErpConnection />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Buat kunci' }))
+    expect(await screen.findByText('dms_rahasia123')).toBeTruthy()
+    expect(api).toHaveBeenCalledWith('/integrations/erp/status-key', { method: 'POST' })
+  })
+
+  it('asks before it replaces or revokes a key in use', async () => {
+    as('super_admin')
+    api.mockImplementation((path, opts) => (path === '/integrations/erp/connection' ? Promise.resolve({ data: { ...CONN, statusKey: { prefix: 'dms_abcd', issuedAt: '2026-12-28T01:00:00Z', lastUsedAt: null } } }) : route(path, opts)))
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    show(<ErpConnection />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ganti kunci' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cabut kunci' }))
+    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(api.mock.calls.some((c) => c[0] === '/integrations/erp/status-key')).toBe(false)
+    confirm.mockReturnValue(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Cabut kunci' }))
+    expect(api).toHaveBeenCalledWith('/integrations/erp/status-key', { method: 'DELETE' })
+    confirm.mockRestore()
   })
 
   it('reports a failed connection test in plain language', async () => {

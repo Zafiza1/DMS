@@ -34,6 +34,7 @@ final class RbacMatrix
 {
     public const KINDS = [
         'public' => 'no token (login); throttled',
+        'erp_key' => 'no user at all: only the ERP status key (401 for everyone else); throttled',
         'auth_any' => 'any valid token whatever its ability (/auth/me, /auth/logout)',
         'office_any' => 'abilities:web, no permission (any role): change-password',
         'office' => 'abilities:web plus a permission from SECURITY-PLAN 5.1',
@@ -256,6 +257,9 @@ final class RbacMatrix
             'POST /vehicles/{vehicle}/downtime/clear' => self::row('office', 'fleet:clear-downtime (SOD-09: supervisor only)', 'office', [['roles' => [self::SV], 'ok' => 422]]),
             'GET /integrations/erp/connection' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
             'PUT /integrations/erp/connection' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 422]]),
+            'POST /integrations/erp/status-key' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 404]]), // no connection saved yet
+            'DELETE /integrations/erp/status-key' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 404]]),
+            'GET /erp/delivery-status' => self::row('erp_key', '-', 'office', [['label' => 'anonymous', 'roles' => []]]),
             'POST /integrations/erp/connection/test' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
             'GET /integrations/erp/customers' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
             'POST /integrations/erp/customers' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 422]]),

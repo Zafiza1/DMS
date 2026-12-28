@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Domain\Field\Assist\Http\Middleware\EnforceAssistToken;
 use App\Domain\Identity\Auth\TokenIssuer;
 use App\Domain\Identity\Models\Role;
+use App\Domain\Integrations\Erp\DeliveryStatus\RequireErpStatusKey;
 use Illuminate\Support\Facades\Route;
 
 /** T-053 (deferred from T-051): role change revokes tokens; `abilities:web` on every office route. */
@@ -52,6 +53,12 @@ class RoleRemovedTokenTest extends AdminTestCase
         foreach (Route::getRoutes() as $route) {
             $uri = $route->uri();
             if (! str_starts_with($uri, 'api/v1/') || in_array($uri, ['api/v1/auth/login', 'api/v1/auth/logout', 'api/v1/auth/me'], true)) {
+                continue;
+            }
+            // Read by the ERP with its own key and no user (owner decision 2026-12-28): the key check is what must be there.
+            if ($uri === 'api/v1/erp/delivery-status') {
+                $this->assertContains(RequireErpStatusKey::class, $route->gatherMiddleware());
+
                 continue;
             }
             if ($uri === 'api/v1/auth/field-login') {
