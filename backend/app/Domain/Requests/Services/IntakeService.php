@@ -135,7 +135,7 @@ class IntakeService
 
             $missing = $this->missingFields($locked);
             if ($missing !== []) {
-                throw RequestProblem::incomplete($missing);
+                throw RequestProblem::incomplete($missing, $locked);
             }
             UrgentReason::resolve($locked->requested_priority->value, $locked->urgent_reason);
 

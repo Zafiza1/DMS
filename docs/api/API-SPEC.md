@@ -84,7 +84,7 @@ Messages are the default Indonesian texts; `{x}` marks values filled by the serv
 | 504 | ERP_TIMEOUT | ERP tidak merespons (30 detik) | recorded on the run |
 | 502 | ERP_AUTH_FAILED | Autentikasi ke ERP ditolak | recorded on the run |
 | 410 | ENDPOINT_RETIRED | Fitur ini sudah dihapus (persetujuan kepala departemen dan jalur darurat) | `/decide`, `/emergency-approve` for one release |
-| warning | ERP_NEEDS_COMPLETION | Perlu dilengkapi: {fields}, e.g. "Lokasi pemasok belum ada di master lokasi" | draft from ERP |
+| warning | ERP_NEEDS_COMPLETION | Perlu dilengkapi: {fields}, e.g. "Perlu dilengkapi: lokasi titik 2 (kirim ke PT Contoh)"; the field names stay in `data.fields` | draft from ERP |
 | warning | ERP_ANOMALY | Dokumen ERP tidak biasa, mohon periksa sebelum divalidasi | PC-07 hint; `data.reasons` in WEIGHT_ABOVE_THRESHOLD, QTY_ABOVE_THRESHOLD, NEW_PARTNER, UNKNOWN_LOCATION; listed in `GET /requests/control-view` as `erpAnomalies[]` |
 | warning | ERP_REVISION_AVAILABLE | Revisi ERP baru tersedia | to Admin, Admin edits kept |
 | warning | ERP_REVISION_AFTER_VALIDATION | Dokumen ERP direvisi setelah divalidasi | to Supervisors and Manager |

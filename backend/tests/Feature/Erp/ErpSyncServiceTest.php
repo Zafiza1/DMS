@@ -17,7 +17,9 @@ use App\Domain\Integrations\Models\ErpSyncRun;
 use App\Domain\Integrations\Models\ErpSyncRunItem;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
+use App\Models\User;
 use Carbon\CarbonImmutable;
+use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -93,6 +95,21 @@ class ErpSyncServiceTest extends TestCase
         $this->assertSame(5, $run->docs_created);
         // Two documents with warnings of their own plus the PC-07 hints (first document of a partner, partner not in the master).
         $this->assertSame(4, $run->docs_warned);
+    }
+
+    public function test_the_completion_warning_names_the_stop_instead_of_the_field(): void
+    {
+        $this->sync($this->erpMock('run1'));
+        $draft = $this->request('SO-1002');
+        $stop = $draft->locations()->where('seq', 2)->firstOrFail();
+        $this->seed(DmsSeeder::class);
+        $this->actingAs(User::query()->where('email', 'distadmin@dms.local')->firstOrFail());
+
+        foreach (["/api/v1/requests/{$draft->id}" => 'data.warnings', "/api/v1/requests/{$draft->id}/warnings" => 'data'] as $url => $path) {
+            $message = collect($this->getJson($url)->assertOk()->json($path))->firstWhere('code', 'ERP_NEEDS_COMPLETION')['message'];
+            $this->assertStringContainsString("lokasi titik 2 (kirim ke {$stop->location_name})", $message);
+            $this->assertStringNotContainsString('location_id', $message);
+        }
     }
 
     public function test_run_counts_status_and_cursor(): void

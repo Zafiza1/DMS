@@ -2,6 +2,7 @@
 
 namespace App\Domain\Requests\Http\Resources;
 
+use App\Domain\Requests\Services\MissingFieldText;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -29,8 +30,9 @@ class RequestWarningResource extends JsonResource
     {
         $key = 'errors.'.$this->code;
         $fields = $data['fields'] ?? null;
+        $request = $this->resource->relationLoaded('request') ? $this->resource->request : null;
         // Warning codes come from the rows (intake here, the ERP pull in T-070), so the code is data, not a literal.
-        $text = trans($key, ['fields' => is_array($fields) ? implode(', ', array_map('strval', $fields)) : (string) $fields], 'id');
+        $text = trans($key, ['fields' => is_array($fields) ? MissingFieldText::list(array_map('strval', array_values($fields)), $request) : (string) $fields], 'id');
 
         return $text === $key ? $this->code : $text;
     }
