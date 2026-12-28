@@ -42,8 +42,8 @@ class CustomerImportController extends Controller
         }
 
         return response()->json(['data' => ['ok' => true, 'customers' => $rows->map(fn (array $row) => [
-            'code' => $row['key'], 'name' => $row['name'], 'address' => $row['address']?->address ?? $row['customer']->address,
-            'isActive' => $row['isActive'], 'status' => $row['status'],
+            'code' => $row['place']['key'], 'name' => $row['place']['name'], 'address' => $row['place']['address'],
+            'isActive' => $row['place']['isActive'], 'status' => $row['status'],
             'location' => $row['location'] === null ? null : ['id' => $row['location']->id, 'code' => $row['location']->code, 'name' => $row['location']->name],
         ])->all()]]);
     }

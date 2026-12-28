@@ -76,7 +76,7 @@ export default function ErpWarehouses() {
 export function ErpCustomers() {
   return (
     <ErpPicker path="customers" invalidates={['locations', 'customers']} title={tr('Customer dari ERP', 'Customers from the ERP')}
-      description={tr('Pilih alamat kirim yang dipakai DMS. Customer dan lokasinya dihubungkan bila namanya sama, atau ditambahkan. Data yang sudah ada tidak diubah.', 'Choose the delivery addresses DMS uses. The customer and its location are linked when the name is the same, or added. Existing data is not changed.')}
+      description={tr('Pilih alamat kirim yang dipakai DMS. Customer dan lokasinya dihubungkan bila namanya sama, atau ditambahkan. Data yang sudah ada tidak diubah. Customer dan alamat baru dari SO disalin otomatis saat sinkronisasi.', 'Choose the delivery addresses DMS uses. The customer and its location are linked when the name is the same, or added. Existing data is not changed. New customers and addresses of sales orders are copied during the sync.')}
       loadLabel={tr('Ambil daftar customer', 'Get customers')} emptyText={tr('ERP tidak memiliki customer.', 'The ERP has no customers.')} />
   )
 }

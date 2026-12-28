@@ -30,6 +30,7 @@ class ErpSyncService
         private readonly ErpDocumentProcessor $processor,
         private readonly ErpFailureTracker $failures,
         private readonly ErpAdapterResolver $adapters,
+        private readonly ErpCustomerImport $customers,
     ) {}
 
     /**
@@ -98,6 +99,8 @@ class ErpSyncService
                 }
                 $lastAt = $entry->changedAt;
             }
+
+            $this->customers->copyMissing($adapter, $page->entries);
 
             $advanceTo = null;
             foreach ($page->entries as $entry) {

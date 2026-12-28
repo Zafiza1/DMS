@@ -6,6 +6,7 @@ use App\Domain\Integrations\Erp\ErpAdapterResolver;
 use App\Domain\Integrations\Erp\Security\HostResolver;
 use App\Domain\Integrations\Models\ErpConnection;
 use App\Domain\Locations\Models\Location;
+use App\Domain\MasterData\Models\Customer;
 use App\Domain\Requests\Models\DistributionRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
@@ -27,7 +28,7 @@ class StockwiseOrdersTest extends TestCase
         config(['erp.driver' => 'http', 'erp.orders_from_date' => '2026-12-10', 'erp.allowed_hosts' => ['erp.example.test']]);
         $this->app->instance(HostResolver::class, new FakeHostResolver(['erp.example.test' => [['93.184.216.34']]]));
         ErpConnection::query()->firstOrFail()->forceFill(['base_url' => 'https://erp.example.test/api/v1', 'auth_type' => 'bearer', 'secret' => 'test-key-123'])->save();
-        Location::factory()->erpMapped('PT PELANGGAN')->create(['name' => 'Pabrik Pelanggan']);
+        Location::factory()->erpMapped('PT PELANGGAN')->create(['name' => 'Pabrik Pelanggan', 'address' => 'Jl. Contoh 1']);
     }
 
     /** @param array<string, mixed> $over */
@@ -163,6 +164,46 @@ class StockwiseOrdersTest extends TestCase
         $this->serve([$order]);
         $this->assertSame('failed', $this->syncNow());
         $this->assertSame(0, DistributionRequest::query()->where('source', 'erp')->count());
+    }
+
+    public function test_an_unknown_customer_or_address_is_copied_from_the_erp(): void
+    {
+        $orders = [
+            $this->order('SO/1', 'CONFIRMED', '2026-12-12T08:00:00+00:00', ['customer' => 'PT BARU', 'delivery_address' => 'Jl. Pabrik 9']),
+            $this->order('SO/2', 'CONFIRMED', '2026-12-12T09:00:00+00:00', ['customer' => 'PT BARU', 'delivery_address' => 'jl pabrik 9']),
+            $this->order('SO/3', 'CONFIRMED', '2026-12-12T10:00:00+00:00', ['customer' => 'PT BARU', 'delivery_address' => 'Jl. Proyek 3']),
+        ];
+        $lists = [
+            '/customers' => [['id' => 1, 'name' => 'PT BARU', 'address' => 'Jl. Kantor', 'phone' => '021-1', 'email' => null, 'is_active' => true], ['id' => 2, 'name' => 'PT LAIN', 'address' => 'x', 'is_active' => true]],
+            '/customer-addresses' => [['id' => 7, 'customer_id' => 1, 'name' => 'Pabrik', 'address' => 'Jl. Pabrik 9', 'contact_person' => 'Budi Contoh', 'phone' => '0812', 'is_active' => true]],
+            '/sales-orders' => $orders,
+        ];
+        Http::swap(new Factory);
+        Http::fake(fn (Request $r) => Http::response(['data' => $lists[preg_replace('#^.*/api/v1(/[a-z-]+).*$#', '$1', $r->url())] ?? [], 'meta' => ['last_page' => 1]]));
+
+        $this->assertSame('succeeded', $this->syncNow());
+        $stop = fn (string $no) => DistributionRequest::query()->where('business_ref_no', $no)->sole()->locations()->where('role', 'delivery')->firstOrFail();
+        $places = Location::query()->where('erp_partner_code', 'like', 'PT BARU%')->orderBy('name')->get();
+
+        $this->assertSame(['PT BARU - Jl. Proyek 3', 'PT BARU - Pabrik'], $places->pluck('name')->all(), 'only what the orders use');
+        $this->assertSame(['Budi Contoh', '0812'], [$places[1]->contact_name, $places[1]->contact_phone]);
+        $this->assertSame([$places[1]->id, $places[1]->id, $places[0]->id], [$stop('SO/1')->location_id, $stop('SO/2')->location_id, $stop('SO/3')->location_id]);
+        $this->assertSame(['PT BARU'], Customer::query()->pluck('name')->all());
+        Http::assertNotSent(fn (Request $r) => $r->method() !== 'GET');
+
+        $this->syncNow();
+        $this->assertSame(2, Location::query()->where('erp_partner_code', 'like', 'PT BARU%')->count());
+    }
+
+    public function test_orders_still_come_in_when_the_customer_list_is_refused(): void
+    {
+        $orders = [$this->order('SO/1', 'CONFIRMED', '2026-12-12T08:00:00+00:00', ['customer' => 'PT BARU', 'delivery_address' => 'Jl. Pabrik 9'])];
+        Http::swap(new Factory);
+        Http::fake(fn (Request $r) => str_contains($r->url(), '/customer') ? Http::response([], 403)
+            : Http::response(['data' => str_contains($r->url(), '/sales-orders') ? $orders : [], 'meta' => ['last_page' => 1]]));
+
+        $this->assertSame('succeeded', $this->syncNow());
+        $this->assertDatabaseHas('locations', ['name' => 'PT BARU', 'address' => 'Jl. Pabrik 9', 'type' => 'customer']);
     }
 
     public function test_a_cancelled_order_warns_on_its_request(): void

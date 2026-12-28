@@ -4,33 +4,38 @@ namespace App\Domain\Integrations\Erp\Sync;
 
 use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Integrations\Erp\Dto\ErpCustomer;
-use App\Domain\Integrations\Erp\Dto\ErpCustomerAddress;
+use App\Domain\Integrations\Erp\Dto\ErpDocument;
+use App\Domain\Integrations\Erp\Dto\ErpRejectedDocument;
 use App\Domain\Integrations\Erp\ErpAdapterResolver;
 use App\Domain\Integrations\Erp\ErpCustomerSource;
+use App\Domain\Integrations\Erp\ErpSourceAdapter;
 use App\Domain\Integrations\Erp\Exceptions\ErpAdapterException;
 use App\Domain\Integrations\Erp\Mapping\ErpPartnerLocations;
+use App\Domain\Integrations\Erp\Mapping\ErpRequestMapper;
 use App\Domain\Locations\Enums\LocationType;
 use App\Domain\Locations\Models\Location;
 use App\Domain\MasterData\Models\Customer;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
- * ERP customers into the customer master, and each of their delivery addresses into the location master. A person picks
- * the addresses; a record with the same name is linked, any other is created. What DMS already holds is never changed.
+ * Copies ERP customers into the customer master and their addresses into the location master: the ones a person picks,
+ * and during a sync the ones an order needs. The ERP is only read. What DMS already holds is never changed.
+ *
+ * @phpstan-type Place array{key: string, name: string, partner: string, customer: ?ErpCustomer, address: ?string, contactName: ?string, contactPhone: ?string, isActive: bool}
  */
 class ErpCustomerImport
 {
     private const UNKNOWN = 'Belum diisi';
 
-    public function __construct(private readonly ErpAdapterResolver $adapters) {}
+    public function __construct(private readonly ErpAdapterResolver $adapters, private readonly ErpRequestMapper $mapper) {}
 
     /**
      * One row per place: the customer's own address and each delivery address.
      *
-     * @return Collection<int, array{key: string, name: string, customer: ErpCustomer, address: ?ErpCustomerAddress, isActive: bool, status: string, location: ?Location}>
-     *                                                                                                                                                                     status: linked, match (same name in DMS) or new
+     * @return Collection<int, array{place: Place, status: string, location: ?Location}> status: linked, match (same name in DMS) or new
      *
      * @throws ErpAdapterException
      */
@@ -51,84 +56,155 @@ class ErpCustomerImport
      */
     public function import(User $actor, array $keys): void
     {
-        $chosen = $this->preview()->whereIn('key', $keys);
+        $chosen = $this->preview()->pluck('place')->whereIn('key', $keys);
 
         DB::transaction(function () use ($actor, $chosen): void {
-            foreach ($chosen as $row) {
-                $this->linkCustomer($actor, $row['customer']);
-                $row = $this->compare($row); // again: an earlier row may have created or taken the match
+            foreach ($chosen as $place) {
+                $row = $this->compare($place); // again: an earlier row may have created or taken the match
+                $this->linkCustomer($actor, $place);
                 if ($row['status'] !== 'linked') {
-                    $this->linkLocation($actor, $row);
+                    $this->linkLocation($actor, $place, $row['location']);
                 }
             }
         });
     }
 
     /**
+     * Before the orders of a page are imported: copy the customer and address of any order DMS does not know yet.
+     *
+     * @param  list<ErpDocument|ErpRejectedDocument>  $entries
+     */
+    public function copyMissing(ErpSourceAdapter $adapter, array $entries): void
+    {
+        if (! $adapter instanceof ErpCustomerSource) {
+            return;
+        }
+        $places = null;
+        foreach ($entries as $doc) {
+            if (! $doc instanceof ErpDocument || $doc->isCancelled || $this->mapper->requestTypeCode($doc->docType) !== 'DLV' || ErpPartnerLocations::resolve($doc->partner) !== null) {
+                continue;
+            }
+            if (! ErpPartnerLocations::hasAddress($doc->partner->address) && ErpPartnerLocations::of($doc->partner->code)->isNotEmpty()) {
+                continue; // several places and the order does not say which
+            }
+            $places ??= $this->placesOrNone($adapter);
+            $place = $this->placeOf($doc, $places);
+            $same = $this->unlinked($place['name'])->first(fn (Location $l) => ErpPartnerLocations::normalise((string) $l->address) === ErpPartnerLocations::normalise((string) $place['address']));
+            DB::transaction(function () use ($place, $same): void {
+                $this->linkCustomer(null, $place);
+                $this->linkLocation(null, $place, $same);
+            });
+        }
+    }
+
+    /** The orders matter more than the contact details: without the customer list the order's own name and address do. */
+    private function placesOrNone(ErpCustomerSource $adapter): Collection
+    {
+        try {
+            return $this->places($adapter->customers());
+        } catch (ErpAdapterException $e) {
+            Log::warning('ERP customer list not available', ['reason' => $e->reason]);
+
+            return collect();
+        }
+    }
+
+    /**
+     * @param  Collection<int, Place>  $places
+     * @return Place
+     */
+    private function placeOf(ErpDocument $doc, Collection $places): array
+    {
+        $partner = $doc->partner;
+        $own = $places->filter(fn (array $p) => ErpPartnerLocations::key($p['partner']) === ErpPartnerLocations::key($partner->code));
+        $hasAddress = ErpPartnerLocations::hasAddress($partner->address);
+        $known = $hasAddress ? $own->firstWhere('key', ErpPartnerLocations::key($partner->code, $partner->address)) : ($own->count() === 1 ? $own->first() : null);
+        if ($known !== null) {
+            return ['isActive' => true] + $known; // an order uses it
+        }
+        $name = $partner->name ?? $partner->code;
+        $isFirst = $own->isEmpty() && ErpPartnerLocations::of($partner->code)->isEmpty();
+
+        return [
+            'key' => ErpPartnerLocations::key($partner->code, $partner->address), 'partner' => $partner->code,
+            'name' => $isFirst || ! $hasAddress ? $name : mb_substr($name.' - '.mb_substr(trim((string) preg_replace('/\s+/u', ' ', $partner->address)), 0, 60), 0, 200),
+            'customer' => $own->first()['customer'] ?? null, 'address' => $hasAddress ? mb_substr($partner->address, 0, 1000) : null,
+            'contactName' => null, 'contactPhone' => null, 'isActive' => true,
+        ];
+    }
+
+    /**
      * @param  list<ErpCustomer>  $customers
-     * @return Collection<int, array{key: string, name: string, customer: ErpCustomer, address: ?ErpCustomerAddress, isActive: bool}>
+     * @return Collection<int, Place>
      */
     private function places(array $customers): Collection
     {
         // Orders name the customer only, so customers with one name are one partner here.
         return collect($customers)->sortBy('id')->groupBy(fn (ErpCustomer $c) => ErpPartnerLocations::key($c->name))->flatMap(function (Collection $same): Collection {
-            $places = $same->flatMap(fn (ErpCustomer $c) => array_map(fn (ErpCustomerAddress $a) => ['customer' => $c, 'address' => $a], $c->addresses));
-            // Orders are also sent to the customer's own address: a place too, unless it is one of the delivery addresses.
-            $known = $places->map(fn (array $p) => ErpPartnerLocations::normalise($p['address']->address));
-            $main = $same->first(fn (ErpCustomer $c) => $c->address !== null) ?? $same->first();
-            if ($places->isEmpty() || ($main->address !== null && ! $known->contains(ErpPartnerLocations::normalise($main->address)))) {
-                $places->prepend(['customer' => $main, 'address' => null]);
-            }
+            $places = $same->flatMap(function (ErpCustomer $c): array {
+                $base = ['partner' => $c->name, 'customer' => $c];
+                $own = $base + ['label' => null, 'address' => $c->address, 'contactName' => null, 'contactPhone' => $c->phone, 'isActive' => $c->isActive];
+                $delivery = array_map(fn ($a) => $base + ['label' => $a->label, 'address' => $a->address, 'contactName' => $a->contactName, 'contactPhone' => $a->contactPhone ?? $c->phone, 'isActive' => $c->isActive && $a->isActive], $c->addresses);
 
-            return $places->map(fn (array $p) => $p + [
-                'key' => ErpPartnerLocations::key($p['customer']->name, $p['address']?->id),
-                'name' => mb_substr($p['address'] !== null && $places->count() > 1 ? "{$p['customer']->name} - {$p['address']->label}" : $p['customer']->name, 0, 200),
-                'isActive' => $p['customer']->isActive && ($p['address']?->isActive ?? true),
-            ]);
+                return [...$delivery, $own]; // an address listed twice keeps its label and contact
+            });
+            if ($places->contains(fn (array $p) => ErpPartnerLocations::hasAddress($p['address']))) {
+                $places = $places->filter(fn (array $p) => ErpPartnerLocations::hasAddress($p['address']));
+            }
+            $places = $places->map(fn (array $p) => ['key' => ErpPartnerLocations::key($p['partner'], $p['address'])] + $p)->unique('key');
+
+            return $places->map(fn (array $p) => ['name' => mb_substr($p['label'] !== null && $places->count() > 1 ? "{$p['partner']} - {$p['label']}" : $p['partner'], 0, 200)] + $p);
         })->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
     }
 
     /**
-     * @param  array{key: string, name: string, customer: ErpCustomer, address: ?ErpCustomerAddress, isActive: bool}  $place
-     * @return array{key: string, name: string, customer: ErpCustomer, address: ?ErpCustomerAddress, isActive: bool, status: string, location: ?Location}
+     * @param  Place  $place
+     * @return array{place: Place, status: string, location: ?Location}
      */
     private function compare(array $place): array
     {
-        $linked = Location::query()->where('erp_partner_code', $place['key'])->first();
-        $match = $linked ?? Location::query()->whereNull('erp_partner_code')->whereIn('type', [LocationType::Customer->value, LocationType::ProjectSite->value])->orderBy('code')->get()
-            ->first(fn (Location $location) => ErpPartnerLocations::normalise($location->name) === ErpPartnerLocations::normalise($place['name']));
+        $linked = Location::query()->where('erp_partner_code', $place['key'])->first()
+            ?? (ErpPartnerLocations::hasAddress($place['address']) ? ErpPartnerLocations::of($place['partner'])->first(fn (Location $l) => ErpPartnerLocations::normalise((string) $l->address) === ErpPartnerLocations::normalise($place['address'])) : null);
+        $match = $linked ?? $this->unlinked($place['name'])->first();
 
-        return ['status' => $linked !== null ? 'linked' : ($match !== null ? 'match' : 'new'), 'location' => $match] + $place;
+        return ['place' => $place, 'status' => $linked !== null ? 'linked' : ($match !== null ? 'match' : 'new'), 'location' => $match];
     }
 
-    private function linkCustomer(User $actor, ErpCustomer $erp): void
+    /** @return Collection<int, Location> customer places of that name which no ERP partner uses yet */
+    private function unlinked(string $name): Collection
     {
-        $key = ErpPartnerLocations::key($erp->name);
+        return Location::query()->whereNull('erp_partner_code')->whereIn('type', [LocationType::Customer->value, LocationType::ProjectSite->value])->orderBy('code')->get()
+            ->filter(fn (Location $location) => ErpPartnerLocations::normalise($location->name) === ErpPartnerLocations::normalise($name))->values();
+    }
+
+    /** @param  Place  $place */
+    private function linkCustomer(?User $actor, array $place): void
+    {
+        $key = ErpPartnerLocations::key($place['partner']);
         if (Customer::query()->where('erp_partner_code', $key)->exists()) {
             return;
         }
+        $erp = $place['customer'];
         $customer = Customer::query()->whereNull('erp_partner_code')->orderBy('code')->get()
-            ->first(fn (Customer $c) => ErpPartnerLocations::normalise($c->name) === ErpPartnerLocations::normalise($erp->name))
+            ->first(fn (Customer $c) => ErpPartnerLocations::normalise($c->name) === ErpPartnerLocations::normalise($place['partner']))
             ?? (new Customer([
-                'code' => FreeCode::for(Customer::class, $erp->name, 'CUSTOMER'), 'name' => $erp->name, 'address' => $erp->address,
-                'contact_phone' => $this->cut($erp->phone, 30), 'email' => $erp->email, 'is_active' => $erp->isActive,
-            ]))->forceFill(['created_by' => $actor->id]);
-        $customer->forceFill(['erp_partner_code' => $key, 'updated_by' => $actor->id])->save();
-        AuditLogger::record('erp.customer_linked', $customer, null, ['code' => $customer->code, 'erp_partner_code' => $key], $actor->id);
+                'code' => FreeCode::for(Customer::class, $place['partner'], 'CUSTOMER'), 'name' => $place['partner'], 'address' => $erp === null ? $place['address'] : $erp->address,
+                'contact_phone' => $this->cut($erp?->phone, 30), 'email' => $erp?->email, 'is_active' => $erp->isActive ?? true,
+            ]))->forceFill(['created_by' => $actor?->id]);
+        $customer->forceFill(['erp_partner_code' => $key, 'updated_by' => $actor->id ?? $customer->updated_by])->save();
+        AuditLogger::record('erp.customer_linked', $customer, null, ['code' => $customer->code, 'erp_partner_code' => $key], $actor?->id);
     }
 
-    /** @param  array{key: string, name: string, customer: ErpCustomer, address: ?ErpCustomerAddress, isActive: bool, location: ?Location}  $row */
-    private function linkLocation(User $actor, array $row): void
+    /** @param  Place  $place */
+    private function linkLocation(?User $actor, array $place, ?Location $existing): void
     {
-        $address = $row['address'];
-        $location = $row['location'] ?? (new Location([
-            'code' => FreeCode::for(Location::class, $row['name'], 'CUSTOMER'), 'name' => $row['name'], 'type' => LocationType::Customer->value,
-            'address' => $address?->address ?? $row['customer']->address ?? self::UNKNOWN, 'city' => self::UNKNOWN, 'region' => self::UNKNOWN,
-            'contact_name' => $this->cut($address?->contactName, 120), 'contact_phone' => $this->cut($address?->contactPhone ?? $row['customer']->phone, 30),
-            'is_active' => $row['isActive'],
-        ]))->forceFill(['source' => 'master', 'created_by' => $actor->id]);
-        $location->forceFill(['erp_partner_code' => $row['key'], 'updated_by' => $actor->id])->save();
-        AuditLogger::record('erp.customer_location_linked', $location, null, ['code' => $location->code, 'erp_partner_code' => $row['key']], $actor->id);
+        $location = $existing ?? (new Location([
+            'code' => FreeCode::for(Location::class, $place['name'], 'CUSTOMER'), 'name' => $place['name'], 'type' => LocationType::Customer->value,
+            'address' => $place['address'] ?? self::UNKNOWN, 'city' => self::UNKNOWN, 'region' => self::UNKNOWN,
+            'contact_name' => $this->cut($place['contactName'], 120), 'contact_phone' => $this->cut($place['contactPhone'], 30), 'is_active' => $place['isActive'],
+        ]))->forceFill(['source' => 'master', 'created_by' => $actor?->id]);
+        $location->forceFill(['erp_partner_code' => $place['key'], 'updated_by' => $actor->id ?? $location->updated_by])->save();
+        AuditLogger::record('erp.customer_location_linked', $location, null, ['code' => $location->code, 'erp_partner_code' => $place['key']], $actor?->id);
     }
 
     private function cut(?string $text, int $length): ?string
