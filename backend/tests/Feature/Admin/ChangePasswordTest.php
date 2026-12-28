@@ -7,6 +7,7 @@ use App\Domain\Field\Assist\Http\Middleware\EnforceAssistToken;
 use App\Domain\Identity\Auth\EnforcePasswordChange;
 use App\Domain\Identity\Auth\TokenIssuer;
 use App\Domain\Identity\Models\Role;
+use App\Domain\Integrations\Erp\DeliveryStatus\RequireErpStatusKey;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
@@ -182,6 +183,12 @@ class ChangePasswordTest extends AdminTestCase
         foreach (Route::getRoutes() as $route) {
             $uri = $route->uri();
             if (! str_starts_with($uri, 'api/v1/') || in_array($uri, ['api/v1/auth/login', 'api/v1/auth/field-login'], true)) {
+                continue;
+            }
+            // Read by the ERP with its own key and no user (owner decision 2026-12-28): the key check is what must be there.
+            if ($uri === 'api/v1/erp/delivery-status') {
+                $this->assertContains(RequireErpStatusKey::class, $route->gatherMiddleware());
+
                 continue;
             }
             // SECURITY-PLAN 4.6: `auth/field-assist` is public (Supervisor credentials checked fresh in the body); the two

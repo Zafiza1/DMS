@@ -816,6 +816,22 @@ paths:
           $ref: '#/components/responses/NotFound'
         422:
           $ref: '#/components/responses/ValidationFailed'
+  /erp/delivery-status:
+    get:
+      tags:
+        - DeliveryStatus
+      operationId: deliveryStatusIndex
+      summary: 'DeliveryStatus: index'
+      security:
+        -
+          bearerAuth: []
+      responses:
+        200:
+          description: Success
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
   /field/assist/upload-queue:
     post:
       tags:
@@ -1251,6 +1267,34 @@ paths:
         - Sync
       operationId: syncStatus
       summary: 'Sync: status'
+      security: []
+      responses:
+        200:
+          description: Success
+  /integrations/erp/status-key:
+    post:
+      tags:
+        - StatusKey
+      operationId: statusKeyStore
+      summary: 'StatusKey: store'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags:
+        - StatusKey
+      operationId: statusKeyDestroy
+      summary: 'StatusKey: destroy'
       security: []
       responses:
         200:

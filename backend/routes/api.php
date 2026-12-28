@@ -25,6 +25,9 @@ use App\Domain\Identity\Admin\Http\Controllers\UserAdminController;
 use App\Domain\Identity\Auth\EnforcePasswordChange;
 use App\Domain\Identity\Http\Controllers\AuthController;
 use App\Domain\Identity\Http\Controllers\DepartmentController;
+use App\Domain\Integrations\Erp\DeliveryStatus\DeliveryStatusController;
+use App\Domain\Integrations\Erp\DeliveryStatus\RequireErpStatusKey;
+use App\Domain\Integrations\Erp\DeliveryStatus\StatusKeyController;
 use App\Domain\Integrations\Erp\Http\ConnectionController;
 use App\Domain\Integrations\Erp\Http\CustomerImportController;
 use App\Domain\Integrations\Erp\Http\ItemController;
@@ -64,6 +67,10 @@ Route::middleware([FieldAuthenticate::class.':sanctum', 'abilities:field-assist'
     Route::post('/upload-queue', [FieldAssistController::class, 'uploadQueue'])->middleware('throttle:30,1');
     Route::post('/wipe-confirmation', [FieldAssistController::class, 'wipeConfirmation'])->middleware('throttle:30,1');
 });
+
+// Read by the ERP itself, with its own key and no user: delivery stages of its sales orders (owner decision 2026-12-28).
+// The DMS never writes into the ERP. The throttle comes first, so guessing a key is slow.
+Route::get('/erp/delivery-status', [DeliveryStatusController::class, 'index'])->middleware(['throttle:60,1,erp-delivery-status', RequireErpStatusKey::class]);
 
 // Field routes: exactly the ability `field` (a `web` or `*` token is 403), password-change gate, device binding.
 // An expired, revoked or mismatched session is 401 SESSION_EXPIRED (FieldAuthenticate, EnforceDeviceBinding).
@@ -159,6 +166,8 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::delete('/vehicles/{vehicle}/documents/{attachmentId}', [VehicleDocumentController::class, 'destroy'])->whereUuid(['vehicle', 'attachmentId'])->middleware('throttle:30,1,vehicle-document-delete');
         // ERP connection settings, super_admin only (T-071, API-SPEC 5.8). The secret is write-only.
         Route::get('/integrations/erp/connection', [ConnectionController::class, 'show']);
+        Route::post('/integrations/erp/status-key', [StatusKeyController::class, 'store'])->middleware('throttle:10,1,erp-status-key');
+        Route::delete('/integrations/erp/status-key', [StatusKeyController::class, 'destroy'])->middleware('throttle:10,1,erp-status-key');
         Route::put('/integrations/erp/connection', [ConnectionController::class, 'update'])->middleware('throttle:20,1,erp-connection');
         Route::get('/integrations/erp/customers', [CustomerImportController::class, 'index'])->middleware('throttle:20,1,erp-customers');
         Route::post('/integrations/erp/customers', [CustomerImportController::class, 'store'])->middleware('throttle:10,1,erp-customers-import');

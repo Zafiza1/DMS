@@ -123,7 +123,7 @@ class RouteRbacMatrixTest extends TestCase
             $auth = in_array('auth:sanctum', $middleware, true);
             $web = in_array('abilities:web', $middleware, true);
             $ok = match ($row['kind']) {
-                'public' => ! $auth && ! $web,
+                'public', 'erp_key' => ! $auth && ! $web,
                 'auth_any' => $auth && ! $web,
                 'office_any', 'office' => $auth && $web,
                 default => false,

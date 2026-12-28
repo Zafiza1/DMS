@@ -5,6 +5,7 @@ import Icon from '../components/Icon'
 import { Alert, Badge, Card, Loading, PageHeader } from '../components/ui'
 import { formatDateTime } from '../format'
 import { tr } from '../i18n'
+import ErpStatusKey from './ErpStatusKey'
 import ErpWarehouses, { ErpCustomers } from './ErpWarehouses'
 import { AUTH_TYPES, MAX_INTERVAL, MIN_INTERVAL, connectionBody, needsNewSecret, reasonText, toConnectionForm } from './ErpModel'
 
@@ -107,6 +108,7 @@ function ConnectionEditor({ saved }) {
           {test.error && <Alert tone="error" className="mt-3" role="alert">{test.error.message}</Alert>}
         </Card>
       </div>
+      {saved?.baseUrl && <ErpStatusKey current={saved.statusKey} />}
       {saved?.hasSecret && <><ErpWarehouses /><ErpCustomers /></>}
     </div>
   )
