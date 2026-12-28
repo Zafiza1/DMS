@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { createRequest, getRequest, listDepartments, listRequestTypes, submitRequest, updateRequest } from '../api/requests'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError, Banner, ErrorState, Field, LoadingState } from '../components/feedback'
+import ErpItemInput from '../components/ErpItemInput'
 import Icon from '../components/Icon'
 import LocationPicker from '../components/LocationPicker'
 import { Card, PageHeader } from '../components/ui'
@@ -284,8 +285,9 @@ export default function RequestForm() {
           <ul className="space-y-3">
             {form.items.map((item, i) => (
               <li key={i} className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3 md:grid-cols-12 md:border-0 md:bg-transparent md:p-0">
-                <input aria-label={tr(`Item ${i + 1} nama`, `Item ${i + 1} name`)} aria-invalid={err(`items.${i}.description`) ? true : undefined} className="input col-span-2 md:col-span-3" placeholder={tr('Mis. Tabung oksigen 6 m³', 'E.g. Oxygen cylinder 6 m³')}
-                  value={item.description} onChange={(e) => setItem(i, 'description', e.target.value)} />
+                <ErpItemInput label={tr(`Item ${i + 1} nama`, `Item ${i + 1} name`)} invalid={err(`items.${i}.description`)} className="col-span-2 md:col-span-3" placeholder={tr('Ketik nama atau kode barang', 'Type an item name or code')}
+                  value={item.description} onChange={(text) => setItem(i, 'description', text)}
+                  onPick={(p) => setForm((f) => ({ ...f, items: f.items.map((it, idx) => (idx === i ? { ...it, description: p.name, item_code: p.code, uom: p.uom || it.uom } : it)) }))} />
                 <input aria-label={tr(`Item ${i + 1} kode ERP`, `Item ${i + 1} ERP code`)} aria-invalid={err(`items.${i}.item_code`) ? true : undefined} className="input col-span-2 md:col-span-2" maxLength={100} placeholder={tr('Kode ERP (opsional)', 'ERP code (optional)')} value={item.item_code} onChange={(e) => setItem(i, 'item_code', e.target.value)} />
                 <input aria-label={tr(`Item ${i + 1} jumlah`, `Item ${i + 1} quantity`)} aria-invalid={err(`items.${i}.qty`) ? true : undefined} className="input md:col-span-1" type="number" min="0" step="any" value={item.qty} onChange={(e) => setItem(i, 'qty', e.target.value)} />
                 <input aria-label={tr(`Item ${i + 1} satuan`, `Item ${i + 1} unit`)} className="input md:col-span-1" placeholder="tabung" value={item.uom} onChange={(e) => setItem(i, 'uom', e.target.value)} />

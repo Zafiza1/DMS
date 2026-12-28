@@ -1,22 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { createLocation, createRequestLocation, listLocations } from '../api/locations'
 import { useAuth } from '../auth/AuthContext'
 import { EMPTY_LOCATION, LOCATION_MAINTAINERS, REQUEST_ENTRY_ROLES, formatWindow, locationLabel, typeLabel } from '../pages/LocationModel'
 import { Dialog, InlineError } from './feedback'
 import Icon from './Icon'
 import LocationForm from './LocationForm'
+import useDebounced from './useDebounced'
 import { tr } from '../i18n'
-
-/** Debounced copy of a value, so typing does not fire a request per key. */
-function useDebounced(value, ms = 250) {
-  const [v, setV] = useState(value)
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms)
-    return () => clearTimeout(t)
-  }, [value, ms])
-  return v
-}
 
 function AddLocationDialog({ requestId, asAdmin, onClose, onCreated }) {
   return (

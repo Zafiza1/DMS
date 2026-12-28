@@ -113,6 +113,7 @@ class IntakeService
                 $this->syncStops($locked, $data['locations']);
             }
             $this->warnings->syncWeight($locked);
+            $this->warnings->syncCompletion($locked, $this->missingFields($locked->load(['items', 'locations'])));
             $this->bump($locked, $previousStamp);
 
             // Field names only: requester name and contact are personal data and stay out of the audit trail.

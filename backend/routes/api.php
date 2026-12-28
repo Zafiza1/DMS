@@ -27,6 +27,7 @@ use App\Domain\Identity\Http\Controllers\AuthController;
 use App\Domain\Identity\Http\Controllers\DepartmentController;
 use App\Domain\Integrations\Erp\Http\ConnectionController;
 use App\Domain\Integrations\Erp\Http\CustomerImportController;
+use App\Domain\Integrations\Erp\Http\ItemController;
 use App\Domain\Integrations\Erp\Http\SyncController;
 use App\Domain\Integrations\Erp\Http\WarehouseController;
 use App\Domain\Locations\Http\Controllers\LocationController;
@@ -112,6 +113,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
 
         Route::get('/requests', [DistributionRequestController::class, 'index']);
         Route::get('/requests/control-view', [DistributionRequestController::class, 'controlView']);
+        Route::get('/requests/erp-items', [ItemController::class, 'index'])->middleware('throttle:60,1,erp-items');
         Route::get('/requests/summary', [DistributionRequestController::class, 'summary']);
         // Status-based trip monitoring and KPI report (UI redesign P2/P3; SECURITY-PLAN ST-01, API-SPEC §5.7).
         Route::get('/trips', [TripMonitorController::class, 'index'])->middleware('throttle:60,1');

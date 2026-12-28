@@ -22,7 +22,7 @@ async function fillRequest(page, { priority = 'Normal', urgentReason = null } = 
   await page.getByRole('spinbutton', { name: 'Total weight (kg)' }).fill('300')
   await page.getByRole('spinbutton', { name: 'Total volume (m³)' }).fill('2')
   await page.getByRole('spinbutton', { name: 'Total surface area (m²)' }).fill('3')
-  await page.getByRole('textbox', { name: 'Item 1 name' }).fill('Tabung oksigen 6 m³')
+  await page.getByRole('combobox', { name: 'Item 1 name' }).fill('Tabung oksigen 6 m³')
   await page.getByRole('spinbutton', { name: 'Item 1 quantity' }).fill('20')
   await page.getByRole('textbox', { name: 'Item 1 unit' }).fill('tabung')
   await page.getByRole('spinbutton', { name: 'Item 1 total weight in kg' }).fill('300')

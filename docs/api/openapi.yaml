@@ -2380,6 +2380,16 @@ paths:
       responses:
         200:
           description: Success
+  /requests/erp-items:
+    get:
+      tags:
+        - Item
+      operationId: itemIndex
+      summary: 'Item: index'
+      security: []
+      responses:
+        200:
+          description: Success
   /requests/summary:
     get:
       tags:

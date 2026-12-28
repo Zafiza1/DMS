@@ -6,6 +6,8 @@ import { openBlob } from './openBlob'
 
 export const listRequestTypes = () => api('/request-types')
 /** Active departments `{data: [{id, code, name}]}` for the requesting department and the list filter. */
+/** Items of the ERP by code or name: `{ok, items[{code, name, uom}]}` or `{ok: false, error}`. */
+export const searchErpItems = (words) => api(`/requests/erp-items?search=${encodeURIComponent(words)}`).then((r) => r.data)
 export const listDepartments = () => api('/departments').then((r) => r.data)
 export const getRequest = (id) => api(`/requests/${id}`)
 export const createRequest = (body) => api('/requests', { method: 'POST', body })

@@ -273,6 +273,22 @@ class RequestIntakeTest extends TestCase
         $this->assertSame($this->admin->id, DB::table('distribution_requests')->where('id', $erp->id)->value('submitted_by'));
     }
 
+    public function test_the_erp_completion_warning_follows_what_is_still_missing(): void
+    {
+        $erp = $this->erpDraft();
+        $warning = $erp->warnings()->create(['code' => 'ERP_NEEDS_COMPLETION', 'severity' => 'warning', 'status' => 'open', 'raised_at' => now(),
+            'data' => ['fields' => ['requester_name', 'items', 'locations']]]);
+        $edit = fn (array $data) => $this->actingAs($this->admin)->patchJson("/api/v1/requests/{$erp->id}", ['expected_updated_at' => $this->stamp($erp->fresh())] + $data)->assertOk();
+        $complete = $this->payload();
+
+        $edit(['department_id' => $complete['department_id'], 'requester_name' => 'Contoh', 'items' => $complete['items']]);
+        $this->assertSame(['open', ['locations']], [$warning->fresh()->status, $warning->fresh()->data['fields']]);
+
+        $edit(['locations' => $complete['locations']]);
+        $this->assertSame('resolved', $warning->fresh()->status);
+        $this->assertNotNull($warning->fresh()->resolved_at);
+    }
+
     public function test_only_the_enterer_edits_a_manual_request(): void
     {
         $draft = $this->createDraft();
