@@ -28,7 +28,13 @@ return [
     'orders_from_date' => env('ERP_ORDERS_FROM_DATE'),
 
     /** ERP document type to DMS request type code (ADR-0005 D1). Any other type is skipped as UNMAPPED_DOC_TYPE. */
-    'doc_types' => ['SO' => 'DLV', 'PO' => 'PUP'],
+    'doc_types' => ['SO' => 'DLV', 'PO' => 'PUP', 'TRF' => 'MOV'],
+
+    /**
+     * STOCKWISE transfer statuses (comma separated) whose goods still have to be moved. Empty: transfers are off and never
+     * read (owner decision 2026-12-28: only Sales Delivery and Purchase Pickup are in use for now).
+     */
+    'transfer_statuses' => array_values(array_filter(array_map('trim', explode(',', (string) env('ERP_TRANSFER_STATUSES', ''))))),
 
     /**
      * An ERP document carries no department and no own site. Requests created from it use this department (code in

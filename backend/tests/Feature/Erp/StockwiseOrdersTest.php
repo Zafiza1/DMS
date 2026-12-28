@@ -225,6 +225,7 @@ class StockwiseOrdersTest extends TestCase
         $this->assertSame('succeeded', $this->syncNow());
         $request = DistributionRequest::query()->where('source', 'erp')->sole();
         $this->assertSame(['PO/3', 'PUP'], [$request->business_ref_no, $request->requestType->code]);
+        $this->assertSame('inbound', $request->items()->sole()->direction);
         $this->assertSame('Gudang Pemasok', $request->locations()->where('role', 'pickup')->firstOrFail()->location_name);
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/purchase-orders') && str_contains($r->url(), 'date_from=2026-12-10'));
     }
@@ -317,5 +318,57 @@ class StockwiseOrdersTest extends TestCase
 
         $this->assertSame([65.0, 1.0, 64.0, 'PCS'], array_values(get_object_vars($adapter->stock('SSP.0001', 'GUDANG 1'))));
         $this->assertNull($adapter->stock('SSP.0001', 'GUDANG 2'));
+    }
+
+    /** @param list<array<string, mixed>> $transfers */
+    private function serveTransfers(array $transfers): void
+    {
+        Http::swap(new Factory);
+        Http::fake(fn (Request $r) => Http::response(['data' => str_contains($r->url(), '/stock-transfers') ? $transfers : [], 'meta' => ['last_page' => 1]]));
+    }
+
+    /** @param array<string, mixed> $over */
+    private function transfer(string $number, string $status, array $over = []): array
+    {
+        return $over + [
+            'number' => $number, 'date' => '2026-12-11', 'status' => $status, 'from_warehouse_code' => 'GUDANG 1', 'to_warehouse_code' => 'GUDANG 3',
+            'note' => 'Untuk proyek', 'updated_at' => '2026-12-14T09:00:00+00:00',
+            'items' => [['line' => 1, 'item_code' => 'SSP.0001', 'description' => 'Selang', 'qty' => 2, 'unit' => 'PCS']],
+        ];
+    }
+
+    public function test_warehouse_transfers_are_not_read_until_switched_on(): void
+    {
+        $this->serveTransfers([$this->transfer('TRF/1', 'OPEN')]);
+        $this->assertSame('succeeded', $this->syncNow());
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/stock-transfers'));
+        $this->assertSame(0, DistributionRequest::query()->where('source', 'erp')->count());
+    }
+
+    public function test_a_switched_on_transfer_moves_goods_between_the_two_warehouses(): void
+    {
+        config(['erp.transfer_statuses' => ['OPEN']]);
+        $from = Location::factory()->warehouse()->erpMapped('GUDANG 1')->create(['name' => 'Gudang Satu']);
+        $to = Location::factory()->warehouse()->erpMapped('GUDANG 3')->create(['name' => 'Gudang Tiga']);
+        $this->serveTransfers([$this->transfer('TRF/1', 'OPEN'), $this->transfer('TRF/2', 'OTHER'), $this->transfer('TRF/3', 'OPEN', ['date' => '2026-12-09'])]);
+
+        $this->assertSame('succeeded', $this->syncNow());
+        $request = DistributionRequest::query()->where('source', 'erp')->sole();
+        $this->assertSame(['TRF/1', 'MOV', 'Untuk proyek'], [$request->business_ref_no, $request->requestType->code, $request->description]);
+        $this->assertSame([[$from->id, 'pickup'], [$to->id, 'delivery']], $request->locations()->orderBy('seq')->get()->map(fn ($s) => [$s->location_id, $s->role])->all());
+        $this->assertSame(['SSP.0001', 'transfer'], [$request->items()->sole()->item_code, $request->items()->sole()->direction]);
+
+        $this->serveTransfers([$this->transfer('TRF/1', 'CANCELLED', ['updated_at' => '2026-12-15T09:00:00+00:00'])]);
+        $this->syncNow();
+        $this->assertDatabaseHas('request_warnings', ['code' => 'ERP_DOCUMENT_CANCELLED']);
+    }
+
+    public function test_a_transfer_without_an_origin_is_refused_instead_of_leaving_from_the_configured_warehouse(): void
+    {
+        config(['erp.transfer_statuses' => ['OPEN']]);
+        $this->serveTransfers([$this->transfer('TRF/1', 'OPEN', ['from_warehouse_code' => null])]);
+        $this->syncNow();
+        $this->assertSame(0, DistributionRequest::query()->where('source', 'erp')->count());
+        $this->assertDatabaseHas('erp_sync_run_items', ['reason_code' => 'PAYLOAD_INVALID']);
     }
 }
