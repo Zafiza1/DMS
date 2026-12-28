@@ -5,6 +5,7 @@ import { fetchPool } from '../../api/plans'
 import { listDepartments, listRequestTypes } from '../../api/requests'
 import { CARGO_CLASSES } from '../../constants'
 import { formatDate } from '../../format'
+import { reasonText } from '../../pages/ErpModel'
 import Icon from '../Icon'
 import { Alert, Badge, EmptyState, Loading } from '../ui'
 import {
@@ -173,6 +174,7 @@ function OrderRow({ order, trips, canMove, blockedReason, open, onToggle, onMove
           </span>
         </div>
         <p className="mt-1 truncate font-medium text-slate-800" title={summary}>{summary}{kg !== null && <span className="font-normal text-slate-500"> · {fmtNum(kg)} kg</span>}</p>
+        {order.erpNotice && <Badge tone="red">{reasonText(order.erpNotice)}</Badge>}
         {stops.length > 0 && (
           <p className="mt-0.5 flex items-start gap-1.5 text-xs text-slate-600">
             <Icon name="mapPin" className="mt-px size-3.5 shrink-0 text-slate-400" />

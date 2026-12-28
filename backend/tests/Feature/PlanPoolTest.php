@@ -126,6 +126,20 @@ class PlanPoolTest extends TestCase
         $this->assertSame($item->id, $row['items'][0]['id']);
     }
 
+    public function test_it_tells_that_the_erp_received_or_cancelled_the_order(): void
+    {
+        $request = $this->order(['code' => 'DR-930001']);
+        $notice = fn () => collect($this->pool()->assertOk()->json('data'))->firstWhere('code', 'DR-930001')['erpNotice'];
+        $request->warnings()->create(['code' => 'ERP_ANOMALY', 'severity' => 'warning', 'status' => 'open', 'data' => [], 'raised_at' => now()]);
+        $this->assertNull($notice(), 'only what makes the trip pointless');
+
+        // Read by an Admin does not mean solved: the planner still sees it.
+        $warning = $request->warnings()->create(['code' => 'ERP_PO_RECEIVED', 'severity' => 'warning', 'status' => 'acknowledged', 'data' => [], 'raised_at' => now()]);
+        $this->assertSame('ERP_PO_RECEIVED', $notice());
+        $warning->update(['status' => 'resolved']);
+        $this->assertNull($notice());
+    }
+
     public function test_meta_counts(): void
     {
         $this->order(['code' => 'DR-930001', 'priority' => 'urgent']);

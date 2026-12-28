@@ -5,6 +5,7 @@ namespace App\Domain\Integrations\Erp\Sync;
 use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Integrations\Erp\Dto\ErpDocument;
 use App\Domain\Integrations\Erp\Dto\ErpOutcome;
+use App\Domain\Integrations\Erp\Dto\ErpReceipt;
 use App\Domain\Integrations\Erp\Dto\ErpRequestDraft;
 use App\Domain\Integrations\Erp\Mapping\ErpRequestMapper;
 use App\Domain\Integrations\Models\ErpSyncRun;
@@ -34,6 +35,9 @@ class ErpDocumentProcessor
 
     public const ANOMALY = 'ERP_ANOMALY';
 
+    /** Warning by receipt state of a purchase order: the truck may have nothing left to collect. */
+    public const RECEIPT_CODES = [ErpReceipt::PARTIAL => 'ERP_PO_PARTLY_RECEIVED', ErpReceipt::FULL => 'ERP_PO_RECEIVED', ErpReceipt::CLOSED => 'ERP_PO_CLOSED'];
+
     private const PENDING_CODES = ['ERP_REVISION_AVAILABLE', 'ERP_REVISION_AFTER_VALIDATION'];
 
     public function __construct(
@@ -55,6 +59,9 @@ class ErpDocumentProcessor
         if ($existing === null) {
             if ($doc->isCancelled) {
                 return ErpOutcome::skipped('CANCELLED_BEFORE_IMPORT');
+            }
+            if ($doc->receipt !== null) {
+                return ErpOutcome::skipped('GOODS_RECEIVED');
             }
             try {
                 return DB::transaction(fn () => $this->create($run, $doc));
@@ -125,8 +132,17 @@ class ErpDocumentProcessor
             return ErpOutcome::warning('ERP_DOCUMENT_CANCELLED', $existing->id);
         }
 
+        if ($doc->receipt !== null && ($outcome = $this->receive($run, $doc, $existing)) !== null) {
+            return $outcome;
+        }
+
         if ($doc->revision <= $this->storedRevision($existing)) {
             return ErpOutcome::skipped('STALE_REVISION', $existing->id);
+        }
+        if ($doc->receipt === null) {
+            foreach (self::RECEIPT_CODES as $code) {
+                $this->resolve($existing, $code);
+            }
         }
 
         if ($this->isUnchanged($doc, $existing)) {
@@ -151,6 +167,25 @@ class ErpDocumentProcessor
         }
 
         return $this->update($run, $doc, $existing);
+    }
+
+    /** Tell that the goods came in without this request. Null: a partial receipt of an order that changed as well, to be handled as a revision. */
+    private function receive(ErpSyncRun $run, ErpDocument $doc, DistributionRequest $existing): ?ErpOutcome
+    {
+        // Once the truck has left, goods coming in is what the trip is for.
+        if (! in_array($existing->status, [...self::EDITABLE, RequestStatus::Validated, RequestStatus::Planned], true)) {
+            return ErpOutcome::skipped('GOODS_RECEIVED', $existing->id);
+        }
+        $code = self::RECEIPT_CODES[$doc->receipt->state];
+        if ($doc->revision < $this->storedRevision($existing) || $this->warnedRevision($existing, $code) >= $doc->revision) {
+            return ErpOutcome::skipped('STALE_REVISION', $existing->id);
+        }
+        foreach (array_diff(self::RECEIPT_CODES, [$code]) as $other) {
+            $this->resolve($existing, $other);
+        }
+        $this->raise($existing, $code, ['revision' => $doc->revision, 'fields' => $doc->receipt->outstanding], $run);
+
+        return $doc->receipt->state === ErpReceipt::PARTIAL && ! $this->isUnchanged($doc, $existing) ? null : ErpOutcome::warning($code, $existing->id);
     }
 
     /** The same order as last seen (on the request, or in a newer revision warning), leaving from warehouses the request already uses. */

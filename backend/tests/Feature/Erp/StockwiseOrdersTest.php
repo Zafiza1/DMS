@@ -229,6 +229,86 @@ class StockwiseOrdersTest extends TestCase
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/purchase-orders') && str_contains($r->url(), 'date_from=2026-12-10'));
     }
 
+    /** @param array<string, mixed> $over */
+    private function servePurchase(string $status, string $updatedAt, int $received, array $over = []): void
+    {
+        $lines = [
+            ['line' => 1, 'item_code' => 'AUT.0088', 'description' => 'Ban dalam', 'qty' => 5, 'unit' => 'PCS', 'qty_received' => $received],
+            ['line' => 2, 'item_code' => 'SSP.0001', 'description' => 'Selang', 'qty' => 2, 'unit' => 'PCS', 'qty_received' => $received === 0 ? 0 : 2],
+        ];
+        $order = $over + ['vendor' => 'CV PEMASOK', 'expected_date' => '2026-12-18', 'items' => $lines] + $this->order('PO/1', $status, $updatedAt);
+        Http::swap(new Factory);
+        Http::fake(fn (Request $r) => Http::response(['data' => str_contains($r->url(), '/purchase-orders') ? [$order] : [], 'meta' => ['last_page' => 1]]));
+        $this->assertSame('succeeded', $this->syncNow());
+    }
+
+    /** @return array<string, string> status by code */
+    private function receiptWarnings(DistributionRequest $request): array
+    {
+        return $request->warnings()->where('code', 'like', 'ERP_PO_%')->orderBy('code')->pluck('status', 'code')->all();
+    }
+
+    private function sentPurchase(): DistributionRequest
+    {
+        Location::factory()->erpMapped('CV PEMASOK')->create(['name' => 'Gudang Pemasok']);
+        $this->servePurchase('SENT', '2026-12-14T09:00:00+00:00', 0);
+
+        return DistributionRequest::query()->where('source', 'erp')->sole();
+    }
+
+    public function test_goods_received_in_the_erp_warn_on_the_pickup_request(): void
+    {
+        $request = $this->sentPurchase();
+        $status = $request->status;
+
+        $this->servePurchase('PARTIAL_RECEIVED', '2026-12-15T09:00:00+00:00', 3);
+        $this->assertSame(['ERP_PO_PARTLY_RECEIVED' => 'open'], $this->receiptWarnings($request));
+        $this->assertSame(['Ban dalam 2 PCS'], $request->warnings()->where('code', 'ERP_PO_PARTLY_RECEIVED')->sole()->data['fields']);
+
+        $this->servePurchase('RECEIVED', '2026-12-15T10:00:00+00:00', 5);
+        $this->assertSame(['ERP_PO_PARTLY_RECEIVED' => 'resolved', 'ERP_PO_RECEIVED' => 'open'], $this->receiptWarnings($request));
+        $this->assertSame($status, $request->fresh()->status, 'a person decides what happens to the request');
+        $this->assertEqualsWithDelta(5, (float) $request->items()->where('item_code', 'AUT.0088')->sole()->qty, 0.001);
+    }
+
+    public function test_a_dismissed_receipt_warning_stays_dismissed_until_the_order_changes(): void
+    {
+        $request = $this->sentPurchase();
+        $this->servePurchase('RECEIVED', '2026-12-15T09:00:00+00:00', 5);
+        $request->warnings()->where('code', 'ERP_PO_RECEIVED')->update(['status' => 'acknowledged']);
+        $this->servePurchase('RECEIVED', '2026-12-15T09:00:00+00:00', 5);
+        $this->assertSame(['ERP_PO_RECEIVED' => 'acknowledged'], $this->receiptWarnings($request));
+    }
+
+    public function test_a_receipt_that_is_taken_back_closes_the_warning(): void
+    {
+        $request = $this->sentPurchase();
+        $this->servePurchase('RECEIVED', '2026-12-15T09:00:00+00:00', 5);
+        $this->servePurchase('SENT', '2026-12-15T10:00:00+00:00', 0);
+        $this->assertSame(['ERP_PO_RECEIVED' => 'resolved'], $this->receiptWarnings($request));
+    }
+
+    public function test_an_order_closed_in_the_erp_warns_too(): void
+    {
+        $request = $this->sentPurchase();
+        $this->servePurchase('CLOSED', '2026-12-15T09:00:00+00:00', 0);
+        $this->assertSame(['ERP_PO_CLOSED' => 'open'], $this->receiptWarnings($request));
+    }
+
+    public function test_the_receipt_of_goods_a_truck_already_collected_is_expected(): void
+    {
+        $request = $this->sentPurchase();
+        $request->forceFill(['status' => 'in_progress'])->save();
+        $this->servePurchase('RECEIVED', '2026-12-15T09:00:00+00:00', 5);
+        $this->assertSame([], $this->receiptWarnings($request));
+    }
+
+    public function test_an_order_received_before_dms_saw_it_is_not_taken(): void
+    {
+        $this->servePurchase('PARTIAL_RECEIVED', '2026-12-15T09:00:00+00:00', 3);
+        $this->assertSame(0, DistributionRequest::query()->where('source', 'erp')->count());
+    }
+
     public function test_stock_is_read_for_the_exact_item_and_warehouse(): void
     {
         $row = ['id' => 'x', 'item_code' => 'SSP.0001', 'item_name' => 'Selang', 'unit' => 'PCS', 'warehouse_code' => 'GUDANG 1', 'on_hand' => 65, 'reserved' => 1, 'available' => 64];
