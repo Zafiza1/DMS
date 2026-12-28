@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
+import SourceBadge from '../components/SourceBadge'
 import { Card, PageHeader, PriorityBadge, StatusBadge } from '../components/ui'
 import { formatDate, formatDateTime } from '../format'
 import { locale, tr } from '../i18n'
@@ -128,7 +129,7 @@ export default function Dashboard() {
                         <Icon name={r.alert === 'overdue' ? 'clock' : 'zap'} className="size-4" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <Link to={`/requests/${r.id}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{r.code}</Link>
+                        <span className="flex items-center gap-2"><Link to={`/requests/${r.id}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{r.code}</Link><SourceBadge source={r.source} /></span>
                         <p className="truncate text-xs text-slate-500">{r.type?.name || '—'} · {r.requesterName || r.requester?.name || '—'}</p>
                       </div>
                       <span className={`text-xs font-medium ${r.alert === 'overdue' ? 'text-red-600' : 'text-slate-600'}`}>
@@ -222,7 +223,7 @@ export default function Dashboard() {
                   {mine.data.map((r) => (
                     <li key={r.id} className="flex items-center gap-3 px-4 py-2">
                       <div className="min-w-0 flex-1">
-                        <Link to={`/requests/${r.id}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{r.code}</Link>
+                        <span className="flex items-center gap-2"><Link to={`/requests/${r.id}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{r.code}</Link><SourceBadge source={r.source} /></span>
                         <p className="truncate text-xs text-slate-500">{r.type?.name || '—'}</p>
                       </div>
                       <StatusBadge status={r.status} />

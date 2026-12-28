@@ -5,13 +5,14 @@ import { cancelRequest, dismissWarning, getRequest, openAttachment, submitReques
 import { useAuth } from '../auth/AuthContext'
 import { ApiError, Banner, ErrorState, Field, LoadingState } from '../components/feedback'
 import Icon from '../components/Icon'
+import SourceBadge from '../components/SourceBadge'
 import { Badge, Card, Details, PageHeader, PriorityBadge, ProgressTracker, StatusBadge } from '../components/ui'
 import { CARGO_CLASSES } from '../constants'
 import { formatDateTime, formatQty } from '../format'
 import { tr } from '../i18n'
 import { APPROVAL_ACTIONS, LOCATION_ROLES, REQUEST_NEXT, pick, priority as priorityInfo } from '../labels'
 import {
-  CARGO_FIELDS, CARGO_RESOURCE_KEYS, EDITABLE_STATUSES, ENTRY_ROLES, SENT_BACK_STATUSES, URGENT_REASON_MAX, URGENT_REASON_MIN, VALIDATE_ROLES, apiFieldErrors, cargoGap, missingCargo, noteOf, originInfo,
+  CARGO_FIELDS, CARGO_RESOURCE_KEYS, EDITABLE_STATUSES, ENTRY_ROLES, SENT_BACK_STATUSES, URGENT_REASON_MAX, URGENT_REASON_MIN, VALIDATE_ROLES, apiFieldErrors, cargoGap, missingCargo, noteOf,
 } from './RequestModel'
 
 const STEPS = [
@@ -192,7 +193,6 @@ export default function RequestDetail() {
   const canSubmit = isEntry && EDITABLE_STATUSES.includes(r.status)
   const canCancel = (isEntry && r.status === 'draft') || (can(...VALIDATE_ROLES) && !['closed', 'cancelled', 'rejected', 'reconciliation', 'planned'].includes(r.status))
   const hasActions = canEdit || canSubmit || canValidate || sodBlocked || canCancel
-  const origin = originInfo(r.source)
   const gaps = cargoGap(r)
   const cargoLabel = Object.fromEntries(CARGO_CLASSES)
   const mutationError = submit.error || cancel.error || dismiss.error
@@ -208,7 +208,7 @@ export default function RequestDetail() {
       <PageHeader
         back={{ to: '/requests', label: tr('Semua request', 'All requests') }}
         title={<span className="font-mono">{r.code}</span>}
-        meta={<><StatusBadge status={r.status} /><PriorityBadge priority={r.priority} /><Badge tone={origin.tone} title={origin.hint}>{origin.label}</Badge></>}
+        meta={<><StatusBadge status={r.status} /><PriorityBadge priority={r.priority} /><SourceBadge source={r.source} /></>}
         description={`${r.type?.name || r.type?.code || 'Request'} · ${tr('pemohon', 'requester')} ${r.requesterName || r.requester?.name || '—'} (${r.department || '—'})`}
       />
 
