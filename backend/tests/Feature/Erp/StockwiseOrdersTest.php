@@ -215,8 +215,18 @@ class StockwiseOrdersTest extends TestCase
         $this->assertDatabaseHas('request_warnings', ['code' => 'ERP_DOCUMENT_CANCELLED']);
     }
 
+    public function test_purchase_orders_are_not_read_until_switched_on(): void
+    {
+        $this->assertFalse(config('erp.purchase_orders'), 'off unless the server says otherwise');
+        $this->serve([$this->order('SO/1', 'CONFIRMED', '2026-12-12T09:00:00+00:00')]);
+        $this->assertSame('succeeded', $this->syncNow());
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/purchase-orders'));
+        $this->assertSame('SO/1', DistributionRequest::query()->where('source', 'erp')->sole()->business_ref_no);
+    }
+
     public function test_only_sent_purchase_orders_from_go_live_become_pickups(): void
     {
+        config(['erp.purchase_orders' => true]);
         $vendor = fn (string $number, string $status, string $date): array => ['date' => $date, 'vendor' => 'CV PEMASOK', 'expected_date' => '2026-12-18'] + $this->order($number, $status, '2026-12-14T09:00:00+00:00');
         $purchases = [$vendor('PO/3', 'SENT', '2026-12-13'), $vendor('PO/2', 'RECEIVED', '2026-12-13'), $vendor('PO/1', 'SENT', '2026-12-09')];
         Location::factory()->erpMapped('CV PEMASOK')->create(['name' => 'Gudang Pemasok']);
@@ -233,6 +243,7 @@ class StockwiseOrdersTest extends TestCase
     /** @param array<string, mixed> $over */
     private function servePurchase(string $status, string $updatedAt, int $received, array $over = []): void
     {
+        config(['erp.purchase_orders' => true]);
         $lines = [
             ['line' => 1, 'item_code' => 'AUT.0088', 'description' => 'Ban dalam', 'qty' => 5, 'unit' => 'PCS', 'qty_received' => $received],
             ['line' => 2, 'item_code' => 'SSP.0001', 'description' => 'Selang', 'qty' => 2, 'unit' => 'PCS', 'qty_received' => $received === 0 ? 0 : 2],
