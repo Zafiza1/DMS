@@ -27,15 +27,21 @@ const NO_STOCK = {
   NOT_IN_ERP: () => tr('Tidak ada di gudang ini menurut ERP', 'Not in this warehouse according to the ERP'),
 }
 
-/** ERP stock of one line in one warehouse. It is copied into the field only on request, and only when both sides count in the same unit. */
+/** "1 BOX = 12 PCS": the conversion the ERP gave, so a person can check it. `factor` is how many `to` make one `from`. */
+const rule = (from, to, factor) => (factor >= 1 ? `1 ${from} = ${qty(factor)} ${to}` : `1 ${to} = ${qty(1 / factor)} ${from}`)
+
+/** ERP stock of one line in one warehouse. It is copied into the field only on request, and only in the unit of the request. */
 function ErpFigure({ stock, name, uom, onUse }) {
   if (stock.reason) return <span className="mt-1 block text-xs text-slate-500">{name && `${name}: `}{NO_STOCK[stock.reason]?.() || stock.reason}</span>
+  const use = <button type="button" className="ml-1.5 font-medium text-blue-700 hover:underline" onClick={onUse}>{tr('Pakai', 'Use')}</button>
   return (
     <span className="mt-1 block text-xs text-slate-600">
       {name || 'ERP'}: {qty(stock.available)} {stock.uom} ({tr('fisik', 'on hand')} {qty(stock.onHand)}, {tr('dipesan', 'reserved')} {qty(stock.reserved)})
-      {stock.sameUnit
-        ? <button type="button" className="ml-1.5 font-medium text-blue-700 hover:underline" onClick={onUse}>{tr('Pakai', 'Use')}</button>
-        : <span className="block text-amber-700">{tr(`Satuan berbeda dengan request (${uom || '—'})`, `Unit differs from the request (${uom || '—'})`)}</span>}
+      {stock.sameUnit && use}
+      {stock.converted && <span className="block">{`= ${qty(stock.converted.available)} ${uom} (${rule(stock.uom, uom, stock.converted.factor)})`}{use}</span>}
+      {!stock.sameUnit && !stock.converted && (
+        <span className="block text-amber-700">{tr(`Satuan berbeda dengan request (${uom || '—'})`, `Unit differs from the request (${uom || '—'})`)}{stock.unitsFailed && tr('; konversinya tidak bisa dibaca dari ERP', '; the conversion could not be read from the ERP')}</span>
+      )}
     </span>
   )
 }
@@ -130,7 +136,7 @@ export default function TripLoading({ tripId }) {
                       {cell('available_qty', l.availableQty, tr('Tersedia', 'Available'), true)}
                       {canEdit && stock?.reason && <ErpFigure stock={stock} />}
                       {canEdit && stock?.warehouses.map((s) => (
-                        <ErpFigure key={s.warehouseId} stock={s} name={several ? nameOf(s.warehouseId) : undefined} uom={l.uom} onUse={() => move(l, s.warehouseId, { available_qty: text(s.available) })} />
+                        <ErpFigure key={s.warehouseId} stock={s} name={several ? nameOf(s.warehouseId) : undefined} uom={l.uom} onUse={() => move(l, s.warehouseId, { available_qty: text((s.converted || s).available) })} />
                       ))}
                     </td>
                     <td className="text-right tabular-nums">{cell('loaded_qty', l.loadedQty, tr('Dimuat', 'Loaded'), d.planStatus === 'active')}</td>

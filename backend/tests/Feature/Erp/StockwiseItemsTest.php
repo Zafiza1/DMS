@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Erp;
 
+use App\Domain\Integrations\Erp\Dto\ErpItemUnit;
+use App\Domain\Integrations\Erp\ErpAdapterResolver;
 use App\Domain\Integrations\Erp\Security\HostResolver;
 use App\Domain\Integrations\Models\ErpConnection;
 use App\Models\User;
@@ -66,6 +68,17 @@ class StockwiseItemsTest extends TestCase
     {
         Http::fake(['*' => Http::response(['data' => [['code' => 'A.1']], 'meta' => ['last_page' => 1]])]);
         $this->getJson(self::URL.'?search=baut')->assertOk()->assertJsonPath('data.error', 'PAYLOAD_INVALID');
+    }
+
+    public function test_the_units_of_one_item_are_read_without_unusable_ratios(): void
+    {
+        $row = fn (string $item, string $unit, ?float $ratio): array => ['id' => 1, 'item_code' => $item, 'unit' => $unit, 'ratio' => $ratio, 'base_unit' => 'PCS'];
+        Http::fake(['*' => Http::response(['data' => [$row('A.1', 'BOX', 12), $row('A.1', 'PACK', 0), $row('A.1', 'SET', null), $row('A.2', 'BOX', 20)], 'meta' => ['last_page' => 1]])]);
+
+        $units = app(ErpAdapterResolver::class)->make((string) config('erp.system'))->itemUnits('A.1');
+
+        $this->assertEquals([new ErpItemUnit('BOX', 12, 'PCS')], $units);
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/api/v1/item-units?') && $r['item_code'] === 'A.1');
     }
 
     public function test_it_needs_two_characters_and_the_right_to_enter_requests(): void

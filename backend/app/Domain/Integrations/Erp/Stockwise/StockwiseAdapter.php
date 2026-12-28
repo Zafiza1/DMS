@@ -6,6 +6,7 @@ use App\Domain\Integrations\Erp\Dto\ErpCursor;
 use App\Domain\Integrations\Erp\Dto\ErpCustomer;
 use App\Domain\Integrations\Erp\Dto\ErpCustomerAddress;
 use App\Domain\Integrations\Erp\Dto\ErpItem;
+use App\Domain\Integrations\Erp\Dto\ErpItemUnit;
 use App\Domain\Integrations\Erp\Dto\ErpPage;
 use App\Domain\Integrations\Erp\Dto\ErpReceipt;
 use App\Domain\Integrations\Erp\Dto\ErpStock;
@@ -26,7 +27,7 @@ use Throwable;
 
 /**
  * STOCKWISE API v1 (`ERP_DRIVER=http`; base URL ends in `/api/v1`, Bearer key). Needs the rights `warehouses.read`,
- * `sales_orders.read`, `purchase_orders.read`, `stock.read`, `partners.read` and `items.read`; also `transfers.read` once
+ * `sales_orders.read`, `purchase_orders.read`, `stock.read`, `partners.read`, `items.read` and `masters.read` (unit conversion); also `transfers.read` once
  * warehouse transfers are switched on (`erp.transfer_statuses`).
  */
 class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAdapter, ErpStockSource, ErpWarehouseSource
@@ -155,6 +156,19 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
         $row = collect($rows)->first(fn (array $r) => $r['item_code'] === $itemCode && $r['warehouse_code'] === $warehouseCode);
 
         return $row === null ? null : new ErpStock((float) $row['on_hand'], (float) $row['reserved'], (float) $row['available'], (string) $row['unit']);
+    }
+
+    public function itemUnits(string $itemCode): array
+    {
+        return collect($this->rows('/item-units', [
+            'data.*.item_code' => 'present|nullable|string',
+            'data.*.unit' => 'present|nullable|string|max:20',
+            'data.*.ratio' => 'present|nullable|numeric',
+            'data.*.base_unit' => 'present|nullable|string|max:20',
+        ], ['item_code' => $itemCode]))
+            // The filter is the API's; a unit of another item must not be used for this one.
+            ->filter(fn (array $r) => $r['item_code'] === $itemCode && (float) $r['ratio'] > 0 && trim((string) $r['unit']) !== '' && trim((string) $r['base_unit']) !== '')
+            ->map(fn (array $r) => new ErpItemUnit(trim($r['unit']), (float) $r['ratio'], trim($r['base_unit'])))->values()->all();
     }
 
     /**
