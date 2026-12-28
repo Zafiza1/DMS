@@ -70,7 +70,7 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
         ])
             ->filter(fn (array $row) => mb_strtoupper(trim((string) $row['delivery_method'])) === 'DELIVERY')
             ->reject(fn (array $row) => $row['status'] !== 'CANCELLED' && $this->handedOver($row))
-            ->concat($this->orders('PO', '/purchase-orders', ['SENT', ...array_keys(self::RECEIPTS)], $query, ['data.*.items.*.qty_received' => 'nullable|numeric']))
+            ->concat($this->purchases($query))
             ->concat($this->transfers($query))
             // The date filter is the API's; an older order must not get in if it is ever ignored.
             ->filter(fn (array $row) => substr($row['date'], 0, 10) >= $from);
@@ -181,6 +181,18 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
         $pickups = collect(is_array($row['pickups'] ?? null) ? $row['pickups'] : []);
 
         return $pickups->isNotEmpty() && $pickups->every(fn (mixed $p) => is_array($p) && ($p['status'] ?? null) === 'HANDED_OVER');
+    }
+
+    /**
+     * Purchase orders to a vendor, only when switched on: they do not say which sales order they are for.
+     *
+     * @param  array<string, string>  $query
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function purchases(array $query): Collection
+    {
+        return config('erp.purchase_orders') !== true ? collect()
+            : $this->orders('PO', '/purchase-orders', ['SENT', ...array_keys(self::RECEIPTS)], $query, ['data.*.items.*.qty_received' => 'nullable|numeric']);
     }
 
     /**

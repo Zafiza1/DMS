@@ -31,6 +31,12 @@ return [
     'doc_types' => ['SO' => 'DLV', 'PO' => 'PUP', 'TRF' => 'MOV'],
 
     /**
+     * Whether purchase orders to vendors are read. Off (owner decision 2026-12-28): the PO the DMS works with is the
+     * customer's, which comes with the sales order.
+     */
+    'purchase_orders' => (bool) env('ERP_PURCHASE_ORDERS', false),
+
+    /**
      * STOCKWISE transfer statuses (comma separated) whose goods still have to be moved. Empty: transfers are off and never
      * read (owner decision 2026-12-28: only Sales Delivery and Purchase Pickup are in use for now).
      */
