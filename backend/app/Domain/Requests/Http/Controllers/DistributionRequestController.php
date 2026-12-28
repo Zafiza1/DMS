@@ -129,7 +129,9 @@ class DistributionRequestController extends Controller
     {
         $this->authorize('viewWarnings', $distributionRequest);
 
-        return RequestWarningResource::collection($this->warnings->active($distributionRequest));
+        $distributionRequest->loadMissing(['items', 'locations']);
+
+        return RequestWarningResource::collection($this->warnings->active($distributionRequest)->each->setRelation('request', $distributionRequest));
     }
 
     public function storeAttachment(UploadRequestAttachment $request, DistributionRequest $distributionRequest): JsonResponse

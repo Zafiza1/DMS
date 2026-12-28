@@ -250,7 +250,7 @@ class RequestIntakeTest extends TestCase
             ->assertStatus(422)->assertJsonPath('error.code', 'REQUEST_INCOMPLETE');
         $fields = array_column($response->json('error.details'), 'field');
         $this->assertEqualsCanonicalizing(['items.0.qty', 'items.0.uom', 'locations'], $fields);
-        $this->assertStringContainsString('items.0.qty', $response->json('error.message'));
+        $this->assertSame('Data request belum lengkap: jumlah item 1 (Tanpa jumlah), satuan item 1 (Tanpa jumlah), titik rute (minimal 2)', $response->json('error.message'));
     }
 
     public function test_erp_draft_is_completed_by_any_admin_and_submitted_when_complete(): void

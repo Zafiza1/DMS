@@ -110,7 +110,7 @@ class DistributionRequest extends Model
     /** Open soft warnings (API-SPEC 4a A) shown beside the request. */
     public function openWarnings(): HasMany
     {
-        return $this->hasMany(RequestWarning::class)->where('status', 'open')->orderBy('raised_at')->orderBy('code');
+        return $this->hasMany(RequestWarning::class)->chaperone('request')->where('status', 'open')->orderBy('raised_at')->orderBy('code');
     }
 
     public function items(): HasMany

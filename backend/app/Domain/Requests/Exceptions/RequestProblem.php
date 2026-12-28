@@ -3,6 +3,8 @@
 namespace App\Domain\Requests\Exceptions;
 
 use App\Domain\Requests\Enums\RequestStatus;
+use App\Domain\Requests\Models\DistributionRequest;
+use App\Domain\Requests\Services\MissingFieldText;
 use App\Support\Errors\ApiProblem;
 use App\Support\Errors\ErrorCatalogue;
 
@@ -29,9 +31,9 @@ class RequestProblem extends ApiProblem
     }
 
     /** @param  list<string>  $fields */
-    public static function incomplete(array $fields): self
+    public static function incomplete(array $fields, DistributionRequest $request): self
     {
-        $message = ErrorCatalogue::message('REQUEST_INCOMPLETE', ['fields' => implode(', ', $fields)]);
+        $message = ErrorCatalogue::message('REQUEST_INCOMPLETE', ['fields' => MissingFieldText::list($fields, $request)]);
         $details = array_map(fn (string $f) => ['field' => $f, 'issue' => 'REQUEST_INCOMPLETE', 'message' => $message], $fields);
 
         return new self(422, 'REQUEST_INCOMPLETE', $message, $details);
