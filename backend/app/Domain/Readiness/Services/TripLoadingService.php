@@ -36,8 +36,9 @@ class TripLoadingService
     public function __construct(private readonly TripCargo $cargo, private readonly IntakeService $intake) {}
 
     /**
-     * @return Collection<int, array{item: RequestItem, planned: float, warehouseId: string, line: ?TripLoadingLine, status: string}>
-     *                                                                                                                                Status: unchecked, available, short, purchasing or loaded
+     * @return Collection<int, array{item: RequestItem, planned: float, warehouseId: string, warehouses: array<string, string>, line: ?TripLoadingLine, status: string}>
+     *                                                                                                                                                                   Status: unchecked, available, short, purchasing or loaded.
+     *                                                                                                                                                                   `warehouses`: name by id of every warehouse the line may leave from; `warehouseId` is the chosen one, else the first
      */
     public function lines(Trip $trip): Collection
     {
@@ -50,17 +51,20 @@ class TripLoadingService
 
         return RequestItem::query()->with('request.locations.master')->whereIn('id', array_keys($planned))->orderBy('distribution_request_id')->orderBy('line_no')->get()
             ->map(function (RequestItem $item) use ($trip, $planned, $saved): ?array {
-                $warehouseId = $this->warehouseId($trip, $item);
-                if ($warehouseId === null) {
+                $warehouses = $this->warehouses($trip, $item);
+                if ($warehouses === []) {
                     return null;
                 }
                 $line = $saved->get($item->id);
-                // Figures belong to one warehouse: another loading point needs a new stock check.
-                if ($line !== null && $line->location_id !== $warehouseId) {
+                // Figures belong to one warehouse: one that is no longer on the trip or the request needs a new stock check.
+                if ($line !== null && ! isset($warehouses[$line->location_id])) {
                     $line = null;
                 }
 
-                return ['item' => $item, 'planned' => $planned[$item->id], 'warehouseId' => $warehouseId, 'line' => $line, 'status' => $this->status($line, $planned[$item->id])];
+                return [
+                    'item' => $item, 'planned' => $planned[$item->id], 'warehouseId' => $line->location_id ?? array_key_first($warehouses),
+                    'warehouses' => $warehouses, 'line' => $line, 'status' => $this->status($line, $planned[$item->id]),
+                ];
             })->filter()->values();
     }
 
@@ -80,7 +84,7 @@ class TripLoadingService
         }
     }
 
-    /** @param list<array{request_item_id: string, available_qty?: int|float|null, loaded_qty?: int|float|null}> $input */
+    /** @param list<array{request_item_id: string, location_id?: string, available_qty?: int|float|null, loaded_qty?: int|float|null}> $input */
     public function record(Trip $trip, User $actor, array $input): void
     {
         DB::transaction(function () use ($trip, $actor, $input): void {
@@ -89,7 +93,11 @@ class TripLoadingService
             $changes = [];
             foreach ($input as $i => $data) {
                 $row = $rows->get($data['request_item_id']) ?? throw ValidationException::withMessages(["lines.{$i}.request_item_id" => 'Barang ini tidak dimuat dari gudang pada perjalanan ini.']);
-                $line = $this->lineOf($trip, $row);
+                $warehouseId = $data['location_id'] ?? $row['warehouseId'];
+                if (! isset($row['warehouses'][$warehouseId])) {
+                    throw ValidationException::withMessages(["lines.{$i}.location_id" => 'Gudang ini bukan gudang loading trip maupun gudang pengambilan pada request.']);
+                }
+                $line = $this->lineOf($trip, $row, $warehouseId);
                 if (array_key_exists('available_qty', $data)) {
                     $line->forceFill([
                         'available_qty' => $data['available_qty'],
@@ -112,7 +120,7 @@ class TripLoadingService
                     throw ValidationException::withMessages(["lines.{$i}.loaded_qty" => 'Jumlah dimuat tidak boleh melebihi jumlah rencana atau stok yang tersedia.']);
                 }
                 $line->save();
-                $changes[] = ['item' => $row['item']->description, 'available' => $line->available_qty, 'loaded' => $line->loaded_qty];
+                $changes[] = ['item' => $row['item']->description, 'warehouse' => $row['warehouses'][$warehouseId], 'available' => $line->available_qty, 'loaded' => $line->loaded_qty];
             }
             AuditLogger::record('trip_loading.recorded', $trip, null, ['trip' => $trip->code, 'lines' => $changes], $actor->id);
         });
@@ -193,28 +201,35 @@ class TripLoadingService
         return $line->purchaseRequest !== null && ! in_array($line->purchaseRequest->status, [RequestStatus::Rejected, RequestStatus::Cancelled], true);
     }
 
-    /** The warehouse the line leaves from, or null when it does not come out of warehouse stock. */
-    private function warehouseId(Trip $trip, RequestItem $item): ?string
+    /**
+     * The warehouses the line may leave from: where the trip is loaded, then the pickup warehouses of its own request
+     * (an ERP order may be prepared in several). Empty when it does not come out of warehouse stock.
+     *
+     * @return array<string, string> name by location id
+     */
+    private function warehouses(Trip $trip, RequestItem $item): array
     {
         if (! in_array($item->direction, self::OUTGOING, true)) {
-            return null;
+            return [];
         }
+        $loading = $trip->loadingLocation === null ? [] : [$trip->loadingLocation->id => $trip->loadingLocation->name];
 
-        return $trip->loading_location_id
-            ?? $item->request->locations->first(fn ($stop) => $stop->role === 'pickup' && $stop->master?->type === LocationType::Warehouse)?->location_id;
+        return $loading + $item->request->locations->sortBy('seq')
+            ->filter(fn ($stop) => $stop->role === 'pickup' && $stop->master?->type === LocationType::Warehouse)
+            ->mapWithKeys(fn ($stop) => [$stop->location_id => $stop->master->name])->all();
     }
 
-    /** @param array{item: RequestItem, warehouseId: string, line: ?TripLoadingLine} $row */
-    private function lineOf(Trip $trip, array $row): TripLoadingLine
+    /** @param array{item: RequestItem, line: ?TripLoadingLine} $row */
+    private function lineOf(Trip $trip, array $row, string $warehouseId): TripLoadingLine
     {
-        if ($row['line'] !== null) {
+        if ($row['line'] !== null && $row['line']->location_id === $warehouseId) {
             return $row['line'];
         }
         $key = ['plan_id' => $trip->plan_id, 'trip_code' => $trip->code, 'request_item_id' => $row['item']->id];
         // Figures left from another warehouse are replaced.
         TripLoadingLine::query()->where($key)->delete();
 
-        return new TripLoadingLine($key + ['location_id' => $row['warehouseId']]);
+        return new TripLoadingLine($key + ['location_id' => $warehouseId]);
     }
 
     /** @return array{DistributionPlan, Trip} */

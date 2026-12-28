@@ -77,8 +77,79 @@ class TripLoadingTest extends TestCase
     public function test_erp_stock_is_shown_beside_the_lines_and_stores_nothing(): void
     {
         $url = "/api/v1/readiness/trips/{$this->trip->id}/loading/stock";
-        $adapter = new class implements ErpSourceAdapter, ErpStockSource
+        $this->erpHolds(['GUDANG 1' => 64]);
+        $this->actingAs($this->distribution)->getJson($url)->assertOk()->assertJsonPath('data.lines.0.reason', 'NO_ITEM_CODE');
+
+        RequestItem::query()->whereKey($this->itemId)->update(['item_code' => 'A1', 'uom' => 'pcs']);
+        $this->getJson($url)->assertJsonPath('data.lines.0.warehouses.0.reason', 'WAREHOUSE_NOT_LINKED');
+
+        Location::query()->whereKey($this->trip->loading_location_id)->update(['erp_partner_code' => 'GUDANG 1']);
+        $this->getJson($url)->assertJsonPath('data.lines.0.warehouses.0.available', 64)->assertJsonPath('data.lines.0.warehouses.0.sameUnit', true);
+        $this->assertDatabaseCount('trip_loading_lines', 0);
+    }
+
+    public function test_erp_stock_is_read_in_every_warehouse_the_goods_may_leave_from(): void
+    {
+        $third = $this->pickupAt('GUDANG 3');
+        Location::query()->whereKey($this->trip->loading_location_id)->update(['erp_partner_code' => 'GUDANG 1']);
+        RequestItem::query()->whereKey($this->itemId)->update(['item_code' => 'A1', 'uom' => 'pcs']);
+        $this->erpHolds(['GUDANG 3' => 120]);
+
+        $warehouses = $this->actingAs($this->distribution)->getJson("/api/v1/readiness/trips/{$this->trip->id}/loading/stock")->assertOk()->json('data.lines.0.warehouses');
+
+        $this->assertSame([$this->trip->loading_location_id, $third->id], array_column($warehouses, 'warehouseId'));
+        $this->assertSame(['NOT_IN_ERP', null], array_column($warehouses, 'reason'));
+        $this->assertEquals(120, $warehouses[1]['available']);
+    }
+
+    public function test_a_line_is_recorded_for_the_warehouse_it_leaves_from(): void
+    {
+        $third = $this->pickupAt('GUDANG 3');
+        $this->actingAs($this->distribution)->getJson("/api/v1/readiness/trips/{$this->trip->id}/loading")
+            ->assertJsonPath('data.lines.0.warehouseId', $this->trip->loading_location_id)->assertJsonPath('data.lines.0.warehouses.1.id', $third->id);
+
+        $this->record(['location_id' => $third->id, 'available_qty' => 30])->assertOk()
+            ->assertJsonPath('data.lines.0.warehouseId', $third->id)->assertJsonPath('data.lines.0.status', 'short');
+        // Later figures without a warehouse keep the chosen one, and a shortage is bought for that warehouse.
+        $this->record(['available_qty' => 40])->assertOk()->assertJsonPath('data.lines.0.warehouseId', $third->id);
+        $id = $this->buy(Location::factory()->create(['type' => 'supplier'])->id)->assertCreated()->json('data.requestId');
+        $this->assertSame($third->id, DistributionRequest::findOrFail($id)->locations()->where('role', 'delivery')->sole()->location_id);
+    }
+
+    public function test_changing_the_warehouse_of_a_line_drops_the_figures_of_the_old_one(): void
+    {
+        $third = $this->pickupAt('GUDANG 3');
+        $this->record(['available_qty' => 100, 'loaded_qty' => 100])->assertJsonPath('data.lines.0.status', 'loaded');
+
+        $this->record(['location_id' => $third->id])->assertOk()->assertJsonPath('data.lines.0.warehouseId', $third->id)
+            ->assertJsonPath('data.lines.0.status', 'unchecked')->assertJsonPath('data.lines.0.loadedQty', null);
+        $this->assertSame(1, TripLoadingLine::count());
+    }
+
+    public function test_a_warehouse_that_is_not_on_the_trip_or_the_request_is_refused(): void
+    {
+        $this->record(['location_id' => Location::factory()->warehouse()->create()->id, 'available_qty' => 100])
+            ->assertUnprocessable();
+        $this->assertSame(0, TripLoadingLine::count());
+    }
+
+    private function pickupAt(string $erpCode): Location
+    {
+        $warehouse = Location::factory()->warehouse()->erpMapped($erpCode)->create();
+        $request = RequestItem::query()->findOrFail($this->itemId)->request;
+        $request->locations()->create(['seq' => (int) $request->locations()->max('seq') + 1, 'role' => 'pickup', 'location_id' => $warehouse->id, 'location_name' => $warehouse->name, 'address' => $warehouse->address]);
+
+        return $warehouse;
+    }
+
+    /** @param array<string, float> $stock available quantity of every item by ERP warehouse code */
+    private function erpHolds(array $stock): void
+    {
+        $adapter = new class($stock) implements ErpSourceAdapter, ErpStockSource
         {
+            /** @param array<string, float> $stock */
+            public function __construct(private readonly array $stock) {}
+
             public function fetchChanges(?ErpCursor $since, int $limit): ErpPage
             {
                 return new ErpPage([], $since, false);
@@ -88,18 +159,10 @@ class TripLoadingTest extends TestCase
 
             public function stock(string $itemCode, string $warehouseCode): ?ErpStock
             {
-                return $itemCode === 'A1' && $warehouseCode === 'GUDANG 1' ? new ErpStock(65, 1, 64, 'PCS') : null;
+                return isset($this->stock[$warehouseCode]) ? new ErpStock($this->stock[$warehouseCode], 0, $this->stock[$warehouseCode], 'PCS') : null;
             }
         };
         $this->mock(ErpAdapterResolver::class)->shouldReceive('make')->andReturn($adapter);
-        $this->actingAs($this->distribution)->getJson($url)->assertOk()->assertJsonPath('data.lines.0.reason', 'NO_ITEM_CODE');
-
-        RequestItem::query()->whereKey($this->itemId)->update(['item_code' => 'A1', 'uom' => 'pcs']);
-        $this->getJson($url)->assertJsonPath('data.lines.0.reason', 'WAREHOUSE_NOT_LINKED');
-
-        Location::query()->whereKey($this->trip->loading_location_id)->update(['erp_partner_code' => 'GUDANG 1']);
-        $this->getJson($url)->assertJsonPath('data.lines.0.available', 64)->assertJsonPath('data.lines.0.sameUnit', true);
-        $this->assertDatabaseCount('trip_loading_lines', 0);
     }
 
     public function test_goods_that_do_not_leave_a_warehouse_need_no_loading(): void

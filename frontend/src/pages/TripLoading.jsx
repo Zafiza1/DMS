@@ -27,12 +27,12 @@ const NO_STOCK = {
   NOT_IN_ERP: () => tr('Tidak ada di gudang ini menurut ERP', 'Not in this warehouse according to the ERP'),
 }
 
-/** ERP stock of one line. It is copied into the field only on request, and only when both sides count in the same unit. */
-function ErpFigure({ stock, uom, onUse }) {
-  if (stock.reason) return <span className="mt-1 block text-xs text-slate-500">{NO_STOCK[stock.reason]?.() || stock.reason}</span>
+/** ERP stock of one line in one warehouse. It is copied into the field only on request, and only when both sides count in the same unit. */
+function ErpFigure({ stock, name, uom, onUse }) {
+  if (stock.reason) return <span className="mt-1 block text-xs text-slate-500">{name && `${name}: `}{NO_STOCK[stock.reason]?.() || stock.reason}</span>
   return (
     <span className="mt-1 block text-xs text-slate-600">
-      ERP: {qty(stock.available)} {stock.uom} ({tr('fisik', 'on hand')} {qty(stock.onHand)}, {tr('dipesan', 'reserved')} {qty(stock.reserved)})
+      {name || 'ERP'}: {qty(stock.available)} {stock.uom} ({tr('fisik', 'on hand')} {qty(stock.onHand)}, {tr('dipesan', 'reserved')} {qty(stock.reserved)})
       {stock.sameUnit
         ? <button type="button" className="ml-1.5 font-medium text-blue-700 hover:underline" onClick={onUse}>{tr('Pakai', 'Use')}</button>
         : <span className="block text-amber-700">{tr(`Satuan berbeda dengan request (${uom || '—'})`, `Unit differs from the request (${uom || '—'})`)}</span>}
@@ -63,7 +63,7 @@ export default function TripLoading({ tripId }) {
   ])
   const save = useMutation({
     mutationFn: () => recordTripLoading(tripId, Object.entries(edits).map(([id, e]) => ({
-      request_item_id: id, ...Object.fromEntries(Object.entries(e).map(([k, v]) => [k, number(v)])),
+      request_item_id: id, ...Object.fromEntries(Object.entries(e).map(([k, v]) => [k, k === 'location_id' ? v : number(v)])),
     }))),
     onSuccess: () => { setEdits({}); return refresh() },
   })
@@ -78,6 +78,13 @@ export default function TripLoading({ tripId }) {
 
   const canEdit = can('trip:loading') && !d.departed && ['draft', 'pending_approval', 'active'].includes(d.planStatus)
   const edit = (id, key, value) => setEdits((all) => ({ ...all, [id]: { ...all[id], [key]: value } }))
+  // Figures belong to one warehouse, so another one starts empty (the server drops the old ones too).
+  const move = (l, warehouseId, figures = {}) => setEdits((all) => {
+    if (warehouseId === (all[l.requestItemId]?.location_id ?? l.warehouseId)) return { ...all, [l.requestItemId]: { ...all[l.requestItemId], ...figures } }
+    const { [l.requestItemId]: _, ...others } = all
+    if (warehouseId !== l.warehouseId) return { ...others, [l.requestItemId]: { location_id: warehouseId, ...figures } }
+    return Object.keys(figures).length ? { ...others, [l.requestItemId]: figures } : others
+  })
   const short = d.lines.filter((l) => l.status === 'short')
   const [tone, message] = nextStep(d)
   const where = [d.warehouse, d.loadingPoint, d.loadingAt && formatDateTime(d.loadingAt)].filter(Boolean).join(' · ')
@@ -99,22 +106,32 @@ export default function TripLoading({ tripId }) {
             </thead>
             <tbody>
               {d.lines.map((l) => {
+                const edited = edits[l.requestItemId]
+                const several = l.warehouses.length > 1
+                const nameOf = (id) => l.warehouses.find((w) => w.id === id)?.name
+                const stock = erpStock[l.requestItemId]
                 const cell = (key, saved, label, enabled) => (canEdit && enabled ? (
                   <input type="number" min="0" step="any" inputMode="decimal" aria-label={`${label} ${l.description}`} className="input ml-auto w-28 text-right tabular-nums"
-                    value={edits[l.requestItemId]?.[key] ?? text(saved)} onChange={(e) => edit(l.requestItemId, key, e.target.value)} />
+                    value={edited?.[key] ?? (edited?.location_id ? '' : text(saved))} onChange={(e) => edit(l.requestItemId, key, e.target.value)} />
                 ) : qty(saved))
                 return (
                   <tr key={l.requestItemId}>
                     <td>
                       <span className="font-medium text-slate-900">{l.description}</span>
                       <Link to={`/requests/${l.requestId}`} className="block text-xs text-blue-700 hover:underline">{l.requestCode}</Link>
+                      {several && (canEdit ? (
+                        <select aria-label={`${tr('Gudang', 'Warehouse')} ${l.description}`} className="input mt-1 w-44" value={edited?.location_id ?? l.warehouseId} onChange={(e) => move(l, e.target.value)}>
+                          {l.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                        </select>
+                      ) : <span className="block text-xs text-slate-500">{nameOf(l.warehouseId)}</span>)}
                     </td>
                     <td className="whitespace-nowrap text-right tabular-nums">{qty(l.plannedQty)} {l.uom}</td>
                     <td className="text-right tabular-nums">
                       {cell('available_qty', l.availableQty, tr('Tersedia', 'Available'), true)}
-                      {canEdit && erpStock[l.requestItemId] && (
-                        <ErpFigure stock={erpStock[l.requestItemId]} uom={l.uom} onUse={() => edit(l.requestItemId, 'available_qty', text(erpStock[l.requestItemId].available))} />
-                      )}
+                      {canEdit && stock?.reason && <ErpFigure stock={stock} />}
+                      {canEdit && stock?.warehouses.map((s) => (
+                        <ErpFigure key={s.warehouseId} stock={s} name={several ? nameOf(s.warehouseId) : undefined} uom={l.uom} onUse={() => move(l, s.warehouseId, { available_qty: text(s.available) })} />
+                      ))}
                     </td>
                     <td className="text-right tabular-nums">{cell('loaded_qty', l.loadedQty, tr('Dimuat', 'Loaded'), d.planStatus === 'active')}</td>
                     <td>

@@ -35,6 +35,7 @@ class TripLoadingController extends Controller
         $data = $request->validate([
             'lines' => ['required', 'array', 'min:1', 'max:200'],
             'lines.*.request_item_id' => ['required', 'uuid', 'distinct'],
+            'lines.*.location_id' => ['sometimes', 'uuid'],
             'lines.*.available_qty' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:999999999'],
             'lines.*.loaded_qty' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:999999999'],
         ]);
@@ -86,6 +87,8 @@ class TripLoadingController extends Controller
                 'requestCode' => $row['item']->request->code,
                 'description' => $row['item']->description,
                 'uom' => $row['item']->uom,
+                'warehouseId' => $row['warehouseId'],
+                'warehouses' => array_map(fn (string $id, string $name) => ['id' => $id, 'name' => $name], array_keys($row['warehouses']), $row['warehouses']),
                 'plannedQty' => $row['planned'],
                 'availableQty' => $row['line']?->available_qty,
                 'loadedQty' => $row['line']?->loaded_qty,

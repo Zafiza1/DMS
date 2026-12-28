@@ -12,7 +12,7 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ can: (...c) => c.some(
 vi.mock('../api/fleet', () => ({ getTripLoading: vi.fn(), recordTripLoading: vi.fn(), buyShortage: vi.fn(), getErpStock: vi.fn() }))
 vi.mock('../api/locations', () => ({ listLocations: vi.fn(async () => ({ data: [{ id: 's1', name: 'Pemasok A' }] })) }))
 
-const line = (over) => ({ requestItemId: 'i1', requestId: 'r1', requestCode: 'DR-1', description: 'Tabung argon', uom: 'tabung', plannedQty: 25, availableQty: null, loadedQty: null, status: 'unchecked', purchase: null, ...over })
+const line = (over) => ({ requestItemId: 'i1', requestId: 'r1', requestCode: 'DR-1', description: 'Tabung argon', uom: 'tabung', plannedQty: 25, availableQty: null, loadedQty: null, status: 'unchecked', purchase: null, warehouseId: 'w1', warehouses: [{ id: 'w1', name: 'Gudang 1' }], ...over })
 const show = (lines, over = {}) => {
   api.getTripLoading.mockResolvedValue({ data: { tripId: 't1', planStatus: 'active', departed: false, warehouse: 'Gudang 2', lines, ...over } })
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><TripLoading tripId="t1" /></MemoryRouter></QueryClientProvider>)
@@ -32,8 +32,8 @@ describe('TripLoading', () => {
 
   it('shows the ERP stock and copies it only on request', async () => {
     api.getErpStock.mockResolvedValue({ data: { ok: true, lines: [
-      { requestItemId: 'i1', reason: null, onHand: 65, reserved: 1, available: 64, uom: 'PCS', sameUnit: true },
-      { requestItemId: 'i2', reason: null, onHand: 3, reserved: 2, available: 1, uom: 'PCS', sameUnit: false },
+      { requestItemId: 'i1', reason: null, warehouses: [{ warehouseId: 'w1', reason: null, onHand: 65, reserved: 1, available: 64, uom: 'PCS', sameUnit: true }] },
+      { requestItemId: 'i2', reason: null, warehouses: [{ warehouseId: 'w1', reason: null, onHand: 3, reserved: 2, available: 1, uom: 'PCS', sameUnit: false }] },
     ] } })
     show([line({ uom: 'PCS' }), line({ requestItemId: 'i2', description: 'Regulator', uom: 'BOX' })])
     await userEvent.click(await screen.findByRole('button', { name: 'Ambil stok ERP' }))
@@ -41,6 +41,30 @@ describe('TripLoading', () => {
     expect(screen.getByLabelText('Tersedia Tabung argon').value).toBe('')
     await userEvent.click(screen.getByRole('button', { name: 'Pakai' }))
     expect(screen.getByLabelText('Tersedia Tabung argon').value).toBe('64')
+  })
+
+  it('takes the goods from the warehouse whose ERP stock is used', async () => {
+    const warehouses = [{ id: 'w1', name: 'Gudang 1' }, { id: 'w3', name: 'Gudang 3' }]
+    api.recordTripLoading.mockResolvedValue({ data: {} })
+    api.getErpStock.mockResolvedValue({ data: { ok: true, lines: [{ requestItemId: 'i1', reason: null, warehouses: [
+      { warehouseId: 'w1', reason: 'NOT_IN_ERP' },
+      { warehouseId: 'w3', reason: null, onHand: 40, reserved: 0, available: 40, uom: 'tabung', sameUnit: true },
+    ] }] } })
+    show([line({ warehouses })])
+    const choice = await screen.findByLabelText('Gudang Tabung argon')
+    expect(choice.value).toBe('w1')
+    await userEvent.click(screen.getByRole('button', { name: 'Ambil stok ERP' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Pakai' }))
+    expect(choice.value).toBe('w3')
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan jumlah' }))
+    await waitFor(() => expect(api.recordTripLoading).toHaveBeenCalledWith('t1', [{ request_item_id: 'i1', location_id: 'w3', available_qty: 40 }]))
+  })
+
+  it('empties the figures when another warehouse is chosen', async () => {
+    show([line({ availableQty: 25, loadedQty: 25, status: 'loaded', warehouses: [{ id: 'w1', name: 'Gudang 1' }, { id: 'w3', name: 'Gudang 3' }] })])
+    await userEvent.selectOptions(await screen.findByLabelText('Gudang Tabung argon'), 'w3')
+    expect(screen.getByLabelText('Tersedia Tabung argon').value).toBe('')
+    expect(screen.getByLabelText('Dimuat Tabung argon').value).toBe('')
   })
 
   it('says why the ERP stock is missing', async () => {
