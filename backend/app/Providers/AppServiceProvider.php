@@ -20,6 +20,7 @@ use App\Domain\Identity\Admin\Policies\RoleChangePolicy;
 use App\Domain\Identity\Admin\Policies\UserAdminPolicy;
 use App\Domain\Identity\Auth\TokenValidity;
 use App\Domain\Identity\Models\RoleChangeRequest;
+use App\Domain\Integrations\Erp\Console\RunErpMasterSync;
 use App\Domain\Integrations\Erp\Console\RunErpSync;
 use App\Domain\Integrations\Erp\Policies\ErpConnectionPolicy;
 use App\Domain\Integrations\Erp\Policies\ErpSyncPolicy;
@@ -123,7 +124,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(PlanChangeDecided::class, fn (PlanChangeDecided $e) => $this->app->make(WorkflowNotifier::class)->changeDecided($e->change));
 
         if ($this->app->runningInConsole()) {
-            $this->commands([BootstrapAdmins::class, CloseSetupMode::class, ExpireRoleChanges::class, RenameUser::class, ResetPassword::class, RunErpSync::class]);
+            $this->commands([BootstrapAdmins::class, CloseSetupMode::class, ExpireRoleChanges::class, RenameUser::class, ResetPassword::class, RunErpMasterSync::class, RunErpSync::class]);
         }
     }
 

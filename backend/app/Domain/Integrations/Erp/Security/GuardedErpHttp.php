@@ -63,15 +63,23 @@ class GuardedErpHttp
 
         $status = $response->status();
         if ($status === 401 || $status === 403) {
-            throw ErpAdapterException::because(ErpAdapterException::AUTH_FAILED);
+            throw ErpAdapterException::because(ErpAdapterException::AUTH_FAILED, "{$path}: HTTP {$status}, ".($status === 401 ? 'API key salah, dicabut atau kedaluwarsa.' : 'API key tidak punya hak untuk data ini.'));
         }
         if ($status < 200 || $status > 299) { // includes every 3xx: redirects are never followed
-            throw ErpAdapterException::because(ErpAdapterException::UNREACHABLE);
+            throw ErpAdapterException::because(ErpAdapterException::UNREACHABLE, "{$path}: HTTP {$status}".match (true) {
+                $status === 429 => ', terlalu banyak permintaan; dicoba lagi pada sinkronisasi berikutnya.',
+                $status >= 500 => ', gangguan di sisi ERP.',
+                default => ', alamat atau parameter tidak diterima ERP.',
+            });
         }
 
         $psr = $response->toPsrResponse();
 
-        return $this->payload->decode($psr->getBody(), $psr->getHeaderLine('Content-Encoding'));
+        try {
+            return $this->payload->decode($psr->getBody(), $psr->getHeaderLine('Content-Encoding'));
+        } catch (ErpAdapterException $e) {
+            throw ErpAdapterException::because($e->reason, "{$path}: bukan JSON yang dapat dibaca atau terlalu besar.");
+        }
     }
 
     private function request(PinnedTarget $pinned, ErpConnection $connection): PendingRequest

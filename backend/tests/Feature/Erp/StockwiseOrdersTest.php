@@ -5,6 +5,7 @@ namespace Tests\Feature\Erp;
 use App\Domain\Integrations\Erp\ErpAdapterResolver;
 use App\Domain\Integrations\Erp\Security\HostResolver;
 use App\Domain\Integrations\Models\ErpConnection;
+use App\Domain\Integrations\Models\ErpSyncRunItem;
 use App\Domain\Locations\Models\Location;
 use App\Domain\MasterData\Models\Customer;
 use App\Domain\Requests\Models\DistributionRequest;
@@ -381,5 +382,78 @@ class StockwiseOrdersTest extends TestCase
         $this->syncNow();
         $this->assertSame(0, DistributionRequest::query()->where('source', 'erp')->count());
         $this->assertDatabaseHas('erp_sync_run_items', ['reason_code' => 'PAYLOAD_INVALID']);
+    }
+
+    public function test_changes_within_one_second_are_put_in_order(): void
+    {
+        $this->serve([
+            $this->order('SO/1', 'CONFIRMED', '2026-12-12T09:00:00.900000Z'),
+            $this->order('SO/2', 'CONFIRMED', '2026-12-12T09:00:00.100000Z'),
+        ]);
+        $this->assertSame('succeeded', $this->syncNow());
+        $this->assertSame(2, DistributionRequest::query()->where('source', 'erp')->count());
+    }
+
+    public function test_an_order_the_dms_does_not_take_may_be_incomplete(): void
+    {
+        $this->serve([
+            $this->order('SO/1', 'CONFIRMED', '2026-12-12T09:00:00+00:00'),
+            $this->order('SO/2', 'DRAFT', '2026-12-12T09:00:00+00:00', ['number' => null, 'date' => null, 'items' => null]),
+        ]);
+        $this->assertSame('succeeded', $this->syncNow());
+        $this->assertSame('SO/1', DistributionRequest::query()->where('source', 'erp')->sole()->business_ref_no);
+    }
+
+    public function test_one_broken_order_is_reported_by_itself_and_the_others_are_taken(): void
+    {
+        $this->serve([
+            $this->order('SO/1', 'CONFIRMED', '2026-12-12T09:00:00+00:00'),
+            $this->order('SO/2', 'CONFIRMED', '2026-12-12T10:00:00+00:00', ['items' => null]),
+            $this->order('SO/3', 'CONFIRMED', 'not a time'),
+        ]);
+        $this->assertSame('partial', $this->syncNow());
+        $this->assertSame('SO/1', DistributionRequest::query()->where('source', 'erp')->sole()->business_ref_no);
+        foreach (['SO/2' => 'items', 'SO/3' => 'updated_at'] as $number => $field) {
+            $item = ErpSyncRunItem::query()->where('doc_no', $number)->sole();
+            $this->assertSame(['failed', 'PAYLOAD_INVALID', [$field]], [$item->outcome, $item->reason_code, $item->field_names]);
+        }
+    }
+
+    public function test_a_customer_that_cannot_be_copied_does_not_stop_the_orders(): void
+    {
+        Customer::creating(fn () => throw new \RuntimeException('database refused'));
+        $this->serve([
+            $this->order('SO/1', 'CONFIRMED', '2026-12-12T08:00:00+00:00', ['customer' => 'PT BARU', 'delivery_address' => 'Jl. Pabrik 9']),
+            $this->order('SO/2', 'CONFIRMED', '2026-12-12T09:00:00+00:00'),
+        ]);
+        $this->assertSame('succeeded', $this->syncNow());
+        $this->assertSame(2, DistributionRequest::query()->where('source', 'erp')->count());
+        $this->assertDatabaseHas('request_warnings', ['code' => 'ERP_NEEDS_COMPLETION']);
+    }
+
+    public function test_a_failed_run_says_which_call_failed_and_why(): void
+    {
+        $answers = [
+            'ERP_AUTH_FAILED' => [[401, 'HTTP 401'], [403, 'HTTP 403']],
+            'ERP_UNREACHABLE' => [[404, 'HTTP 404'], [429, 'HTTP 429'], [500, 'HTTP 500']],
+        ];
+        foreach ($answers as $code => $cases) {
+            foreach ($cases as [$status, $text]) {
+                Http::swap(new Factory);
+                Http::fake(fn () => Http::response(['error' => ['message' => 'text of the ERP']], $status));
+                $run = $this->sync(app(ErpAdapterResolver::class)->make('ERP-A'));
+                $this->assertSame(['failed', $code], [$run->status, $run->error_code]);
+                $this->assertStringContainsString('/sales-orders', $run->error_message);
+                $this->assertStringContainsString($text, $run->error_message);
+                $this->assertStringNotContainsString('text of the ERP', $run->error_message);
+            }
+        }
+
+        $order = $this->order('SO/1', 'CONFIRMED', '2026-12-12T09:00:00+00:00');
+        unset($order['delivery_method']);
+        $this->serve([$order]);
+        $run = $this->sync(app(ErpAdapterResolver::class)->make('ERP-A'));
+        $this->assertSame('PAYLOAD_INVALID', $run->error_code);
+        $this->assertStringContainsString('data.*.delivery_method', $run->error_message);
     }
 }

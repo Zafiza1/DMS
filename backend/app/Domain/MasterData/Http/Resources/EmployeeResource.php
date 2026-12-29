@@ -18,6 +18,7 @@ class EmployeeResource extends JsonResource
             'departmentId' => $this->department_id,
             'department' => $this->department?->name,
             'position' => $this->position,
+            'siteCode' => $this->site_code,
             'phone' => $this->phone,
             'email' => $this->email,
             'notes' => $this->notes,

@@ -41,6 +41,7 @@ class ErpSyncService
         $run = $this->registry->start($system, $trigger, $userId, $queuedRunId);
         $counts = ['read' => 0, 'created' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0, 'warned' => 0, 'unidentified' => 0];
         $errorCode = null;
+        $detail = null;
 
         try {
             $adapter ??= $this->adapters->make($system);
@@ -50,6 +51,7 @@ class ErpSyncService
             return $run->refresh(); // taken over and closed as RUN_ABANDONED: write nothing more
         } catch (ErpAdapterException $e) {
             $errorCode = $e->reason;
+            $detail = $e->detail;
             $aborted = true;
         } catch (Throwable $e) {
             Log::warning('ERP run aborted', ['system' => $system, 'exception' => $e::class]); // class only: no message, no payload (SR-33)
@@ -66,7 +68,7 @@ class ErpSyncService
         };
         // Payloads that could not even be identified are not silent: the run says so (review F3).
         $errorCode ??= $counts['unidentified'] > 0 ? 'PAYLOAD_INVALID' : null;
-        $this->registry->finish($run, $status, $counts, $errorCode);
+        $this->registry->finish($run, $status, $counts, $errorCode, $detail);
 
         return $run->refresh();
     }

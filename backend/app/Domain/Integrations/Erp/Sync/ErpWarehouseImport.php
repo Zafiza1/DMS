@@ -49,23 +49,34 @@ class ErpWarehouseImport
 
         DB::transaction(function () use ($actor, $chosen): void {
             foreach ($chosen as $warehouse) {
-                // Compared again inside the transaction, one by one: an earlier line may have created the match.
-                $row = $this->compare([$warehouse])->first();
-                if ($row['status'] === 'linked') {
-                    continue;
-                }
-                $location = $row['location'] ?? new Location([
-                    'code' => FreeCode::for(Location::class, $warehouse->code, 'GUDANG'), 'name' => $warehouse->name, 'type' => LocationType::Warehouse->value,
-                    'address' => $warehouse->address ?? self::UNKNOWN, 'city' => self::UNKNOWN, 'region' => self::UNKNOWN, 'is_active' => $warehouse->isActive,
-                ]);
-                $before = $location->exists ? ['erp_partner_code' => $location->erp_partner_code] : null;
-                if (! $location->exists) {
-                    $location->forceFill(['source' => 'master', 'created_by' => $actor->id]);
-                }
-                $location->forceFill(['erp_partner_code' => $warehouse->code, 'updated_by' => $actor->id])->save();
-                AuditLogger::record('erp.warehouse_linked', $location, $before, ['code' => $location->code, 'erp_partner_code' => $warehouse->code], $actor->id);
+                $this->link($warehouse, $actor);
             }
         });
+    }
+
+    /** @return string what it was: linked, match or new; `inactive` when a new one is not in use in the ERP and was left out */
+    public function link(ErpWarehouse $warehouse, ?User $actor, bool $activeOnly = false): string
+    {
+        // Compared now, one by one: an earlier line may have created the match.
+        $row = $this->compare([$warehouse])->first();
+        if ($row['status'] === 'linked') {
+            return 'linked';
+        }
+        if ($activeOnly && $row['status'] === 'new' && ! $warehouse->isActive) {
+            return 'inactive';
+        }
+        $location = $row['location'] ?? new Location([
+            'code' => FreeCode::for(Location::class, $warehouse->code, 'GUDANG'), 'name' => $warehouse->name, 'type' => LocationType::Warehouse->value,
+            'address' => $warehouse->address ?? self::UNKNOWN, 'city' => self::UNKNOWN, 'region' => self::UNKNOWN, 'is_active' => $warehouse->isActive,
+        ]);
+        $before = $location->exists ? ['erp_partner_code' => $location->erp_partner_code] : null;
+        if (! $location->exists) {
+            $location->forceFill(['source' => 'master', 'created_by' => $actor?->id]);
+        }
+        $location->forceFill(['erp_partner_code' => $warehouse->code, 'updated_by' => $actor->id ?? $location->updated_by])->save();
+        AuditLogger::record('erp.warehouse_linked', $location, $before, ['code' => $location->code, 'erp_partner_code' => $warehouse->code], $actor?->id);
+
+        return $row['status'];
     }
 
     /**

@@ -35,9 +35,15 @@ function route(path, opts) {
   if (path === '/integrations/erp/sync') return Promise.resolve({ data: { runId: 'r2', status: 'queued' } })
   if (path === '/integrations/erp/connection' && opts?.method === 'PUT') return Promise.resolve({ data: { ...CONN, baseUrl: opts.body.base_url } })
   if (path === '/integrations/erp/connection') return Promise.resolve({ data: CONN })
+  if (path === '/integrations/erp/master-data') return Promise.resolve({ data: opts?.method === 'POST' ? { status: 'queued' } : MASTER })
   if (path === '/integrations/erp/status-key') return Promise.resolve(opts.method === 'POST' ? { data: { key: 'dms_rahasia123' } } : null)
   if (path === '/integrations/erp/connection/test') return Promise.resolve({ data: { ok: false, error: 'ERP_UNREACHABLE' } })
   return Promise.reject(new Error('unexpected ' + path))
+}
+const COUNTS = { created: 0, linked: 0, updated: 0, unchanged: 0, inactive: 0, failed: 0, error: null }
+const MASTER = {
+  status: 'partial', startedAt: '2026-12-29T01:00:00Z', finishedAt: '2026-12-29T01:01:00Z', unknownDepartments: ['Produksi'],
+  sections: { customers: { ...COUNTS, created: 7 }, employees: { ...COUNTS, error: 'ERP_AUTH_FAILED /organization/employees: HTTP 403' } },
 }
 const CONN = { system: 'SAP', baseUrl: 'https://erp.example.com/api', authType: 'api_key', hasSecret: true, secretChangedAt: '2026-12-01T00:00:00Z', isActive: true, intervalMinutes: 15 }
 
@@ -134,5 +140,24 @@ describe('ERP connection screen (SCR-19)', () => {
     show(<ErpConnection />)
     await userEvent.click(await screen.findByRole('button', { name: /Uji koneksi/ }))
     expect(await screen.findByText('ERP tidak dapat dihubungi')).toBeTruthy()
+  })
+
+  it('takes all master data and shows how each list went', async () => {
+    as('super_admin')
+    show(<ErpConnection />)
+    expect(await screen.findByText(/7 baru/)).toBeTruthy()
+    expect(screen.getByText(/HTTP 403/)).toBeTruthy()
+    expect(screen.getByText(/Produksi/)).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Tarik semua data master' }))
+    expect(api).toHaveBeenCalledWith('/integrations/erp/master-data', { method: 'POST' })
+  })
+
+  it('names the rights the ERP key lacks when the connection itself works', async () => {
+    as('super_admin')
+    api.mockImplementation((path, opts) => (path === '/integrations/erp/connection/test' ? Promise.resolve({ data: { ok: true, missingRights: ['sales_orders.read'] } }) : route(path, opts)))
+    show(<ErpConnection />)
+    await userEvent.click(await screen.findByRole('button', { name: /Uji koneksi/ }))
+    expect((await screen.findByText(/API key belum punya hak/)).textContent).toContain('sales_orders.read')
+    expect(screen.queryByText('Koneksi berhasil.')).toBeNull()
   })
 })

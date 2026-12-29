@@ -8,8 +8,10 @@ use App\Domain\Locations\Models\Location;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 use Tests\Support\FakeHostResolver;
 use Tests\TestCase;
 
@@ -90,6 +92,23 @@ class StockwiseWarehousesTest extends TestCase
     {
         Http::fake(['https://erp.example.test/api/v1/ping' => Http::response(['data' => ['scopes' => ['warehouses.read']]])]);
         $this->postJson('/api/v1/integrations/erp/connection/test')->assertOk()->assertJsonPath('data.ok', true);
+    }
+
+    public function test_the_connection_test_names_the_rights_the_key_lacks(): void
+    {
+        $answer = function (array $data): TestResponse {
+            Http::swap(new Factory);
+            Http::fake(['*/ping' => Http::response($data)]);
+
+            return $this->postJson('/api/v1/integrations/erp/connection/test')->assertOk()->assertJsonPath('data.ok', true);
+        };
+        $all = ['sales_orders.read', 'warehouses.read', 'stock.read', 'partners.read', 'items.read', 'masters.read', 'organization.read'];
+
+        $answer(['data' => ['scopes' => $all]])->assertJsonPath('data.missingRights', []);
+        $answer(['data' => ['scopes' => array_slice($all, 1)]])->assertJsonPath('data.missingRights', ['sales_orders.read']);
+        $answer(['data' => []])->assertJsonPath('data.missingRights', []); // the ERP does not say: nothing to report
+        config(['erp.purchase_orders' => true]);
+        $answer(['data' => ['scopes' => $all]])->assertJsonPath('data.missingRights', ['purchase_orders.read']);
     }
 
     public function test_only_who_manages_the_connection_may_use_it(): void
