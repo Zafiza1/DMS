@@ -29,13 +29,13 @@ export default function LoadBoard({ state, requestsById, tripLabels, readOnly, o
       <div className="mb-2">
         <PanelHeader id="waiting-heading" icon="package" tone={waiting.length ? 'amber' : 'emerald'} title={tr('Menunggu dimuat', 'Waiting to be loaded')}
           aside={!readOnly && <RequestPicker exclude={requestIds} onPick={onAddRequest} />}>
-            {readOnly ? tr('Barang yang belum ada di trip.', 'Goods not on a trip.') : tr('Seret ke armada.', 'Drag onto a vehicle.')}
+            {readOnly ? tr('Barang yang belum ada di perjalanan.', 'Goods not on a trip.') : tr('Seret ke armada.', 'Drag onto a vehicle.')}
         </PanelHeader>
       </div>
 
       {waiting.length === 0 ? (
         <p className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-[13px] font-medium text-emerald-800">
-          <Icon name="checkCircle" />{requestIds.length ? tr('Semua sudah dimuat ke trip.', 'Everything is loaded onto trips.') : tr('Belum ada request — tambahkan request tervalidasi untuk direncanakan.', 'No requests yet — add validated requests to plan.')}
+          <Icon name="checkCircle" />{requestIds.length ? tr('Semua sudah dimuat ke perjalanan.', 'Everything is loaded onto trips.') : tr('Belum ada permintaan — tambahkan permintaan tervalidasi untuk direncanakan.', 'No requests yet — add validated requests to plan.')}
         </p>
       ) : (
         <ul className="grid gap-2">
@@ -73,14 +73,14 @@ export default function LoadBoard({ state, requestsById, tripLabels, readOnly, o
                 </p>
                 {!readOnly && (
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <select value="" aria-label={tr(`Muat ${request.code} ke trip`, `Load ${request.code} onto a trip`)} onChange={(e) => {
+                    <select value="" aria-label={tr(`Muat ${request.code} ke perjalanan`, `Load ${request.code} onto a trip`)} onChange={(e) => {
                         const v = e.target.value
                         if (v.startsWith('vehicle:')) onLoadVehicle(request.id, v.slice(8))
                         else if (v) onLoad(request.id, v)
                       }}
                       className="min-w-0 flex-1 border px-2 py-1 text-xs">
                       <option value="">{tr('Muat ke…', 'Load onto…')}</option>
-                      {state.trips.map((t, i) => <option key={t.key} value={t.key}>{tripLabels[t.key] || `Trip ${i + 1}`}</option>)}
+                      {state.trips.map((t, i) => <option key={t.key} value={t.key}>{tripLabels[t.key] || tr(`Perjalanan ${i + 1}`, `Trip ${i + 1}`)}</option>)}
                       {vehicleOptions.length > 0 && <optgroup label={tr('Armada kosong', 'Free vehicles')}>{vehicleOptions.map((v) => <option key={v.id} value={`vehicle:${v.id}`}>{v.plateNo} · {vehicleType(v.type)}</option>)}</optgroup>}
                     </select>
                     <button type="button" onClick={() => onRemoveRequest(request.id)} aria-label={tr(`Hapus ${request.code} dari rencana`, `Remove ${request.code} from the plan`)}
@@ -92,9 +92,9 @@ export default function LoadBoard({ state, requestsById, tripLabels, readOnly, o
           })}
         </ul>
       )}
-      {!readOnly && loadedCount > 0 && waiting.length > 0 && <p className="mt-2 text-xs text-slate-500">{tr(`${loadedCount} request sudah dimuat penuh.`, `${loadedCount} request(s) fully loaded.`)}</p>}
+      {!readOnly && loadedCount > 0 && waiting.length > 0 && <p className="mt-2 text-xs text-slate-500">{tr(`${loadedCount} permintaan sudah dimuat penuh.`, `${loadedCount} request(s) fully loaded.`)}</p>}
       {!readOnly && waiting.some(({ request }) => !state.shipments.some((s) => s.requestId === request.id)) && (
-        <p className="mt-2 text-xs text-slate-500">{tr('Request yang tidak dimuat sama sekali tidak disimpan dalam rencana.', 'Requests with nothing loaded are not kept in the plan when you save.')}</p>
+        <p className="mt-2 text-xs text-slate-500">{tr('Permintaan yang tidak dimuat sama sekali tidak disimpan dalam rencana.', 'Requests with nothing loaded are not kept in the plan when you save.')}</p>
       )}
     </section>
   )

@@ -4,6 +4,7 @@ namespace App\Domain\MasterData\Services;
 
 use App\Domain\Audit\Services\AuditLogger;
 use App\Models\User;
+use App\Support\Language\Language;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -90,7 +91,7 @@ class MasterRecordService
             return $write();
         } catch (UniqueConstraintViolationException $e) {
             $field = collect(['erp_partner_code', 'employee_no'])->first(fn (string $f) => str_contains($e->getMessage(), $f), 'code');
-            throw ValidationException::withMessages([$field => 'Kode ini sudah dipakai.']);
+            throw ValidationException::withMessages([$field => Language::pick('Kode ini sudah dipakai.', 'This code is already in use.')]);
         }
     }
 }

@@ -159,7 +159,7 @@ export default function FieldApp({ services }) {
 
   return (
     <main className="mx-auto min-h-screen max-w-xl bg-canvas px-4 pb-8">
-      {!persisted && <p role="alert" className="mb-3 rounded bg-amber-50 p-2 text-sm text-amber-800">Penyimpanan tidak permanen: data bisa terhapus oleh browser. Pasang aplikasi ke layar utama.</p>}
+      {!persisted && <p role="alert" className="mb-3 rounded bg-amber-50 p-2 text-sm text-amber-800">Penyimpanan tidak permanen: data bisa terhapus oleh peramban. Pasang aplikasi ke layar utama.</p>}
       <Routes>
         <Route path="/trips" element={<TripsPage session={session} sync={sync} data={data} actions={actions} />} />
         <Route path="/trips/:id" element={<TripDetailPage session={session} data={data} actions={actions} />} />

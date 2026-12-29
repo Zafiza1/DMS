@@ -28,7 +28,7 @@ export default function ConstraintPanel({ validation, dirty, saved, checking, on
         {saved && !dirty && validation && (
           errors === 0 && warnings === 0
             ? <p className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 font-medium text-emerald-800"><Icon name="checkCircle" />{tr('Semua aman — tidak ditemukan masalah', 'All clear — no problems found')}</p>
-            : <p className="flex flex-wrap gap-1.5">{errors > 0 && <Badge tone="red">{tr(`${errors} error — wajib diperbaiki`, `${errors} error(s) — must fix`)}</Badge>}{warnings > 0 && <Badge tone="amber">{tr(`${warnings} peringatan — tinjau`, `${warnings} warning(s) — review`)}</Badge>}</p>
+            : <p className="flex flex-wrap gap-1.5">{errors > 0 && <Badge tone="red">{tr(`${errors} kesalahan — wajib diperbaiki`, `${errors} error(s) — must fix`)}</Badge>}{warnings > 0 && <Badge tone="amber">{tr(`${warnings} peringatan — tinjau`, `${warnings} warning(s) — review`)}</Badge>}</p>
         )}
       </div>
 
@@ -59,7 +59,7 @@ export default function ConstraintPanel({ validation, dirty, saved, checking, on
               )
             })}
           </ul>
-          <p className="mt-2 text-xs text-slate-500">{tr('Perkiraan dari baris request. Berat, volume, dan luas dek dicek server; hasil pengecekan tersimpan yang berlaku.', 'Estimated from the request lines. Weight, volume and deck area are checked by the server; the saved check result is what counts.')}</p>
+          <p className="mt-2 text-xs text-slate-500">{tr('Perkiraan dari baris permintaan. Berat, volume, dan luas dek dicek server; hasil pengecekan tersimpan yang berlaku.', 'Estimated from the request lines. Weight, volume and deck area are checked by the server; the saved check result is what counts.')}</p>
         </div>
       )}
     </section>

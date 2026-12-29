@@ -5,6 +5,7 @@ namespace App\Domain\Fleet\Http\Requests;
 use App\Domain\Fleet\Enums\VehicleOwnership;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Requests\Enums\CargoClass;
+use App\Support\Language\Language;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -91,13 +92,13 @@ class VehicleRequest extends FormRequest
             $to = $to === null ? null : Carbon::parse($to)->startOfDay();
 
             if ($from !== null && $to !== null && $to->lt($from)) {
-                $validator->errors()->add('contract_to', 'contract_to must be on or after contract_from.');
+                $validator->errors()->add('contract_to', Language::pick('Akhir kontrak tidak boleh sebelum awal kontrak.', 'The contract cannot end before it starts.'));
             }
             $becomesLeased = $ownership !== null && $ownership !== VehicleOwnership::Own->value && ($stored === null || $this->has('ownership'));
             if ($becomesLeased) {
                 foreach (['contract_from', 'contract_to'] as $key) {
                     if ($value($key) === null) {
-                        $validator->errors()->add($key, "{$key} is required for rental and vendor vehicles.");
+                        $validator->errors()->add($key, Language::pick($key === 'contract_from' ? 'Awal kontrak wajib diisi untuk kendaraan sewa dan vendor.' : 'Akhir kontrak wajib diisi untuk kendaraan sewa dan vendor.', $key === 'contract_from' ? 'The contract start is required for rental and vendor vehicles.' : 'The contract end is required for rental and vendor vehicles.'));
                     }
                 }
             }

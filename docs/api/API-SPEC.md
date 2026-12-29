@@ -66,13 +66,13 @@ Messages are the default Indonesian texts; `{x}` marks values filled by the serv
 **A. Request, intake and ERP**
 | HTTP | Code | Message (id) | Notes |
 |---|---|---|---|
-| 422 | URGENT_REASON_REQUIRED | Alasan urgent wajib diisi (min. 10 karakter) | priority `urgent` without reason (entry, validation, change of priority); reason is trimmed first |
-| 422 | URGENT_REASON_TOO_LONG | Alasan urgent maksimal 500 karakter | |
+| 422 | URGENT_REASON_REQUIRED | Alasan mendesak wajib diisi (min. 10 karakter) | priority `urgent` without reason (entry, validation, change of priority); reason is trimmed first |
+| 422 | URGENT_REASON_TOO_LONG | Alasan mendesak maksimal 500 karakter | |
 | removed | EVIDENCE_REQUIRED | (no longer emitted) | 2026-12-23: the request form no longer asks for a channel or evidence; both stay optional in the API |
 | 422 | REQUEST_INCOMPLETE | Data request belum lengkap: {fields} | submit of an ERP draft still incomplete (FR-006b); `details` lists fields |
 | 422 | CARGO_DIMENSIONS_REQUIRED | Berat, volume, dan luas muatan wajib diisi (lebih dari 0): {fields} | **(CR-0002)** `POST /requests/{id}/validate` with `decision=validate` when `cargo_weight_kg`, `cargo_volume_m3` or `cargo_area_m2` is empty or not > 0 (after any Supervisor correction in the same call); `details[].field` lists them. Also a plan violation for a request that was validated before CR-0002 and still lacks them |
-| 403 | SOD_OWN_ENTRY | Anda tidak dapat memvalidasi request yang Anda entry sendiri | validate by `entered_by` |
-| 403 | SOD_OWN_COMPLETION | Anda tidak dapat memvalidasi request yang Anda lengkapi sendiri | validate by `completed_by` or `submitted_by` |
+| 403 | SOD_OWN_ENTRY | Anda tidak dapat memvalidasi permintaan yang Anda buat sendiri | validate by `entered_by` |
+| 403 | SOD_OWN_COMPLETION | Anda tidak dapat memvalidasi permintaan yang Anda lengkapi sendiri | validate by `completed_by` or `submitted_by` |
 | 409 | REQUEST_STATE_INVALID | Status request tidak mengizinkan aksi ini ({status}) | illegal transition |
 | 422 | ATTACHMENT_TYPE_NOT_ALLOWED, ATTACHMENT_TOO_LARGE, ATTACHMENT_LIMIT_REACHED | Jenis berkas tidak diizinkan (hanya PDF, JPEG, PNG, WebP); Berkas terlalu besar (maks. {n} MB); Jumlah lampiran sudah penuh (maks. {n} per request) | **addition (T-056)**: `details[].issue` under `VALIDATION_FAILED`, request intake attachments; a PDF that is also markup, an image over 16 megapixels or beyond the PHP memory budget are refused with these issues too |
 | 422 | LOCATION_INACTIVE | Lokasi {code} tidak aktif | stop uses an inactive location |
@@ -88,16 +88,16 @@ Messages are the default Indonesian texts; `{x}` marks values filled by the serv
 | warning | ERP_ANOMALY | Dokumen ERP tidak biasa, mohon periksa sebelum divalidasi | PC-07 hint; `data.reasons` in WEIGHT_ABOVE_THRESHOLD, QTY_ABOVE_THRESHOLD, NEW_PARTNER, UNKNOWN_LOCATION; listed in `GET /requests/control-view` as `erpAnomalies[]` |
 | warning | ERP_REVISION_AVAILABLE | Revisi ERP baru tersedia | to Admin, Admin edits kept |
 | warning | ERP_REVISION_AFTER_VALIDATION | Dokumen ERP direvisi setelah divalidasi | to Supervisors and Manager |
-| warning | ERP_DOCUMENT_CANCELLED | Dokumen ERP dibatalkan di ERP, putuskan batalkan atau pertahankan request | |
-| warning | ERP_PO_RECEIVED | Menurut ERP, semua barang PO ini sudah diterima gudang. Batalkan request bila tidak perlu dijemput | purchase order `RECEIVED` before the truck left |
+| warning | ERP_DOCUMENT_CANCELLED | Dokumen ERP dibatalkan di ERP, putuskan batalkan atau pertahankan permintaan | |
+| warning | ERP_PO_RECEIVED | Menurut ERP, semua barang PO ini sudah diterima gudang. Batalkan permintaan bila tidak perlu dijemput | purchase order `RECEIVED` before the truck left |
 | warning | ERP_PO_PARTLY_RECEIVED | Menurut ERP, sebagian barang PO ini sudah diterima gudang. Belum diterima: {fields} | purchase order `PARTIAL_RECEIVED` before the truck left |
 | warning | ERP_PO_CLOSED | PO ini sudah ditutup di ERP. Pastikan barangnya masih perlu dijemput | purchase order `CLOSED` before the truck left |
 | warning | ERP_SYNC_FAILED | Sinkronisasi ERP gagal: {reason} | banner for Admin and Manager |
 | warning | WEIGHT_MISSING_ENTRY | Berat belum diisi, wajib sebelum perencanaan | on request entry (warning) |
 | run item | UNMAPPED_DOC_TYPE, STALE_REVISION, UNCHANGED, CANCELLED_BEFORE_IMPORT, GOODS_RECEIVED, GOODS_HANDED_OVER, REQUEST_TERMINAL, PAYLOAD_INVALID, RUN_ABANDONED, CHANGED_AT_IN_FUTURE, ERP_ORDER_VIOLATION, RUN_CAP_REACHED, QUARANTINED | sync-run item and run reasons (ADR-0005); `error_message` holds only a code plus fixed text | |
 | 404 | QUARANTINE_NOT_FOUND | Dokumen karantina tidak ditemukan | retry of unknown id |
-| 403 | ERP_MOCK_IN_PRODUCTION | Mode contoh (mock) tidak diizinkan di produksi | production guard (ADR-0005 D9); answered by `POST /integrations/erp/connection/test` and by the adapter resolver when `APP_ENV=production` and the driver is the mock, unless `ERP_ALLOW_MOCK_IN_PRODUCTION=true` (T-071) |
-| 422 | SECRET_REQUIRED_FOR_NEW_HOST | Host ERP diubah: masukkan secret baru | **addition (T-071)**: `PUT /integrations/erp/connection` with a changed host, port or scheme and no `secret`; the old secret is discarded |
+| 403 | ERP_MOCK_IN_PRODUCTION | Mode contoh tidak diizinkan di produksi | production guard (ADR-0005 D9); answered by `POST /integrations/erp/connection/test` and by the adapter resolver when `APP_ENV=production` and the driver is the mock, unless `ERP_ALLOW_MOCK_IN_PRODUCTION=true` (T-071) |
+| 422 | SECRET_REQUIRED_FOR_NEW_HOST | Alamat ERP diubah: masukkan kunci rahasia baru | **addition (T-071)**: `PUT /integrations/erp/connection` with a changed host, port or scheme and no `secret`; the old secret is discarded |
 | 422 | HOST_NOT_ALLOWED, PORT_NOT_ALLOWED, URL_INSECURE | Host ERP tidak ada di daftar yang diizinkan; Port ERP tidak diizinkan; URL ERP harus https tanpa kredensial | **addition (T-071)**: `details[].issue` under `VALIDATION_FAILED` on `base_url` (empty allow-list denies all; user info, backslash, query and fragment count as `URL_INSECURE`) |
 
 **B. Plan, capacity, readiness (constraint engine, `violations[]` and 422)**
@@ -117,7 +117,7 @@ Existing v0.7 codes are kept except the renames in the last row of this table.
 | error | VEHICLE_DOUBLE_BOOKED, CREW_DOUBLE_BOOKED | {resource} sudah dipakai {plan} pada waktu yang sama | other plan submitted or active; both named; red on the board |
 | warning | VEHICLE_TENTATIVELY_BOOKED, CREW_TENTATIVELY_BOOKED | {resource} juga dipakai draft {plan} | amber |
 | warning | DOCUMENT_EXPIRING | {doc} {name/plate} habis dalam {n} hari | within the warning window (default 30 days) |
-| warning | CHECKLIST_NONCRITICAL_FAILED | Ada item checklist (tidak kritis) yang gagal; kendaraan belum siap sampai Supervisor menutupnya | start-gate warning (never a reason) and a `trip_readiness_warnings` row (`document = checklist`, resource the vehicle), one open per trip, cleared only with `POST /readiness/warnings/{id}/clear`; the daily re-check never resolves it (T-067) |
+| warning | CHECKLIST_NONCRITICAL_FAILED | Ada butir daftar periksa (tidak kritis) yang gagal; kendaraan belum siap sampai Supervisor menutupnya | start-gate warning (never a reason) and a `trip_readiness_warnings` row (`document = checklist`, resource the vehicle), one open per trip, cleared only with `POST /readiness/warnings/{id}/clear`; the daily re-check never resolves it (T-067) |
 | warning | TIME_WINDOW_MISSED, DEADLINE_MISSED | existing | |
 | warning | DEADLINE_AT_RISK | Batas waktu terancam | NFR-010 |
 | error | TRIP_NO_VEHICLE, TRIP_NO_DRIVER, TRIP_MULTIPLE_DRIVERS, TRIP_NO_SCHEDULE, TRIP_NO_JOBS, SHIPMENT_NOT_ON_TRIP, SHIPMENT_ON_MULTIPLE_TRIPS, INVALID_SHIPMENT_LINE | existing codes and messages | |
@@ -139,10 +139,10 @@ The plan services used generic 409/403 HTTP exceptions with English texts that s
 | 409 | PLAN_TRIPS_UNDER_WAY | Rencana ini punya perjalanan yang sudah berjalan ({trips}). Gunakan perubahan terkontrol | cancel of an active plan with started trips |
 | 409 | TRIP_STARTED | Perjalanan {trip} sudah berangkat dan tidak dapat dibatalkan | `POST /trips/{id}/cancel` of a trip past `ready` (T-063, R-2) |
 | 409 | TRIP_STATE_INVALID | Status perjalanan tidak mengizinkan aksi ini ({status}) | assign or cancel of a trip that is already cancelled (T-063) |
-| 409 | REQUESTS_CHANGED | Request berubah sejak perencanaan. Periksa ulang rencana ini | a request of the plan was cancelled, changed or taken by another plan before submit/approve |
+| 409 | REQUESTS_CHANGED | Permintaan berubah sejak perencanaan. Periksa ulang rencana ini | a request of the plan was cancelled, changed or taken by another plan before submit/approve |
 | 403 | PLAN_CHANGE_ONLY_REQUESTER | Hanya pengaju yang dapat menarik permintaan perubahan ini | withdraw by someone else |
-| 403 | SOD_OWN_CHANGE_REQUEST | Anda tidak dapat memutuskan permintaan perubahan yang Anda ajukan sendiri. Minta Manager lain | requester decides own change |
-| 403 | SOD_OWN_PLAN | Anda ikut menyusun, mengubah, atau mengajukan rencana ini. Persetujuan harus dari Manager lain | approver built, edited or submitted the plan |
+| 403 | SOD_OWN_CHANGE_REQUEST | Anda tidak dapat memutuskan permintaan perubahan yang Anda ajukan sendiri. Minta Manajer lain | requester decides own change |
+| 403 | SOD_OWN_PLAN | Anda ikut menyusun, mengubah, atau mengajukan rencana ini. Persetujuan harus dari Manajer lain | approver built, edited or submitted the plan |
 
 **Texts written by the builder, for product confirmation (T-058).** The spec gives no Indonesian text for these, so the agent wrote generic ones that need a product-owner sign-off: BAD_REQUEST "Permintaan tidak dapat dibaca"; METHOD_NOT_ALLOWED "Metode permintaan tidak diizinkan"; VALIDATION_FAILED "Data yang dikirim belum valid, periksa isian Anda"; BUSINESS_RULE_VIOLATION "Aturan bisnis tidak terpenuhi, periksa pelanggaran yang tercantum"; INTERNAL_ERROR "Terjadi gangguan, coba lagi" (the spec's 5xx text); LOCATION_NOT_FOUND "Lokasi tidak ditemukan"; and every code of B2 above. `{status}` in `PLAN_STATE_INVALID` and `PLAN_CHANGE_ALREADY_DECIDED` is filled with the English enum value ("active", "cancelled") inside the Indonesian sentence (T-058 N3): product decides whether it needs a localized label. Codes beyond the spec text (LOCATION_NOT_FOUND, ERP_PARTNER_CODE_TAKEN, POSSIBLE_DUPLICATE, METHOD_NOT_ALLOWED, BUSINESS_RULE_VIOLATION) are marked as additions in `ErrorCatalogue`. **T-053 (role administration), for product confirmation:** the agent also wrote the texts of `PASSWORD_CHANGE_REQUIRED` ("Anda harus mengganti kata sandi sebelum melanjutkan"), `ROLE_CHANGE_PENDING` (issue under 409 `CONFLICT`), `NO_CHANGE`, `ROLE_IN_ADD_AND_REMOVE`, `ROLE_UNAVAILABLE`, `ONE_SENSITIVE_CHANGE`, and the placeholder `:role` in `LAST_PRIVILEGED_ROLE`; all role administration errors leave through the one renderer, so they carry `error.correlationId` and the 403 gates (`FORBIDDEN` for a `field` or wildcard token, `PASSWORD_CHANGE_REQUIRED`) have the same envelope. `ROLE_CHANGE_STALE` has one text for every stale cause.
 
@@ -161,13 +161,13 @@ The plan services used generic 409/403 HTTP exceptions with English texts that s
 | HTTP / result | Code | Message (id) | Notes |
 |---|---|---|---|
 | event rejected | PLAN_CHANGED | Rencana berubah, perjalanan ini sudah diperbarui | plan version no longer current |
-| event rejected | VEHICLE_DOWNTIME | Kendaraan sedang downtime | |
+| event rejected | VEHICLE_DOWNTIME | Kendaraan sedang rusak | |
 | event rejected | VEHICLE_DOCUMENT_EXPIRED, CREW_DOCUMENT_EXPIRED | as in B | start gate |
-| event rejected | CHECKLIST_INCOMPLETE | Checklist kendaraan belum selesai atau ada item kritis gagal | |
+| event rejected | CHECKLIST_INCOMPLETE | Daftar periksa kendaraan belum selesai atau ada butir kritis gagal | |
 | event rejected | CREW_NOT_CHECKED_IN | {Kernet/Supir} {name} belum check-in | names the person |
 | event rejected | LOADING_INCOMPLETE | Barang belum selesai dimuat | goods leaving a warehouse without full stock and loaded quantity |
 | event rejected | LOADING_CHECK_MISSING | Pemeriksaan muat belum dicatat | cargo class other than `general`, `fragile` |
-| event rejected / 403 | ONLY_DRIVER_CAN_START | Hanya supir yang dapat memulai perjalanan | also finish |
+| event rejected / 403 | ONLY_DRIVER_CAN_START | Hanya sopir yang dapat memulai perjalanan | also finish |
 | event rejected | CHECKIN_TOO_EARLY | Check-in dibuka {n} jam sebelum berangkat | window default 3 h; a repeat check-in is a no-op, not an error |
 | event rejected | TRIP_ALREADY_STARTED, STOP_ALREADY_COMPLETED, TRIP_NOT_STARTED | Perjalanan sudah dimulai / Titik sudah selesai / Perjalanan belum dimulai | state conflicts |
 | event rejected | TRIP_CANCELLED, TRIP_NOT_ASSIGNED | Perjalanan dibatalkan / Anda tidak lagi ditugaskan | |
@@ -191,22 +191,22 @@ The plan services used generic 409/403 HTTP exceptions with English texts that s
 |---|---|---|---|
 | 403 | SOD_LOADING_CHECK | Anda ikut menyusun rencana ini. Pemeriksaan muat harus dicatat Supervisor lain. | |
 | 422 | NOTE_REQUIRED | Catatan wajib diisi | clearing downtime, role change reason |
-| 409 | NOT_IN_DOWNTIME | Kendaraan tidak sedang downtime | |
+| 409 | NOT_IN_DOWNTIME | Kendaraan tidak sedang rusak | |
 | 409 | CREW_LEAVE_OVERLAP | Periode cuti bertumpuk dengan cuti lain | `POST /crew/{id}/leaves` overlaps a leave of the same member (T-065) |
 | 422 | RANGE_TOO_LARGE | Rentang tanggal maksimal :max hari | `GET /schedule-board` with more than 14 days (T-069, addition) |
-| 409 | DOWNTIME_ACTIVE | Kendaraan sedang downtime, gunakan "Hapus downtime" dengan catatan | `POST /vehicles/{id}/status` to `available` while a downtime block exists |
-| 409 | CRITICAL_CHANGE_NEEDS_MANAGER | Perubahan item kritis perlu konfirmasi Manager | checklist template |
-| 403 | ON_BEHALF_NOT_ALLOWED | Anggota kru ini harus check-in sendiri | on-behalf only for crew without login on the same trip |
-| 403 | LOCATION_CREATE_RESTRICTED | Anda hanya dapat menambah lokasi dari formulir request | server-enforced Admin rule |
-| 409 | CHECKLIST_ALREADY_SUBMITTED | Checklist sudah dikirim | |
+| 409 | DOWNTIME_ACTIVE | Kendaraan sedang rusak, gunakan "Hapus downtime" dengan catatan | `POST /vehicles/{id}/status` to `available` while a downtime block exists |
+| 409 | CRITICAL_CHANGE_NEEDS_MANAGER | Perubahan butir kritis perlu konfirmasi Manajer | checklist template |
+| 403 | ON_BEHALF_NOT_ALLOWED | Anggota kru ini harus lapor hadir sendiri | on-behalf only for crew without login on the same trip |
+| 403 | LOCATION_CREATE_RESTRICTED | Anda hanya dapat menambah lokasi dari formulir permintaan | server-enforced Admin rule |
+| 409 | CHECKLIST_ALREADY_SUBMITTED | Daftar periksa sudah dikirim | |
 | 403 | SOD_OWN_ROLE | Anda tidak dapat mengubah peran Anda sendiri | |
 | 403 | PRIMARY_SUPER_ADMIN_LOCKED | Super Admin utama tidak dapat diubah peran, izin, kredensial, atau statusnya | APR-0018 |
 | 403 | SOD_ASSIST_OWN_PLAN | Anda ikut menyusun rencana untuk perjalanan di antrean ini. Minta Supervisor lain membantu. | assist upload by a Supervisor who created, edited or submitted a plan of any trip in the queue (S7 review, §5.10) |
 | 409 | ASSIST_LIMIT_REACHED | Batas bantuan 3 kali per hari untuk perangkat ini sudah tercapai | more than 3 assist sessions per day per device (S7 review) |
 | event rejected | CLIENT_AT_AFTER_ASSIST | Waktu kejadian lebih baru dari waktu bantuan dikeluarkan | assist upload event whose `client_at` is later than the assist token issue time (S7 review) |
-| 403 | CONFIRMATION_SAME_USER | Konfirmasi harus dari Super Admin atau Manager lain | |
+| 403 | CONFIRMATION_SAME_USER | Konfirmasi harus dari Super Admin atau Manajer lain | |
 | 403 | PASSWORD_CHANGE_REQUIRED | Anda harus mengganti kata sandi sebelum melanjutkan. | `users.must_change_password` is set (APR-0012): every authenticated route answers it except `POST /auth/change-password`, `POST /auth/logout` and `GET /auth/me` (T-053; T-073 carries it to `/field/*`) |
-| 422 | VALIDATION_FAILED | field message | **(T-052)** issue codes in `error.details[0].issue`: `INVALID_CREDENTIALS` "E-mail atau kata sandi salah" (login, field `email`; identical for unknown, inactive and wrong password), `CURRENT_PASSWORD_WRONG` "Kata sandi saat ini salah" (`POST /auth/change-password`, field `current_password`), `PASSWORD_TOO_COMMON` "Kata sandi terlalu umum, pilih kata sandi lain" (field `password` on admin create, admin update and change-password; local denylist) |
+| 422 | VALIDATION_FAILED | field message | **(T-052)** issue codes in `error.details[0].issue`: `INVALID_CREDENTIALS` "Email atau kata sandi salah" (login, field `email`; identical for unknown, inactive and wrong password), `CURRENT_PASSWORD_WRONG` "Kata sandi saat ini salah" (`POST /auth/change-password`, field `current_password`), `PASSWORD_TOO_COMMON` "Kata sandi terlalu umum, pilih kata sandi lain" (field `password` on admin create, admin update and change-password; local denylist) |
 | 422 | VALIDATION_FAILED | field message | role administration issue codes in `error.details[0].issue`: `ROLE_UNAVAILABLE` (a code with no active, non-retired role row), `NO_CHANGE` (nothing to change), `ROLE_IN_ADD_AND_REMOVE`, `ONE_SENSITIVE_CHANGE` (several sensitive changes to a Super Admin or Manager in one `PATCH`). They are issues, not top-level codes |
 | 409 | LAST_PRIVILEGED_ROLE | Minimal dua Super Admin dan dua Manager aktif harus tersisa | go-live condition OQ-11; **before go-live (setup mode) this is a warning `LAST_PRIVILEGED_ROLE`, not a 409** (§3) |
 | 409 | ROLE_CHANGE_STALE | Perubahan peran sudah kedaluwarsa atau diubah orang lain | |
@@ -465,7 +465,7 @@ All routes need a token with exactly the ability `field` (wildcard tokens are re
 
 | Method & path | Permission | Purpose |
 |---|---|---|
-| `POST /auth/field-login` | public, rate limited | `{username, password, device_name, device_id (UUIDv4 generated by the app)}` → `{token, expiresAt, user {id, name, role, crewMemberId}}`. Token ability `field`, 24 h absolute, bound to `device_id`; a new login revokes the previous token of the same `device_id`. The password is checked first (dummy hash for unknown users); only then 403 `ROLE_NOT_ALLOWED_ON_FIELD` / 403 `ACCOUNT_INACTIVE`; wrong user or password is 401 `UNAUTHENTICATED` with one message (text "E-mail atau kata sandi salah", as `INVALID_CREDENTIALS`, not the catalogue's session text). Throttle per IP (route limit 10/min), and per username+IP with progressive backoff and lock (429, `LoginThrottle` scope `field`, separate from the web login). **(T-073)** `username` is the user's e-mail. Role check: at least one of `driver`/`helper` **and** an active linked crew record, else 403 `ROLE_NOT_ALLOWED_ON_FIELD`; a revoked `device_id` gets 403 `DEVICE_REVOKED`. `device_id` must be a UUID (422 otherwise). The response also carries `mustChangePassword`; while it is true every `/field/*` route answers 403 `PASSWORD_CHANGE_REQUIRED` (`EnforcePasswordChange`). Audit: `auth.field_login`, `auth.login_failed` (scope `field`), `auth.locked`. Responses carry `Cache-Control: no-store`. **(T-073 review)** The e-mail match is case-insensitive; a wrong password also carries `details[0].issue = INVALID_CREDENTIALS`; the per-IP limit is 10/min per IP **and username** (depot NAT safe); at most 5 unrevoked device rows per user (the oldest are pruned, a revoked row never is); a device revoked while a login runs is refused (`DEVICE_REVOKED`, advisory lock + re-check) |
+| `POST /auth/field-login` | public, rate limited | `{username, password, device_name, device_id (UUIDv4 generated by the app)}` → `{token, expiresAt, user {id, name, role, crewMemberId}}`. Token ability `field`, 24 h absolute, bound to `device_id`; a new login revokes the previous token of the same `device_id`. The password is checked first (dummy hash for unknown users); only then 403 `ROLE_NOT_ALLOWED_ON_FIELD` / 403 `ACCOUNT_INACTIVE`; wrong user or password is 401 `UNAUTHENTICATED` with one message (text "Email atau kata sandi salah", as `INVALID_CREDENTIALS`, not the catalogue's session text). Throttle per IP (route limit 10/min), and per username+IP with progressive backoff and lock (429, `LoginThrottle` scope `field`, separate from the web login). **(T-073)** `username` is the user's e-mail. Role check: at least one of `driver`/`helper` **and** an active linked crew record, else 403 `ROLE_NOT_ALLOWED_ON_FIELD`; a revoked `device_id` gets 403 `DEVICE_REVOKED`. `device_id` must be a UUID (422 otherwise). The response also carries `mustChangePassword`; while it is true every `/field/*` route answers 403 `PASSWORD_CHANGE_REQUIRED` (`EnforcePasswordChange`). Audit: `auth.field_login`, `auth.login_failed` (scope `field`), `auth.locked`. Responses carry `Cache-Control: no-store`. **(T-073 review)** The e-mail match is case-insensitive; a wrong password also carries `details[0].issue = INVALID_CREDENTIALS`; the per-IP limit is 10/min per IP **and username** (depot NAT safe); at most 5 unrevoked device rows per user (the oldest are pruned, a revoked row never is); a device revoked while a login runs is refused (`DEVICE_REVOKED`, advisory lock + re-check) |
 | `POST /auth/logout` | field or web token | Revokes the current token |
 | `GET /admin/field-devices` | `supervisor`, `super_admin` (`admin:field-devices`, `web` token) | **(T-073, APR-0015)** Filters `user` (UUID), `status` (`active`, `revoked`), `limit` (1 to 100, default 25), `cursor`; newest `lastSeenAt` first. Items `{id, deviceId, deviceName, user {id, name}, firstSeenAt, lastSeenAt, revoked, revokedAt, revokeReason}` plus `meta {nextCursor, prevCursor}`; never token data. `id` is what revoke and re-enable take |
 | `POST /field/change-password` | `driver`, `helper` (`field` token, device bound; exempt from `PASSWORD_CHANGE_REQUIRED`) | **(T-073, APR-0015)** `{current_password, password}` as `POST /auth/change-password` (T-052 `PasswordPolicy`, same lockout, throttle 10/min); keeps the current token, revokes the user's other tokens, clears `mustChangePassword`, audits `user.password_changed`. Wrong current password is 422 `CURRENT_PASSWORD_WRONG` |

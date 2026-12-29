@@ -8,7 +8,7 @@ const template = [{ key: 'ban', label: 'Ban', critical: false }, { key: 'apar', 
 const trip = (over = {}) => ({
   id: 't1', code: 'TR-1', planVersion: 3, status: 'assigned', date: '2026-12-18', plannedStart: '2026-12-18T08:00:00+07:00', actualDepartAt: null,
   vehicle: { plate: 'B 1 SIG', type: 'truck' },
-  crew: [{ id: 'c-d', name: 'Sopir', role: 'driver', checkedIn: false }, { id: 'c-h', name: 'Helper', role: 'helper', checkedIn: false }],
+  crew: [{ id: 'c-d', name: 'Sopir', role: 'driver', checkedIn: false }, { id: 'c-h', name: 'Kernet', role: 'helper', checkedIn: false }],
   stops: [{ id: 's2', seq: 2 }, { id: 's1', seq: 1 }],
   readiness: { checklistDone: false, startable: false, reasons: ['CHECKLIST_INCOMPLETE', 'CREW_NOT_CHECKED_IN'] },
   ...over,
@@ -40,7 +40,7 @@ describe('viewOf', () => {
   })
 
   it('allows start once the crew is checked in and the checklist is sent, even before the server confirms', () => {
-    const t = trip({ crew: [{ id: 'c-d', name: 'Sopir', role: 'driver', checkedIn: false }, { id: 'c-h', name: 'Helper', role: 'helper', checkedIn: true }] })
+    const t = trip({ crew: [{ id: 'c-d', name: 'Sopir', role: 'driver', checkedIn: false }, { id: 'c-h', name: 'Kernet', role: 'helper', checkedIn: true }] })
     const outbox = [ev('checkin'), ev('checklist.submit', 'sending', { payload: { items: [{ key: 'ban', ok: true }, { key: 'apar', ok: true }] } })]
     const v = viewOf(t, outbox, driver, at, template)
     expect(v.start.reasons).toEqual([])
@@ -102,9 +102,9 @@ describe('stops', () => {
   const started = (over = {}) => trip({
     status: 'in_transit', actualDepartAt: '2026-12-18T08:00:00+07:00',
     stops: [
-      { id: 'd', seq: 1, role: 'depot', label: 'Depo', items: [], arrivedAt: '2026-12-18T07:50:00+07:00', departedAt: '2026-12-18T08:00:00+07:00', completion: null, evidence: { photos: 0, signature: false } },
+      { id: 'd', seq: 1, role: 'depot', label: 'Depot', items: [], arrivedAt: '2026-12-18T07:50:00+07:00', departedAt: '2026-12-18T08:00:00+07:00', completion: null, evidence: { photos: 0, signature: false } },
       { id: 'c', seq: 2, role: 'delivery', label: 'PT A', items: [{ id: 'i1', description: 'Oksigen', qty: '10.000', uom: 'tabung' }, { id: 'i2', description: 'Nitrogen', qty: '2.500', uom: 'kg' }], arrivedAt: null, departedAt: null, completion: null, evidence: { photos: 1, signature: false } },
-      { id: 'r', seq: 3, role: 'return', label: 'Depo', items: [], arrivedAt: null, departedAt: null, completion: null, evidence: { photos: 0, signature: false } },
+      { id: 'r', seq: 3, role: 'return', label: 'Depot', items: [], arrivedAt: null, departedAt: null, completion: null, evidence: { photos: 0, signature: false } },
     ],
     ...over,
   })

@@ -7,6 +7,7 @@ use App\Domain\Planning\Enums\RuleSeverity;
 use App\Domain\Planning\Http\Resources\CargoCompatibilityRuleResource;
 use App\Domain\Planning\Models\CargoCompatibilityRule;
 use App\Domain\Requests\Enums\CargoClass;
+use App\Support\Language\Language;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -100,13 +101,13 @@ class CargoCompatibilityRuleController extends Controller
 
         if ($involvesHazard && ($allowing || $downgrading) && ! $hasHseReference) {
             throw ValidationException::withMessages([
-                'note' => 'Relaxing a gas or hazardous cargo pair requires an HSE approval reference (e.g. HSE-2026-001) in the note.',
+                'note' => Language::pick('Melonggarkan pasangan muatan gas atau berbahaya butuh nomor persetujuan HSE (mis. HSE-2026-001) di catatan.', 'Relaxing a gas or hazardous cargo pair requires an HSE approval reference (e.g. HSE-2026-001) in the note.'),
             ]);
         }
 
         if (($changes['is_provisional'] ?? null) === false && ! $hasHseReference) {
             throw ValidationException::withMessages([
-                'note' => 'Marking a rule as HSE-approved (not provisional) requires an HSE approval reference in the note.',
+                'note' => Language::pick('Menandai aturan sebagai disetujui HSE (bukan sementara) butuh nomor persetujuan HSE di catatan.', 'Marking a rule as HSE-approved (not provisional) requires an HSE approval reference in the note.'),
             ]);
         }
 

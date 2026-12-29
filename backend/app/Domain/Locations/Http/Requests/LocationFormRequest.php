@@ -5,6 +5,7 @@ namespace App\Domain\Locations\Http\Requests;
 use App\Domain\Locations\Enums\LocationType;
 use App\Domain\Locations\Models\Location;
 use App\Domain\Locations\Services\LocationService;
+use App\Support\Language\Language;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -85,7 +86,7 @@ abstract class LocationFormRequest extends FormRequest
             $start = $pick('time_window_start');
             $end = $pick('time_window_end');
             if ($start !== null && $end !== null && strcmp($end, $start) <= 0) {
-                $validator->errors()->add('time_window_end', 'Jam selesai harus setelah jam mulai (tidak boleh melewati tengah malam).');
+                $validator->errors()->add('time_window_end', Language::pick('Jam selesai harus setelah jam mulai (tidak boleh melewati tengah malam).', 'The end time must be after the start time (it cannot pass midnight).'));
             }
         });
     }

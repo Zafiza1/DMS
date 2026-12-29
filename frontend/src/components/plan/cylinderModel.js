@@ -8,7 +8,7 @@ export const CARD_LIMIT = 50
 export const POOL_FILTER_KEYS = ['q', 'type', 'department', 'priority', 'neededFrom', 'neededTo', 'region', 'locationId', 'cargoClass', 'source']
 
 export const PRIORITY_LABELS = {
-  urgent: 'Urgent',
+  get urgent() { return tr('Mendesak', 'Urgent') },
   get high() { return tr('Tinggi', 'High') },
   normal: 'Normal',
   get low() { return tr('Rendah', 'Low') },

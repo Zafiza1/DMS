@@ -84,9 +84,9 @@ export default function PlanList() {
       </div>
 
       <form role="search" aria-label={tr('Filter rencana', 'Plan filters')} onSubmit={(e) => e.preventDefault()} className="grid grid-cols-2 gap-2 border-b border-line p-3 sm:grid-cols-3 lg:grid-cols-5">
-        <label className="block"><span className="field-label">{tr('Kode rencana / request', 'Plan / request code')}</span>
+        <label className="block"><span className="field-label">{tr('Kode rencana / permintaan', 'Plan / request code')}</span>
           <input type="search" value={params.get('request') || ''} onChange={(e) => setFilter('request', e.target.value)} placeholder="DP-… / DR-…" className="input" /></label>
-        <label className="block"><span className="field-label">{tr('Tanggal trip dari', 'Trip date from')}</span>
+        <label className="block"><span className="field-label">{tr('Tanggal perjalanan dari', 'Trip date from')}</span>
           <input type="date" value={params.get('from') || ''} onChange={(e) => setFilter('from', e.target.value)} className="input" /></label>
         <label className="block"><span className="field-label">{tr('Sampai', 'To')}</span>
           <input type="date" value={params.get('to') || ''} onChange={(e) => setFilter('to', e.target.value)} className="input" /></label>
@@ -134,7 +134,7 @@ export default function PlanList() {
                 <tr>
                   <th scope="col">{tr('Rencana', 'Plan')}</th>
                   <th scope="col">Status</th>
-                  <th scope="col">{tr('Tanggal trip', 'Trip date')}</th>
+                  <th scope="col">{tr('Tanggal perjalanan', 'Trip date')}</th>
                   <th scope="col">{tr('Isi rencana', 'Contents')}</th>
                   <th scope="col">{tr('Kendaraan', 'Vehicles')}</th>
                   <th scope="col">{tr('Penyusun', 'Author')}</th>
@@ -147,7 +147,7 @@ export default function PlanList() {
                     <td><Link to={`/plans/${p.id}`} className="link font-mono whitespace-nowrap">{p.code}</Link> <span className="text-xs text-slate-500">v{p.version}</span></td>
                     <td><StatusBadge kind="plan" status={p.status} /></td>
                     <td className="whitespace-nowrap text-slate-900">{tripDates(p.summary)}</td>
-                    <td className="whitespace-nowrap text-slate-600">{p.summary ? `${p.summary.trips} trip · ${p.summary.requests} request` : '—'}</td>
+                    <td className="whitespace-nowrap text-slate-600">{p.summary ? tr(`${p.summary.trips} perjalanan · ${p.summary.requests} permintaan`, `${p.summary.trips} trip(s) · ${p.summary.requests} request(s)`) : '—'}</td>
                     <td className="text-slate-600">{p.summary?.vehicles.length ? `${p.summary.vehicles.slice(0, 2).join(', ')}${p.summary.vehicles.length > 2 ? ` +${p.summary.vehicles.length - 2}` : ''}` : '—'}</td>
                     <td className="text-slate-700">{p.createdBy || '—'}</td>
                     <td className="text-xs text-slate-600">{p.approvedAt ? <>{tr('Disetujui', 'Approved')}<br />{formatWib(p.approvedAt)}</> : p.submittedAt ? <>{tr('Diajukan', 'Submitted')}<br />{formatWib(p.submittedAt)}</> : tr('Belum diajukan', 'Not submitted yet')}</td>

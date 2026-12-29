@@ -111,7 +111,7 @@ class EligibilityRulesTest extends TestCase
         $twoDays = $this->trip($vehicle, null, ['planned_return_at' => '2026-12-21 18:00:00']);
         $violations = app(EligibilityRules::class)->check($twoDays);
         $this->assertSame(['VEHICLE_BLOCKED' => 'error'], $this->findings($twoDays));
-        $this->assertStringContainsString('downtime', $violations->first()->message);
+        $this->assertStringContainsString('sedang rusak', $violations->first()->message);
 
         $this->assertSame([], $this->findings($this->trip($vehicle)), 'a one-day trip before the block stays eligible');
     }

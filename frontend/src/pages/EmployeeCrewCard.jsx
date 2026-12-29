@@ -19,7 +19,7 @@ export default function EmployeeCrewCard({ employee }) {
         <CrewType crew={crew} />
         {crew && <Badge tone={licence.tone} dot>SIM: {licence.label}</Badge>}
         {crew && <Link to={`/fleet/crew/${crew.id}`} className="btn btn-secondary">{tr('SIM, KTP & cuti', 'Licence, ID & leave')}</Link>}
-        {!crew && employee.isActive && can(...FLEET_MAINTAINERS) && <>{make('driver', tr('Jadikan sopir', 'Make driver'))}{make('helper', tr('Jadikan helper', 'Make helper'))}</>}
+        {!crew && employee.isActive && can(...FLEET_MAINTAINERS) && <>{make('driver', tr('Jadikan sopir', 'Make driver'))}{make('helper', tr('Jadikan kernet', 'Make helper'))}</>}
       </div>
     </Card>
   )

@@ -54,6 +54,7 @@ use App\Domain\Readiness\Policies\ReadinessPolicy;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Policies\DistributionRequestPolicy;
 use App\Models\User;
+use App\Support\Language\TranslatedValidator;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -62,6 +63,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\Sanctum;
 use RuntimeException;
@@ -81,6 +83,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Validator::resolver(fn ($translator, $data, $rules, $messages, $attributes) => new TranslatedValidator($translator, $data, $rules, $messages, $attributes));
         self::refuseDebugInProduction($this->app->isProduction(), (bool) config('app.debug'));
         // T-086 SR-75: production links are always https (TLS ends at the proxy; TRUSTED_PROXIES passes the scheme).
         // An http APP_URL is logged, not fatal: the GCP deploy sets the URL only after the first rollout.

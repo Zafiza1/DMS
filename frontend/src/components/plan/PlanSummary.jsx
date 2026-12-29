@@ -12,8 +12,8 @@ export default function PlanSummary({ waiting, items }) {
   const priced = items.length > 0 && items.every((i) => i.estimate.complete)
   const cost = priced ? items.reduce((sum, i) => sum + i.estimate.allowance + (i.estimate.fuelCost || 0), 0) : null
   const tiles = [
-    { icon: 'package', tone: waiting ? 'amber' : 'emerald', label: tr('Menunggu dimuat', 'Waiting to load'), value: `${waiting} request`, hint: waiting ? tr('Seret ke armada', 'Drag onto a vehicle') : tr('Tidak ada sisa', 'Nothing left') },
-    { icon: 'truck', tone: 'blue', label: tr('Trip terisi', 'Loaded trips'), value: `${items.length} trip`, hint: tr('Dalam rencana ini', 'In this plan') },
+    { icon: 'package', tone: waiting ? 'amber' : 'emerald', label: tr('Menunggu dimuat', 'Waiting to load'), value: tr(`${waiting} permintaan`, `${waiting} request(s)`), hint: waiting ? tr('Seret ke armada', 'Drag onto a vehicle') : tr('Tidak ada sisa', 'Nothing left') },
+    { icon: 'truck', tone: 'blue', label: tr('Perjalanan terisi', 'Loaded trips'), value: tr(`${items.length} perjalanan`, `${items.length} trip(s)`), hint: tr('Dalam rencana ini', 'In this plan') },
     { icon: 'route', tone: 'emerald', label: tr('Total jarak', 'Total distance'), value: km === null ? '—' : `${formatQty(Math.round(km * 10) / 10)} km`, hint: saved > 0.05 ? tr(`Bisa hemat ${formatQty(Math.round(saved * 10) / 10)} km`, `Can save ${formatQty(Math.round(saved * 10) / 10)} km`) : tr('Perkiraan', 'Estimate') },
     { icon: 'wallet', tone: 'violet', label: tr('Perkiraan biaya', 'Estimated cost'), value: cost === null ? '—' : `Rp ${formatQty(Math.round(cost))}`, hint: items.length && !priced ? tr('Data belum lengkap', 'Data incomplete') : tr('Sopir, kernet, dan BBM', 'Driver, helpers and fuel') },
   ]

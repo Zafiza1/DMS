@@ -19,6 +19,7 @@ use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestItem;
 use App\Domain\Shared\Services\CodeSequence;
 use App\Support\Errors\ApiProblem;
+use App\Support\Language\Language;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -132,7 +133,7 @@ class CylinderAllocator
         $from = $fromKey === null ? null : $this->trip($plan, $fromKey, "{$field}.from_trip_key");
 
         if ($from?->id === $to->id) {
-            throw ValidationException::withMessages(["{$field}.to_trip_key" => ['Source and target trip are the same.']]);
+            throw ValidationException::withMessages(["{$field}.to_trip_key" => [Language::pick('Perjalanan asal dan tujuan sama.', 'Source and target trip are the same.')]]);
         }
 
         $available = $from === null ? $this->unassigned($plan, $item) : $this->allocation($from, $item);
@@ -144,7 +145,7 @@ class CylinderAllocator
 
         $this->shrink($plan, $item, $from, $qty);
         $this->grow($plan, $item, $to, $qty);
-        $this->assertTargetAllowed($plan, $to, "Move {$index}");
+        $this->assertTargetAllowed($plan, $to, Language::pick('Pemindahan '.((int) $index + 1), 'Move '.((int) $index + 1)));
     }
 
     /** Idempotent form: the trip ends with exactly `target_qty` of the item, taken from or returned to the unassigned rest. */
@@ -164,7 +165,7 @@ class CylinderAllocator
             }
             $this->shrink($plan, $item, null, $delta);
             $this->grow($plan, $item, $trip, $delta);
-            $this->assertTargetAllowed($plan, $trip, 'Allocation');
+            $this->assertTargetAllowed($plan, $trip, Language::pick('Pembagian', 'Allocation'));
         } elseif ($delta < 0) {
             $this->shrink($plan, $item, $trip, -$delta);
         }
@@ -198,26 +199,26 @@ class CylinderAllocator
     {
         $item = $this->items[$itemId] ?? null;
         if ($item === null) {
-            throw ValidationException::withMessages([$field => ['Unknown request item.']]);
+            throw ValidationException::withMessages([$field => [Language::pick('Barang permintaan tidak dikenal.', 'Unknown request item.')]]);
         }
         if (! self::isCylinder($item)) {
-            throw ValidationException::withMessages([$field => ['Only cylinder items (UoM tabung, pressurized or liquid gas) move by count; use the plan document for other items.']]);
+            throw ValidationException::withMessages([$field => [Language::pick('Hanya barang tabung (satuan tabung, gas bertekanan atau gas cair) yang dipindah per jumlah; ubah barang lain lewat isi rencana.', 'Only cylinder items (unit tabung, pressurized or liquid gas) move by count; edit the plan for other items.')]]);
         }
         if ($item->qty === null || (float) $item->qty <= 0) {
-            throw ValidationException::withMessages([$field => ['This item has no quantity to allocate.']]);
+            throw ValidationException::withMessages([$field => [Language::pick('Barang ini tidak punya jumlah untuk dibagi.', 'This item has no quantity to allocate.')]]);
         }
 
         $request = $item->request;
         $inPlan = Shipment::query()->where('plan_id', $plan->id)->where('distribution_request_id', $request->id)->exists();
         if (! $inPlan) {
             if ($request->status !== RequestStatus::Validated) {
-                throw ValidationException::withMessages([$field => ["Request {$request->code} is {$request->status->value}; only validated requests can be planned."]]);
+                throw ValidationException::withMessages([$field => [Language::pick("Permintaan {$request->code} berstatus ".Language::term($request->status->value).'; hanya permintaan yang sudah divalidasi yang dapat direncanakan.', "Request {$request->code} is ".Language::term($request->status->value).'; only validated requests can be planned.')]]);
             }
             $other = Shipment::query()->with('plan:id,code')->where('distribution_request_id', $request->id)
                 ->where('status', '!=', ShipmentStatus::Cancelled->value)
                 ->whereHas('plan', fn ($q) => $q->whereIn('status', PlanBuilder::LIVE_STATUSES))->first();
             if ($other !== null) {
-                throw ValidationException::withMessages([$field => ["Request {$request->code} is already in plan {$other->plan->code}."]]);
+                throw ValidationException::withMessages([$field => [Language::pick("Permintaan {$request->code} sudah ada di rencana {$other->plan->code}.", "Request {$request->code} is already in plan {$other->plan->code}.")]]);
             }
         }
 
@@ -228,7 +229,7 @@ class CylinderAllocator
     {
         $trip = $this->trips[$key] ?? null;
         if ($trip === null || in_array($trip->status, self::INACTIVE_TRIP, true)) {
-            throw ValidationException::withMessages([$field => ["Trip {$key} is not an open trip of this plan."]]);
+            throw ValidationException::withMessages([$field => [Language::pick('Perjalanan yang dipilih tidak terbuka di rencana ini.', 'The chosen trip is not an open trip of this plan.')]]);
         }
 
         return $trip;
@@ -357,7 +358,7 @@ class CylinderAllocator
             && (str_starts_with($v->code, self::BLOCKING_PREFIX) || $v->code === ViolationCode::CARGO_INCOMPATIBLE))->values();
 
         if ($blocking->isNotEmpty()) {
-            ConstraintRefusal::throw("{$label} refused: trip {$to->code} would break a capacity or cargo rule.", $blocking);
+            ConstraintRefusal::throw(Language::pick("{$label} ditolak: perjalanan {$to->code} akan melanggar aturan kapasitas atau muatan.", "{$label} refused: trip {$to->code} would break a capacity or cargo rule."), $blocking);
         }
     }
 

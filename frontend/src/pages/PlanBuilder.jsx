@@ -89,20 +89,20 @@ export default function PlanBuilder() {
   })
 
   if (!allowed) {
-    return <Notice>{tr('Hanya perencana dan Manager Distribusi yang menyusun rencana.', 'Only planners and the Distribution Manager build plans.')}</Notice>
+    return <Notice>{tr('Hanya perencana dan Manajer Distribusi yang menyusun rencana.', 'Only planners and the Distribution Manager build plans.')}</Notice>
   }
   const failed = planQuery.error || requestQueries.find((q) => q.error)?.error || vehiclesQuery.error || crewQuery.error
   if (failed) {
-    return <Notice tone="error">{failed.status === 404 ? tr('Rencana atau request tidak ditemukan.', 'Plan or request not found.') : failed.message}</Notice>
+    return <Notice tone="error">{failed.status === 404 ? tr('Rencana atau permintaan tidak ditemukan.', 'Plan or request not found.') : failed.message}</Notice>
   }
   const loading = (id && !plan) || requestQueries.some((q) => !q.data) || !vehiclesQuery.data || !crewQuery.data
-  if (loading) return <Loading label={tr('Memuat request, kendaraan, dan kru…', 'Loading requests, vehicles and crew…')} />
+  if (loading) return <Loading label={tr('Memuat permintaan, kendaraan, dan kru…', 'Loading requests, vehicles and crew…')} />
 
   const requests = requestQueries.map((q) => q.data.data)
   if (!id) {
     const notPlannable = requests.filter((r) => r.status !== 'validated')
     if (notPlannable.length) {
-      return <Notice tone="error">{notPlannable.map((r) => tr(`${r.code} berstatus “${requestStatus(r.status).label}”`, `${r.code} is “${requestStatus(r.status).label}”`)).join('; ')} — {tr('hanya request yang siap direncanakan yang dapat direncanakan.', 'only requests that are ready to plan can be planned.')}</Notice>
+      return <Notice tone="error">{notPlannable.map((r) => tr(`${r.code} berstatus “${requestStatus(r.status).label}”`, `${r.code} is “${requestStatus(r.status).label}”`)).join('; ')} — {tr('hanya permintaan yang siap direncanakan yang dapat direncanakan.', 'only requests that are ready to plan can be planned.')}</Notice>
     }
   }
 
@@ -142,7 +142,7 @@ function withPlanWarehouses(warehouses, plan) {
 function Notice({ children, tone = 'info' }) {
   return (
     <div>
-      <PageHeader back={{ to: '/requests?tab=ready', label: tr('Semua request', 'All requests') }} title={tr('Penyusun rencana', 'Plan builder')} />
+      <PageHeader back={{ to: '/requests?tab=ready', label: tr('Semua permintaan', 'All requests') }} title={tr('Penyusun rencana', 'Plan builder')} />
       <Alert tone={tone === 'error' ? 'error' : 'info'}>{children}</Alert>
     </div>
   )
@@ -233,7 +233,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
       const created = !plan
       accept(res.data)
       const dropped = (state.requestIds || []).filter((rid) => !state.shipments.some((x) => x.requestId === rid)).map((rid) => requestsById[rid]?.code).filter(Boolean)
-      setStatus(tr(`Draf ${res.data.code} tersimpan — ${res.data.validation?.errors ?? 0} error, ${res.data.validation?.warnings ?? 0} peringatan.`, `Draft ${res.data.code} saved — ${res.data.validation?.errors ?? 0} error(s), ${res.data.validation?.warnings ?? 0} warning(s).`)
+      setStatus(tr(`Draf ${res.data.code} tersimpan — ${res.data.validation?.errors ?? 0} kesalahan, ${res.data.validation?.warnings ?? 0} peringatan.`, `Draft ${res.data.code} saved — ${res.data.validation?.errors ?? 0} error(s), ${res.data.validation?.warnings ?? 0} warning(s).`)
         + (dropped.length ? tr(` Tidak masuk rencana karena tidak ada yang dimuat: ${dropped.join(', ')}.`, ` Not in the plan because nothing was loaded: ${dropped.join(', ')}.`) : ''))
       if (created) navigate(`/plans/${res.data.id}/edit`, { replace: true })
     },
@@ -285,7 +285,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
   const fetchPlannable = async (requestId) => {
     const res = await qc.fetchQuery({ queryKey: ['request', requestId], queryFn: () => api(`/requests/${requestId}`) })
     const request = res.data
-    if (request.status !== 'validated') throw new Error(tr(`${request.code} berstatus “${requestStatus(request.status).label}”; hanya request yang siap direncanakan yang dapat ditambahkan.`, `${request.code} is “${requestStatus(request.status).label}”; only requests that are ready to plan can be added.`))
+    if (request.status !== 'validated') throw new Error(tr(`${request.code} berstatus “${requestStatus(request.status).label}”; hanya permintaan yang siap direncanakan yang dapat ditambahkan.`, `${request.code} is “${requestStatus(request.status).label}”; only requests that are ready to plan can be added.`))
     setRequestsById((m) => ({ ...m, [request.id]: request }))
     return request
   }
@@ -295,7 +295,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
     setStatus(tr(`${request.code} ditambahkan — seret ke armada untuk memuatnya.`, `${request.code} added — drag it onto a vehicle to load it.`))
   }
   const removeRequest = (requestId) => {
-    setStatus(tr(`${requestsById[requestId]?.code || 'Request'} dihapus dari rencana.`, `${requestsById[requestId]?.code || 'Request'} removed from the plan.`))
+    setStatus(tr(`${requestsById[requestId]?.code || 'Permintaan'} dihapus dari rencana.`, `${requestsById[requestId]?.code || 'Request'} removed from the plan.`))
     setState((s) => {
     const keys = s.shipments.filter((x) => x.requestId === requestId).map((x) => x.key)
     return withAutoStops(s, {
@@ -327,7 +327,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
   const loadRequest = (requestId, tripKey, base = latest.current, known = requestsById, name = tripLabels[tripKey]) => {
     setDragging(null)
     const request = known[requestId]
-    const label = name || tr('trip ini', 'the trip')
+    const label = name || tr('perjalanan ini', 'the trip')
     const result = loadOntoTrip(base, requestId, tripKey, known, vehicles)
     const fmt = formatQty
     const unit = (item, n) => (item.uom || 'unit') + ((item.uom || 'unit') === 'unit' && n !== 1 ? tr('', 's') : '')
@@ -340,17 +340,17 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
       setStatus(result.waiting === 0 && !result.full
         ? tr(`${request?.code} sudah dimuat penuh.`, `${request?.code} is already fully loaded.`)
         : room && result.room.kg > 0 && result.room.m3 > 0
-          ? tr(`Tidak ada satu unit pun ${request?.code} yang muat di ${label} (sisa: ${room}). Lepas di trip lain atau pilih kendaraan lebih besar.`, `Not even one unit of ${request?.code} fits on ${label} (free: ${room}). Drop it on another trip or choose a bigger vehicle.`)
-          : tr(`${label} penuh — tidak ada ${request?.code} yang muat. Lepas di trip lain atau pilih kendaraan lebih besar.`, `${label} is full — nothing of ${request?.code} fits. Drop it on another trip or choose a bigger vehicle.`))
+          ? tr(`Tidak ada satu unit pun ${request?.code} yang muat di ${label} (sisa: ${room}). Lepas di perjalanan lain atau pilih kendaraan lebih besar.`, `Not even one unit of ${request?.code} fits on ${label} (free: ${room}). Drop it on another trip or choose a bigger vehicle.`)
+          : tr(`${label} penuh — tidak ada ${request?.code} yang muat. Lepas di perjalanan lain atau pilih kendaraan lebih besar.`, `${label} is full — nothing of ${request?.code} fits. Drop it on another trip or choose a bigger vehicle.`))
       return
     }
     setState(withAutoStops(base, result.state, known))
     const kg = result.load.weightUnknown ? '' : ` (≈ ${fmt(result.load.kg)} kg)`
     if (result.noVehicle) {
-      setStatus(tr(`Semua ${loadedText} dari ${request.code} dimuat ke ${label}${kg}. Pilih kendaraan untuk trip ini agar muatan dapat dicek.`, `Loaded all ${loadedText} of ${request.code} onto ${label}${kg}. Choose a vehicle for this trip to check the load.`))
+      setStatus(tr(`Semua ${loadedText} dari ${request.code} dimuat ke ${label}${kg}. Pilih kendaraan untuk perjalanan ini agar muatan dapat dicek.`, `Loaded all ${loadedText} of ${request.code} onto ${label}${kg}. Choose a vehicle for this trip to check the load.`))
     } else if (result.waiting > 0) {
       const waiting = said((l) => Math.round((l.before - l.loaded) * 1000) / 1000)
-      setStatus(tr(`${loadedText} dari ${request.code} dimuat ke ${label}${kg} — kendaraan kini penuh. Masih menunggu: ${waiting} — lepas di trip lain.`, `Loaded ${loadedText} of ${request.code} onto ${label}${kg} — the vehicle is now full. Still waiting: ${waiting} — drop it on another trip.`))
+      setStatus(tr(`${loadedText} dari ${request.code} dimuat ke ${label}${kg} — kendaraan kini penuh. Masih menunggu: ${waiting} — lepas di perjalanan lain.`, `Loaded ${loadedText} of ${request.code} onto ${label}${kg} — the vehicle is now full. Still waiting: ${waiting} — drop it on another trip.`))
     } else {
       setStatus(tr(`${loadedText} dari ${request.code} dimuat ke ${label}${kg}.`, `Loaded ${loadedText} of ${request.code} onto ${label}${kg}.`))
     }
@@ -388,10 +388,10 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
   const unload = (shipmentKey) => {
     const code = requestsById[state.shipments.find((x) => x.key === shipmentKey)?.requestId]?.code
     setState(withAutoStops(entered, unloadShipment(entered, shipmentKey)))
-    setStatus(tr(`${code || 'Shipment'} diturunkan dari trip — menunggu dimuat lagi.`, `${code || 'Shipment'} taken off the trip — it is waiting to be loaded again.`))
+    setStatus(tr(`${code || 'Kiriman'} diturunkan dari perjalanan — menunggu dimuat lagi.`, `${code || 'Shipment'} taken off the trip — it is waiting to be loaded again.`))
   }
 
-  const tripLabels = Object.fromEntries(state.trips.map((t, i) => [t.key, t.key.startsWith('new-') ? tr(`Trip ${i + 1} (baru)`, `Trip ${i + 1} (new)`) : t.key]))
+  const tripLabels = Object.fromEntries(state.trips.map((t, i) => [t.key, t.key.startsWith('new-') ? tr(`Perjalanan ${i + 1} (baru)`, `Trip ${i + 1} (new)`) : t.key]))
   const previews = state.trips.map((t) => {
     const load = tripLoad(t, state.shipments, requestsById)
     const v = vehicles.find((x) => x.id === t.vehicleId)
@@ -420,17 +420,17 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
     <div>
       <PageHeader
         back={plan ? { to: `/plans/${plan.id}`, label: tr(`Rencana ${plan.code}`, `Plan ${plan.code}`) } : { to: '/plans', label: tr('Daftar rencana', 'Plan list') }}
-        title={plan ? <>{tr('Penyusun rencana ·', 'Plan builder ·')} <span className="font-mono">{plan.code}</span></> : step === 'trips' ? tr('Detail trip', 'Trip details') : tr('Rencana distribusi', 'Distribution planning')}
+        title={plan ? <>{tr('Penyusun rencana ·', 'Plan builder ·')} <span className="font-mono">{plan.code}</span></> : step === 'trips' ? tr('Detail perjalanan', 'Trip details') : tr('Rencana distribusi', 'Distribution planning')}
         meta={<>
           {plan && <StatusBadge kind="plan" status={plan.status} />}
           {dirty && !submitted && (plan || (state.requestIds || []).length > 0 || analytics.length > 0) && <Badge tone="amber" dot>{tr('Ada perubahan belum disimpan', 'Unsaved changes')}</Badge>}
         </>}
         actions={<>
           <PlanSteps step={step} onStep={goTo} trips={analytics.length} errors={dirty ? 0 : errors} />
-          {!submitted && analytics.length > 0 && step === 'canvas' && <button type="button" onClick={() => goTo('trips')} className="btn btn-primary">{tr('Lanjut ke detail trip', 'Continue to trip details')}<Icon name="arrowRight" className="size-4" /></button>}
+          {!submitted && analytics.length > 0 && step === 'canvas' && <button type="button" onClick={() => goTo('trips')} className="btn btn-primary">{tr('Lanjut ke detail perjalanan', 'Continue to trip details')}<Icon name="arrowRight" className="size-4" /></button>}
         </>}
         description={step === 'canvas'
-          ? tr('Seret request ke kendaraan yang kosong, lalu lanjut ke detail trip.', 'Drag requests onto a free vehicle, then continue to the trip details.')
+          ? tr('Seret permintaan ke kendaraan yang kosong, lalu lanjut ke detail perjalanan.', 'Drag requests onto a free vehicle, then continue to the trip details.')
           : tr('Lengkapi kru dan gudang, periksa jam otomatis, simpan, lalu ajukan.', 'Complete crew and warehouse, check the times, save, then submit.')}
       />
       <p role="status" className={status ? 'mb-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-[13px] text-blue-900' : 'sr-only'}>{status}</p>
@@ -438,7 +438,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
       {submitted && (
         <Alert tone="info" className="mb-3" title={plan.status === 'pending_approval' ? tr('Diajukan untuk persetujuan', 'Submitted for approval') : tr(`Rencana ini ${planStatus(plan.status).label.toLowerCase()}`, `This plan is ${planStatus(plan.status).label.toLowerCase()}`)}>
           {plan.status === 'pending_approval'
-            ? tr('Manager Distribusi sedang meninjaunya; rencana tidak dapat diubah di sini lagi.', 'A Distribution Manager reviews it now; it can no longer be edited here.')
+            ? tr('Manajer Distribusi sedang meninjaunya; rencana tidak dapat diubah di sini lagi.', 'A Distribution Manager reviews it now; it can no longer be edited here.')
             : tr('Rencana ditampilkan hanya-baca.', 'It is shown read-only.')}
           {' '}<Link to={`/plans/${plan.id}`}>{tr('Buka halaman rencana', 'Open the plan page')}</Link>
         </Alert>
@@ -480,8 +480,8 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
       <div hidden={step !== 'trips'}>
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="min-w-0 space-y-3">
-          <section aria-label={tr('Detail trip', 'Trip details')} className="space-y-3">
-            {state.trips.length === 0 && <div className="card"><EmptyState icon="truck" title={tr('Belum ada trip', 'No trips yet')}>{tr('Tambah trip, lalu tetapkan shipment ke trip tersebut.', 'Add a trip, then assign shipments to it.')}</EmptyState></div>}
+          <section aria-label={tr('Detail perjalanan', 'Trip details')} className="space-y-3">
+            {state.trips.length === 0 && <div className="card"><EmptyState icon="truck" title={tr('Belum ada perjalanan', 'No trips yet')}>{tr('Tambah perjalanan, lalu tetapkan kiriman ke perjalanan tersebut.', 'Add a trip, then assign shipments to it.')}</EmptyState></div>}
             {state.trips.map((trip, i) => (
               <TripCard
                 key={trip.key} trip={trip} label={tripLabels[trip.key]} state={state} requestsById={requestsById}
@@ -504,7 +504,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
             ))}
             {!readOnly && (
               <button type="button" onClick={() => setState((s) => ({ ...s, trips: [...s.trips, emptyTrip(s.trips[0]?.tripDate)] }))}
-                className="btn btn-secondary w-full"><Icon name="plus" className="size-4" />{tr('Tambah trip', 'Add trip')}</button>
+                className="btn btn-secondary w-full"><Icon name="plus" className="size-4" />{tr('Tambah perjalanan', 'Add trip')}</button>
             )}
           </section>
 
@@ -525,7 +525,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
             <section aria-label={tr('Simpan dan ajukan', 'Save and submit')} className="card space-y-2.5 p-3 text-[13px]">
               <label className="block">
                 <span className="field-label">{tr('Catatan untuk penyetuju dan tim', 'Notes for the approver and the team')}</span>
-                <textarea value={state.notes} disabled={readOnly} maxLength={2000} rows={2} placeholder={tr('Hal yang perlu diketahui manager atau sopir', 'Anything the manager or the drivers should know')}
+                <textarea value={state.notes} disabled={readOnly} maxLength={2000} rows={2} placeholder={tr('Hal yang perlu diketahui manajer atau sopir', 'Anything the manager or the drivers should know')}
                   onChange={(e) => setState((s) => ({ ...s, notes: e.target.value }))} className="input" />
               </label>
               {problems.length > 0 && (
@@ -554,7 +554,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
               <p className="text-xs text-slate-500">
                 {!plan && tr('Simpan draf dulu — menyimpan menjalankan pengecekan rencana.', 'Save the draft first — saving runs the plan check.')}
                 {plan && dirty && tr('Simpan perubahan Anda sebelum mengajukan.', 'Save your changes before submitting.')}
-                {plan && !dirty && errors > 0 && tr('Perbaiki error pada pengecekan rencana untuk mengajukan.', 'Fix the errors in the plan check to submit.')}
+                {plan && !dirty && errors > 0 && tr('Perbaiki kesalahan pada pengecekan rencana untuk mengajukan.', 'Fix the errors in the plan check to submit.')}
                 {plan && !dirty && errors === 0 && warnings > 0 && !acknowledged && tr('Centang kotak untuk mengonfirmasi Anda sudah meninjau peringatan.', 'Tick the box to confirm you reviewed the warnings.')}
                 {canSubmit && tr('Siap diajukan.', 'Ready to submit.')}
               </p>

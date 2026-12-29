@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { tr } from '../i18n'
 import Icon from './Icon'
+import InstallApp from './InstallApp'
 
 /** Signed-in user at the top right: name and role at a glance, sign out behind one click so it is never hit by accident. */
 export default function UserMenu({ name, roles, department, onLogout }) {
@@ -41,7 +42,8 @@ export default function UserMenu({ name, roles, department, onLogout }) {
               <p className="truncate text-xs text-slate-500">{[roles, department].filter(Boolean).join(' · ')}</p>
             </div>
           </div>
-          <button type="button" onClick={onLogout} className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-red-50 hover:text-red-700">
+          <div className="pt-2"><InstallApp className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-100" /></div>
+          <button type="button" onClick={onLogout} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-red-50 hover:text-red-700">
             <Icon name="logout" className="size-[18px]" />{tr('Keluar', 'Sign out')}
           </button>
         </div>

@@ -3,6 +3,7 @@
 namespace App\Domain\Fleet\Crew\Exceptions;
 
 use App\Support\Errors\ApiProblem;
+use App\Support\Language\Language;
 
 /** Business refusals of the crew API with stable catalogue codes (API-SPEC 4a, 5.4). */
 class CrewProblem extends ApiProblem
@@ -11,7 +12,7 @@ class CrewProblem extends ApiProblem
     public static function leaveOverlap(): self
     {
         return self::of('CREW_LEAVE_OVERLAP', details: [
-            ['field' => 'from', 'issue' => 'CREW_LEAVE_OVERLAP', 'message' => 'Periode cuti bertumpuk dengan cuti lain.'],
+            ['field' => 'from', 'issue' => 'CREW_LEAVE_OVERLAP', 'message' => Language::pick('Periode cuti bertumpuk dengan cuti lain.', 'This leave overlaps another leave.')],
         ]);
     }
 

@@ -16,8 +16,8 @@ export function LocationForbidden() {
     <Card>
       <div role="alert" className="flex flex-col items-center px-4 py-10 text-center">
         <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-red-50 text-red-500"><Icon name="xCircle" className="size-6" /></span>
-        <p className="font-medium text-slate-800">{tr('Anda tidak memiliki akses ke master lokasi', 'You do not have access to the location master')}</p>
-        <p className="mt-1 max-w-md text-sm text-slate-500">{tr('Master lokasi dikelola Supervisor dan Super Admin. Admin Distribusi memilih atau menambah lokasi langsung dari formulir request.', 'The location master is maintained by Supervisors and Super Admins. Distribution Admin picks or adds locations straight from the request form.')}</p>
+        <p className="font-medium text-slate-800">{tr('Anda tidak memiliki akses ke data induk lokasi', 'You do not have access to the location master')}</p>
+        <p className="mt-1 max-w-md text-sm text-slate-500">{tr('Data induk lokasi dikelola Supervisor dan Super Admin. Admin Distribusi memilih atau menambah lokasi langsung dari formulir permintaan.', 'The location master is maintained by Supervisors and Super Admins. Distribution Admin picks or adds locations straight from the request form.')}</p>
       </div>
     </Card>
   )
@@ -73,7 +73,7 @@ export default function Locations() {
 
   return (
     <div>
-      <PageHeader title={tr('Lokasi', 'Locations')} description={tr('Master lokasi pelanggan, pemasok, gudang dan lokasi proyek yang dipilih di request.', 'Master of customer, supplier, warehouse and project locations picked in requests.')} actions={addButton} />
+      <PageHeader title={tr('Lokasi', 'Locations')} description={tr('Data induk lokasi pelanggan, pemasok, gudang dan lokasi proyek yang dipilih di permintaan.', 'Master of customer, supplier, warehouse and project locations picked in requests.')} actions={addButton} />
       {!canManage ? <LocationForbidden /> : (
         <>
           <section aria-label={tr('Filter lokasi', 'Location filters')} className="mb-3 flex flex-wrap items-end gap-3 text-sm">
@@ -112,7 +112,7 @@ export default function Locations() {
               : result.error ? <ErrorState error={result.error} onRetry={() => result.refetch()} title={tr('Lokasi tidak dapat dimuat', 'Locations could not be loaded')} />
                 : rows.length === 0 ? (
                   <EmptyView icon="mapPin" title={filtered ? tr('Tidak ada lokasi yang cocok', 'No matching locations') : tr('Belum ada lokasi', 'No locations yet')} action={!filtered && addButton}>
-                    {filtered ? tr('Ubah kata kunci atau hapus filter.', 'Change the keyword or clear the filters.') : tr('Tambahkan lokasi pertama agar bisa dipilih di request.', 'Add the first location so it can be picked in requests.')}
+                    {filtered ? tr('Ubah kata kunci atau hapus filter.', 'Change the keyword or clear the filters.') : tr('Tambahkan lokasi pertama agar bisa dipilih di permintaan.', 'Add the first location so it can be picked in requests.')}
                   </EmptyView>
                 ) : (
                   <div className="relative overflow-x-auto">

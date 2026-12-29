@@ -11,16 +11,16 @@ import { Badge, Card, Details, PageHeader, PriorityBadge, ProgressTracker, Statu
 import { CARGO_CLASSES } from '../constants'
 import { formatDateTime, formatQty } from '../format'
 import { tr } from '../i18n'
-import { APPROVAL_ACTIONS, LOCATION_ROLES, REQUEST_NEXT, pick, priority as priorityInfo } from '../labels'
+import { APPROVAL_ACTIONS, LOCATION_ROLES, REQUEST_NEXT, pick, priority as priorityInfo, typeName } from '../labels'
 import {
   CARGO_FIELDS, CARGO_RESOURCE_KEYS, EDITABLE_STATUSES, ENTRY_ROLES, SENT_BACK_STATUSES, URGENT_REASON_MAX, URGENT_REASON_MIN, VALIDATE_ROLES, apiFieldErrors, cargoGap, missingCargo, noteOf,
 } from './RequestModel'
 
 const STEPS = [
-  { key: 'draft', label: ['Request dibuat', 'Request created'], description: ['Admin Distribusi menginput permintaan pemohon', 'Distribution Admin enters the requester\'s request'] },
-  { key: 'review', label: ['Tinjauan request', 'Request review'], description: ['Supervisor memverifikasi dan menetapkan prioritas', 'Supervisor verifies it and sets the priority'] },
+  { key: 'draft', label: ['Permintaan dibuat', 'Request created'], description: ['Admin Distribusi mencatat permintaan pemohon', 'Distribution Admin enters the requester\'s request'] },
+  { key: 'review', label: ['Tinjauan permintaan', 'Request review'], description: ['Supervisor memverifikasi dan menetapkan prioritas', 'Supervisor verifies it and sets the priority'] },
   { key: 'planning', label: ['Perencanaan distribusi', 'Distribution planning'], description: ['Atur kendaraan, kru dan jadwal pengiriman', 'Assign vehicle, crew and delivery schedule'] },
-  { key: 'delivery', label: ['Pengiriman', 'Shipment & delivery'], description: ['Dispatch dan pantau perjalanan', 'Dispatch and monitor the trip'] },
+  { key: 'delivery', label: ['Pengiriman', 'Shipment & delivery'], description: ['Berangkatkan dan pantau perjalanan', 'Dispatch and monitor the trip'] },
   { key: 'closing', label: ['Penyelesaian', 'Completion'], description: ['Konfirmasi pengiriman dan dokumentasi', 'Delivery confirmation and documentation'] },
 ]
 
@@ -54,11 +54,11 @@ function progressOf(r) {
   }
 }
 
-const PRIORITIES = [['low', ['Rendah', 'Low']], ['normal', ['Normal', 'Normal']], ['high', ['Tinggi', 'High']], ['urgent', ['Urgent', 'Urgent']]]
+const PRIORITIES = [['low', ['Rendah', 'Low']], ['normal', ['Normal', 'Normal']], ['high', ['Tinggi', 'High']], ['urgent', ['Mendesak', 'Urgent']]]
 
 /** Approval choices, shown as tick cards: exactly one is ticked. */
 const DECISIONS = [
-  { value: 'validate', label: ['Diterima', 'Accept'], hint: ['Request siap direncanakan', 'The request is ready to plan'], on: 'border-emerald-500 bg-emerald-50', tick: 'border-emerald-600 bg-emerald-600 text-white' },
+  { value: 'validate', label: ['Diterima', 'Accept'], hint: ['Permintaan siap direncanakan', 'The request is ready to plan'], on: 'border-emerald-500 bg-emerald-50', tick: 'border-emerald-600 bg-emerald-600 text-white' },
   { value: 'reject', label: ['Ditolak', 'Reject'], hint: ['Bisa direvisi lalu diajukan lagi; alasan wajib diisi', 'Can be corrected and submitted again; a reason is required'], on: 'border-red-500 bg-red-50', tick: 'border-red-600 bg-red-600 text-white' },
 ]
 
@@ -85,7 +85,7 @@ function ValidateForm({ r, onDone }) {
       for (const f of missingCargo(cargo)) found[f.key] = tr(`${f.label} wajib diisi, lebih dari 0.`, `${f.label} is required and must be above 0.`)
       const urgentLength = urgentReason.trim().length
       if (priority === 'urgent' && (urgentLength < URGENT_REASON_MIN || urgentLength > URGENT_REASON_MAX)) {
-        found.urgent_reason = tr(`Alasan urgent wajib diisi, ${URGENT_REASON_MIN}-${URGENT_REASON_MAX} karakter.`, `An urgent reason is required, ${URGENT_REASON_MIN}-${URGENT_REASON_MAX} characters.`)
+        found.urgent_reason = tr(`Alasan mendesak wajib diisi, ${URGENT_REASON_MIN}-${URGENT_REASON_MAX} karakter.`, `An urgent reason is required, ${URGENT_REASON_MIN}-${URGENT_REASON_MAX} characters.`)
       }
     } else if (note.trim().length < 5) {
       found.note = tr('Alasan wajib diisi, minimal 5 karakter.', 'A reason is required, at least 5 characters.')
@@ -103,7 +103,7 @@ function ValidateForm({ r, onDone }) {
   const err = (k) => local[k] || serverErrors[k]
 
   return (
-    <form className="space-y-3" onSubmit={submit} noValidate aria-label={tr('Validasi request', 'Validate request')}>
+    <form className="space-y-3" onSubmit={submit} noValidate aria-label={tr('Validasi permintaan', 'Validate request')}>
       <p className="text-sm text-slate-600">{tr('Pemohon meminta prioritas', 'The requester asked for priority')} <b>{priorityInfo(r.requestedPriority || r.priority).label}</b>.</p>
       <fieldset>
         <legend className="field-label">{tr('Keputusan', 'Decision')}</legend>
@@ -144,7 +144,7 @@ function ValidateForm({ r, onDone }) {
             )}
           </Field>
           {priority === 'urgent' && (
-            <Field label={tr('Alasan urgent', 'Urgent reason')} required error={err('urgent_reason')} id="validate-urgent-reason">
+            <Field label={tr('Alasan mendesak', 'Urgent reason')} required error={err('urgent_reason')} id="validate-urgent-reason">
               {(p) => <textarea {...p} className="input" rows={2} value={urgentReason} onChange={(e) => setUrgentReason(e.target.value)} />}
             </Field>
           )}
@@ -178,12 +178,12 @@ export default function RequestDetail() {
   const cancel = useMutation({ mutationFn: () => cancelRequest(id, cancelNote.trim()), onSuccess: () => { setAskCancel(false); refresh() } })
   const dismiss = useMutation({ mutationFn: (code) => dismissWarning(id, code), onSuccess: refresh })
 
-  if (query.isLoading) return <LoadingState label={tr('Memuat request…', 'Loading request…')} />
+  if (query.isLoading) return <LoadingState label={tr('Memuat permintaan…', 'Loading request…')} />
   if (query.error) {
-    return <ErrorState error={query.error} onRetry={() => query.refetch()} title={query.error.status === 404 ? tr('Request tidak ditemukan', 'Request not found') : tr('Request tidak dapat dimuat', 'The request could not be loaded')} />
+    return <ErrorState error={query.error} onRetry={() => query.refetch()} title={query.error.status === 404 ? tr('Permintaan tidak ditemukan', 'Request not found') : tr('Permintaan tidak dapat dimuat', 'The request could not be loaded')} />
   }
   const r = query.data?.data
-  if (!r) return <ErrorState title={tr('Request tidak ditemukan', 'Request not found')} />
+  if (!r) return <ErrorState title={tr('Permintaan tidak ditemukan', 'Request not found')} />
 
   const isEntry = can(...ENTRY_ROLES)
   const needsApproval = can('request:needs-approval')
@@ -199,18 +199,18 @@ export default function RequestDetail() {
   const mutationError = submit.error || cancel.error || dismiss.error
   const health = healthOf(r)
   const openWarnings = (r.warnings || []).filter((w) => w.status !== 'acknowledged')
-  const nextText = canValidate ? tr('tinjau request, koreksi dimensi muatan bila perlu, lalu validasi di panel Tindakan.', 'review the request, correct the cargo dimensions if needed, then validate in the Actions panel.')
-    : canEdit && r.status === 'rejected' ? tr('request ditolak. Perbaiki sesuai catatan, lalu ajukan lagi untuk approval.', 'the request was rejected. Correct it as noted, then submit it for approval again.')
-    : canEdit && r.status === 'revision' ? tr('Supervisor meminta perubahan. Ubah request lalu ajukan kembali.', 'The Supervisor asked for changes. Edit the request and submit it again.')
-    : canSubmit ? (needsApproval ? tr('lengkapi request, lalu ajukan ke Supervisor.', 'complete the request, then submit it to the Supervisor.') : tr('lengkapi request, lalu ajukan; request Anda langsung disetujui.', 'complete the request, then submit it; it is approved at once.')) : REQUEST_NEXT[r.status]
+  const nextText = canValidate ? tr('tinjau permintaan, koreksi dimensi muatan bila perlu, lalu validasi di panel Tindakan.', 'review the request, correct the cargo dimensions if needed, then validate in the Actions panel.')
+    : canEdit && r.status === 'rejected' ? tr('permintaan ditolak. Perbaiki sesuai catatan, lalu ajukan lagi untuk persetujuan.', 'the request was rejected. Correct it as noted, then submit it for approval again.')
+    : canEdit && r.status === 'revision' ? tr('Supervisor meminta perubahan. Ubah permintaan lalu ajukan kembali.', 'The Supervisor asked for changes. Edit the request and submit it again.')
+    : canSubmit ? (needsApproval ? tr('lengkapi permintaan, lalu ajukan ke Supervisor.', 'complete the request, then submit it to the Supervisor.') : tr('lengkapi permintaan, lalu ajukan; permintaan Anda langsung disetujui.', 'complete the request, then submit it; it is approved at once.')) : REQUEST_NEXT[r.status]
 
   return (
     <div>
       <PageHeader
-        back={{ to: '/requests', label: tr('Semua request', 'All requests') }}
+        back={{ to: '/requests', label: tr('Semua permintaan', 'All requests') }}
         title={<span className="font-mono">{r.code}</span>}
         meta={<><StatusBadge status={r.status} /><PriorityBadge priority={r.priority} /><SourceBadge source={r.source} /></>}
-        description={`${r.type?.name || r.type?.code || 'Request'} · ${tr('pemohon', 'requester')} ${r.requesterName || r.requester?.name || '—'} (${r.department || '—'})`}
+        description={`${typeName(r.type) || tr('Permintaan', 'Request')} · ${tr('pemohon', 'requester')} ${r.requesterName || r.requester?.name || '—'} (${r.department || '—'})`}
       />
 
       {openWarnings.length > 0 && (
@@ -238,7 +238,7 @@ export default function RequestDetail() {
 
       <div className="grid gap-3 lg:grid-cols-3">
         <div className="min-w-0 space-y-3 lg:col-span-2">
-          <Card title={tr('Rincian request', 'Request details')}>
+          <Card title={tr('Rincian permintaan', 'Request details')}>
             <Details items={[
               [tr('Dibutuhkan pada', 'Needed by'), formatDateTime(r.neededBy)],
               [tr('Diajukan', 'Submitted'), formatDateTime(r.submittedAt)],
@@ -250,7 +250,7 @@ export default function RequestDetail() {
               Array.isArray(r.erpPickups) && [tr('Gudang (ERP)', 'Warehouse (ERP)'), <ErpPickups key="pickups" pickups={r.erpPickups} />, true],
               noteOf(r) && [tr('Catatan', 'Notes'), <span key="note" className="whitespace-pre-line">{noteOf(r)}</span>, true],
             ].filter(Boolean)} />
-            {r.urgentReason && <Banner tone="error" title={tr('Alasan urgent', 'Urgent reason')} className="mt-3">{r.urgentReason}</Banner>}
+            {r.urgentReason && <Banner tone="error" title={tr('Alasan mendesak', 'Urgent reason')} className="mt-3">{r.urgentReason}</Banner>}
             {r.decisionNote && <Banner tone="warning" title={tr('Catatan Supervisor', 'Supervisor note')} className="mt-3">{r.decisionNote}</Banner>}
           </Card>
 
@@ -269,8 +269,8 @@ export default function RequestDetail() {
             </dl>
             <div className="relative overflow-x-auto">
               <table className="table">
-                <caption className="sr-only">{tr('Item muatan', 'Cargo items')}</caption>
-                <thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col" className="text-right">{tr('Jumlah', 'Qty')}</th><th scope="col" className="text-right">{tr('Berat', 'Weight')}</th><th scope="col">{tr('Kelas', 'Class')}</th></tr></thead>
+                <caption className="sr-only">{tr('Barang muatan', 'Cargo items')}</caption>
+                <thead><tr><th scope="col">#</th><th scope="col">{tr('Barang', 'Item')}</th><th scope="col" className="text-right">{tr('Jumlah', 'Qty')}</th><th scope="col" className="text-right">{tr('Berat', 'Weight')}</th><th scope="col">{tr('Kelas', 'Class')}</th></tr></thead>
                 <tbody>
                   {(r.items || []).map((i) => (
                     <tr key={i.id}>
@@ -305,13 +305,13 @@ export default function RequestDetail() {
         </div>
 
         <div className="space-y-3">
-          <Card title={tr('Progres request', 'Request progress')} actions={health && <Badge tone={health.tone} dot>{health.label}</Badge>}>
-            <ProgressTracker steps={stepsOf(r)} {...progressOf(r)} label={tr('Progres request', 'Request progress')} />
+          <Card title={tr('Progres permintaan', 'Request progress')} actions={health && <Badge tone={health.tone} dot>{health.label}</Badge>}>
+            <ProgressTracker steps={stepsOf(r)} {...progressOf(r)} label={tr('Progres permintaan', 'Request progress')} />
           </Card>
           {hasActions && (
             <Card title={tr('Tindakan', 'Actions')}>
               <div className="space-y-3">
-                {canEdit && <Link to={`/requests/${r.id}/edit`} className="btn btn-primary w-full"><Icon name="pencil" />{SENT_BACK_STATUSES.includes(r.status) ? tr('Ubah dan ajukan ulang', 'Edit and resubmit') : tr('Ubah request', 'Edit request')}</Link>}
+                {canEdit && <Link to={`/requests/${r.id}/edit`} className="btn btn-primary w-full"><Icon name="pencil" />{SENT_BACK_STATUSES.includes(r.status) ? tr('Ubah dan ajukan ulang', 'Edit and resubmit') : tr('Ubah permintaan', 'Edit request')}</Link>}
                 {canSubmit && (
                   <button type="button" onClick={() => submit.mutate()} disabled={submit.isPending} className="btn btn-secondary w-full">
                     <Icon name="send" />{submit.isPending ? tr('Mengajukan…', 'Submitting…') : needsApproval ? tr('Ajukan ke Supervisor', 'Submit to Supervisor') : tr('Ajukan (langsung disetujui)', 'Submit (approved at once)')}
@@ -321,14 +321,14 @@ export default function RequestDetail() {
                 {sodBlocked && (
                   <Banner tone="info">
                     {r.viewerSodBlock === 'SOD_OWN_ENTRY'
-                      ? tr('Anda menginput request ini, jadi Supervisor atau Manager lain yang memvalidasinya.', 'You entered this request, so another Supervisor or Manager validates it.')
-                      : tr('Anda ikut melengkapi atau mengajukan request ini, jadi Supervisor atau Manager lain yang memvalidasinya.', 'You completed or submitted this request, so another Supervisor or Manager validates it.')}
+                      ? tr('Anda yang membuat permintaan ini, jadi Supervisor atau Manajer lain yang memvalidasinya.', 'You entered this request, so another Supervisor or Manager validates it.')
+                      : tr('Anda ikut melengkapi atau mengajukan permintaan ini, jadi Supervisor atau Manajer lain yang memvalidasinya.', 'You completed or submitted this request, so another Supervisor or Manager validates it.')}
                   </Banner>
                 )}
                 <ApiError error={mutationError} />
                 {fileError && <Banner tone="error">{fileError}</Banner>}
                 {canCancel && !askCancel && (
-                  <button type="button" onClick={() => setAskCancel(true)} className="btn btn-ghost w-full text-red-600 hover:bg-red-50 hover:text-red-700">{tr('Batalkan request', 'Cancel request')}</button>
+                  <button type="button" onClick={() => setAskCancel(true)} className="btn btn-ghost w-full text-red-600 hover:bg-red-50 hover:text-red-700">{tr('Batalkan permintaan', 'Cancel request')}</button>
                 )}
                 {canCancel && askCancel && (
                   <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); cancel.mutate() }}>
@@ -337,7 +337,7 @@ export default function RequestDetail() {
                     </Field>
                     <div className="flex gap-2">
                       <button type="button" className="btn btn-secondary flex-1" onClick={() => setAskCancel(false)}>{tr('Kembali', 'Back')}</button>
-                      <button type="submit" disabled={cancel.isPending} className="btn btn-danger flex-1">{cancel.isPending ? tr('Membatalkan…', 'Cancelling…') : tr('Batalkan request', 'Cancel request')}</button>
+                      <button type="submit" disabled={cancel.isPending} className="btn btn-danger flex-1">{cancel.isPending ? tr('Membatalkan…', 'Cancelling…') : tr('Batalkan permintaan', 'Cancel request')}</button>
                     </div>
                   </form>
                 )}

@@ -3,10 +3,10 @@ import { tr } from '../i18n'
 
 export const ROLES = [
   { code: 'super_admin', label: 'Super Admin', group: 'web', privileged: true },
-  { code: 'manager', label: 'Manager', group: 'web', privileged: true },
+  { code: 'manager', get label() { return tr('Manajer', 'Manager') }, group: 'web', privileged: true },
   { code: 'supervisor', label: 'Supervisor', group: 'web', privileged: false },
   { code: 'dist_admin', label: 'Admin', group: 'web', privileged: false },
-  { code: 'driver', get label() { return tr('Supir', 'Driver') }, group: 'field', privileged: false },
+  { code: 'driver', get label() { return tr('Sopir', 'Driver') }, group: 'field', privileged: false },
   { code: 'helper', get label() { return tr('Kernet', 'Helper') }, group: 'field', privileged: false },
 ]
 
@@ -38,7 +38,7 @@ const list = (codes) => codes.map(roleName).join(', ')
 
 /** "Tambah: Supervisor. Cabut: Manager." */
 export function describeRoleDiff({ add = [], remove = [] }) {
-  return [add.length ? `Tambah: ${list(add)}` : null, remove.length ? `Cabut: ${list(remove)}` : null].filter(Boolean).join('. ')
+  return [add.length ? tr(`Tambah: ${list(add)}`, `Add: ${list(add)}`) : null, remove.length ? tr(`Cabut: ${list(remove)}`, `Remove: ${list(remove)}`) : null].filter(Boolean).join('. ')
 }
 
 /** Short action text of a role-change item: "+ Manager", "Nonaktifkan", ... */
@@ -86,7 +86,7 @@ export function changeActions(change, me) {
   if (!pending) reason = null
   else if (isRequester) reason = tr('Anda yang mengajukan; Super Admin lain harus mengonfirmasi.', 'You submitted it; another Super Admin must confirm.')
   else if (isTarget) reason = tr('Anda tidak dapat mengubah peran sendiri.', 'You cannot change your own role.')
-  else if (!privilegedMe) reason = tr('Hanya Super Admin atau Manager yang dapat mengonfirmasi.', 'Only a Super Admin or a Manager can confirm.')
+  else if (!privilegedMe) reason = tr('Hanya Super Admin atau Manajer yang dapat mengonfirmasi.', 'Only a Super Admin or a Manager can confirm.')
   return {
     pending,
     canDecide: pending && reason === null,
@@ -106,7 +106,7 @@ export function warningNotices(warnings = []) {
     roles: (w.roles || []).map(roleName),
     title: w.code === 'LAST_PRIVILEGED_ROLE' ? tr('Peringatan: perubahan tetap diproses', 'Warning: the change is still processed') : tr('Peringatan', 'Warning'),
     text: w.code === 'LAST_PRIVILEGED_ROLE'
-      ? tr('Ini hanya peringatan masa penyiapan, bukan penolakan. Sebelum go-live harus ada minimal 2 Super Admin dan 2 Manager aktif.', 'This is only a set-up warning, not a refusal. Before go-live there must be at least 2 active Super Admins and 2 active Managers.')
+      ? tr('Ini hanya peringatan masa penyiapan, bukan penolakan. Sebelum mulai dipakai harus ada minimal 2 Super Admin dan 2 Manajer aktif.', 'This is only a set-up warning, not a refusal. Before go-live there must be at least 2 active Super Admins and 2 active Managers.')
       : w.message,
   }))
 }

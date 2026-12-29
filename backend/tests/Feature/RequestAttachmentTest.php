@@ -125,7 +125,7 @@ class RequestAttachmentTest extends TestCase
 
         $this->upload($draft->id, $this->pdf('keenam.pdf'))
             ->assertStatus(422)->assertJsonPath('error.details.0.issue', 'ATTACHMENT_LIMIT_REACHED')
-            ->assertJsonPath('error.details.0.message', 'Jumlah lampiran sudah penuh (maks. 5 per request)');
+            ->assertJsonPath('error.details.0.message', 'Jumlah lampiran sudah penuh (maks. 5 per permintaan)');
         $this->assertSame(5, RequestAttachment::count());
     }
 

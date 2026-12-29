@@ -6,6 +6,7 @@ use App\Domain\Locations\Rules\SelectableLocation;
 use App\Domain\Requests\Enums\CargoClass;
 use App\Domain\Requests\Enums\RequestPriority;
 use App\Domain\Requests\Models\RequestType;
+use App\Support\Language\Language;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -70,7 +71,7 @@ trait IntakeRules
         $validator->after(function (Validator $validator) {
             $typeId = $this->input('request_type_id');
             if (is_string($typeId) && ($type = RequestType::find($typeId)) && $type->requires_business_ref && blank($this->input('business_ref_no', $this->route('distributionRequest')?->business_ref_no))) {
-                $validator->errors()->add('business_ref_no', 'Nomor referensi dokumen wajib diisi untuk jenis request ini.');
+                $validator->errors()->add('business_ref_no', Language::pick('Nomor referensi dokumen wajib diisi untuk jenis permintaan ini.', 'The document reference number is required for this request type.'));
             }
         });
     }

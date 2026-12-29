@@ -4,7 +4,7 @@ const option = (value, id, en) => Object.defineProperty([value], 1, { enumerable
 
 export const CARGO_CLASSES = [
   option('general', 'Umum', 'General'),
-  option('pressurized_gas', 'Gas bertekanan (tabung)', 'Pressurized gas (tabung)'),
+  option('pressurized_gas', 'Gas bertekanan (tabung)', 'Pressurized gas (cylinders)'),
   option('liquid_gas', 'Gas cair', 'Liquid gas'),
   option('hazardous', 'Berbahaya / B3', 'Hazardous / B3'),
   option('fragile', 'Mudah pecah', 'Fragile'),

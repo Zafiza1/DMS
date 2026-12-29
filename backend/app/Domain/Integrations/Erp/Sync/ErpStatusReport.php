@@ -6,6 +6,7 @@ use App\Domain\Integrations\Erp\DeliveryStatus\DeliveryReporter;
 use App\Domain\Integrations\Models\ErpSyncFailure;
 use App\Domain\Integrations\Models\ErpSyncRun;
 use App\Domain\Integrations\Models\ErpSyncRunItem;
+use App\Support\Language\Language;
 use Carbon\CarbonImmutable;
 
 /**
@@ -50,10 +51,10 @@ class ErpStatusReport
     private function banner(bool $configured, ?ErpSyncRun $finished, int $quarantined, int $unidentified, string $system): ?array
     {
         $message = match (true) {
-            $finished !== null && in_array($finished->status, ['failed', 'partial'], true) => 'Sinkronisasi ERP terakhir gagal atau hanya sebagian berhasil.',
-            $quarantined > 0 => "{$quarantined} dokumen ERP dikarantina dan perlu ditinjau.",
-            $unidentified > 0 => "{$unidentified} dokumen ERP tidak dapat diidentifikasi dan perlu direkonsiliasi manual.",
-            $configured && ! $this->hasRecentSuccess($system) => 'Belum ada sinkronisasi ERP yang berhasil dalam 2 jam terakhir.',
+            $finished !== null && in_array($finished->status, ['failed', 'partial'], true) => Language::pick('Sinkronisasi ERP terakhir gagal atau hanya sebagian berhasil.', 'The last ERP sync failed or only partly succeeded.'),
+            $quarantined > 0 => Language::pick("{$quarantined} dokumen ERP dikarantina dan perlu ditinjau.", "{$quarantined} ERP documents are quarantined and need a review."),
+            $unidentified > 0 => Language::pick("{$unidentified} dokumen ERP tidak dapat diidentifikasi dan perlu direkonsiliasi manual.", "{$unidentified} ERP documents cannot be identified and need manual reconciliation."),
+            $configured && ! $this->hasRecentSuccess($system) => Language::pick('Belum ada sinkronisasi ERP yang berhasil dalam 2 jam terakhir.', 'No ERP sync has succeeded in the last 2 hours.'),
             default => null,
         };
 

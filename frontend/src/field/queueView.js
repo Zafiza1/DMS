@@ -1,8 +1,8 @@
 // Pure helpers behind the queue screen (SCR-26) and the conflict cards (ADR-0006 D9).
 
 export const EVENT_LABELS = {
-  checkin: 'Check-in',
-  'checklist.submit': 'Checklist kendaraan',
+  checkin: 'Lapor hadir',
+  'checklist.submit': 'Daftar periksa kendaraan',
   'trip.start': 'Mulai perjalanan',
   'stop.arrive': 'Tiba di titik',
   'stop.complete': 'Hasil titik singgah',
@@ -12,7 +12,7 @@ export const EVENT_LABELS = {
 }
 
 export const DISCARD_REASONS = [
-  { value: 'SALAH_INPUT', label: 'Salah input' },
+  { value: 'SALAH_INPUT', label: 'Salah isi' },
   { value: 'TIDAK_JADI', label: 'Tidak jadi dilakukan' },
   { value: 'SUDAH_DITANGANI_SUPERVISOR', label: 'Sudah ditangani Supervisor' },
   { value: 'LAINNYA', label: 'Lainnya' },
@@ -50,7 +50,7 @@ export function describe(record, trips) {
   const stop = trip?.stops?.find((s) => s.id === record.payload?.stop_id)
   let label = EVENT_LABELS[record.type] || record.type
   if (record.type === 'evidence.attach') label = record.payload?.kind === 'signature' ? 'Tanda tangan' : 'Foto'
-  if (record.type === 'checkin' && record.onBehalfOf) label = 'Check-in kru'
+  if (record.type === 'checkin' && record.onBehalfOf) label = 'Lapor hadir kru'
   return { label: stop ? `${label} · ${stop.label}` : label, tripCode: trip?.code || 'Perjalanan lain' }
 }
 

@@ -2,6 +2,7 @@
 
 namespace App\Support\Errors;
 
+use App\Support\Language\Language;
 use LogicException;
 
 /**
@@ -65,8 +66,11 @@ final class ErrorCatalogue
     public static function message(string $code, array $params = []): string
     {
         self::entry($code);
+        if (is_string($params['status'] ?? null)) {
+            $params['status'] = Language::term($params['status']);
+        }
         $key = 'errors.'.$code;
-        $text = trans($key, $params, 'id');
+        $text = trans($key, $params, Language::current());
 
         return $text === $key ? $code : $text;
     }
@@ -74,7 +78,7 @@ final class ErrorCatalogue
     /** @return array{kind: string, status: ?int, owner: ?string, retiredBy?: string} */
     public static function entry(string $code): array
     {
-        return self::entries()[$code] ?? throw new LogicException("Error code {$code} is not in the catalogue (API-SPEC 4a); add it to ErrorCatalogue and lang/id/errors.php.");
+        return self::entries()[$code] ?? throw new LogicException("Error code {$code} is not in the catalogue (API-SPEC 4a); add it to ErrorCatalogue, lang/id/errors.php and lang/en/errors.php.");
     }
 
     /** @return list<string> codes that can be emitted today (not pending, not removed, not client-only) */

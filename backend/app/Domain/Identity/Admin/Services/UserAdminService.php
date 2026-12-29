@@ -10,6 +10,7 @@ use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\RoleChangeRequest;
 use App\Domain\Identity\Rbac\PermissionCatalogue;
 use App\Models\User;
+use App\Support\Language\Language;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
@@ -136,7 +137,7 @@ class UserAdminService
         $allowed = $this->assignableCodes($target);
         $unknown = array_values(array_diff($codes, $allowed));
         if ($unknown !== []) {
-            throw ValidationException::withMessages(['permissions' => 'Izin tidak berlaku untuk peran ini: '.implode(', ', $unknown)]);
+            throw ValidationException::withMessages(['permissions' => Language::pick('Izin tidak berlaku untuk peran ini: ', 'These permissions do not apply to this role: ').implode(', ', $unknown)]);
         }
         $defaults = $target->roles->filter(fn (Role $r) => in_array($r->code, Role::ACTIVE, true) && ! $r->isRetired())
             ->flatMap(fn (Role $r) => $r->permissions->pluck('code'))->intersect($allowed)->unique()->values()->all();

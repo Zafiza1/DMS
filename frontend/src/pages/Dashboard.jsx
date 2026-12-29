@@ -7,6 +7,7 @@ import SourceBadge from '../components/SourceBadge'
 import { Card, PageHeader, PriorityBadge, StatusBadge } from '../components/ui'
 import { formatDate, formatDateTime } from '../format'
 import { locale, tr } from '../i18n'
+import { typeName } from '../labels'
 import { alertsOf, fleetOf, focusOf, pipelineOf, upcomingDates, upcomingOf } from './DashboardModel'
 import { attentionOf, filterTrips, progressOf } from './MonitoringModel'
 import { kpiTiles, periodRange } from './ReportsModel'
@@ -95,9 +96,9 @@ export default function Dashboard() {
       <div className="grid gap-3 lg:grid-cols-3">
         <div className="min-w-0 space-y-3 lg:col-span-2">
           {seeRequests && (
-            <Card title={tr('Alur request', 'Request pipeline')} description={tr('Sebaran request menurut tahap proses.', 'Requests by process stage.')}
-              actions={<Link to="/requests" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Semua request', 'All requests')}</Link>}>
-              {pipeline.total === 0 ? <PanelNote queries={[summary]} empty={tr('Belum ada request.', 'No requests yet.')} /> : (
+            <Card title={tr('Alur permintaan', 'Request pipeline')} description={tr('Sebaran permintaan menurut tahap proses.', 'Requests by process stage.')}
+              actions={<Link to="/requests" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Semua permintaan', 'All requests')}</Link>}>
+              {pipeline.total === 0 ? <PanelNote queries={[summary]} empty={tr('Belum ada permintaan.', 'No requests yet.')} /> : (
                 <>
                   <div className="flex h-3 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={pipeline.stages.map((s) => `${s.label} ${s.value}`).join(', ')}>
                     {pipeline.stages.filter((s) => s.value).map((s) => <span key={s.key} className={s.color} style={{ width: `${s.share * 100}%` }} />)}
@@ -118,9 +119,9 @@ export default function Dashboard() {
           )}
 
           {seeRequests && (
-            <Card title={tr('Peringatan prioritas', 'Priority alerts')} description={tr('Request terlambat atau urgent yang belum selesai.', 'Overdue or urgent requests that are still open.')} bodyClassName="">
+            <Card title={tr('Peringatan prioritas', 'Priority alerts')} description={tr('Permintaan terlambat atau mendesak yang belum selesai.', 'Overdue or urgent requests that are still open.')} bodyClassName="">
               {alerts.length === 0 ? (
-                <PanelNote queries={[overdue, urgent]} inset empty={<span className="flex items-center gap-2"><Icon name="checkCircle" className="size-4 text-emerald-500" />{tr('Tidak ada request terlambat atau urgent.', 'No overdue or urgent requests.')}</span>} />
+                <PanelNote queries={[overdue, urgent]} inset empty={<span className="flex items-center gap-2"><Icon name="checkCircle" className="size-4 text-emerald-500" />{tr('Tidak ada permintaan terlambat atau mendesak.', 'No overdue or urgent requests.')}</span>} />
               ) : (
                 <ul className="divide-y divide-line">
                   {alerts.map((r) => (
@@ -128,9 +129,9 @@ export default function Dashboard() {
                       <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${r.alert === 'overdue' ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'}`}>
                         <Icon name={r.alert === 'overdue' ? 'clock' : 'zap'} className="size-4" />
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2"><Link to={`/requests/${r.id}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{r.code}</Link><SourceBadge source={r.source} /></span>
-                        <p className="truncate text-xs text-slate-500">{r.type?.name || '—'} · {r.requesterName || r.requester?.name || '—'}</p>
+                      <div className="min-w-44 flex-1">
+                        <span className="flex items-center gap-2"><Link to={`/requests/${r.id}`} className="whitespace-nowrap font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{r.code}</Link><SourceBadge source={r.source} /></span>
+                        <p className="truncate text-xs text-slate-500">{typeName(r.type) || '—'} · {r.requesterName || r.requester?.name || '—'}</p>
                       </div>
                       <span className={`text-xs font-medium ${r.alert === 'overdue' ? 'text-red-600' : 'text-slate-600'}`}>
                         {r.alert === 'overdue' ? tr('Terlambat sejak ', 'Overdue since ') : tr('Dibutuhkan ', 'Needed ')}{r.neededBy ? formatDate(r.neededBy) : '—'}
@@ -145,9 +146,9 @@ export default function Dashboard() {
           )}
 
           {seePlans && (
-            <Card title={tr('Trip aktif', 'Active trips')} description={trips.data?.meta ? tr(`${trips.data.meta.counts.onRoad} di perjalanan · ${trips.data.meta.counts.attention} perlu perhatian hari ini`, `${trips.data.meta.counts.onRoad} on the road · ${trips.data.meta.counts.attention} need attention today`) : tr('Trip hari ini.', 'Today\'s trips.')} bodyClassName=""
-              actions={<Link to="/monitoring" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Pemantauan trip', 'Trip monitoring')}</Link>}>
-              {activeTrips.length === 0 ? <PanelNote queries={[trips]} inset empty={tr('Tidak ada trip aktif hari ini.', 'No active trips today.')} /> : (
+            <Card title={tr('Perjalanan aktif', 'Active trips')} description={trips.data?.meta ? tr(`${trips.data.meta.counts.onRoad} di perjalanan · ${trips.data.meta.counts.attention} perlu perhatian hari ini`, `${trips.data.meta.counts.onRoad} on the road · ${trips.data.meta.counts.attention} need attention today`) : tr('Perjalanan hari ini.', 'Today\'s trips.')} bodyClassName=""
+              actions={<Link to="/monitoring" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Pemantauan perjalanan', 'Trip monitoring')}</Link>}>
+              {activeTrips.length === 0 ? <PanelNote queries={[trips]} inset empty={tr('Tidak ada perjalanan aktif hari ini.', 'No active trips today.')} /> : (
                 <ul className="divide-y divide-line">
                   {activeTrips.map((t) => {
                     const progress = Math.round(progressOf(t) * 100)
@@ -157,7 +158,7 @@ export default function Dashboard() {
                         <Icon name="truck" className={`size-4 ${attention ? 'text-red-500' : 'text-slate-400'}`} />
                         <div className="min-w-0 flex-1">
                           <span className="font-mono text-sm font-semibold text-slate-900">{t.code}</span>
-                          <p className="truncate text-xs text-slate-500">{t.vehicle?.plateNo || '—'} · {attention ? <span className="text-red-600">{attention.label}</span> : t.nextStop ? tr(`Berikutnya ${t.nextStop.label}`, `Next ${t.nextStop.label}`) : tr('Stop terakhir', 'Last stop')}</p>
+                          <p className="truncate text-xs text-slate-500">{t.vehicle?.plateNo || '—'} · {attention ? <span className="text-red-600">{attention.label}</span> : t.nextStop ? tr(`Berikutnya ${t.nextStop.label}`, `Next ${t.nextStop.label}`) : tr('Titik terakhir', 'Last stop')}</p>
                         </div>
                         <span className="w-24"><span className="block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-blue-600" style={{ width: `${progress}%` }} /></span></span>
                         <span className="w-9 text-right text-xs font-medium text-slate-700 tabular-nums">{progress}%</span>
@@ -171,9 +172,9 @@ export default function Dashboard() {
           )}
 
           {seePlans && (
-            <Card title={tr('Pengiriman mendatang', 'Upcoming deliveries')} description={tr('Trip yang belum berangkat, hari ini sampai lusa.', 'Trips yet to leave, today to the day after tomorrow.')} bodyClassName=""
-              actions={<Link to="/schedule" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Trip & jadwal', 'Trips & schedule')}</Link>}>
-              {upcoming.length === 0 ? <PanelNote queries={[trips, ...later]} inset empty={tr('Tidak ada trip terjadwal dalam 3 hari ke depan.', 'No trips scheduled in the next 3 days.')} /> : (
+            <Card title={tr('Pengiriman mendatang', 'Upcoming deliveries')} description={tr('Perjalanan yang belum berangkat, hari ini sampai lusa.', 'Trips yet to leave, today to the day after tomorrow.')} bodyClassName=""
+              actions={<Link to="/schedule" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Perjalanan & jadwal', 'Trips & schedule')}</Link>}>
+              {upcoming.length === 0 ? <PanelNote queries={[trips, ...later]} inset empty={tr('Tidak ada perjalanan terjadwal dalam 3 hari ke depan.', 'No trips scheduled in the next 3 days.')} /> : (
                 <ul className="divide-y divide-line">
                   {upcoming.map((t) => (
                     <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
@@ -181,7 +182,7 @@ export default function Dashboard() {
                       <div className="min-w-0 flex-1">
                         <Link to={`/plans/${t.planId}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{t.code}</Link>
                         <p className="truncate text-xs text-slate-500">
-                          {t.vehicle?.plateNo || tr('Kendaraan belum ditentukan', 'No vehicle yet')} · {t.driver?.name || tr('Sopir belum ditentukan', 'No driver yet')} · {tr(`${t.stops?.total ?? 0} stop`, `${t.stops?.total ?? 0} stop${t.stops?.total === 1 ? '' : 's'}`)}
+                          {t.vehicle?.plateNo || tr('Kendaraan belum ditentukan', 'No vehicle yet')} · {t.driver?.name || tr('Sopir belum ditentukan', 'No driver yet')} · {tr(`${t.stops?.total ?? 0} titik`, `${t.stops?.total ?? 0} stop${t.stops?.total === 1 ? '' : 's'}`)}
                         </p>
                       </div>
                       <span className="text-xs font-medium text-slate-700 tabular-nums">{t.scheduledDepartAt ? formatDateTime(t.scheduledDepartAt, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : tr('Jam belum ditentukan', 'No time set')}</span>
@@ -217,14 +218,14 @@ export default function Dashboard() {
 
         <div className="space-y-3">
           {can('request:enter') && (
-            <Card title={tr('Perlu dilengkapi', 'To complete')} description={tr('Draf dan request yang dikembalikan untuk revisi.', 'Drafts and requests returned for revision.')} bodyClassName="">
+            <Card title={tr('Perlu dilengkapi', 'To complete')} description={tr('Draf dan permintaan yang dikembalikan untuk revisi.', 'Drafts and requests returned for revision.')} bodyClassName="">
               {(mine.data || []).length === 0 ? <PanelNote queries={[mine]} inset empty={tr('Tidak ada draf atau revisi.', 'No drafts or revisions.')} /> : (
                 <ul className="divide-y divide-line">
                   {mine.data.map((r) => (
                     <li key={r.id} className="flex items-center gap-3 px-4 py-2">
                       <div className="min-w-0 flex-1">
                         <span className="flex items-center gap-2"><Link to={`/requests/${r.id}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{r.code}</Link><SourceBadge source={r.source} /></span>
-                        <p className="truncate text-xs text-slate-500">{r.type?.name || '—'}</p>
+                        <p className="truncate text-xs text-slate-500">{typeName(r.type) || '—'}</p>
                       </div>
                       <StatusBadge status={r.status} />
                     </li>
@@ -272,11 +273,11 @@ export default function Dashboard() {
           <Card title={tr('Akses cepat', 'Quick access')} bodyClassName="p-2">
             <ul>
               {[
-                can('request:validate') && ['/requests?tab=pending', 'queue', tr('Menunggu tinjauan', 'Pending review'), tr('Tinjau dan validasi request', 'Review and validate requests')],
+                can('request:validate') && ['/requests?tab=pending', 'queue', tr('Menunggu tinjauan', 'Pending review'), tr('Tinjau dan validasi permintaan', 'Review and validate requests')],
                 can('plan:build') && ['/plans/new', 'clipboard', tr('Susun rencana', 'Build a plan'), tr('Buat rencana distribusi baru', 'Create a new distribution plan')],
-                can('request:view') && ['/schedule', 'calendar', tr('Trip & jadwal', 'Trips & schedule'), tr('Jadwal armada dan kru', 'Fleet and crew schedule')],
-                can('plan:view') && ['/monitoring', 'activity', tr('Pemantauan trip', 'Trip monitoring'), tr('Pantau trip hari ini', 'Follow today\'s trips')],
-                can('readiness:view') && ['/readiness', 'checkCircle', tr('Kesiapan trip', 'Trip readiness'), tr('Kesiapan perjalanan hari ini', 'Today\'s trip readiness')],
+                can('request:view') && ['/schedule', 'calendar', tr('Perjalanan & jadwal', 'Trips & schedule'), tr('Jadwal armada dan kru', 'Fleet and crew schedule')],
+                can('plan:view') && ['/monitoring', 'activity', tr('Pemantauan perjalanan', 'Trip monitoring'), tr('Pantau perjalanan hari ini', 'Follow today\'s trips')],
+                can('readiness:view') && ['/readiness', 'checkCircle', tr('Kesiapan perjalanan', 'Trip readiness'), tr('Kesiapan perjalanan hari ini', 'Today\'s trip readiness')],
               ].filter(Boolean).map(([to, icon, label, hint]) => (
                 <li key={to}>
                   <Link to={to} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-canvas">
@@ -296,5 +297,5 @@ export default function Dashboard() {
 
 function QuickActions({ can }) {
   if (!can('request:enter')) return null
-  return <Link to="/requests/new" className="btn btn-primary"><Icon name="plus" />{tr('Request baru', 'New request')}</Link>
+  return <Link to="/requests/new" className="btn btn-primary"><Icon name="plus" />{tr('Permintaan baru', 'New request')}</Link>
 }

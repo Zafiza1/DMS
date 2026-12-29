@@ -18,13 +18,13 @@ describe('role diff and four-eyes', () => {
 
   it('labels roles for people, not codes', () => {
     expect(roleName('dist_admin')).toBe('Admin')
-    expect(describeRoleDiff({ add: ['supervisor'], remove: ['manager'] })).toBe('Tambah: Supervisor. Cabut: Manager')
+    expect(describeRoleDiff({ add: ['supervisor'], remove: ['manager'] })).toBe('Tambah: Supervisor. Cabut: Manajer')
   })
 })
 
 describe('describeChange', () => {
   it('names each change type, including reactivation', () => {
-    expect(describeChange({ changeType: 'roles', addRoles: ['manager'], removeRoles: [] })).toBe('+ Manager')
+    expect(describeChange({ changeType: 'roles', addRoles: ['manager'], removeRoles: [] })).toBe('+ Manajer')
     expect(describeChange({ changeType: 'credentials', fields: ['email', 'password'] })).toBe('Ubah email dan kata sandi')
     expect(describeChange({ changeType: 'deactivate' })).toBe('Nonaktifkan pengguna')
     expect(describeChange({ changeType: 'reactivate' })).toBe('Aktifkan kembali pengguna')
@@ -69,7 +69,7 @@ describe('setup-mode warnings (INT-02)', () => {
   it('renders by severity with role labels, not raw codes, and says it is not a block', () => {
     const [n] = warningNotices([{ code: 'LAST_PRIVILEGED_ROLE', severity: 'warning', message: 'x (peran: manager, super_admin)', roles: ['manager', 'super_admin'] }])
     expect(n.tone).toBe('warning')
-    expect(n.roles).toEqual(['Manager', 'Super Admin'])
+    expect(n.roles).toEqual(['Manajer', 'Super Admin'])
     expect(n.text).not.toContain('manager,')
     expect(n.title).toContain('tetap diproses')
   })
@@ -84,7 +84,7 @@ describe('go-live banner', () => {
   it('flags fewer than two Managers or Super Admins', () => {
     expect(goLiveShortfalls({ managers: 1, superAdmins: 2 })).toEqual([{ role: 'manager', count: 1 }])
     expect(goLiveShortfalls({ managers: 2, superAdmins: 2 })).toEqual([])
-    expect(shortfallText({ role: 'manager', count: 1 })).toBe('Hanya 1 akun Manager aktif. Persetujuan rencana dan perubahan peran butuh minimal 2.')
+    expect(shortfallText({ role: 'manager', count: 1 })).toBe('Hanya 1 akun Manajer aktif. Persetujuan rencana dan perubahan peran butuh minimal 2.')
     expect(shortfallText({ role: 'super_admin', count: 0 })).toContain('Tidak ada akun Super Admin')
   })
 })

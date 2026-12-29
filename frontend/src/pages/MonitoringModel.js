@@ -4,9 +4,9 @@ import { tr } from '../i18n'
 
 export const ATTENTION = {
   late_departure: { label: ['Terlambat berangkat', 'Late departure'], tone: 'amber', icon: 'clock' },
-  late_arrival: { label: ['Terlambat tiba di stop', 'Late at next stop'], tone: 'red', icon: 'alert' },
+  late_arrival: { label: ['Terlambat tiba di titik', 'Late at next stop'], tone: 'red', icon: 'alert' },
   late_return: { label: ['Terlambat kembali', 'Late return'], tone: 'amber', icon: 'clock' },
-  job_problem: { label: ['Ada job gagal/parsial', 'Failed/partial job'], tone: 'red', icon: 'xCircle' },
+  job_problem: { label: ['Ada tugas gagal/parsial', 'Failed/partial job'], tone: 'red', icon: 'xCircle' },
 }
 
 export const PHASES = [
@@ -18,12 +18,12 @@ export const PHASES = [
 ]
 
 const EVENT_LABELS = {
-  'checklist.submit': ['Checklist dikirim', 'Checklist sent'],
+  'checklist.submit': ['Daftar periksa dikirim', 'Checklist sent'],
   'trip.start': ['Berangkat', 'Departed'],
-  'trip.finish': ['Trip selesai', 'Trip finished'],
-  'stop.arrive': ['Tiba di stop', 'Arrived at stop'],
-  'stop.complete': ['Stop selesai', 'Stop completed'],
-  'stop.depart': ['Meninggalkan stop', 'Left stop'],
+  'trip.finish': ['Perjalanan selesai', 'Trip finished'],
+  'stop.arrive': ['Tiba di titik', 'Arrived at stop'],
+  'stop.complete': ['Titik selesai', 'Stop completed'],
+  'stop.depart': ['Meninggalkan titik', 'Left stop'],
 }
 
 export const eventLabel = (type) => (EVENT_LABELS[type] ? tr(...EVENT_LABELS[type]) : type ? type.replace(/[._]/g, ' ') : '—')

@@ -40,7 +40,7 @@ export default function AdminUsers() {
 
   return (
     <div>
-      <PageHeader title={tr('Pengguna & peran', 'Users & roles')} description={tr('Kelola akun, peran dan izin. Perubahan langsung berlaku dan tercatat di log audit.', 'Manage accounts, roles and permissions. Changes apply at once and are recorded in the audit log.')}
+      <PageHeader title={tr('Pengguna & peran', 'Users & roles')} description={tr('Kelola akun, peran dan izin. Perubahan langsung berlaku dan tercatat di catatan audit.', 'Manage accounts, roles and permissions. Changes apply at once and are recorded in the audit log.')}
         actions={can('admin:users') && <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>{tr('+ Tambah pengguna', '+ Add user')}</button>} />
 
       {notice && <Banner tone={notice.tone} onDismiss={() => setNotice(null)} className="mb-3">{notice.text}</Banner>}
@@ -80,7 +80,7 @@ export default function AdminUsers() {
                           {u.roles.length === 0 && <Badge tone="orange">{tr('Tanpa peran', 'No role')}{u.isActive ? tr(' (nonaktifkan?)', ' (deactivate?)') : ''}</Badge>}
                           {u.roles.map((r) => <Badge key={r} tone={r === 'manager' || r === 'super_admin' ? 'indigo' : 'slate'}>{roleName(r)}</Badge>)}
                           {u.isPrimarySuperAdmin && <Badge tone="indigo" title={tr('Super Admin pertama: terkunci', 'First Super Admin: locked')}>{tr('Utama', 'Primary')}</Badge>}
-                          {change && <Badge tone="amber" title={tr('Perubahan menunggu konfirmasi Super Admin lain atau Manager', 'Change awaiting confirmation by another Super Admin or a Manager')}>{tr('Menunggu konfirmasi', 'Awaiting confirmation')}</Badge>}
+                          {change && <Badge tone="amber" title={tr('Perubahan menunggu konfirmasi Super Admin lain atau Manajer', 'Change awaiting confirmation by another Super Admin or a Manager')}>{tr('Menunggu konfirmasi', 'Awaiting confirmation')}</Badge>}
                         </span>
                       </td>
                       <td>{u.isActive ? tr('Aktif', 'Active') : tr('Nonaktif', 'Inactive')}</td>
@@ -164,7 +164,7 @@ function CreateUserDialog({ onClose, onCreated }) {
         {chosen && (
           <div>
             <p className="field-label">{tr('Izin', 'Permissions')}</p>
-            <p className="mb-2 text-xs text-slate-500">{tr('Default peran sudah dicentang. Ubah sesuai tugas pengguna ini, misalnya Admin yang bertugas sebagai planner.', 'The role defaults are ticked. Adjust them to this user\'s duties, for example an Admin who also plans.')}</p>
+            <p className="mb-2 text-xs text-slate-500">{tr('Bawaan peran sudah dicentang. Ubah sesuai tugas pengguna ini, misalnya Admin yang bertugas sebagai perencana.', 'The role defaults are ticked. Adjust them to this user\'s duties, for example an Admin who also plans.')}</p>
             {firstError(fe, 'permissions') && <p className="mb-2 text-sm text-red-600">{firstError(fe, 'permissions')}</p>}
             <PermissionPicker assignable={assignable} defaults={defaults} value={permissions} onChange={setPermissions} idPrefix="new-perm" />
           </div>

@@ -57,7 +57,7 @@ export default function ReadinessTrip() {
         </Alert>
       )}
 
-      <Card title={tr('Check-in kru', 'Crew check-in')} bodyClassName="">
+      <Card title={tr('Kehadiran kru', 'Crew check-in')} bodyClassName="">
         {(r.checkIns || []).length === 0 ? <p className="p-4 text-sm text-slate-500">{tr('Belum ada kru pada perjalanan ini.', 'No crew on this trip yet.')}</p> : (
           <ul className="divide-y divide-slate-100 text-sm">
             {r.checkIns.map((c) => <CheckInRow key={c.crewMemberId} c={c} tripId={tripId} canRecord={canCheckIn} />)}
@@ -65,11 +65,11 @@ export default function ReadinessTrip() {
         )}
       </Card>
 
-      <Card title={tr('Checklist kendaraan', 'Vehicle checklist')} bodyClassName="">
-        {!r.checklist ? <p className="p-4 text-sm text-slate-500">{tr('Checklist belum dikirim oleh pengemudi.', 'The driver has not sent the checklist yet.')}</p> : (
+      <Card title={tr('Daftar periksa kendaraan', 'Vehicle checklist')} bodyClassName="">
+        {!r.checklist ? <p className="p-4 text-sm text-slate-500">{tr('Daftar periksa belum dikirim oleh sopir.', 'The driver has not sent the checklist yet.')}</p> : (
           <table className="table">
-            <caption className="sr-only">{tr('Hasil checklist', 'Checklist results')}</caption>
-            <thead><tr><th scope="col">{tr('Item', 'Item')}</th><th scope="col">{tr('Hasil', 'Result')}</th><th scope="col">{tr('Catatan', 'Note')}</th></tr></thead>
+            <caption className="sr-only">{tr('Hasil daftar periksa', 'Checklist results')}</caption>
+            <thead><tr><th scope="col">{tr('Barang', 'Item')}</th><th scope="col">{tr('Hasil', 'Result')}</th><th scope="col">{tr('Catatan', 'Note')}</th></tr></thead>
             <tbody>
               {r.checklist.results.map((i) => (
                 <tr key={i.key}>
@@ -101,10 +101,10 @@ function CheckInRow({ c, tripId, canRecord }) {
       <span className="font-medium text-slate-800">{c.name}</span>
       <span className="text-xs text-slate-500">{c.role}</span>
       {c.checkedIn
-        ? <Badge tone="emerald" dot>Check-in {formatDateTime(c.receivedAt)}{c.onBehalf ? tr(' (diwakilkan)', ' (by proxy)') : ''}</Badge>
-        : <Badge tone="amber" dot>{tr('Belum check-in', 'Not checked in')}</Badge>}
+        ? <Badge tone="emerald" dot>{tr('Hadir', 'Checked in')} {formatDateTime(c.receivedAt)}{c.onBehalf ? tr(' (diwakilkan)', ' (by proxy)') : ''}</Badge>
+        : <Badge tone="amber" dot>{tr('Belum lapor hadir', 'Not checked in')}</Badge>}
       {!c.checkedIn && canRecord && (
-        <button type="button" className="btn btn-secondary" disabled={checkIn.isPending} onClick={() => checkIn.mutate()}>{tr('Catat check-in', 'Record check-in')}</button>
+        <button type="button" className="btn btn-secondary" disabled={checkIn.isPending} onClick={() => checkIn.mutate()}>{tr('Catat kehadiran', 'Record check-in')}</button>
       )}
       {checkIn.error && <span role="alert" className="text-xs font-medium text-red-600">{checkIn.error.message}</span>}
     </li>

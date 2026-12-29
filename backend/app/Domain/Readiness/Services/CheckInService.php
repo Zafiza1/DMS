@@ -10,6 +10,7 @@ use App\Domain\Planning\Models\TripCrew;
 use App\Domain\Readiness\Models\TripCheckIn;
 use App\Models\User;
 use App\Support\Errors\ApiProblem;
+use App\Support\Language\Language;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +39,7 @@ class CheckInService
                 throw ApiProblem::of('TRIP_STATE_INVALID', ['status' => $locked->status->value]);
             }
             if (! TripCrew::query()->where('trip_id', $locked->id)->where('crew_member_id', $member->id)->exists()) {
-                throw ValidationException::withMessages(['crew_member_id' => 'Anggota kru ini tidak ditugaskan pada perjalanan ini.']);
+                throw ValidationException::withMessages(['crew_member_id' => Language::pick('Anggota kru ini tidak ditugaskan pada perjalanan ini.', 'This crew member is not assigned to this trip.')]);
             }
 
             $own = $member->user_id !== null && $member->user_id === $current->id;

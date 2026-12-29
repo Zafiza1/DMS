@@ -1,4 +1,4 @@
-import { tr } from '../i18n'
+import { tr, locale } from '../i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getScheduleBoard } from '../api/fleet'
@@ -16,7 +16,7 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-const dayLabel = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+const dayLabel = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 
 /**
  * Schedule board SCR-14 (FR-024): vehicles and crew by day with trips and blocks. Clashes show in red
@@ -52,7 +52,7 @@ export default function ScheduleBoard() {
 
   return (
     <div className="space-y-3">
-      <PageHeader title={tr('Trip & jadwal', 'Trips & schedule')} description={tr('Kendaraan dan kru per hari beserta jam pakainya (WIB). Kendaraan yang sudah kembali bisa dipakai lagi di hari yang sama.', 'Vehicles and crew per day with their hours (WIB). A vehicle that is back can be used again the same day.')} />
+      <PageHeader title={tr('Perjalanan & jadwal', 'Trips & schedule')} description={tr('Kendaraan dan kru per hari beserta jam pakainya (WIB). Kendaraan yang sudah kembali bisa dipakai lagi di hari yang sama.', 'Vehicles and crew per day with their hours (WIB). A vehicle that is back can be used again the same day.')} />
 
       <section aria-label={tr('Filter', 'Filters')} className="flex flex-wrap items-end gap-3 text-sm">
         <Segmented label={tr('Rentang', 'Range')} value={String(days)} onChange={(v) => set('days', v === '7' ? '' : v)} options={RANGES} />
@@ -124,9 +124,9 @@ export default function ScheduleBoard() {
               <li key={i} className="flex flex-wrap items-center gap-2 px-4 py-3">
                 <ClashTag severity={c.severity} />
                 <span>{rows.find((r) => r.resourceId === c.resourceId)?.label || c.resourceType}:</span>
-                <span className="font-mono text-xs">{c.a.tripCode || '(disembunyikan)'}</span>
-                <span className="text-slate-500">vs</span>
-                <span className="font-mono text-xs">{c.b.tripCode || '(disembunyikan)'}</span>
+                <span className="font-mono text-xs">{c.a.tripCode || tr('(disembunyikan)', '(hidden)')}</span>
+                <span className="text-slate-500">{tr('dan', 'vs')}</span>
+                <span className="font-mono text-xs">{c.b.tripCode || tr('(disembunyikan)', '(hidden)')}</span>
                 {c.a.tripId && <Link className="link text-xs" to={`/plans/${c.a.planId}`}>{tr('Buka rencana', 'Open plan')}</Link>}
               </li>
             ))}

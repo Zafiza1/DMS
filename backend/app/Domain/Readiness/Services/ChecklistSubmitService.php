@@ -17,6 +17,7 @@ use App\Domain\Readiness\Models\TripChecklist;
 use App\Domain\Readiness\Models\TripChecklistResult;
 use App\Models\User;
 use App\Support\Errors\ApiProblem;
+use App\Support\Language\Language;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -53,7 +54,7 @@ class ChecklistSubmitService
                 throw ApiProblem::of('TRIP_STATE_INVALID', ['status' => $locked->status->value]);
             }
             if ($locked->vehicle_id === null) {
-                throw ValidationException::withMessages(['vehicle_id' => 'Perjalanan belum punya kendaraan.']);
+                throw ValidationException::withMessages(['vehicle_id' => Language::pick('Perjalanan belum punya kendaraan.', 'The trip has no vehicle yet.')]);
             }
             if (TripChecklist::query()->where('trip_id', $locked->id)->where('vehicle_id', $locked->vehicle_id)->exists()) {
                 throw ApiProblem::of('CHECKLIST_ALREADY_SUBMITTED');
@@ -67,9 +68,9 @@ class ChecklistSubmitService
             $unknown = array_diff(array_keys($byKey), $template->keys()->all());
             $missing = array_diff($template->keys()->all(), array_keys($byKey));
             if ($unknown !== [] || $missing !== []) {
-                throw ValidationException::withMessages(['items' => 'Checklist harus memuat semua item aktif tepat satu kali.'
-                    .($missing !== [] ? ' Kurang: '.implode(', ', $missing).'.' : '')
-                    .($unknown !== [] ? ' Tidak dikenal: '.implode(', ', $unknown).'.' : '')]);
+                throw ValidationException::withMessages(['items' => Language::pick('Daftar periksa harus memuat semua butir aktif tepat satu kali.', 'The checklist must hold every active item exactly once.')
+                    .($missing !== [] ? Language::pick(' Kurang: ', ' Missing: ').implode(', ', $missing).'.' : '')
+                    .($unknown !== [] ? Language::pick(' Tidak dikenal: ', ' Unknown: ').implode(', ', $unknown).'.' : '')]);
             }
 
             $failedCritical = [];

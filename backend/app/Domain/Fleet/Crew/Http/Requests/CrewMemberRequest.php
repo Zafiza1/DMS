@@ -7,6 +7,7 @@ use App\Domain\Fleet\Enums\CrewRole;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Identity\Models\Role;
 use App\Models\User;
+use App\Support\Language\Language;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -39,7 +40,7 @@ class CrewMemberRequest extends FormRequest
                     $user = User::find($value);
                     $role = $this->input('role', $this->crewMember()?->role?->value);
                     if ($user === null || ! $user->is_active || ! in_array($role, Role::FIELD, true) || ! $user->hasRole($role)) {
-                        $fail('The linked login must be an active user with the same field role (driver or helper) as this record.');
+                        $fail(Language::pick('Akun yang dihubungkan harus pengguna aktif dengan peran lapangan yang sama (sopir atau kernet) dengan data ini.', 'The linked login must be an active user with the same field role (driver or helper) as this record.'));
                     }
                 },
             ],
@@ -68,7 +69,7 @@ class CrewMemberRequest extends FormRequest
                     $validator->errors()->add('name', 'Nama diatur oleh ERP. Ubah di ERP.');
                 }
                 if ($employee?->is_active === false && $this->boolean('is_active')) {
-                    $validator->errors()->add('is_active', 'Karyawan ini nonaktif. Aktifkan dulu data karyawannya.');
+                    $validator->errors()->add('is_active', Language::pick('Karyawan ini nonaktif. Aktifkan dulu data karyawannya.', 'This employee is inactive. Activate the employee first.'));
                 }
                 $role = $this->input('role', $crew?->role?->value);
                 // Only a write that touches role or licence fields re-checks them (a bare deactivation of a legacy driver passes).
@@ -78,7 +79,7 @@ class CrewMemberRequest extends FormRequest
                 foreach (['license_no', 'license_class'] as $field) {
                     $value = $this->has($field) ? $this->input($field) : $crew?->{$field};
                     if (blank($value)) {
-                        $validator->errors()->add($field, $field === 'license_no' ? 'A driver needs a licence number.' : 'A driver needs a SIM class.');
+                        $validator->errors()->add($field, $field === 'license_no' ? Language::pick('Sopir wajib punya nomor SIM.', 'A driver needs a licence number.') : Language::pick('Sopir wajib punya golongan SIM.', 'A driver needs a licence class.'));
                     }
                 }
             },

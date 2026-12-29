@@ -20,14 +20,14 @@ function DeactivateDialog({ location, onClose, onDone }) {
         <>
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={mutation.isPending}>{tr('Batal', 'Cancel')}</button>
           <button type="button" className="btn btn-danger" onClick={() => mutation.mutate()} disabled={mutation.isPending}>
-            {mutation.isPending ? 'Memproses…' : tr('Nonaktifkan lokasi', 'Deactivate location')}
+            {mutation.isPending ? tr('Memproses…', 'Processing…') : tr('Nonaktifkan lokasi', 'Deactivate location')}
           </button>
         </>
       )}>
       <ApiError error={mutation.error} focus />
       <p>
-        {used > 0 ? tr(`Lokasi ini dipakai oleh ${used} request. `, `This location is used by ${used} request(s). `) : tr('Lokasi ini belum dipakai request mana pun. ', 'This location is not used by any request yet.')}
-        Lokasi nonaktif tidak bisa dipilih di request baru; request lama tidak berubah.
+        {used > 0 ? tr(`Lokasi ini dipakai oleh ${used} permintaan. `, `This location is used by ${used} request(s). `) : tr('Lokasi ini belum dipakai permintaan mana pun. ', 'This location is not used by any request yet.')}
+        {tr('Lokasi nonaktif tidak bisa dipilih di permintaan baru; permintaan lama tidak berubah.', 'An inactive location cannot be picked in new requests; existing requests do not change.')}
       </p>
     </Dialog>
   )
@@ -86,11 +86,11 @@ export default function LocationDetail() {
         meta={<><span className="font-mono text-sm text-slate-500">{location.code}</span><Badge tone={location.isActive ? 'emerald' : 'gray'} dot>{location.isActive ? tr('Aktif', 'Active') : tr('Nonaktif', 'Inactive')}</Badge></>}
         actions={location.isActive && <button type="button" className="btn btn-danger-outline" onClick={() => setConfirmOff(true)}>{tr('Nonaktifkan', 'Deactivate')}</button>} />
       {notice && <Banner tone="success" onDismiss={() => setNotice('')} className="mb-3">{notice}</Banner>}
-      {!location.isActive && <Banner tone="warning" className="mb-3">{tr('Lokasi nonaktif tidak bisa dipilih di request baru. Aktifkan kembali dengan mencentang &quot;Lokasi aktif&quot; lalu simpan.', 'An inactive location cannot be picked in new requests. Reactivate it by ticking &quot;Active location&quot; and saving.')}</Banner>}
+      {!location.isActive && <Banner tone="warning" className="mb-3">{tr('Lokasi nonaktif tidak bisa dipilih di permintaan baru. Aktifkan kembali dengan mencentang "Lokasi aktif" lalu simpan.', 'An inactive location cannot be picked in new requests. Reactivate it by ticking "Active location" and saving.')}</Banner>}
 
       <div className="space-y-3">
-        <Card title={tr('Pemakaian', 'Usage')} description={tr('Jumlah request yang memakai lokasi ini.', 'Number of requests using this location.')}>
-          <p className="text-sm text-slate-800"><span className="text-2xl font-semibold" data-testid="used-by">{location.usedByRequests ?? 0}</span> request</p>
+        <Card title={tr('Pemakaian', 'Usage')} description={tr('Jumlah permintaan yang memakai lokasi ini.', 'Number of requests using this location.')}>
+          <p className="text-sm text-slate-800"><span className="text-2xl font-semibold" data-testid="used-by">{location.usedByRequests ?? 0}</span> {tr('permintaan', 'request(s)')}</p>
           {map && <p className="mt-2 text-sm"><a href={map} target="_blank" rel="noopener noreferrer" className="link">{tr('Buka di peta', 'Open in map')}<span className="sr-only"> {tr('(tab baru)', '(new tab)')}</span></a></p>}
         </Card>
         <Card title={tr('Ubah lokasi', 'Edit location')}>

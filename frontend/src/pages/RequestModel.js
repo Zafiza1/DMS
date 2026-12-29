@@ -28,8 +28,8 @@ export const noteOf = (r) => [...new Set([r.description, r.specialRequirements].
 export const PRIORITY_OPTIONS = [
   option('low', ['Rendah', 'Low'], ['Boleh menunggu; dijadwalkan bila ada ruang.', 'Can wait; scheduled when there is room.']),
   option('normal', 'Normal', ['Dijadwalkan dalam urutan biasa.', 'Scheduled in the usual order.']),
-  option('high', ['Tinggi', 'High'], ['Dijadwalkan sebelum request normal.', 'Scheduled before normal requests.']),
-  option('urgent', 'Urgent', ['Dibutuhkan secepatnya. Alasan wajib diisi.', 'Needed as soon as possible. A reason is required.']),
+  option('high', ['Tinggi', 'High'], ['Dijadwalkan sebelum permintaan normal.', 'Scheduled before normal requests.']),
+  option('urgent', ['Mendesak', 'Urgent'], ['Dibutuhkan secepatnya. Alasan wajib diisi.', 'Needed as soon as possible. A reason is required.']),
 ]
 
 export const URGENT_REASON_MIN = 10
@@ -162,22 +162,22 @@ export const missingCargo = (values) => CARGO_FIELDS.filter((f) => !(Number(valu
  */
 export function checkForm(form, { submit, needsApproval = true }) {
   const e = {}
-  if (!form.request_type_id) e.request_type_id = tr('Jenis request wajib dipilih.', 'Choose a request type.')
+  if (!form.request_type_id) e.request_type_id = tr('Jenis permintaan wajib dipilih.', 'Choose a request type.')
   if (!form.department_id) e.department_id = tr('Departemen pemohon wajib ada.', 'The requester department is required.')
   if (!form.requester_name.trim()) e.requester_name = tr('Nama pemohon wajib diisi.', 'Enter the requester name.')
   if (form.priority === 'urgent') {
     const len = form.urgent_reason.trim().length
-    if (len < URGENT_REASON_MIN || len > URGENT_REASON_MAX) e.urgent_reason = tr(`Alasan urgent wajib diisi, ${URGENT_REASON_MIN}-${URGENT_REASON_MAX} karakter.`, `An urgent reason is required, ${URGENT_REASON_MIN}-${URGENT_REASON_MAX} characters.`)
+    if (len < URGENT_REASON_MIN || len > URGENT_REASON_MAX) e.urgent_reason = tr(`Alasan mendesak wajib diisi, ${URGENT_REASON_MIN}-${URGENT_REASON_MAX} karakter.`, `An urgent reason is required, ${URGENT_REASON_MIN}-${URGENT_REASON_MAX} characters.`)
   }
   // A row with a quantity, unit or weight but no item name would be dropped by toPayload: say so instead (QA T-078 F2).
   const orphan = form.items.findIndex((i) => !i.description.trim() && [i.qty, i.uom, i.weight_kg].some((v) => String(v ?? '').trim() !== ''))
-  if (orphan >= 0) e.items = tr(`Item ${orphan + 1}: nama item wajib diisi bila jumlah, satuan atau berat diisi.`, `Item ${orphan + 1}: an item name is required when quantity, unit or weight is filled in.`)
+  if (orphan >= 0) e.items = tr(`Barang ${orphan + 1}: nama barang wajib diisi bila jumlah, satuan atau berat diisi.`, `Item ${orphan + 1}: an item name is required when quantity, unit or weight is filled in.`)
   for (const f of CARGO_FIELDS) {
     const v = form[f.key]
     if (v !== '' && !(Number(v) >= 0)) e[f.key] = tr(`${f.label} harus berupa angka, 0 atau lebih.`, `${f.label} must be a number, 0 or more.`)
   }
   if (submit) {
-    if (!e.items && !form.items.some((i) => i.description.trim())) e.items = tr('Tambahkan minimal satu item muatan.', 'Add at least one cargo item.')
+    if (!e.items && !form.items.some((i) => i.description.trim())) e.items = tr('Tambahkan minimal satu barang muatan.', 'Add at least one cargo item.')
     if (form.stops.filter((s) => s.location).length < 2) e.stops = tr('Pilih minimal dua lokasi: titik ambil dan titik tujuan.', 'Choose at least two locations: a pickup point and a destination.')
     if (!needsApproval) for (const f of missingCargo(form)) e[f.key] ||= tr(`${f.label} wajib diisi, lebih dari 0.`, `${f.label} is required and must be above 0.`)
   }
@@ -201,19 +201,26 @@ export function apiFieldErrors(err) {
   return out
 }
 
+const ROW_FIELDS = {
+  description: ['nama', 'name'], qty: ['jumlah', 'quantity'], uom: ['satuan', 'unit'], weight_kg: ['berat', 'weight'], item_code: ['kode', 'code'],
+  cargo_class: ['kelas muatan', 'cargo class'], location_id: ['lokasi', 'location'], role: ['peran', 'role'], contact_name: ['nama kontak', 'contact name'],
+  contact_phone: ['telepon kontak', 'contact phone'], time_window_start: ['jam mulai', 'start time'], time_window_end: ['jam selesai', 'end time'],
+}
+const rowField = (name) => (ROW_FIELDS[name] ? tr(...ROW_FIELDS[name]) : name.replace(/_/g, ' '))
+
 /** Readable name of an API field key for the error summary. */
 export function fieldLabel(key) {
   const cargo = CARGO_FIELDS.find((f) => f.key === key)
   if (cargo) return cargo.label
   const known = {
-    request_type_id: ['Jenis request', 'Request type'], department_id: ['Departemen', 'Department'], requester_name: ['Nama pemohon', 'Requester name'], requester_contact: ['Kontak pemohon', 'Requester contact'],
-    channel: ['Saluran', 'Channel'], channel_ref: ['Referensi saluran', 'Channel reference'], priority: ['Prioritas', 'Priority'], urgent_reason: ['Alasan urgent', 'Urgent reason'], needed_by: ['Dibutuhkan pada', 'Needed by'],
+    request_type_id: ['Jenis permintaan', 'Request type'], department_id: ['Departemen', 'Department'], requester_name: ['Nama pemohon', 'Requester name'], requester_contact: ['Kontak pemohon', 'Requester contact'],
+    channel: ['Saluran', 'Channel'], channel_ref: ['Referensi saluran', 'Channel reference'], priority: ['Prioritas', 'Priority'], urgent_reason: ['Alasan mendesak', 'Urgent reason'], needed_by: ['Dibutuhkan pada', 'Needed by'],
     business_ref_type: ['Jenis referensi', 'Reference type'], business_ref_no: ['Nomor referensi', 'Reference number'], description: ['Catatan', 'Notes'], special_requirements: ['Catatan', 'Notes'],
-    items: ['Item muatan', 'Cargo items'], stops: ['Rute', 'Route'], locations: ['Rute', 'Route'],
+    items: ['Barang muatan', 'Cargo items'], stops: ['Rute', 'Route'], locations: ['Rute', 'Route'],
   }
   if (known[key]) return tr(...known[key])
   const m = /^(items|locations)\.(\d+)(?:\.(\w+))?$/.exec(key)
-  if (m) return `${m[1] === 'items' ? 'Item' : tr('Titik', 'Point')} ${Number(m[2]) + 1}${m[3] ? ` · ${m[3] === 'description' ? tr('nama', 'name') : m[3].replace(/_/g, ' ')}` : ''}`
+  if (m) return `${m[1] === 'items' ? tr('Barang', 'Item') : tr('Titik', 'Point')} ${Number(m[2]) + 1}${m[3] ? ` · ${rowField(m[3])}` : ''}`
   return key.replace(/_/g, ' ')
 }
 

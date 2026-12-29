@@ -470,10 +470,10 @@ class PlanChangeTest extends TestCase
 
         $this->actingAs($this->manager);
         $this->postJson('/api/v1/_t/own')->assertForbidden()->assertJsonPath('error.code', 'SOD_OWN_CHANGE_REQUEST')
-            ->assertJsonPath('error.message', 'Anda tidak dapat memutuskan permintaan perubahan yang Anda ajukan sendiri. Minta Manager lain');
+            ->assertJsonPath('error.message', 'Anda tidak dapat memutuskan permintaan perubahan yang Anda ajukan sendiri. Minta Manajer lain');
         $this->postJson('/api/v1/_t/requester')->assertForbidden()->assertJsonPath('error.code', 'PLAN_CHANGE_ONLY_REQUESTER')
             ->assertJsonPath('error.message', 'Hanya pengaju yang dapat menarik permintaan perubahan ini');
         $this->postJson('/api/v1/_t/decided')->assertConflict()->assertJsonPath('error.code', 'PLAN_CHANGE_ALREADY_DECIDED')
-            ->assertJsonPath('error.message', 'Permintaan perubahan ini sudah diputuskan (cancelled)');
+            ->assertJsonPath('error.message', 'Permintaan perubahan ini sudah diputuskan (dibatalkan)');
     }
 }

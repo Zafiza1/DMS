@@ -19,6 +19,7 @@ use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Services\RequestService;
 use App\Models\User;
 use App\Support\Errors\ApiProblem;
+use App\Support\Language\Language;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -109,7 +110,7 @@ class TripService
                 && ! Trip::query()->where('plan_id', $plan->id)->whereKeyNot($locked->id)->where('status', '!=', TripStatus::Cancelled)->exists()) {
                 // Default, product owner to confirm: the last live trip of an active plan is cancelled with the plan.
                 throw ApiProblem::of('TRIP_STATE_INVALID', ['status' => 'last_live_trip'], [[
-                    'field' => 'trip', 'issue' => 'LAST_LIVE_TRIP', 'message' => 'Ini perjalanan terakhir yang masih aktif. Batalkan rencana, bukan perjalanannya.',
+                    'field' => 'trip', 'issue' => 'LAST_LIVE_TRIP', 'message' => Language::pick('Ini perjalanan terakhir yang masih aktif. Batalkan rencana, bukan perjalanannya.', 'This is the last live trip. Cancel the plan, not the trip.'),
                 ]]);
             }
 
@@ -190,7 +191,7 @@ class TripService
     {
         $ids = $trip->stops()->pluck('id')->all();
         if (count($order) !== count($ids) || array_diff($order, $ids) !== []) {
-            throw ValidationException::withMessages(['stop_order' => ['stop_order must list each stop of this trip exactly once.']]);
+            throw ValidationException::withMessages(['stop_order' => [Language::pick('Urutan titik harus memuat setiap titik perjalanan ini tepat satu kali.', 'The stop order must list each stop of this trip exactly once.')]]);
         }
         // Two passes keep the (trip, seq) uniqueness satisfied while the numbers swap.
         foreach ($order as $i => $id) {

@@ -2,6 +2,8 @@
 
 namespace App\Domain\Requests\Http\Requests\Concerns;
 
+use App\Support\Language\Language;
+
 /**
  * Indonesian texts for Laravel's own rule messages on the intake endpoints (T-058 follow-up, API-SPEC 4a UI text
  * effect 7). Scoped to these form requests: the application locale stays `en` until the product owner decides on a
@@ -13,6 +15,10 @@ trait IndonesianMessages
     /** @return array<string, string> */
     public function messages(): array
     {
+        if (Language::current() === 'en') {
+            return [];
+        }
+
         return [
             'required' => ':attribute wajib diisi.',
             'required_if' => ':attribute wajib diisi.',
@@ -38,8 +44,12 @@ trait IndonesianMessages
     /** @return array<string, string> */
     public function attributes(): array
     {
+        if (Language::current() === 'en') {
+            return [];
+        }
+
         return [
-            'request_type_id' => 'Jenis request',
+            'request_type_id' => 'Jenis permintaan',
             'business_ref_type' => 'Jenis referensi dokumen',
             'business_ref_no' => 'Nomor referensi dokumen',
             'department_id' => 'Departemen',
@@ -48,7 +58,7 @@ trait IndonesianMessages
             'channel' => 'Saluran permintaan',
             'channel_ref' => 'Referensi saluran',
             'priority' => 'Prioritas',
-            'urgent_reason' => 'Alasan urgent',
+            'urgent_reason' => 'Alasan mendesak',
             'needed_by' => 'Dibutuhkan pada',
             'special_requirements' => 'Persyaratan khusus',
             'description' => 'Catatan',
@@ -56,14 +66,14 @@ trait IndonesianMessages
             'cargo_weight_kg' => 'Berat muatan (kg)',
             'cargo_volume_m3' => 'Volume muatan (m3)',
             'cargo_area_m2' => 'Luas muatan (m2)',
-            'items' => 'Item muatan',
-            'items.*.description' => 'Nama item',
-            'items.*.qty' => 'Jumlah item',
-            'items.*.item_code' => 'Kode item',
-            'items.*.uom' => 'Satuan item',
-            'items.*.weight_kg' => 'Berat item (kg)',
+            'items' => 'Barang muatan',
+            'items.*.description' => 'Nama barang',
+            'items.*.qty' => 'Jumlah barang',
+            'items.*.item_code' => 'Kode barang',
+            'items.*.uom' => 'Satuan barang',
+            'items.*.weight_kg' => 'Berat barang (kg)',
             'items.*.cargo_class' => 'Kelas muatan',
-            'items.*.direction' => 'Arah item',
+            'items.*.direction' => 'Arah barang',
             'items.*.asset_tracking_mode' => 'Mode pelacakan aset',
             'locations' => 'Titik lokasi',
             'locations.*.location_id' => 'Lokasi',

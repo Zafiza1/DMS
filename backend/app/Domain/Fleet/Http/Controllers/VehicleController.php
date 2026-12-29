@@ -17,6 +17,7 @@ use App\Domain\Fleet\Vehicles\Services\VehicleExpiryService;
 use App\Domain\Fleet\Vehicles\Support\DocumentStatus;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Trip;
+use App\Support\Language\Language;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -131,7 +132,7 @@ class VehicleController extends Controller
         $from = isset($data['from']) ? Carbon::parse($data['from']) : null;
         $to = isset($data['to']) ? Carbon::parse($data['to']) : null;
         if ($to !== null && $to->lte($from ?? now())) {
-            throw ValidationException::withMessages(['to' => 'to must be after from.']);
+            throw ValidationException::withMessages(['to' => Language::pick('Waktu selesai harus setelah waktu mulai.', 'The end must be after the start.')]);
         }
 
         $hasDowntime = $vehicle->status === VehicleStatus::Downtime || $this->blocks->activeDowntime($vehicle)->exists();

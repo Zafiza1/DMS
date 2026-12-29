@@ -9,6 +9,7 @@ use App\Domain\Identity\Auth\PasswordPolicy;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Rbac\PermissionCatalogue;
 use App\Models\User;
+use App\Support\Language\Language;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -37,7 +38,7 @@ class UserAdminController extends Controller
             $roles = array_values(array_filter(array_map('trim', explode(',', $query['role']))));
             $unknown = array_diff($roles, Role::ACTIVE);
             if ($unknown !== []) {
-                throw ValidationException::withMessages(['role' => 'Filter role tidak dikenal: '.implode(', ', $unknown)]);
+                throw ValidationException::withMessages(['role' => Language::pick('Penyaring peran tidak dikenal: ', 'Unknown role filter: ').implode(', ', $unknown)]);
             }
             $filters['role'] = $roles;
         }

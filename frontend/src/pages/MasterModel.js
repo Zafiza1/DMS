@@ -10,18 +10,18 @@ export const MASTERS = {
     view: 'customer:view',
     manage: 'customer:manage',
     columns: ['code', 'name', 'city', 'contactName', 'contactPhone'],
-    get title() { return tr('Customer', 'Customers') },
-    get one() { return tr('customer', 'customer') },
-    get description() { return tr('Data customer yang dilayani distribusi.', 'Customers served by distribution.') },
+    get title() { return tr('Pelanggan', 'Customers') },
+    get one() { return tr('pelanggan', 'customer') },
+    get description() { return tr('Data pelanggan yang dilayani distribusi.', 'Customers served by distribution.') },
     get search() { return tr('Kode, nama, kota, kontak', 'Code, name, city, contact') },
     get fields() {
       return [
-        { key: 'code', prop: 'code', label: tr('Kode customer', 'Customer code'), max: 30, required: true, fixed: true, placeholder: 'CUST-001' },
-        { key: 'name', prop: 'name', label: tr('Nama customer', 'Customer name'), max: 200, required: true },
+        { key: 'code', prop: 'code', label: tr('Kode pelanggan', 'Customer code'), max: 30, required: true, fixed: true, placeholder: 'CUST-001' },
+        { key: 'name', prop: 'name', label: tr('Nama pelanggan', 'Customer name'), max: 200, required: true },
         { key: 'contact_name', prop: 'contactName', label: tr('Nama kontak', 'Contact name'), max: 120 },
         { key: 'contact_phone', prop: 'contactPhone', label: tr('Telepon', 'Phone'), max: 30, type: 'tel' },
         { key: 'email', prop: 'email', label: 'Email', max: 190, type: 'email' },
-        { key: 'erp_partner_code', prop: 'erpPartnerCode', label: tr('Kode partner ERP', 'ERP partner code'), max: 60 },
+        { key: 'erp_partner_code', prop: 'erpPartnerCode', label: tr('Kode mitra ERP', 'ERP partner code'), max: 60 },
         { key: 'city', prop: 'city', label: tr('Kota', 'City'), max: 80 },
         { key: 'region', prop: 'region', label: tr('Wilayah', 'Region'), max: 80 },
         { key: 'address', prop: 'address', label: tr('Alamat', 'Address'), max: 1000, type: 'textarea' },
@@ -36,11 +36,11 @@ export const MASTERS = {
     columns: ['name', 'crew', 'position', 'department', 'siteCode'],
     get readOnlyLabels() { return { crew: tr('Jenis', 'Type') } },
     get types() {
-      return [['', tr('Semua', 'All')], ['staff', tr('Karyawan', 'Staff')], ['driver', tr('Sopir', 'Drivers')], ['helper', 'Helper'], ['crew', tr('Semua kru', 'All crew')]]
+      return [['', tr('Semua', 'All')], ['staff', tr('Karyawan', 'Staff')], ['driver', tr('Sopir', 'Drivers')], ['helper', tr('Kernet', 'Helpers')], ['crew', tr('Semua kru', 'All crew')]]
     },
     get title() { return tr('Karyawan', 'Employees') },
     get one() { return tr('karyawan', 'employee') },
-    get description() { return tr('Semua orang di perusahaan, termasuk sopir dan helper. Data diambil dari ERP.', 'Everyone in the company, drivers and helpers included. The data comes from the ERP.') },
+    get description() { return tr('Semua orang di perusahaan, termasuk sopir dan kernet. Data diambil dari ERP.', 'Everyone in the company, drivers and helpers included. The data comes from the ERP.') },
     get search() { return tr('Nama atau jabatan', 'Name or position') },
     // The fields the ERP has for an employee, and no others.
     get fields() {
@@ -48,7 +48,7 @@ export const MASTERS = {
         { key: 'name', prop: 'name', label: tr('Nama', 'Name'), max: 120, required: true, erp: true },
         { key: 'position', prop: 'position', label: tr('Jabatan', 'Position'), max: 80 },
         { key: 'department_id', prop: 'departmentId', show: 'department', label: tr('Departemen', 'Department'), type: 'department' },
-        { key: 'site_code', prop: 'siteCode', label: tr('Kode site', 'Site code'), max: 60 },
+        { key: 'site_code', prop: 'siteCode', label: tr('Kode lokasi', 'Site code'), max: 60 },
       ]
     },
   },

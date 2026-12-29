@@ -4,6 +4,7 @@ namespace App\Domain\Identity\Admin\Exceptions;
 
 use App\Support\Errors\ApiProblem;
 use App\Support\Errors\ErrorCatalogue;
+use App\Support\Language\Language;
 
 /**
  * A business refusal of the role administration API with a stable catalogue code (API-SPEC 4 and 4a).
@@ -65,7 +66,7 @@ class AdminProblem extends ApiProblem
     public static function noteRequired(): self
     {
         return self::of('NOTE_REQUIRED', details: [
-            ['field' => 'reason', 'issue' => 'NOTE_REQUIRED', 'message' => 'Alasan perubahan peran wajib diisi (minimal 5 karakter).'],
+            ['field' => 'reason', 'issue' => 'NOTE_REQUIRED', 'message' => Language::pick('Alasan perubahan peran wajib diisi (minimal 5 karakter).', 'A reason for the role change is required (at least 5 characters).')],
         ]);
     }
 

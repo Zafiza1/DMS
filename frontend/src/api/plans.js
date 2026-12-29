@@ -1,4 +1,4 @@
-import { api, getToken } from './client'
+import { api, getToken, languageHeader } from './client'
 import { tr } from '../i18n'
 import { openBlob } from './openBlob'
 
@@ -33,7 +33,7 @@ export const deleteLoadingDocument = (planId, id) => api(`/plans/${planId}/loadi
 
 /** The route needs the bearer token, so a plain link would answer 401: fetch and open the blob. */
 export async function openLoadingDocument(planId, doc) {
-  const res = await fetch(`/api/v1/plans/${planId}/loading-documents/${doc.id}`, { headers: { Authorization: `Bearer ${getToken()}` } })
+  const res = await fetch(`/api/v1/plans/${planId}/loading-documents/${doc.id}`, { headers: { ...languageHeader(), Authorization: `Bearer ${getToken()}` } })
   if (!res.ok) throw new Error(tr('Dokumen tidak dapat dibuka.', 'The document could not be opened.'))
   openBlob(await res.blob(), doc.name)
 }

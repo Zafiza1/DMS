@@ -50,9 +50,9 @@ export default function RouteAnalytics({ items, readOnly, onApply }) {
   return (
     <section aria-labelledby="route-heading" className="card space-y-2 p-3 text-[13px]">
       <PanelHeader id="route-heading" icon="route" tone="emerald" title={tr('Analitik rute', 'Route analytics')}>
-        {tr('Jarak, waktu, dan BBM per trip.', 'Distance, time and fuel per trip.')}
+        {tr('Jarak, waktu, dan BBM per perjalanan.', 'Distance, time and fuel per trip.')}
       </PanelHeader>
-      {items.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 px-4 py-4 text-center text-slate-500">{tr('Muat request ke armada untuk melihat rutenya.', 'Load a request onto a vehicle to see its route.')}</p>}
+      {items.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 px-4 py-4 text-center text-slate-500">{tr('Muat permintaan ke armada untuk melihat rutenya.', 'Load a request onto a vehicle to see its route.')}</p>}
       {items.map(({ trip, label, estimate: e }) => (
         <article key={trip.key} aria-label={tr(`Rute ${label}`, `Route ${label}`)} className="space-y-2 border-t border-line pt-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -63,9 +63,9 @@ export default function RouteAnalytics({ items, readOnly, onApply }) {
           </div>
           {e.km === null ? (
             <p className="text-amber-800">
-              {!e.depot ? tr('Gudang asal belum punya koordinat. Lengkapi di master Lokasi.', 'The start warehouse has no coordinates. Complete them in the Locations master.')
-                : e.missing.length ? tr(`Lengkapi koordinat di master Lokasi: ${e.missing.join(', ')}.`, `Complete the coordinates in the Locations master: ${e.missing.join(', ')}.`)
-                  : tr('Trip ini belum punya titik rute.', 'This trip has no route stops yet.')}
+              {!e.depot ? tr('Gudang asal belum punya koordinat. Lengkapi di data induk Lokasi.', 'The start warehouse has no coordinates. Complete them in the Locations master.')
+                : e.missing.length ? tr(`Lengkapi koordinat di data induk Lokasi: ${e.missing.join(', ')}.`, `Complete the coordinates in the Locations master: ${e.missing.join(', ')}.`)
+                  : tr('Perjalanan ini belum punya titik rute.', 'This trip has no route stops yet.')}
             </p>
           ) : (
             <>
@@ -76,7 +76,7 @@ export default function RouteAnalytics({ items, readOnly, onApply }) {
               </dl>
               <Chain depot={e.depot} stops={e.stops} />
               {e.liters === null && <p className="text-xs text-amber-800">{tr('Isi konsumsi BBM (km per liter) di data kendaraan untuk menghitung liter.', 'Enter the fuel consumption (km per litre) on the vehicle to compute litres.')}</p>}
-              {e.depot.assumed && <p className="text-xs text-slate-500">{tr(`Titik awal dianggap ${e.depot.name}; pilih gudang loading di detail trip.`, `Start assumed to be ${e.depot.name}; choose the loading warehouse in the trip details.`)}</p>}
+              {e.depot.assumed && <p className="text-xs text-slate-500">{tr(`Titik awal dianggap ${e.depot.name}; pilih gudang pemuatan di detail perjalanan.`, `Start assumed to be ${e.depot.name}; choose the loading warehouse in the trip details.`)}</p>}
               {e.savedKm > 0.05 && (
                 <div className="space-y-3 rounded-xl bg-emerald-50 p-3 text-emerald-900">
                   <p className="font-semibold">{tr('Rute paling efisien', 'Most efficient route')}: {one(e.bestKm)} km · {duration(e.bestHours)}</p>

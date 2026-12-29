@@ -1,4 +1,4 @@
-import { tr } from '../i18n'
+import { tr, locale } from '../i18n'
 /** Shared constants and helpers for the fleet screens (T-031, API-SPEC §5.4). */
 
 export const VEHICLE_STATUSES = ['available', 'assigned', 'maintenance', 'downtime', 'retired']
@@ -16,7 +16,7 @@ export const OWNERSHIP = [
 
 export const CREW_ROLES = [
   option('driver', 'Sopir', 'Driver'),
-  option('helper', 'Helper', 'Helper'),
+  option('helper', 'Kernet', 'Helper'),
   option('crew', 'Kru', 'Crew'),
 ]
 
@@ -72,7 +72,7 @@ export function splitList(text) {
 
 export function formatNumber(value, digits = 0) {
   if (value == null || value === '') return '—'
-  return Number(value).toLocaleString('id-ID', { maximumFractionDigits: digits })
+  return Number(value).toLocaleString(locale(), { maximumFractionDigits: digits })
 }
 
 /** Document status chip (`valid | expiring | expired | null`) in Indonesian. */
@@ -87,7 +87,7 @@ export const DOCUMENT_LABELS = { stnk: 'STNK', kir: 'KIR', get insurance() { ret
 export const PII_FIELDS = { id_number: 'KTP', license_no: 'SIM' }
 export const BLOCK_LABELS = {
   get maintenance() { return tr('Perawatan', 'Maintenance') },
-  downtime: 'Downtime',
+  get downtime() { return tr('Kerusakan', 'Downtime') },
   get leave() { return tr('Cuti', 'Leave') },
   get not_ready() { return tr('Dokumen kedaluwarsa', 'Documents expired') },
 }

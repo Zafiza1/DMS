@@ -17,6 +17,7 @@ use App\Domain\Requests\Models\RequestType;
 use App\Domain\Requests\Services\IntakeService;
 use App\Models\User;
 use App\Support\Errors\ApiProblem;
+use App\Support\Language\Language;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -92,10 +93,10 @@ class TripLoadingService
             $rows = $this->lines($trip)->keyBy(fn (array $row) => $row['item']->id);
             $changes = [];
             foreach ($input as $i => $data) {
-                $row = $rows->get($data['request_item_id']) ?? throw ValidationException::withMessages(["lines.{$i}.request_item_id" => 'Barang ini tidak dimuat dari gudang pada perjalanan ini.']);
+                $row = $rows->get($data['request_item_id']) ?? throw ValidationException::withMessages(["lines.{$i}.request_item_id" => Language::pick('Barang ini tidak dimuat dari gudang pada perjalanan ini.', 'This item is not loaded from a warehouse on this trip.')]);
                 $warehouseId = $data['location_id'] ?? $row['warehouseId'];
                 if (! isset($row['warehouses'][$warehouseId])) {
-                    throw ValidationException::withMessages(["lines.{$i}.location_id" => 'Gudang ini bukan gudang loading trip maupun gudang pengambilan pada request.']);
+                    throw ValidationException::withMessages(["lines.{$i}.location_id" => Language::pick('Gudang ini bukan gudang muat perjalanan maupun gudang pengambilan pada permintaan.', 'This is neither the loading warehouse of the trip nor a pickup warehouse of the request.')]);
                 }
                 $line = $this->lineOf($trip, $row, $warehouseId);
                 if (array_key_exists('available_qty', $data)) {
@@ -117,7 +118,7 @@ class TripLoadingService
                     ]);
                 }
                 if ($line->loaded_qty !== null && $line->loaded_qty > min($row['planned'], $line->available_qty ?? 0) + self::EPSILON) {
-                    throw ValidationException::withMessages(["lines.{$i}.loaded_qty" => 'Jumlah dimuat tidak boleh melebihi jumlah rencana atau stok yang tersedia.']);
+                    throw ValidationException::withMessages(["lines.{$i}.loaded_qty" => Language::pick('Jumlah dimuat tidak boleh melebihi jumlah rencana atau stok yang tersedia.', 'The loaded quantity cannot exceed the planned quantity or the available stock.')]);
                 }
                 $line->save();
                 $changes[] = ['item' => $row['item']->description, 'warehouse' => $row['warehouses'][$warehouseId], 'available' => $line->available_qty, 'loaded' => $line->loaded_qty];
@@ -137,11 +138,11 @@ class TripLoadingService
             [, $trip] = $this->lockOpenTrip($trip);
             $rows = $this->lines($trip)->filter(fn (array $row) => in_array($row['item']->id, $itemIds, true))->values();
             if ($rows->count() !== count(array_unique($itemIds)) || $rows->contains(fn (array $row) => $row['status'] !== 'short')) {
-                throw ValidationException::withMessages(['request_item_ids' => 'Hanya barang yang stoknya kurang dan belum dibeli yang dapat dipilih.']);
+                throw ValidationException::withMessages(['request_item_ids' => Language::pick('Hanya barang yang stoknya kurang dan belum dibeli yang dapat dipilih.', 'Only items that are short of stock and not yet bought can be chosen.')]);
             }
             $warehouses = $rows->pluck('warehouseId')->unique();
             if ($warehouses->count() !== 1) {
-                throw ValidationException::withMessages(['request_item_ids' => 'Pilih barang dari satu gudang yang sama.']);
+                throw ValidationException::withMessages(['request_item_ids' => Language::pick('Pilih barang dari satu gudang yang sama.', 'Choose items from the same warehouse.')]);
             }
 
             $items = $rows->map(function (array $row): array {

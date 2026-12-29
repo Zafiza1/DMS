@@ -11,11 +11,11 @@ import { Badge, Card, PageHeader, Pagination, PriorityBadge, StatusBadge } from 
 import { formatDate } from '../format'
 import { tr } from '../i18n'
 import { CARGO_CLASSES } from '../constants'
-import { planStatus } from '../labels'
+import { planStatus, typeName } from '../labels'
 import { ENTRY_ROLES, cargoGap } from './RequestModel'
 import { KPI_LEAD, STATUS_TABS, defaultSort, destinationOf, filterQuery, isOverdue, isPlannable, summaryCards, tabCount } from './RequestListModel'
 
-const priorityOptions = () => [['', tr('Semua prioritas', 'All priorities')], ['urgent', 'Urgent'], ['high', tr('Tinggi', 'High')], ['normal', 'Normal'], ['low', tr('Rendah', 'Low')]]
+const priorityOptions = () => [['', tr('Semua prioritas', 'All priorities')], ['urgent', tr('Mendesak', 'Urgent')], ['high', tr('Tinggi', 'High')], ['normal', 'Normal'], ['low', tr('Rendah', 'Low')]]
 const sourceOptions = () => [['', tr('Semua asal', 'All sources')], ['erp', tr('Dari ERP', 'From ERP')], ['manual', 'Manual']]
 /** Filters other than the tab and search; they open the advanced panel when set. */
 const ADVANCED = ['type', 'priority', 'department', 'neededFrom', 'neededTo', 'createdFrom', 'createdTo', 'cargoClass', 'inPlan', 'overdue']
@@ -89,7 +89,7 @@ export default function Requests() {
   const plan = (ids) => navigate(`/plans/new?requests=${ids.join(',')}`)
   const tick = (r) => (
     <input type="checkbox" aria-label={tr(`Pilih ${r.code}`, `Select ${r.code}`)} checked={Boolean(selected[r.id])} disabled={!isPlannable(r)} onChange={(e) => toggle([r], e.target.checked)}
-      title={isPlannable(r) ? tr('Pilih untuk direncanakan bersama', 'Select to plan together') : tr('Hanya request siap direncanakan yang belum masuk rencana', 'Only ready requests not yet in a plan')} />
+      title={isPlannable(r) ? tr('Pilih untuk direncanakan bersama', 'Select to plan together') : tr('Hanya permintaan siap direncanakan yang belum masuk rencana', 'Only ready requests not yet in a plan')} />
   )
   /** The next step for this viewer: review, plan, or just open the request. */
   const action = (r) => {
@@ -98,12 +98,12 @@ export default function Requests() {
     return null
   }
   const reset = () => { setSelected({}); setSearch(''); setParams(new URLSearchParams()) }
-  const newButton = canEnter && <Link to="/requests/new" className="btn btn-primary"><Icon name="plus" />{tr('Request baru', 'New request')}</Link>
+  const newButton = canEnter && <Link to="/requests/new" className="btn btn-primary"><Icon name="plus" />{tr('Permintaan baru', 'New request')}</Link>
   const typeList = Array.isArray(types.data) ? types.data : types.data?.data || []
 
   return (
     <div className={selectedIds.length ? 'pb-20' : ''}>
-      <PageHeader title={tr('Semua request', 'All requests')} description={tr('Pantau, tinjau dan rencanakan semua request distribusi di satu tempat.', 'Monitor, review and plan all distribution requests in one place.')} actions={newButton} />
+      <PageHeader title={tr('Semua permintaan', 'All requests')} description={tr('Pantau, tinjau dan rencanakan semua permintaan distribusi di satu tempat.', 'Monitor, review and plan all distribution requests in one place.')} actions={newButton} />
 
       <section aria-label={tr('Ringkasan', 'Summary')} className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {summaryCards(counts).map((c, i) => (
@@ -126,16 +126,16 @@ export default function Requests() {
               <p className="text-xs text-slate-500">{counts ? tr(`${tabCount(counts, tab)} data`, `${tabCount(counts, tab)} records`) : ' '}</p>
             </div>
             <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
-              <div role="group" aria-label={tr('Asal request', 'Request source')} className="flex rounded-lg border border-line p-0.5">
+              <div role="group" aria-label={tr('Asal permintaan', 'Request source')} className="flex rounded-lg border border-line p-0.5">
                 {sourceOptions().map(([v, label]) => (
                   <button key={v} type="button" aria-pressed={(params.get('source') || '') === v} onClick={() => setFilter('source', v)}
                     className={`rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${(params.get('source') || '') === v ? 'bg-blue-50 text-blue-700' : 'text-slate-500 hover:text-slate-800'}`}>{label}</button>
                 ))}
               </div>
               <label className="relative min-w-56 flex-1 sm:max-w-80">
-                <span className="sr-only">{tr('Cari request', 'Search requests')}</span>
+                <span className="sr-only">{tr('Cari permintaan', 'Search requests')}</span>
                 <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-                <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Cari ID request, pemohon, lokasi…', 'Search request ID, requester, location…')} className="input pl-9" />
+                <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Cari ID permintaan, pemohon, lokasi…', 'Search request ID, requester, location…')} className="input pl-9" />
               </label>
               <label>
                 <span className="sr-only">{tr('Urutkan', 'Sort by')}</span>
@@ -165,8 +165,8 @@ export default function Requests() {
 
         {showAdvanced && (
           <section id="request-filters" aria-label={tr('Filter lanjutan', 'More filters')} className="grid gap-3 border-b border-line bg-canvas px-4 py-4 sm:grid-cols-2 sm:px-4 lg:grid-cols-4">
-            <FilterSelect label={tr('Jenis request', 'Request type')} value={params.get('type') || ''} onChange={(v) => setFilter('type', v)}
-              options={[['', tr('Semua jenis', 'All types')], ...typeList.map((t) => [t.code, `${t.code} · ${t.name}`])]} />
+            <FilterSelect label={tr('Jenis permintaan', 'Request type')} value={params.get('type') || ''} onChange={(v) => setFilter('type', v)}
+              options={[['', tr('Semua jenis', 'All types')], ...typeList.map((t) => [t.code, `${t.code} · ${typeName(t)}`])]} />
             <FilterSelect label={tr('Prioritas', 'Priority')} value={params.get('priority') || ''} onChange={(v) => setFilter('priority', v)} options={priorityOptions()} />
             <FilterSelect label={tr('Departemen', 'Department')} value={params.get('department') || ''} onChange={(v) => setFilter('department', v)}
               options={[['', tr('Semua departemen', 'All departments')], ...(departments.data || []).map((d) => [d.id, d.name])]} />
@@ -178,21 +178,21 @@ export default function Requests() {
             </label>
             <DateRange label={tr('Tanggal dibutuhkan', 'Needed date')} from={params.get('neededFrom') || ''} to={params.get('neededTo') || ''}
               onFrom={(v) => setFilter('neededFrom', v)} onTo={(v) => setFilter('neededTo', v)} />
-            <DateRange label={tr('Tanggal request', 'Request date')} from={params.get('createdFrom') || ''} to={params.get('createdTo') || ''}
+            <DateRange label={tr('Tanggal permintaan', 'Request date')} from={params.get('createdFrom') || ''} to={params.get('createdTo') || ''}
               onFrom={(v) => setFilter('createdFrom', v)} onTo={(v) => setFilter('createdTo', v)} />
           </section>
         )}
 
-        {list.isLoading ? <div className="px-4"><LoadingState label={tr('Memuat request…', 'Loading requests…')} /></div>
-          : list.error && !list.data ? <ErrorState error={list.error} onRetry={() => list.refetch()} title={tr('Request tidak dapat dimuat', 'Requests could not be loaded')} />
+        {list.isLoading ? <div className="px-4"><LoadingState label={tr('Memuat permintaan…', 'Loading requests…')} /></div>
+          : list.error && !list.data ? <ErrorState error={list.error} onRetry={() => list.refetch()} title={tr('Permintaan tidak dapat dimuat', 'Requests could not be loaded')} />
           : items.length === 0 ? (
-            <EmptyView icon="inbox" title={filtered ? tr('Tidak ada request yang cocok', 'No matching requests') : tr('Belum ada request', 'No requests yet')}
+            <EmptyView icon="inbox" title={filtered ? tr('Tidak ada permintaan yang cocok', 'No matching requests') : tr('Belum ada permintaan', 'No requests yet')}
               action={filtered ? <button type="button" className="btn btn-secondary" onClick={reset}>{tr('Atur ulang filter', 'Reset filters')}</button> : newButton}>
-              {filtered ? tr('Coba kata kunci, status atau filter lain.', 'Try another keyword, status or filter.') : canEnter ? tr('Input permintaan pertama dari pemohon untuk memulai.', 'Enter the first request from a requester to get started.') : tr('Request akan muncul di sini setelah Admin Distribusi menginputnya atau ERP menariknya.', 'Requests appear here once Distribution Admin enters them or the ERP sync pulls them.')}
+              {filtered ? tr('Coba kata kunci, status atau filter lain.', 'Try another keyword, status or filter.') : canEnter ? tr('Buat permintaan pertama dari pemohon untuk memulai.', 'Enter the first request from a requester to get started.') : tr('Permintaan akan muncul di sini setelah Admin Distribusi menginputnya atau ERP menariknya.', 'Requests appear here once Distribution Admin enters them or the ERP sync pulls them.')}
             </EmptyView>
           ) : (
             <>
-            <ul className="divide-y divide-line md:hidden" aria-label={tr('Request distribusi', 'Distribution requests')}>
+            <ul className="divide-y divide-line md:hidden" aria-label={tr('Permintaan distribusi', 'Distribution requests')}>
               {items.map((r) => {
                 const dest = destinationOf(r)
                 return (
@@ -206,7 +206,7 @@ export default function Requests() {
                       </div>
                       <p className="mt-1 truncate text-sm text-slate-700">
                         {r.type?.code && <span className="mr-1.5 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600">{r.type.code}</span>}
-                        {r.type?.name}{dest ? ` · ${dest}` : ''}
+                        {typeName(r.type)}{dest ? ` · ${dest}` : ''}
                       </p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                         <span className="truncate">{r.requesterName || r.requester?.name || '—'}</span>
@@ -223,15 +223,15 @@ export default function Requests() {
             </ul>
             <div className="relative hidden overflow-x-auto md:block">
               <table className="table">
-                <caption className="sr-only">{tr('Request distribusi', 'Distribution requests')}</caption>
+                <caption className="sr-only">{tr('Permintaan distribusi', 'Distribution requests')}</caption>
                 <thead>
                   <tr>
                     {showTicks && (
                       <th scope="col" className="w-10">
-                        <input type="checkbox" aria-label={tr('Pilih semua request yang bisa direncanakan di halaman ini', 'Select all plannable requests on this page')} checked={allOnPage} onChange={(e) => toggle(pageSelectable, e.target.checked)} />
+                        <input type="checkbox" aria-label={tr('Pilih semua permintaan yang bisa direncanakan di halaman ini', 'Select all plannable requests on this page')} checked={allOnPage} onChange={(e) => toggle(pageSelectable, e.target.checked)} />
                       </th>
                     )}
-                    <th scope="col">Request ID</th><th scope="col">{tr('Pemohon', 'Requester')}</th><th scope="col">{tr('Jenis', 'Type')}</th><th scope="col">{tr('Tujuan', 'Destination')}</th>
+                    <th scope="col">{tr('Kode permintaan', 'Request ID')}</th><th scope="col">{tr('Pemohon', 'Requester')}</th><th scope="col">{tr('Jenis', 'Type')}</th><th scope="col">{tr('Tujuan', 'Destination')}</th>
                     <th scope="col">{tr('Dibutuhkan', 'Needed by')}</th><th scope="col">{tr('Prioritas', 'Priority')}</th><th scope="col">Status</th><th scope="col"><span className="sr-only">{tr('Aksi', 'Action')}</span></th>
                   </tr>
                 </thead>
@@ -255,7 +255,7 @@ export default function Requests() {
                         </td>
                         <td>
                           {r.type?.code && <span className="mr-1.5 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600">{r.type.code}</span>}
-                          <span className="text-slate-700">{r.type?.name}</span>
+                          <span className="text-slate-700">{typeName(r.type)}</span>
                         </td>
                         <td className="max-w-48">
                           {dest ? <p className="truncate text-slate-700" title={dest}>{dest}</p> : <span className="text-slate-500">—</span>}

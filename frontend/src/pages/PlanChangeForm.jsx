@@ -88,7 +88,7 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
   return (
     <form onSubmit={(e) => { e.preventDefault(); send.mutate() }} aria-label={tr('Ajukan perubahan', 'Request a change')} className="card space-y-3 p-4 text-sm sm:p-4">
       <h2 className="text-base font-semibold text-slate-900">{tr('Ajukan perubahan untuk', 'Request a change to')} {plan.code} (v{plan.version})</h2>
-      <p className="-mt-3 text-sm text-slate-500">{tr(`Rencana tetap seperti sekarang sampai Manager Distribusi selain Anda menyetujui perubahan; setelah itu menjadi versi ${plan.version + 1}.`, `The plan stays as it is until a Distribution Manager other than you approves the change; it then becomes version ${plan.version + 1}.`)}</p>
+      <p className="-mt-3 text-sm text-slate-500">{tr(`Rencana tetap seperti sekarang sampai Manajer Distribusi selain Anda menyetujui perubahan; setelah itu menjadi versi ${plan.version + 1}.`, `The plan stays as it is until a Distribution Manager other than you approves the change; it then becomes version ${plan.version + 1}.`)}</p>
 
       <div className="flex flex-wrap gap-3">
         <label className="flex flex-col gap-1">
@@ -99,9 +99,9 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
         </label>
         {kind !== 'qty' && (
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-slate-600">{tr('Trip (belum berangkat)', 'Trip (not started)')}</span>
+            <span className="text-xs font-medium text-slate-600">{tr('Perjalanan (belum berangkat)', 'Trip (not started)')}</span>
             <select value={tripId} onChange={(e) => chooseTrip(e.target.value)} className={input}>
-              {trips.length === 0 && <option value="">{tr('Tidak ada trip yang dapat diubah', 'No trip can be changed')}</option>}
+              {trips.length === 0 && <option value="">{tr('Tidak ada perjalanan yang dapat diubah', 'No trip can be changed')}</option>}
               {trips.map((t) => <option key={t.id} value={t.id}>{t.code} · {t.vehicle?.plateNo || tr('tanpa kendaraan', 'no vehicle')} · {t.tripDate}</option>)}
             </select>
           </label>
@@ -130,16 +130,16 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
             </select>
           </div>
           <div className="flex flex-wrap items-center gap-1">
-            <span className="w-16 text-xs">{tr('Helper', 'Helpers')}</span>
+            <span className="w-16 text-xs">{tr('Kernet', 'Helpers')}</span>
             {crewRows.filter((c) => c.role !== 'driver').map((c) => (
               <span key={c.crewMemberId} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs">
                 {crewName(c.crewMemberId)}
                 <button type="button" onClick={() => setCrewRows((rows) => rows.filter((x) => x.crewMemberId !== c.crewMemberId))} aria-label={tr(`Hapus ${crewName(c.crewMemberId)}`, `Remove ${crewName(c.crewMemberId)}`)}>×</button>
               </span>
             ))}
-            <select value="" aria-label={tr('Tambah helper', 'Add helper')} className={input}
+            <select value="" aria-label={tr('Tambah kernet', 'Add helper')} className={input}
               onChange={(e) => e.target.value && setCrewRows((rows) => [...rows, { crewMemberId: e.target.value, role: crew.find((c) => c.id === e.target.value)?.role === 'crew' ? 'crew' : 'helper' }])}>
-              <option value="">{tr('+ tambah helper…', '+ add helper…')}</option>
+              <option value="">{tr('+ tambah kernet…', '+ add helper…')}</option>
               {crew.filter((c) => c.role !== 'driver' && !crewRows.some((r) => r.crewMemberId === c.id)).map((c) => <option key={c.id} value={c.id}>{c.name} ({c.role})</option>)}
             </select>
           </div>
@@ -148,7 +148,7 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
 
       {kind === 'schedule' && trip && (
         <div className="grid gap-2 md:grid-cols-3">
-          <label className="flex flex-col gap-1"><span className="text-xs font-medium text-slate-600">{tr('Tanggal trip', 'Trip date')}</span>
+          <label className="flex flex-col gap-1"><span className="text-xs font-medium text-slate-600">{tr('Tanggal perjalanan', 'Trip date')}</span>
             <input type="date" value={schedule.tripDate} onChange={(e) => setSchedule((s) => ({ ...s, tripDate: e.target.value }))} className={input} /></label>
           <label className="flex flex-col gap-1"><span className="text-xs font-medium text-slate-600">{tr('Shift', 'Shift')}</span>
             <input value={schedule.shift} maxLength={20} onChange={(e) => setSchedule((s) => ({ ...s, shift: e.target.value }))} className={input} /></label>
@@ -164,13 +164,13 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
 
       {kind === 'qty' && (
         <div className="space-y-1">
-          <p className="text-xs text-slate-600">{tr('Setiap baris request tetap harus berjumlah sama dengan jumlah yang diminta di seluruh shipment-nya.', 'Each request line must still add up to the requested quantity across its shipments.')}</p>
+          <p className="text-xs text-slate-600">{tr('Setiap baris permintaan tetap harus berjumlah sama dengan jumlah yang diminta di seluruh kirimannya.', 'Each request line must still add up to the requested quantity across its shipments.')}</p>
           {plan.shipments.filter((s) => qty[s.id]).map((s) => (
             <div key={s.id} className="flex flex-wrap items-center gap-2">
               <span className="w-40 font-mono text-xs">{s.code} · {s.request?.code}</span>
               {Object.keys(qty[s.id]).map((itemId) => (
                 <label key={itemId} className="flex items-center gap-1 text-xs">
-                  {items[itemId] ? `#${items[itemId].lineNo} ${items[itemId].description} (${items[itemId].uom})` : 'line'}
+                  {items[itemId] ? `#${items[itemId].lineNo} ${items[itemId].description} (${items[itemId].uom})` : tr('baris', 'line')}
                   <input type="number" min="0" step="any" value={qty[s.id][itemId]} className="w-24 border px-2 py-1"
                     onChange={(e) => setQty((q) => ({ ...q, [s.id]: { ...q[s.id], [itemId]: e.target.value } }))} />
                 </label>
@@ -181,7 +181,7 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
       )}
 
       <label className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-slate-600">{tr('Alasan * (ditampilkan ke manager yang menyetujui)', 'Reason * (shown to the approving manager)')}</span>
+        <span className="text-xs font-medium text-slate-600">{tr('Alasan * (ditampilkan ke manajer yang menyetujui)', 'Reason * (shown to the approving manager)')}</span>
         <textarea value={reason} onChange={(e) => setReason(e.target.value)} required minLength={5} maxLength={2000} rows={2} className={input} />
       </label>
 
@@ -201,7 +201,7 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
 
       <div className="flex gap-2 border-t border-slate-100 pt-4">
         <button type="submit" disabled={send.isPending || (kind !== 'qty' && !trip)} className="btn btn-primary">
-          <Icon name="send" />{send.isPending ? 'Sending…' : tr('Kirim permintaan perubahan', 'Send change request')}
+          <Icon name="send" />{send.isPending ? tr('Mengirim…', 'Sending…') : tr('Kirim permintaan perubahan', 'Send change request')}
         </button>
         <button type="button" onClick={onCancel} className="btn btn-secondary">{tr('Batal', 'Cancel')}</button>
       </div>

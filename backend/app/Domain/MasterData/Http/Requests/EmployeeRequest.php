@@ -3,6 +3,7 @@
 namespace App\Domain\MasterData\Http\Requests;
 
 use App\Domain\MasterData\Models\Employee;
+use App\Support\Language\Language;
 use Illuminate\Validation\Rule;
 
 class EmployeeRequest extends MasterRecordRequest
@@ -28,7 +29,7 @@ class EmployeeRequest extends MasterRecordRequest
 
     public function messages(): array
     {
-        return parent::messages() + ['name.prohibited' => 'Diatur oleh ERP. Ubah di ERP.', 'is_active.prohibited' => 'Diatur oleh ERP. Ubah di ERP.'];
+        return parent::messages() + ['name.prohibited' => Language::pick('Diatur oleh ERP. Ubah di ERP.', 'Managed by the ERP. Change it there.'), 'is_active.prohibited' => Language::pick('Diatur oleh ERP. Ubah di ERP.', 'Managed by the ERP. Change it there.')];
     }
 
     protected function parameter(): string

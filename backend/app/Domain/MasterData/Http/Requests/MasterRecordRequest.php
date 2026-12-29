@@ -2,6 +2,7 @@
 
 namespace App\Domain\MasterData\Http\Requests;
 
+use App\Support\Language\Language;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -52,10 +53,10 @@ abstract class MasterRecordRequest extends FormRequest
     public function messages(): array
     {
         return [
-            '*.required' => 'Wajib diisi.',
-            '*.unique' => 'Kode ini sudah dipakai.',
-            '*.regex' => 'Hanya huruf, angka, titik, garis miring, garis bawah atau strip.',
-            '*.email' => 'Format email tidak valid.',
+            '*.required' => Language::pick('Wajib diisi.', 'Required.'),
+            '*.unique' => Language::pick('Kode ini sudah dipakai.', 'This code is already in use.'),
+            '*.regex' => Language::pick('Hanya huruf, angka, titik, garis miring, garis bawah atau strip.', 'Only letters, digits, dots, slashes, underscores or hyphens.'),
+            '*.email' => Language::pick('Format email tidak valid.', 'Invalid email format.'),
         ];
     }
 

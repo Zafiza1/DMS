@@ -24,7 +24,7 @@ describe('field session', () => {
   it('logs in with a generated device id and stores the session', async () => {
     const { session, api, store } = setup()
     await session.login({ username: 'a@x.id', password: 'pw' })
-    expect(api.login.mock.calls[0][0]).toMatchObject({ username: 'a@x.id', device_name: 'Browser' })
+    expect(api.login.mock.calls[0][0]).toMatchObject({ username: 'a@x.id', device_name: 'Peramban' })
     expect((await store.get('session', 'current')).token).toBe('tok')
     expect(api.login.mock.calls[0][0].device_id).toBe(await session.deviceId())
   })

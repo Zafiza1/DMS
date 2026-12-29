@@ -2,6 +2,7 @@
 
 namespace App\Domain\Identity\Auth;
 
+use App\Support\Language\Language;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
@@ -26,7 +27,7 @@ final class PasswordNotContainingEmail implements ValidationRule
         $local = explode('@', $email)[0];
 
         if (str_contains($password, $email) || (mb_strlen($local) >= self::MIN_LOCAL_PART && str_contains($password, $local))) {
-            $fail('Kata sandi tidak boleh memuat alamat e-mail.');
+            $fail(Language::pick('Kata sandi tidak boleh memuat alamat email.', 'The password must not contain the email address.'));
         }
     }
 }

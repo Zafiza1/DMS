@@ -66,7 +66,7 @@ describe('planning canvas', () => {
     const order = await screen.findByTestId('pool-order')
     await waitFor(() => expect(screen.getAllByTestId('fleet-vehicle')).toHaveLength(2))
     drag(order.firstChild, card('B 1 FREE'))
-    await userEvent.click(await screen.findByRole('button', { name: 'Lanjut ke detail trip' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Lanjut ke detail perjalanan' }))
 
     const warehouse = screen.getByLabelText('Gudang')
     expect([...warehouse.querySelectorAll('optgroup')].map((g) => g.label)).toEqual(['PT Surya Inti Gas', 'Gudang lain'])
@@ -97,7 +97,7 @@ describe('planning canvas', () => {
     await waitFor(() => expect(screen.getAllByTestId('fleet-vehicle')).toHaveLength(2))
     drag(order.firstChild, card('B 1 FREE'))
 
-    const route = await screen.findByRole('article', { name: /^Rute Trip 1/ })
+    const route = await screen.findByRole('article', { name: /^Rute Perjalanan 1/ })
     expect(route.textContent).toContain('Gudang Utama → Karawang Jaya → Bekasi Medika → Gudang Utama')
     expect(card('B 1 FREE').textContent).toContain('10%')
     expect(screen.getByRole('region', { name: 'Analitik keuangan' }).textContent).toContain('Total belum lengkap')
@@ -106,9 +106,9 @@ describe('planning canvas', () => {
 
     // Trip details are a screen of their own; the canvas is not on it.
     expect(screen.queryByRole('button', { name: 'Simpan draf' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Lanjut ke detail trip' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Lanjut ke detail perjalanan' }))
     expect(screen.queryByRole('region', { name: 'Armada' })).toBeNull()
-    expect(screen.getByRole('heading', { level: 1, name: 'Detail trip' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Detail perjalanan' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Simpan draf' }))
     await waitFor(() => expect(sent).toHaveLength(1))
     const [method, path, body] = sent[0]

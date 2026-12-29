@@ -26,6 +26,7 @@ use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Services\RequestService;
 use App\Models\User;
 use App\Support\Errors\ApiProblem;
+use App\Support\Language\Language;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -72,7 +73,7 @@ class PlanLifecycle
 
             $warnings = $violations->reject->isError();
             if ($warnings->isNotEmpty() && ! $acknowledgeWarnings) {
-                $this->refuse("Plan {$locked->code} has {$warnings->count()} warning(s); acknowledge them to submit.", $violations);
+                $this->refuse(Language::pick("Rencana {$locked->code} punya {$warnings->count()} peringatan; setujui peringatannya untuk mengajukan.", "Plan {$locked->code} has {$warnings->count()} warning(s); acknowledge them to submit."), $violations);
             }
 
             $locked->update(['status' => PlanStatus::PendingApproval, 'submitted_by' => $actor->id, 'submitted_at' => now()]);
@@ -222,13 +223,13 @@ class PlanLifecycle
         $requests = DistributionRequest::query()->whereIn('id', $requestIds)->orderBy('id')->lockForUpdate()->get();
 
         $problems = $requests->reject(fn (DistributionRequest $r) => $r->status === RequestStatus::Validated)
-            ->map(fn (DistributionRequest $r) => "Request {$r->code} is {$r->status->value}.");
+            ->map(fn (DistributionRequest $r) => Language::pick("Permintaan {$r->code} berstatus ".Language::term($r->status->value).'.', "Request {$r->code} is ".Language::term($r->status->value).'.'));
 
         $taken = Shipment::query()->with('plan:id,code')
             ->whereIn('distribution_request_id', $requestIds)
             ->whereHas('plan', fn ($q) => $q->whereIn('status', PlanBuilder::LIVE_STATUSES)->whereKeyNot($plan->id))
             ->get()->unique('distribution_request_id')
-            ->map(fn (Shipment $s) => 'Request '.$requests->firstWhere('id', $s->distribution_request_id)?->code." is also in plan {$s->plan->code}.");
+            ->map(fn (Shipment $s) => Language::pick('Permintaan ', 'Request ').$requests->firstWhere('id', $s->distribution_request_id)?->code.Language::pick(" juga ada di rencana {$s->plan->code}.", " is also in plan {$s->plan->code}."));
 
         $problems = $problems->merge($taken)->values();
         if ($problems->isNotEmpty()) {
@@ -258,7 +259,7 @@ class PlanLifecycle
     {
         $errors = $violations->filter->isError();
         if ($errors->isNotEmpty()) {
-            $this->refuse("Plan {$plan->code} cannot be {$action}: {$errors->count()} constraint error(s).", $violations);
+            $this->refuse(Language::pick("Rencana {$plan->code} tidak dapat ".($action === 'approved' ? 'disetujui' : 'diajukan').": {$errors->count()} aturan dilanggar.", "Plan {$plan->code} cannot be {$action}: {$errors->count()} rule(s) broken."), $violations);
         }
     }
 

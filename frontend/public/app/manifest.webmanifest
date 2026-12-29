@@ -1,7 +1,7 @@
 {
   "name": "DMS Lapangan",
   "short_name": "DMS Lapangan",
-  "description": "Aplikasi lapangan sopir dan helper DMS",
+  "description": "Aplikasi lapangan sopir dan kernet DMS",
   "start_url": "/app/trips",
   "scope": "/app/",
   "display": "standalone",

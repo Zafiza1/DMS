@@ -10,7 +10,7 @@ const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`
 const ev = (tripId, type, payload = {}) => ({ userId: 'u1', tripId, planVersion: 1, type, payload })
 const accepted = (e) => ({ client_event_id: e.client_event_id, status: 'accepted' })
 
-/** Queue where the first trip.start of trip t1 is rejected with `code`. */
+/** Queue where the first trip.start of perjalanan t1 is rejected with `code`. */
 async function withRejectedStart(code = 'VEHICLE_DOWNTIME', extraApi = {}) {
   const store = createMemoryStore()
   let refuse = true
@@ -105,7 +105,7 @@ describe('queue view rules', () => {
     expect(groups.map((g) => g.tripCode)).toEqual(['TR-1', 'TR-2'])
     expect(discardInput(rec('checkin', 'X'), trips, {}).error).toMatch(/alasan/)
     expect(discardInput(rec('checkin', 'X'), trips, { reason: 'LAINNYA' }).error).toMatch(/Lainnya/)
-    expect(discardInput(rec('checkin', 'X'), trips, { reason: 'SALAH_INPUT' })).toEqual({ reason: 'SALAH_INPUT', reasonText: null, summary: 'Check-in · PT A - TR-1 (X)' })
+    expect(discardInput(rec('checkin', 'X'), trips, { reason: 'SALAH_INPUT' })).toEqual({ reason: 'SALAH_INPUT', reasonText: null, summary: 'Lapor hadir · PT A - TR-1 (X)' })
   })
 })
 

@@ -38,7 +38,7 @@ export default function FleetCrewDetail() {
   return (
     <div className="space-y-3">
       <PageHeader
-        back={{ to: '/fleet/crew', label: tr('Pengemudi & kru', 'Drivers & crew') }}
+        back={{ to: '/fleet/crew', label: tr('Sopir & kru', 'Drivers & crew') }}
         title={m.name}
         meta={m.isActive ? <Badge tone="emerald" dot>{tr('Aktif', 'Active')}</Badge> : <Badge tone="slate" dot>{tr('Nonaktif', 'Inactive')}</Badge>}
         actions={<>
@@ -50,7 +50,7 @@ export default function FleetCrewDetail() {
       <Card title={tr('Identitas', 'Identity')}>
         <Details items={[
           [tr('Peran', 'Role'), roleLabel],
-          [tr('Aplikasi pengemudi', 'Driver app'), m.hasLogin ? tr('Tertaut', 'Linked') : tr('Belum tertaut', 'Not linked')],
+          [tr('Aplikasi sopir', 'Driver app'), m.hasLogin ? tr('Tertaut', 'Linked') : tr('Belum tertaut', 'Not linked')],
           [tr('Status SIM', 'Licence status'), <Badge key="s" tone={license.tone} dot>{license.label}</Badge>],
           m.licenseClass !== undefined && [tr('Golongan SIM', 'Licence class'), m.licenseClass || '—'],
           m.licenseExpiresOn !== undefined && [tr('SIM berlaku sampai', 'Licence valid until'), formatDate(m.licenseExpiresOn)],

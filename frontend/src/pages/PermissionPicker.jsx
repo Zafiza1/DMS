@@ -19,8 +19,8 @@ export default function PermissionPicker({ assignable, defaults = [], value, onC
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-        <span>{value.length} izin dipilih{changed ? tr(' (berbeda dari default peran)', ' (differs from the role default)') : tr(' (default peran)', ' (role default)')}</span>
-        {!disabled && changed && <button type="button" className="link" onClick={() => onChange([...defaults])}>{tr('Kembalikan ke default peran', 'Reset to role defaults')}</button>}
+        <span>{value.length} {tr('izin dipilih', 'permission(s) selected')}{changed ? tr(' (berbeda dari bawaan peran)', ' (differs from the role default)') : tr(' (bawaan peran)', ' (role default)')}</span>
+        {!disabled && changed && <button type="button" className="link" onClick={() => onChange([...defaults])}>{tr('Kembalikan ke bawaan peran', 'Reset to role defaults')}</button>}
       </div>
       {groupsFor(assignable).map((g) => (
         <fieldset key={g.title} className="rounded border border-slate-200 p-3">
@@ -31,7 +31,7 @@ export default function PermissionPicker({ assignable, defaults = [], value, onC
                 <input id={`${idPrefix}-${code}`} type="checkbox" className="mt-0.5" checked={selected.has(code)} disabled={disabled} onChange={() => toggle(code)} />
                 <span>
                   {permissionLabel(code)}
-                  {isDefault.has(code) && <span className="ml-1 text-xs text-slate-500">· default</span>}
+                  {isDefault.has(code) && <span className="ml-1 text-xs text-slate-500">· {tr('bawaan', 'default')}</span>}
                 </span>
               </label>
             ))}

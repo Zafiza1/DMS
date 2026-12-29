@@ -6,8 +6,11 @@ import App from './App.jsx'
 import { AuthProvider } from './auth/AuthContext.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import { I18nProvider } from './i18n.jsx'
+import { initInstall } from './install.js'
 import '@fontsource-variable/inter'
 import './index.css'
+
+initInstall()
 
 const queryClient = new QueryClient()
 

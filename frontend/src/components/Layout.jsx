@@ -13,21 +13,21 @@ import ErpBanner from './ErpBanner'
 import { Loading } from './ui'
 
 const SECTIONS = {
-  dashboard: [['Dashboard', 'Dashboard'], '/dashboard'],
-  requests: [['Semua request', 'All requests'], '/requests'],
+  dashboard: [['Dasbor', 'Dashboard'], '/dashboard'],
+  requests: [['Semua permintaan', 'All requests'], '/requests'],
   plans: [['Daftar rencana', 'Plan list'], '/plans'],
-  schedule: [['Trip & jadwal', 'Trips & schedule'], '/schedule'],
-  readiness: [['Kesiapan trip', 'Trip readiness'], '/readiness'],
+  schedule: [['Perjalanan & jadwal', 'Trips & schedule'], '/schedule'],
+  readiness: [['Kesiapan perjalanan', 'Trip readiness'], '/readiness'],
   fleet: [['Armada', 'Fleet'], '/fleet/vehicles'],
   vehicles: [['Kendaraan', 'Vehicles'], '/fleet/vehicles'],
   crew: [['Sopir & kru', 'Drivers & crew'], '/fleet/crew'],
   locations: [['Lokasi', 'Locations'], '/locations'],
-  customers: [['Customer', 'Customers'], '/customers'],
+  customers: [['Pelanggan', 'Customers'], '/customers'],
   employees: [['Karyawan', 'Employees'], '/employees'],
   admin: [['Administrasi', 'Administration'], '/admin/users'],
   users: [['Pengguna & peran', 'Users & roles'], '/admin/users'],
-  trips: [['Trip', 'Trip'], null],
-  monitoring: [['Pemantauan trip', 'Trip monitoring'], '/monitoring'],
+  trips: [['Perjalanan', 'Trip'], null],
+  monitoring: [['Pemantauan perjalanan', 'Trip monitoring'], '/monitoring'],
   reports: [['Laporan & analitik', 'Reports & analytics'], '/reports'],
   integrations: [['Integrasi', 'Integrations'], '/integrations/erp'],
   erp: [['ERP', 'ERP'], '/integrations/erp'],
@@ -50,7 +50,7 @@ export function breadcrumbOf(pathname) {
     else if (ACTIONS[part]) crumbs.push({ label: tr(...ACTIONS[part]), to: null })
     else crumbs.push({ label: tr('Detail', 'Detail'), to: path })
   })
-  return crumbs.length ? crumbs : [{ label: 'Dashboard', to: '/dashboard' }]
+  return crumbs.length ? crumbs : [{ label: tr('Dasbor', 'Dashboard'), to: '/dashboard' }]
 }
 
 /**
@@ -102,14 +102,14 @@ export function Layout() {
     {
       title: tr('Ringkasan', 'Overview'),
       links: [
-        { to: '/dashboard', label: 'Dashboard', icon: 'dashboard', show: can('request:view', 'plan:view', 'fleet:view') },
+        { to: '/dashboard', label: tr('Dasbor', 'Dashboard'), icon: 'dashboard', show: can('request:view', 'plan:view', 'fleet:view') },
       ],
     },
     {
-      title: tr('Manajemen request', 'Request management'),
+      title: tr('Manajemen permintaan', 'Request management'),
       links: [
-        { to: '/requests/new', label: tr('Request baru', 'New request'), icon: 'filePlus', show: can('request:enter') },
-        { to: '/requests', label: tr('Semua request', 'All requests'), icon: 'inbox', end: true, show: can('request:view'),
+        { to: '/requests/new', label: tr('Permintaan baru', 'New request'), icon: 'filePlus', show: can('request:enter') },
+        { to: '/requests', label: tr('Semua permintaan', 'All requests'), icon: 'inbox', end: true, show: can('request:view'),
           // Validators see what waits for them, everyone else the total.
           ...(can('request:validate') ? { count: pendingReview, alert: true } : { count: counts?.total }) },
       ],
@@ -119,8 +119,8 @@ export function Layout() {
       links: [
         { to: '/plans', label: tr('Daftar rencana', 'Plan list'), icon: 'clipboard', end: true, show: can('plan:view') },
         { to: '/plans/new', label: tr('Rencana distribusi', 'Distribution planning'), icon: 'route', show: can('plan:build') },
-        { to: '/schedule', label: tr('Trip & jadwal', 'Trips & schedule'), icon: 'calendar', show: can('request:view') },
-        { to: '/readiness', label: tr('Kesiapan trip', 'Trip readiness'), icon: 'clipboardCheck', show: can('readiness:view') },
+        { to: '/schedule', label: tr('Perjalanan & jadwal', 'Trips & schedule'), icon: 'calendar', show: can('request:view') },
+        { to: '/readiness', label: tr('Kesiapan perjalanan', 'Trip readiness'), icon: 'clipboardCheck', show: can('readiness:view') },
       ],
     },
     {
@@ -131,16 +131,16 @@ export function Layout() {
       ],
     },
     {
-      title: tr('Monitoring & laporan', 'Monitoring & reports'),
+      title: tr('Pemantauan & laporan', 'Monitoring & reports'),
       links: [
-        { to: '/monitoring', label: tr('Pemantauan trip', 'Trip monitoring'), icon: 'activity', show: can('plan:view') },
+        { to: '/monitoring', label: tr('Pemantauan perjalanan', 'Trip monitoring'), icon: 'activity', show: can('plan:view') },
         { to: '/reports', label: tr('Laporan & analitik', 'Reports & analytics'), icon: 'chart', show: can('kpi:view') },
       ],
     },
     {
-      title: tr('Data master', 'Master data'),
+      title: tr('Data induk', 'Master data'),
       links: [
-        { to: '/customers', label: tr('Customer', 'Customers'), icon: 'building', show: can('customer:view') },
+        { to: '/customers', label: tr('Pelanggan', 'Customers'), icon: 'building', show: can('customer:view') },
         { to: '/employees', label: tr('Karyawan', 'Employees'), icon: 'idCard', show: can('employee:view') },
         { to: '/locations', label: tr('Lokasi', 'Locations'), icon: 'mapPin', show: can('location:view') },
       ],
@@ -200,7 +200,7 @@ export function Layout() {
                             <>
                               <span className={`min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums ${fade} ${
                                 l.alert ? 'bg-amber-100 text-amber-800' : isActive ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
-                                {l.count}<span className="sr-only">{l.alert ? tr(' menunggu tinjauan', ' awaiting review') : tr(' request', ' requests')}</span>
+                                {l.count}<span className="sr-only">{l.alert ? tr(' menunggu tinjauan', ' awaiting review') : tr(' permintaan', ' requests')}</span>
                               </span>
                               {/* On the narrow rail a dot says "something is waiting"; the number is in the label. */}
                               {l.alert && <span aria-hidden="true" className={`absolute top-1 left-6 size-2 rounded-full bg-amber-500 ring-2 ring-white transition-opacity duration-200 motion-reduce:transition-none ${mini ? 'opacity-100' : 'opacity-0'}`} />}
@@ -227,7 +227,7 @@ export function Layout() {
 
       <header inert={menuOpen || undefined} className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-white/95 px-4 backdrop-blur transition-[margin] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none lg:ml-[var(--sidebar-width)] lg:px-5">
         <button type="button" onClick={toggleSidebar} className="btn btn-ghost btn-sm -ml-2 hidden lg:inline-flex" aria-expanded={!collapsed}
-          aria-label={collapsed ? tr('Perluas sidebar', 'Expand sidebar') : tr('Ciutkan sidebar', 'Collapse sidebar')} title={collapsed ? tr('Perluas sidebar', 'Expand sidebar') : tr('Ciutkan sidebar', 'Collapse sidebar')}>
+          aria-label={collapsed ? tr('Perluas bilah samping', 'Expand sidebar') : tr('Ciutkan bilah samping', 'Collapse sidebar')} title={collapsed ? tr('Perluas bilah samping', 'Expand sidebar') : tr('Ciutkan bilah samping', 'Collapse sidebar')}>
           <Icon name="chevronLeft" className={`size-5 transition-transform duration-300 motion-reduce:transition-none ${collapsed ? 'rotate-180' : ''}`} />
         </button>
         <button type="button" ref={openerRef} onClick={() => setMenuOpen(true)} className="btn btn-ghost btn-sm lg:hidden" aria-label={tr('Buka menu', 'Open menu')} aria-expanded={menuOpen}>
