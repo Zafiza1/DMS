@@ -5480,9 +5480,9 @@
     "semantic_hash": ""
   },
   "deploy/gcp/README.md": {
-    "mtime": 1798511243.979934,
-    "seen": 1798513905.7197459,
-    "ast_hash": "c1328bd2332dbb05895b18d9dbb22470",
+    "mtime": 1798515539.0358956,
+    "seen": 1798515552.7081397,
+    "ast_hash": "f84844ae0b7242c4c3b0bee34a7c5e83",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0014.md": {
@@ -6935,6 +6935,30 @@
     "mtime": 1798513839.9833136,
     "seen": 1798513905.6845772,
     "ast_hash": "8cccc166ad33582966bcd8d03b098e91",
+    "semantic_hash": ""
+  },
+  "backend/app/Console/Commands/RemoveNonErpLocations.php": {
+    "mtime": 1798515539.0358956,
+    "seen": 1798515552.5437098,
+    "ast_hash": "b23c790b1f5e1981118d920671e6bd3d",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/Pg/RemoveNonErpLocationsPgTest.php": {
+    "mtime": 1798515494.0700457,
+    "seen": 1798515523.6727383,
+    "ast_hash": "c2b72fa3e3930054485d8bc61fbf29e5",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/RemoveNonErpLocationsTest.php": {
+    "mtime": 1798515539.0358956,
+    "seen": 1798515552.6562808,
+    "ast_hash": "780e6cc2bec34809ee70dcb7fc42e327",
+    "semantic_hash": ""
+  },
+  "deploy/gcp/remove-locations.sh": {
+    "mtime": 1798515494.0700457,
+    "seen": 1798515523.6926088,
+    "ast_hash": "5f2f022a5a5a03bc90f7244287adce38",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
