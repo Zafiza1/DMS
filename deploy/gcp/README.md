@@ -71,7 +71,7 @@ gcloud run services update dms --region asia-southeast2 \
   --update-env-vars=ERP_DRIVER=http,ERP_ALLOWED_HOSTS=stockwise-1031870546421.asia-southeast2.run.app
 ```
 Then a Super Admin enters the base URL (`https://<host>/api/v1`), `bearer` and the API key under ERP integration > Connection.
-Rights of the key: `warehouses.read`, `sales_orders.read`, `purchase_orders.read`, `stock.read`, `partners.read`, `items.read`, `masters.read` (unit conversion at loading), `organization.read` (sites and employees) and nothing else. Scheduled sync turns
+Rights of the key: `warehouses.read`, `sales_orders.read`, `purchase_orders.read`, `stock.read`, `partners.read`, `items.read`, `masters.read` (unit conversion at loading), `organization.read` (sites and employees), `deliveries.update` (delivery steps, the only thing DMS writes; `ERP_DELIVERY_UPDATES=false` turns it off) and nothing else. Scheduled sync turns
 CONFIRMED sales orders (`delivery_method` DELIVERY, not yet handed over) into requests when they are dated on or after
 `ERP_ORDERS_FROM_DATE=YYYY-MM-DD` (DMS go-live). Without that date no order is read. `ERP_DEFAULT_DEPARTMENT_CODE` and `ERP_HOME_LOCATION_CODE` (the company warehouse,
 used until STOCKWISE names the ones that prepare the goods in `pickups`; link every warehouse) fill those fields, otherwise the request waits as a draft. Unknown customers and delivery

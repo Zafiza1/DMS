@@ -27,6 +27,9 @@ return [
     /** STOCKWISE orders dated from this day on (`YYYY-MM-DD`, the DMS go-live date) are taken. Not set or not a date: none. */
     'orders_from_date' => env('ERP_ORDERS_FROM_DATE'),
 
+    /** Reports the delivery steps of sales orders to STOCKWISE (owner decision 2026-12-29). Needs the right `deliveries.update`. */
+    'delivery_updates' => (bool) env('ERP_DELIVERY_UPDATES', true),
+
     /** ERP document type to DMS request type code (ADR-0005 D1). Any other type is skipped as UNMAPPED_DOC_TYPE. */
     'doc_types' => ['SO' => 'DLV', 'PO' => 'PUP', 'TRF' => 'MOV'],
 

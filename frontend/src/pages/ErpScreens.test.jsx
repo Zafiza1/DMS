@@ -21,7 +21,7 @@ const show = (el) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>{el}</MemoryRouter></QueryClientProvider>,
 )
 
-const STATUS = { connected: true, erpDriver: 'mock', mock: true, lastRun: { id: 'r1', status: 'partial', finishedAt: '2026-12-19T02:00:00Z' }, banner: { code: 'ERP_SYNC_FAILED', message: 'Sinkronisasi ERP terakhir gagal atau hanya sebagian berhasil.' }, quarantined: 1, unidentifiedPayloads: 0, nextRunAt: '2026-12-19T03:00:00Z' }
+const STATUS = { connected: true, erpDriver: 'mock', mock: true, lastRun: { id: 'r1', status: 'partial', finishedAt: '2026-12-19T02:00:00Z' }, banner: { code: 'ERP_SYNC_FAILED', message: 'Sinkronisasi ERP terakhir gagal atau hanya sebagian berhasil.' }, quarantined: 1, unidentifiedPayloads: 0, nextRunAt: '2026-12-19T03:00:00Z', deliveryUpdates: { enabled: true, pending: 2, refused: 1, refusedOrders: ['SO/9'], lastSentAt: null, error: 'ERP_AUTH_FAILED /delivery-updates: HTTP 403' } }
 const RUNS = { data: [{ id: 'r1', trigger: 'manual', triggeredBy: 'Manager', queuedAt: '2026-12-19T01:59:00Z', startedAt: '2026-12-19T02:00:00Z', finishedAt: '2026-12-19T02:00:30Z', status: 'partial', read: 5, created: 3, updated: 0, skipped: 1, failed: 1, warnings: 0, errorCode: null, errorMessage: null }], meta: {} }
 const RUN = { data: { ...RUNS.data[0], items: [{ docType: 'SO', docNo: 'SO-9', revision: 2, outcome: 'failed', reasonCode: 'UNMAPPED_DOC_TYPE', fieldNames: null, requestId: null }], itemsTruncated: false } }
 const QUAR = { data: [{ id: 'q1', docType: 'SO', docNo: 'SO-7', reasonCode: 'PAYLOAD_INVALID', consecutiveFailures: 3, lastRevision: 1, quarantinedAt: '2026-12-19T01:00:00Z' }], meta: {} }
@@ -51,6 +51,14 @@ beforeEach(() => { api.mockReset(); api.mockImplementation(route) })
 afterEach(cleanup)
 
 describe('ERP sync screen (SCR-15)', () => {
+  it('shows how the delivery steps reach the ERP', async () => {
+    as('manager')
+    show(<ErpSync />)
+    expect(await screen.findByText(/2 menunggu/)).toBeTruthy()
+    expect(screen.getByText(/delivery-updates: HTTP 403/)).toBeTruthy()
+    expect(screen.getByText(/SO\/9/)).toBeTruthy()
+  })
+
   it('shows status, mock badge, banner and the run log; Manager can sync now', async () => {
     as('manager')
     show(<ErpSync />)

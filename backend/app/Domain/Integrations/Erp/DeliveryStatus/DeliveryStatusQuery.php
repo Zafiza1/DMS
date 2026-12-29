@@ -35,7 +35,37 @@ class DeliveryStatusQuery
                 ->orWhereExists(fn (Builder $sub) => $this->movedSince($sub, $updatedSince))))
             ->orderBy('created_at')->orderBy('id')
             ->paginate($perPage, ['*'], 'page', $page);
+        $shapes = $this->shapes($orders->getCollection());
 
+        return $orders->through(fn (DistributionRequest $order) => $shapes[$order->id]);
+    }
+
+    /**
+     * The same answer for the orders that changed (null: all of them) and for the given ones, by request id.
+     *
+     * @param  list<string>  $also
+     * @return array<string, array<string, mixed>>
+     */
+    public function changed(?Carbon $since, array $also): array
+    {
+        $shapes = [];
+        DistributionRequest::query()->with('items')
+            ->where('source', 'erp')->where('erp_system', (string) config('erp.system'))->where('erp_doc_type', 'SO')
+            ->when($since !== null, fn ($q) => $q->where(fn ($q) => $q->where('distribution_requests.updated_at', '>=', $since)
+                ->orWhereExists(fn (Builder $sub) => $this->movedSince($sub, $since))->orWhereIn('id', $also)))
+            ->chunkById(200, function (Collection $orders) use (&$shapes): void {
+                $shapes += $this->shapes($orders);
+            });
+
+        return $shapes;
+    }
+
+    /**
+     * @param  Collection<int, DistributionRequest>  $orders
+     * @return array<string, array<string, mixed>>
+     */
+    private function shapes(Collection $orders): array
+    {
         $jobs = TripJob::query()->with(['trip.stops.location', 'trip.jobs', 'shipment'])
             ->whereIn('distribution_request_id', $orders->pluck('id'))->where('status', '!=', TripJobStatus::Cancelled->value)
             ->whereHas('shipment', fn ($q) => $q->where('status', '!=', ShipmentStatus::Cancelled->value))
@@ -45,7 +75,7 @@ class DeliveryStatusQuery
         $results = FieldEvent::query()->where('type', 'stop.complete')->where('status', FieldEvent::STATUS_ACCEPTED)
             ->whereIn('trip_id', $jobs->flatten(1)->pluck('trip_id')->unique())->get(['trip_id', 'stop_id', 'payload', 'client_at', 'received_at'])->keyBy('stop_id');
 
-        return $orders->through(fn (DistributionRequest $order) => $this->shape($order, $jobs->get($order->id, collect()), $results));
+        return $orders->mapWithKeys(fn (DistributionRequest $order) => [$order->id => $this->shape($order, $jobs->get($order->id, collect()), $results)])->all();
     }
 
     private function movedSince(Builder $sub, Carbon $since): Builder
