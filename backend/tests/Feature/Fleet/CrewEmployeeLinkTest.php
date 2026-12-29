@@ -7,6 +7,7 @@ use App\Domain\MasterData\Models\Employee;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /** Drivers and helpers are employees: one list, told apart by type. */
@@ -81,6 +82,8 @@ class CrewEmployeeLinkTest extends TestCase
         $this->assertMatchesRegularExpression('/^KRY-\d{6}$/', $this->postJson('/api/v1/employees', ['name' => 'Siti'])->assertCreated()->json('data.employeeNo'));
     }
 
+    /** Runs DDL, which dms_app may not do. */
+    #[Group('pg-owner')]
     public function test_the_migration_links_existing_crew(): void
     {
         $migration = require database_path('migrations/2026_12_05_410000_041_link_crew_to_employees.php');
