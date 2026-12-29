@@ -19,6 +19,7 @@ use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Copies ERP customers into the customer master and their addresses into the location master: the ones a person picks,
@@ -88,12 +89,17 @@ class ErpCustomerImport
                 continue; // several places and the order does not say which
             }
             $places ??= $this->placesOrNone($adapter);
-            $place = $this->placeOf($doc, $places);
-            $same = $this->unlinked($place['name'])->first(fn (Location $l) => ErpPartnerLocations::normalise((string) $l->address) === ErpPartnerLocations::normalise((string) $place['address']));
-            DB::transaction(function () use ($place, $same): void {
-                $this->linkCustomer(null, $place);
-                $this->linkLocation(null, $place, $same);
-            });
+            try {
+                $place = $this->placeOf($doc, $places);
+                $same = $this->unlinked($place['name'])->first(fn (Location $l) => ErpPartnerLocations::normalise((string) $l->address) === ErpPartnerLocations::normalise((string) $place['address']));
+                DB::transaction(function () use ($place, $same): void {
+                    $this->linkCustomer(null, $place);
+                    $this->linkLocation(null, $place, $same);
+                });
+            } catch (Throwable $e) {
+                // The order still comes in, as a draft that asks for its location.
+                Log::warning('ERP customer not copied', ['doc' => $doc->key(), 'exception' => $e::class]);
+            }
         }
     }
 

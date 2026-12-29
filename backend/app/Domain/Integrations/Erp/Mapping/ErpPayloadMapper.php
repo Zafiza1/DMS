@@ -115,7 +115,7 @@ class ErpPayloadMapper
      * @param  array<string, mixed>  $payload
      * @param  list<string>  $errors  validator keys (field names only)
      */
-    private function reject(array $payload, array $errors): ErpRejectedDocument
+    public function reject(array $payload, array $errors): ErpRejectedDocument
     {
         $docType = is_string($payload['doc_type'] ?? null) && trim($payload['doc_type']) !== '' && mb_strlen($payload['doc_type']) <= 20
             ? mb_strtoupper(trim($payload['doc_type'])) : null;

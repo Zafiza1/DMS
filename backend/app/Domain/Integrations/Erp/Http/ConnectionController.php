@@ -7,6 +7,7 @@ use App\Domain\Integrations\Erp\ErpAdapterResolver;
 use App\Domain\Integrations\Erp\Exceptions\ErpAdapterException;
 use App\Domain\Integrations\Erp\Security\ErpConnectionSettings;
 use App\Domain\Integrations\Erp\Security\ErpMockGuard;
+use App\Domain\Integrations\Erp\Stockwise\StockwiseAdapter;
 use App\Domain\Integrations\Models\ErpConnection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -37,22 +38,27 @@ class ConnectionController extends Controller
         return response()->json(['data' => ConnectionResource::shape($saved)]);
     }
 
-    /** `ping()` through the configured adapter; the answer is `{ok}` or `{ok: false, error: code}`, never detail. */
+    /**
+     * `ping()` through the configured adapter; the answer is `{ok: true, missingRights}` or `{ok: false, error: code}`,
+     * never detail. A key can be valid and still lack the right the sync needs.
+     */
     public function test(ErpAdapterResolver $adapters): JsonResponse
     {
         $this->authorize('manage', ErpConnection::class);
         ErpMockGuard::assertAllowed();
 
         try {
-            $adapters->make((string) config('erp.system'))->ping();
+            $adapter = $adapters->make((string) config('erp.system'));
+            $adapter->ping();
+            $missing = $adapter instanceof StockwiseAdapter ? $adapter->missingRights() : [];
         } catch (ErpAdapterException $e) {
             AuditLogger::record('erp.connection.tested', $this->settings->current() ?? new ErpConnection, null, ['ok' => false, 'error' => $e->reason]);
 
             return response()->json(['data' => ['ok' => false, 'error' => $e->reason]]);
         }
 
-        AuditLogger::record('erp.connection.tested', $this->settings->current() ?? new ErpConnection, null, ['ok' => true]);
+        AuditLogger::record('erp.connection.tested', $this->settings->current() ?? new ErpConnection, null, ['ok' => true, 'missingRights' => $missing]);
 
-        return response()->json(['data' => ['ok' => true]]);
+        return response()->json(['data' => ['ok' => true, 'missingRights' => $missing]]);
     }
 }

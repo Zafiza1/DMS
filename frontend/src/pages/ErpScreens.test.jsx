@@ -135,4 +135,13 @@ describe('ERP connection screen (SCR-19)', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Uji koneksi/ }))
     expect(await screen.findByText('ERP tidak dapat dihubungi')).toBeTruthy()
   })
+
+  it('names the rights the ERP key lacks when the connection itself works', async () => {
+    as('super_admin')
+    api.mockImplementation((path, opts) => (path === '/integrations/erp/connection/test' ? Promise.resolve({ data: { ok: true, missingRights: ['sales_orders.read'] } }) : route(path, opts)))
+    show(<ErpConnection />)
+    await userEvent.click(await screen.findByRole('button', { name: /Uji koneksi/ }))
+    expect((await screen.findByText(/API key belum punya hak/)).textContent).toContain('sales_orders.read')
+    expect(screen.queryByText('Koneksi berhasil.')).toBeNull()
+  })
 })

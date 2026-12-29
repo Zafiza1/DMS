@@ -203,18 +203,18 @@ class ErpRunRegistry
 
     /**
      * Close the run and release the fence. Conditional on `running`: a run already closed by a takeover stays as the
-     * takeover wrote it (returns false).
+     * takeover wrote it (returns false). `$detail` follows the catalogue text of the code: our own words only.
      *
      * @param  array<string, int>  $counts
      */
-    public function finish(ErpSyncRun $run, string $status, array $counts, ?string $errorCode): bool
+    public function finish(ErpSyncRun $run, string $status, array $counts, ?string $errorCode, ?string $detail = null): bool
     {
         $cursor = DB::table('erp_sync_cursors')->where('system', $run->system)->first();
         $closed = DB::table('erp_sync_runs')->where('id', $run->id)->where('status', ErpSyncRun::STATUS_RUNNING)->update([
             'status' => $status, 'finished_at' => now(), 'heartbeat_at' => now(),
             'docs_read' => $counts['read'], 'docs_created' => $counts['created'], 'docs_updated' => $counts['updated'],
             'docs_skipped' => $counts['skipped'], 'docs_failed' => $counts['failed'], 'docs_warned' => $counts['warned'],
-            'error_code' => $errorCode, 'error_message' => $errorCode === null ? null : (self::MESSAGES[$errorCode] ?? self::MESSAGES['ERP_SYNC_FAILED']),
+            'error_code' => $errorCode, 'error_message' => $errorCode === null ? null : mb_substr(trim((self::MESSAGES[$errorCode] ?? self::MESSAGES['ERP_SYNC_FAILED']).' '.$detail), 0, 255),
             'cursor_after' => $cursor?->owner_run_id === $run->id ? $cursor->last_changed_at : null,
         ]) === 1;
 

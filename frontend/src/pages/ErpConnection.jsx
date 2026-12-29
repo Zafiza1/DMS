@@ -103,7 +103,13 @@ function ConnectionEditor({ saved }) {
           <button type="button" className="btn btn-secondary w-full" disabled={test.isPending} onClick={() => test.mutate()}>
             <Icon name="zap" />{test.isPending ? tr('Menguji…', 'Testing…') : tr('Uji koneksi', 'Test connection')}
           </button>
-          {test.data?.ok === true && <Alert tone="success" className="mt-3" role="status">{tr('Koneksi berhasil.', 'Connection works.')}</Alert>}
+          {test.data?.ok === true && test.data.missingRights?.length > 0 && (
+            <Alert tone="warning" className="mt-3" role="alert">
+              {tr('Koneksi berhasil, tetapi API key belum punya hak', 'Connection works, but the API key lacks the right')}: {test.data.missingRights.join(', ')}.
+              {test.data.missingRights.includes('sales_orders.read') && ` ${tr('Tanpa sales_orders.read sinkronisasi pasti gagal.', 'Without sales_orders.read every sync fails.')}`}
+            </Alert>
+          )}
+          {test.data?.ok === true && !test.data.missingRights?.length && <Alert tone="success" className="mt-3" role="status">{tr('Koneksi berhasil.', 'Connection works.')}</Alert>}
           {test.data?.ok === false && <Alert tone="error" className="mt-3" role="alert">{reasonText(test.data.error) || tr('Koneksi gagal.', 'Connection failed.')}</Alert>}
           {test.error && <Alert tone="error" className="mt-3" role="alert">{test.error.message}</Alert>}
         </Card>

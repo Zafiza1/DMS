@@ -5,10 +5,12 @@ namespace App\Domain\Integrations\Erp\Stockwise;
 use App\Domain\Integrations\Erp\Dto\ErpCursor;
 use App\Domain\Integrations\Erp\Dto\ErpCustomer;
 use App\Domain\Integrations\Erp\Dto\ErpCustomerAddress;
+use App\Domain\Integrations\Erp\Dto\ErpDocument;
 use App\Domain\Integrations\Erp\Dto\ErpItem;
 use App\Domain\Integrations\Erp\Dto\ErpItemUnit;
 use App\Domain\Integrations\Erp\Dto\ErpPage;
 use App\Domain\Integrations\Erp\Dto\ErpReceipt;
+use App\Domain\Integrations\Erp\Dto\ErpRejectedDocument;
 use App\Domain\Integrations\Erp\Dto\ErpStock;
 use App\Domain\Integrations\Erp\Dto\ErpWarehouse;
 use App\Domain\Integrations\Erp\ErpCustomerSource;
@@ -47,9 +49,25 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
         private readonly ErpPayloadMapper $mapper = new ErpPayloadMapper,
     ) {}
 
+    /** @var list<string>|null rights of the key as the last ping named them; null when it did not */
+    private ?array $scopes = null;
+
     public function ping(): void
     {
-        $this->http->getJson($this->connection, '/ping');
+        $scopes = $this->http->getJson($this->connection, '/ping')['data']['scopes'] ?? null;
+        $this->scopes = is_array($scopes) ? array_values(array_filter($scopes, is_string(...))) : null;
+    }
+
+    /** @return list<string> rights DMS uses that the key lacked at the last ping */
+    public function missingRights(): array
+    {
+        $needed = [
+            'sales_orders.read', 'warehouses.read', 'stock.read', 'partners.read', 'items.read', 'masters.read',
+            ...(config('erp.purchase_orders') === true ? ['purchase_orders.read'] : []),
+            ...((array) config('erp.transfer_statuses', []) === [] ? [] : ['transfers.read']),
+        ];
+
+        return $this->scopes === null ? [] : array_values(array_diff($needed, $this->scopes));
     }
 
     /**
@@ -73,15 +91,16 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
             ->concat($this->purchases($query))
             ->concat($this->transfers($query))
             // The date filter is the API's; an older order must not get in if it is ever ignored.
-            ->filter(fn (array $row) => substr($row['date'], 0, 10) >= $from);
+            ->filter(fn (array $row) => in_array('date', $row['broken'], true) || substr($row['date'], 0, 10) >= $from);
 
         $entries = $rows
-            ->map(fn (array $row) => ['at' => CarbonImmutable::parse($row['updated_at']), 'entry' => $this->mapper->map($this->connection->system, $this->document($row))])
-            ->filter(fn (array $e) => $since === null || $since->isBefore($e['at'], $e['entry']->key()))
-            ->sort(fn (array $a, array $b) => [$a['at']->getTimestamp(), $a['entry']->key()] <=> [$b['at']->getTimestamp(), $b['entry']->key()])
+            ->map(fn (array $row) => $this->entry($row))
+            // An order without a usable time has no place in the sequence: it is reported once, with the first page.
+            ->filter(fn (array $e) => $since === null || ($e['at'] === null ? $since->docKey === '' : $since->isBefore($e['at'], $e['entry']->key())))
+            ->sort(fn (array $a, array $b) => [$a['at']?->getPreciseTimestamp(6) ?? 0, $a['entry']->key()] <=> [$b['at']?->getPreciseTimestamp(6) ?? 0, $b['entry']->key()])
             ->values();
         $page = $entries->take(max(1, $limit));
-        $last = $page->last();
+        $last = $page->last(fn (array $e) => $e['at'] !== null);
 
         return new ErpPage($page->pluck('entry')->all(), $last === null ? $since : new ErpCursor($last['at'], $last['entry']->key()), $entries->count() > $page->count());
     }
@@ -192,7 +211,7 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
     private function purchases(array $query): Collection
     {
         return config('erp.purchase_orders') !== true ? collect()
-            : $this->orders('PO', '/purchase-orders', ['SENT', ...array_keys(self::RECEIPTS)], $query, ['data.*.items.*.qty_received' => 'nullable|numeric']);
+            : $this->orders('PO', '/purchase-orders', ['SENT', ...array_keys(self::RECEIPTS)], $query, rowRules: ['items.*.qty_received' => 'nullable|numeric']);
     }
 
     /**
@@ -209,21 +228,34 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
     }
 
     /**
+     * The orders in the given statuses. What `$listRules` ask of every row fails the run; an order that is broken by
+     * itself carries the names of its bad fields in `broken` and does not stop the others.
+     *
      * @param  array<string, string>  $query
-     * @param  array<string, string>  $rules
+     * @param  array<string, string>  $listRules
+     * @param  array<string, string>  $rowRules
      * @return Collection<int, array<string, mixed>>
      */
-    private function orders(string $docType, string $path, array $statuses, array $query, array $rules = []): Collection
+    private function orders(string $docType, string $path, array $statuses, array $query, array $listRules = [], array $rowRules = []): Collection
     {
-        return collect($this->rows($path, [
-            'data.*.number' => 'required|string',
-            'data.*.date' => 'required|string',
-            'data.*.status' => 'required|string',
-            'data.*.updated_at' => 'required|date',
-            'data.*.items' => 'present|array',
-        ] + $rules, $query))
+        $rowRules += ['number' => 'required|string', 'date' => 'required|string', 'updated_at' => 'required|string|date', 'items' => 'present|array'];
+
+        return collect($this->rows($path, ['data.*.status' => 'present|nullable|string'] + $listRules, $query))
             ->filter(fn (array $row) => in_array($row['status'], [...$statuses, 'CANCELLED'], true))
-            ->map(fn (array $row) => ['doc_type' => $docType] + $row)->values();
+            ->map(fn (array $row) => ['doc_type' => $docType, 'broken' => Validator::make($row, $rowRules)->errors()->keys()] + $row)->values();
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array{at: ?CarbonImmutable, entry: ErpDocument|ErpRejectedDocument}
+     */
+    private function entry(array $row): array
+    {
+        $entry = $row['broken'] === []
+            ? $this->mapper->map($this->connection->system, $this->document($row))
+            : $this->mapper->reject(['doc_type' => $row['doc_type'], 'doc_no' => $row['number'] ?? null, 'changed_at' => $row['updated_at'] ?? null], $row['broken']);
+
+        return ['at' => in_array('updated_at', $row['broken'], true) ? null : CarbonImmutable::parse($row['updated_at']), 'entry' => $entry];
     }
 
     /**
@@ -311,7 +343,7 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
         $rows = [];
         for ($page = 1, $last = 1; $page <= $last; $page++) {
             if ($page > self::MAX_PAGES) {
-                throw ErpAdapterException::because(ErpAdapterException::PAYLOAD_INVALID);
+                throw ErpAdapterException::because(ErpAdapterException::PAYLOAD_INVALID, "{$path}: lebih dari ".self::MAX_PAGES * self::PER_PAGE.' baris.');
             }
             $body = $this->page($path, $rules, $query + ['page' => $page, 'per_page' => self::PER_PAGE]);
             $last = (int) $body['meta']['last_page'];
@@ -331,8 +363,10 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
     private function page(string $path, array $rules, array $query): array
     {
         $body = $this->http->getJson($this->connection, $path, $query);
-        if (Validator::make($body, ['data' => 'present|array|max:'.self::PER_PAGE, 'data.*' => 'array', 'meta.last_page' => 'required|integer|min:1'] + $rules)->fails()) {
-            throw ErpAdapterException::because(ErpAdapterException::PAYLOAD_INVALID);
+        $validator = Validator::make($body, ['data' => 'present|array|max:'.self::PER_PAGE, 'data.*' => 'array', 'meta.last_page' => 'required|integer|min:1'] + $rules);
+        if ($validator->fails()) {
+            $fields = array_unique(array_map(fn (string $key) => (string) preg_replace('/\.\d+(?=\.|$)/', '.*', $key), $validator->errors()->keys()));
+            throw ErpAdapterException::because(ErpAdapterException::PAYLOAD_INVALID, "{$path}: field tidak ada atau tidak sesuai: ".implode(', ', $fields));
         }
 
         return $body;
