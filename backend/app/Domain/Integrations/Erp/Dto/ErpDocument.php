@@ -28,7 +28,7 @@ final class ErpDocument
         public readonly array $warehouseCodes = [],
         /** Purchase orders only, null while nothing came in. Not part of the content: it is the ERP's own step. */
         public readonly ?ErpReceipt $receipt = null,
-        /** @var list<array{warehouse: ?string, status: string, preparedAt: ?string, handedOverAt: ?string}>|null sales orders only; not part of the content either */
+        /** @var list<array{warehouse: ?string, status: string, preparedAt: ?string, readyAt: ?string, handedOverAt: ?string}>|null sales orders only; not part of the content either */
         public readonly ?array $pickups = null,
     ) {}
 

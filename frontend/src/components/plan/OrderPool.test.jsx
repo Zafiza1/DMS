@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { formatDateTime } from '../../format'
 
 vi.mock('../../api/plans', () => ({ fetchPool: vi.fn() }))
 vi.mock('../../api/requests', () => ({ listRequestTypes: vi.fn(), listDepartments: vi.fn() }))
@@ -50,11 +51,12 @@ describe('OrderPool', () => {
   it('shows how far the ERP warehouses are, and nothing when that is unknown', async () => {
     const at = '2026-12-28T02:00:00Z'
     show([
-      { ...order([cyl(10)]), erpPickups: [{ warehouse: 'GUDANG 1', status: 'PREPARED', preparedAt: at, handedOverAt: null }, { warehouse: 'GUDANG 5', status: 'HANDED_OVER', preparedAt: at, handedOverAt: at }] },
+      { ...order([cyl(10)]), erpPickups: [{ warehouse: 'GUDANG 1', status: 'PREPARED', preparedAt: at, handedOverAt: null }, { warehouse: 'GUDANG 3', status: 'READY', preparedAt: at, readyAt: '2026-12-28T03:15:00Z', handedOverAt: null }, { warehouse: 'GUDANG 5', status: 'HANDED_OVER', preparedAt: at, handedOverAt: at }] },
       { ...order([cyl(5)]), id: 'r2', code: 'DR-021', erpPickups: [] },
       { ...order([cyl(5)]), id: 'r3', code: 'DR-022', erpPickups: null },
     ])
     expect(await screen.findByText('Sudah disiapkan')).toBeTruthy()
+    expect(screen.getByText('Siap diambil').closest('li').textContent).toContain(formatDateTime('2026-12-28T03:15:00Z'))
     expect(screen.getByText('Sudah diserahkan')).toBeTruthy()
     expect(screen.getByText(/GUDANG 5/)).toBeTruthy()
     expect(screen.getAllByText('Gudang: belum disiapkan')).toHaveLength(1)

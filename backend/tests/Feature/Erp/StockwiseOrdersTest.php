@@ -12,6 +12,7 @@ use App\Domain\Requests\Models\DistributionRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\ErpSyncFixtures;
 use Tests\Support\FakeHostResolver;
@@ -473,10 +474,47 @@ class StockwiseOrdersTest extends TestCase
         $serve('2026-12-12T10:00:00+00:00', [$pickup('HANDED_OVER', ['handed_over_at' => 'not a time'])]);
         $this->assertSame('succeeded', $this->syncNow());
         $request->refresh();
-        $this->assertEquals([['warehouse' => 'Gudang Satu', 'status' => 'HANDED_OVER', 'preparedAt' => '2026-12-12T01:00:00+00:00', 'handedOverAt' => null]], $request->erp_pickups);
+        $this->assertEquals([['warehouse' => 'Gudang Satu', 'status' => 'HANDED_OVER', 'preparedAt' => '2026-12-12T01:00:00+00:00', 'readyAt' => null, 'handedOverAt' => null]], $request->erp_pickups);
         $this->assertStringNotContainsString('Nama Orang', $request->toJson());
         $this->assertTrue($stamp->equalTo($request->updated_at), 'an open form does not go stale');
         $this->assertDatabaseHas('erp_sync_run_items', ['reason_code' => 'GOODS_HANDED_OVER', 'distribution_request_id' => $request->id]);
+    }
+
+    public function test_goods_that_are_ready_to_be_picked_up_are_told_apart_from_prepared_ones(): void
+    {
+        $ready = ['prepared_at' => '2026-12-12T08:00:00+07:00', 'ready_at' => '2026-12-12T08:30:00+07:00'];
+        $this->serve([$this->order('SO/1', 'CONFIRMED', '2026-12-12T09:00:00+00:00', ['pickups' => [
+            ['status' => 'PREPARED'],
+            ['status' => 'PREPARED'] + $ready,
+            ['status' => 'Ready for pickup'],
+            ['status' => 'HANDED_OVER'] + $ready,
+            ['status' => 'CANCELLED'] + $ready,
+        ]])]);
+        $this->syncNow();
+
+        $pickups = DistributionRequest::query()->where('source', 'erp')->sole()->erp_pickups;
+        $this->assertSame(['PREPARED', 'READY', 'READY', 'HANDED_OVER', 'CANCELLED'], array_column($pickups, 'status'));
+        $this->assertSame('2026-12-12T01:30:00+00:00', $pickups[1]['readyAt']);
+    }
+
+    public function test_orders_kept_without_the_ready_step_are_read_once_more(): void
+    {
+        $orders = [$this->order('SO/1', 'CONFIRMED', '2026-12-12T09:00:00+00:00', ['pickups' => [['status' => 'PREPARED', 'ready_at' => '2026-12-12T08:30:00+07:00']]]), $this->order('SO/2', 'CONFIRMED', '2026-12-14T09:00:00+00:00')];
+        $this->serve($orders);
+        $this->syncNow();
+        $old = [['warehouse' => null, 'status' => 'PREPARED', 'preparedAt' => null, 'handedOverAt' => null]];
+        $request = DistributionRequest::query()->where('business_ref_no', 'SO/1')->sole();
+        $request->forceFill(['erp_pickups' => $old])->save();
+        Cache::put('erp:pickups-read:'.$request->erp_system, true); // the first re-read was already used
+
+        $this->serve($orders);
+        $this->syncNow();
+        $this->assertSame('READY', $request->refresh()->erp_pickups[0]['status']);
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'updated_since'));
+
+        $this->serve($orders);
+        $this->syncNow();
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'updated_since'));
     }
 
     public function test_orders_from_before_the_warehouse_steps_were_kept_are_read_once_more(): void
