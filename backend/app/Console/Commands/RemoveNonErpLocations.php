@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * `dms:remove-non-erp-locations`: clears the master locations that are not linked to the ERP (no `erp_partner_code`;
- * owner request 2026-12-29). One that nothing uses is deleted. One that only finished work points at is deactivated, so
+ * `dms:remove-non-erp-locations`: clears the master locations that are not linked to the ERP (owner request
+ * 2026-12-29): no `erp_partner_code`, or the made-up `ERP-<code>` that `SampleOperationsSeeder` gives its samples. One that nothing uses is deleted. One that only finished work points at is deactivated, so
  * the history stays whole. One that is still needed (home depot of a vehicle, the ERP home location, open requests or
  * trips) is left alone and named.
  *
@@ -51,8 +51,10 @@ class RemoveNonErpLocations extends Command
             $row['location']->code, $row['location']->name, $row['location']->type->value, $row['action'], $row['reason'],
         ])->all());
         $count = $rows->countBy('action');
+        $linked = Location::query()->whereNotNull('erp_partner_code')->whereNotIn('id', $rows->pluck('location.id'))->orderBy('code')->get();
+        $this->table(['From the ERP: code', 'Name', 'Type', 'ERP code'], $linked->map(fn (Location $l) => [$l->code, $l->name, $l->type->value, $l->erp_partner_code])->all());
         $this->line(sprintf('From the ERP (untouched): %d. Delete: %d. Deactivate: %d. Keep: %d.',
-            Location::query()->whereNotNull('erp_partner_code')->count(), $count->get('delete', 0), $count->get('deactivate', 0), $count->get('keep', 0)));
+            $linked->count(), $count->get('delete', 0), $count->get('deactivate', 0), $count->get('keep', 0)));
 
         $this->line('ERP home location (always kept): '.(config('erp.home_location_code') ?: 'NOT SET HERE, check that the list keeps it'));
 
@@ -89,7 +91,7 @@ class RemoveNonErpLocations extends Command
         $needed = array_map(fn (Collection $ids) => $ids->filter()->flip(), $needed);
         $home = config('erp.home_location_code');
 
-        return Location::query()->whereNull('erp_partner_code')->orderBy('code')->lockForUpdate()->get()
+        return Location::query()->where(fn ($q) => $q->whereNull('erp_partner_code')->orWhereRaw("erp_partner_code = 'ERP-' || code"))->orderBy('code')->lockForUpdate()->get()
             ->map(function (Location $location) use ($needed, $history, $home): array {
                 $reasons = array_keys(array_filter($needed, fn (Collection $ids) => $ids->has($location->id)));
                 if (is_string($home) && $home !== '' && $location->code === $home) {
