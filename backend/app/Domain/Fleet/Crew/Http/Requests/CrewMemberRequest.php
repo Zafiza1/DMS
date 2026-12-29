@@ -43,7 +43,9 @@ class CrewMemberRequest extends FormRequest
                     }
                 },
             ],
-            'name' => [$required, 'string', 'max:120'],
+            // Makes an existing employee a driver or helper; the name is then the employee's.
+            'employee_id' => $this->crewMember() !== null ? ['prohibited'] : ['nullable', 'uuid', Rule::exists('employees', 'id')->where('is_active', true), Rule::unique('crew_members', 'employee_id')],
+            'name' => [$this->crewMember() !== null ? 'sometimes' : 'required_without:employee_id', 'string', 'max:120'],
             // `crew` is retired for new records (CR-0001); legacy rows keep it until a Supervisor reclassifies them.
             'role' => [$required, Rule::in([CrewRole::Driver->value, CrewRole::Helper->value])],
             'phone' => ['nullable', 'string', 'max:30'],
@@ -61,6 +63,13 @@ class CrewMemberRequest extends FormRequest
         return [
             function (Validator $validator): void {
                 $crew = $this->crewMember();
+                $employee = $crew?->employee;
+                if ($employee?->erp_employee_id !== null && $this->has('name') && $this->input('name') !== $employee->name) {
+                    $validator->errors()->add('name', 'Nama diatur oleh ERP. Ubah di ERP.');
+                }
+                if ($employee?->is_active === false && $this->boolean('is_active')) {
+                    $validator->errors()->add('is_active', 'Karyawan ini nonaktif. Aktifkan dulu data karyawannya.');
+                }
                 $role = $this->input('role', $crew?->role?->value);
                 // Only a write that touches role or licence fields re-checks them (a bare deactivation of a legacy driver passes).
                 if ($role !== CrewRole::Driver->value || ! $this->hasAny(['role', 'license_no', 'license_class'])) {

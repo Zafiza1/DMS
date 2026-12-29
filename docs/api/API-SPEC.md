@@ -365,10 +365,10 @@ Constraint engine (`PlanConstraintChecker`, used by validate/submit/approve and 
 ### 5.4b Customers and employees (`/customers`, `/employees`) **(2026-12-23)**
 | Method & path | Permission | Purpose |
 |---|---|---|
-| `GET /customers`, `GET /employees` | `customer:view`, `employee:view` | List `?q=&active=0|1&limit=&cursor=`; employees also `&department=` (id) |
+| `GET /customers`, `GET /employees` | `customer:view`, `employee:view` | List `?q=&active=0|1&limit=&cursor=`; employees also `&department=` (id), `&type=staff\|crew\|driver\|helper` |
 | `GET /customers/{id}`, `GET /employees/{id}` | same | Detail |
 | `POST /customers` | `customer:manage` | `code` (unique, stored upper-case), `name`, optional `contact_name`, `contact_phone`, `email`, `address`, `city`, `region`, `erp_partner_code`, `notes` |
-| `POST /employees` | `employee:manage` | `employee_no` (unique, stored upper-case), `name`, optional `department_id`, `position`, `phone`, `email`, `notes` |
+| `POST /employees` | `employee:manage` | `name`, optional `department_id`, `position`, `site_code` (the fields of the ERP). Still accepted: `employee_no` (unique; `KRY-000001` when absent), `phone`, `email`, `notes`. **(2026-12-29)** Answers carry `erpEmployeeId` and, with `fleet:view`, `crew: {id, role, isActive, licenseStatus}` or `null`. Name and `is_active` of an ERP employee are refused (422). `POST /crew` takes `employee_id` to make an employee a driver or helper; without it the crew gets an employee of its own. Renaming or deactivating an employee does the same to the crew record |
 | `PATCH /customers/{id}`, `PATCH /employees/{id}` | `customer:manage`, `employee:manage` | Edit; `is_active` false deactivates. `code` and `employee_no` cannot change. No DELETE route |
 
 **Plan trips (2026-12-23).** `trips[]` of `POST /plans` and `PATCH /plans/{id}` also take `loading_location_id` (active warehouse), `loading_point` (dock code of the WMS, max 60) and `loading_at` (not after `scheduled_depart_at`). Two trips of one vehicle or crew member clash when their planned times overlap; without both a departure and a return time on both trips, the same date and shift decides, as before.

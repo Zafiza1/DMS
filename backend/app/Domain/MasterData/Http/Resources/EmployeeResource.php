@@ -2,6 +2,8 @@
 
 namespace App\Domain\MasterData\Http\Resources;
 
+use App\Domain\Fleet\Models\CrewMember;
+use App\Domain\Fleet\Vehicles\Support\DocumentStatus;
 use App\Domain\MasterData\Models\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -18,6 +20,14 @@ class EmployeeResource extends JsonResource
             'departmentId' => $this->department_id,
             'department' => $this->department?->name,
             'position' => $this->position,
+            'erpEmployeeId' => $this->erp_employee_id,
+            // Crew data follows the fleet right, as in the crew list; KTP and SIM numbers are never here.
+            'crew' => $this->when((bool) $request->user()?->can('viewAny', CrewMember::class), fn () => $this->crew === null ? null : [
+                'id' => $this->crew->id,
+                'role' => $this->crew->role->value,
+                'isActive' => $this->crew->is_active,
+                'licenseStatus' => DocumentStatus::of($this->crew->license_expires_on)['status'],
+            ]),
             'siteCode' => $this->site_code,
             'phone' => $this->phone,
             'email' => $this->email,

@@ -16,7 +16,7 @@ export const MASTERS = {
     get search() { return tr('Kode, nama, kota, kontak', 'Code, name, city, contact') },
     get fields() {
       return [
-        { key: 'code', prop: 'code', label: tr('Kode customer', 'Customer code'), max: 30, required: true, placeholder: 'CUST-001' },
+        { key: 'code', prop: 'code', label: tr('Kode customer', 'Customer code'), max: 30, required: true, fixed: true, placeholder: 'CUST-001' },
         { key: 'name', prop: 'name', label: tr('Nama customer', 'Customer name'), max: 200, required: true },
         { key: 'contact_name', prop: 'contactName', label: tr('Nama kontak', 'Contact name'), max: 120 },
         { key: 'contact_phone', prop: 'contactPhone', label: tr('Telepon', 'Phone'), max: 30, type: 'tel' },
@@ -33,21 +33,22 @@ export const MASTERS = {
     icon: 'user',
     view: 'employee:view',
     manage: 'employee:manage',
-    columns: ['employeeNo', 'name', 'department', 'position', 'siteCode', 'phone'],
-    get readOnlyLabels() { return { siteCode: tr('Site (ERP)', 'Site (ERP)') } },
+    columns: ['name', 'crew', 'position', 'department', 'siteCode'],
+    get readOnlyLabels() { return { crew: tr('Jenis', 'Type') } },
+    get types() {
+      return [['', tr('Semua', 'All')], ['staff', tr('Karyawan', 'Staff')], ['driver', tr('Sopir', 'Drivers')], ['helper', 'Helper'], ['crew', tr('Semua kru', 'All crew')]]
+    },
     get title() { return tr('Karyawan', 'Employees') },
     get one() { return tr('karyawan', 'employee') },
-    get description() { return tr('Data karyawan perusahaan. Sopir dan kru dengan SIM tetap dikelola di menu Sopir & kru.', 'Company employees. Drivers and crew with licences stay under Drivers & crew.') },
-    get search() { return tr('NIK, nama, jabatan', 'Employee no., name, position') },
+    get description() { return tr('Semua orang di perusahaan, termasuk sopir dan helper. Data diambil dari ERP.', 'Everyone in the company, drivers and helpers included. The data comes from the ERP.') },
+    get search() { return tr('Nama atau jabatan', 'Name or position') },
+    // The fields the ERP has for an employee, and no others.
     get fields() {
       return [
-        { key: 'employee_no', prop: 'employeeNo', label: tr('NIK karyawan', 'Employee number'), max: 30, required: true, placeholder: 'K-001' },
-        { key: 'name', prop: 'name', label: tr('Nama karyawan', 'Employee name'), max: 120, required: true },
-        { key: 'department_id', prop: 'departmentId', show: 'department', label: tr('Departemen', 'Department'), type: 'department' },
+        { key: 'name', prop: 'name', label: tr('Nama', 'Name'), max: 120, required: true, erp: true },
         { key: 'position', prop: 'position', label: tr('Jabatan', 'Position'), max: 80 },
-        { key: 'phone', prop: 'phone', label: tr('Telepon', 'Phone'), max: 30, type: 'tel' },
-        { key: 'email', prop: 'email', label: 'Email', max: 190, type: 'email' },
-        { key: 'notes', prop: 'notes', label: tr('Catatan', 'Notes'), max: 2000, type: 'textarea' },
+        { key: 'department_id', prop: 'departmentId', show: 'department', label: tr('Departemen', 'Department'), type: 'department' },
+        { key: 'site_code', prop: 'siteCode', label: tr('Kode site', 'Site code'), max: 60 },
       ]
     },
   },
@@ -58,7 +59,10 @@ export const columnLabel = (master, prop) => master.fields.find((f) => (f.show |
 /** Response row to form values ('' for empty). */
 export const toValues = (master, row = {}) => Object.fromEntries(master.fields.map((f) => [f.key, row[f.prop] ?? '']))
 
-/** Form values to the request body; an edit leaves the identifier out because it cannot change. */
-export function toBody(master, values, { editing }) {
-  return Object.fromEntries(master.fields.slice(editing ? 1 : 0).map((f) => [f.key, String(values[f.key]).trim() || null]))
+/** A saved identifier never changes, and the ERP decides the name of its own employees. */
+export const isLocked = (field, row) => Boolean(row) && Boolean(field.fixed || (field.erp && row.erpEmployeeId))
+
+/** Form values to the request body, without the locked fields. */
+export function toBody(master, values, row) {
+  return Object.fromEntries(master.fields.filter((f) => !isLocked(f, row)).map((f) => [f.key, String(values[f.key]).trim() || null]))
 }

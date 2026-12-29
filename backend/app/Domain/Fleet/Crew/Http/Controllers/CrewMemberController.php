@@ -6,11 +6,13 @@ use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Fleet\Crew\Http\Requests\CrewMemberRequest;
 use App\Domain\Fleet\Crew\Http\Resources\CrewMemberDetailResource;
 use App\Domain\Fleet\Crew\Http\Resources\CrewMemberResource;
+use App\Domain\Fleet\Crew\Services\CrewEmployeeLink;
 use App\Domain\Fleet\Enums\CrewRole;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Vehicles\Services\VehicleExpiryService;
 use App\Domain\Fleet\Vehicles\Support\DocumentStatus;
 use App\Domain\Identity\Models\Role;
+use App\Domain\MasterData\Models\Employee;
 use App\Domain\Planning\Enums\PlanStatus;
 use App\Domain\Planning\Enums\TripStatus;
 use App\Domain\Planning\Models\Trip;
@@ -122,10 +124,16 @@ class CrewMemberController extends Controller
         return response()->json(['data' => $users]);
     }
 
-    public function store(CrewMemberRequest $request): JsonResponse
+    public function store(CrewMemberRequest $request, CrewEmployeeLink $link): JsonResponse
     {
-        $crew = DB::transaction(function () use ($request) {
-            $crew = CrewMember::create($request->validated());
+        $crew = DB::transaction(function () use ($request, $link) {
+            $data = $request->validated();
+            if (isset($data['employee_id'])) {
+                $data['name'] = Employee::query()->findOrFail($data['employee_id'])->name;
+            }
+            $crew = CrewMember::create($data);
+            $crew->refresh();
+            $link->ensure($crew, $request->user()?->id);
             AuditLogger::record('crew.created', $crew, null, $this->audited($crew->only(self::AUDITED)) + $this->piiMarker($request->validated()));
 
             return $crew;
@@ -149,6 +157,9 @@ class CrewMemberController extends Controller
             $before = $this->audited($crewMember->only($tracked));
             $oldExpiry = $crewMember->license_expires_on?->toDateString();
             $crewMember->update($data);
+            if ($crewMember->wasChanged('name')) {
+                $crewMember->employee?->update(['name' => $crewMember->name]);
+            }
             $expiryChanged = array_key_exists('license_expires_on', $data) && $oldExpiry !== $crewMember->fresh()->license_expires_on?->toDateString();
             // T-084 AL-05 (review T084-03): a SIM expiry edit close to one of the crew member's trips is a security signal.
             $nearTrip = $expiryChanged ? ['near_trip' => $this->hasTripWithin($crewMember)] : [];

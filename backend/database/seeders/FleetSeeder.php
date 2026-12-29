@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Domain\Fleet\Crew\Services\CrewEmployeeLink;
 use App\Domain\Fleet\Enums\VehicleBlockOrigin;
 use App\Domain\Fleet\Enums\VehicleStatus;
 use App\Domain\Fleet\Models\CrewMember;
@@ -51,7 +52,7 @@ class FleetSeeder extends Seeder
 
         foreach ($crew as $member) {
             // Synthetic names are unique within this seed and serve as its idempotency key.
-            CrewMember::firstOrCreate(['name' => $member['name']], $member);
+            app(CrewEmployeeLink::class)->ensure(CrewMember::firstOrCreate(['name' => $member['name']], $member));
         }
     }
 }

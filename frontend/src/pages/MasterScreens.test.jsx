@@ -45,12 +45,44 @@ describe('Customer and employee masters', () => {
     const user = userEvent.setup()
     renderAt('/employees/new', <Route path="/employees/new" element={<MasterRecord kind="employees" />} />)
     await user.click(screen.getByRole('button', { name: 'Simpan' }))
-    expect(screen.getByText('NIK karyawan wajib diisi.')).toBeTruthy()
-    await user.type(screen.getByLabelText(/^NIK karyawan/), 'K-1')
-    await user.type(screen.getByLabelText(/^Nama karyawan/), 'Siti')
+    expect(screen.getByText('Nama wajib diisi.')).toBeTruthy()
+    await user.type(screen.getByLabelText(/^Nama/), 'Siti')
     await user.click(screen.getByRole('button', { name: 'Simpan' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/employees'))
-    expect(api).toHaveBeenCalledWith('/employees', { method: 'POST', body: { employee_no: 'K-1', name: 'Siti', department_id: null, position: null, phone: null, email: null, notes: null } })
+    expect(api).toHaveBeenCalledWith('/employees', { method: 'POST', body: { name: 'Siti', department_id: null, position: null, site_code: null } })
+  })
+
+  it('continues to the licence data when the new employee is a driver', async () => {
+    as('supervisor')
+    const user = userEvent.setup()
+    api.mockImplementation(async (path) => (path.startsWith('/employees') ? { data: { id: 'e9' } } : { data: [] }))
+    renderAt('/employees/new', <Route path="/employees/new" element={<MasterRecord kind="employees" />} />)
+    await user.click(screen.getByRole('button', { name: 'Sopir' }))
+    await user.type(screen.getByLabelText(/^Nama/), 'Budi')
+    await user.click(screen.getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/fleet/crew/new'))
+  })
+
+  it('tells drivers from staff and filters by type', async () => {
+    as('supervisor')
+    api.mockResolvedValue({ data: [{ id: 'e1', name: 'Budi', isActive: true, crew: { id: 'k1', role: 'driver', isActive: true } }, { id: 'e2', name: 'Siti', isActive: true, crew: null }], meta: {} })
+    renderAt('/employees?type=crew', <Route path="/employees" element={<MasterList kind="employees" />} />)
+    expect((await screen.findByRole('link', { name: 'Budi' })).closest('tr').textContent).toContain('Sopir')
+    expect(screen.getByRole('link', { name: 'Siti' }).closest('tr').textContent).toContain('Karyawan')
+    expect(api.mock.calls[0][0]).toContain('type=crew')
+  })
+
+  it('leaves name and status of an ERP employee to the ERP', async () => {
+    as('supervisor')
+    const user = userEvent.setup()
+    api.mockImplementation(async (path) => (path.startsWith('/employees') ? { data: { id: 'e1', name: 'Budi', position: 'Staf', erpEmployeeId: 7, isActive: true, crew: null } } : { data: [] }))
+    renderAt('/employees/e1', <Route path="/employees/:id" element={<MasterRecord kind="employees" />} />)
+    expect((await screen.findByLabelText(/^Nama/)).disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Nonaktifkan' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Jadikan sopir' }).getAttribute('href')).toBe('/fleet/crew/new?employee=e1&role=driver')
+    await user.click(screen.getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(api.mock.calls.some((c) => c[1]?.method === 'PATCH')).toBe(true))
+    expect(api.mock.calls.find((c) => c[1]?.method === 'PATCH')[1].body).not.toHaveProperty('name')
   })
 
   it('edits without sending the fixed code, and deactivates', async () => {

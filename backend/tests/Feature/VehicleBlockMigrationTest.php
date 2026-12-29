@@ -147,7 +147,7 @@ class VehicleBlockMigrationTest extends TestCase
             Schema::getColumnListing('vehicles') // 028 and 033 keep their column: only 011 is rolled back here
         );
         $this->assertEqualsCanonicalizing(
-            ['id', 'user_id', 'name', 'role', 'phone', 'license_no', 'is_active', 'created_at', 'updated_at'],
+            ['id', 'employee_id', 'user_id', 'name', 'role', 'phone', 'license_no', 'is_active', 'created_at', 'updated_at'], // 041 keeps its column
             Schema::getColumnListing('crew_members')
         );
         $this->assertSame([], collect(Schema::getIndexes('vehicles'))->filter(fn ($i) => array_intersect($i['columns'], ['stnk_expires_on', 'kir_expires_on', 'insurance_expires_on']))->all());

@@ -6,8 +6,9 @@ import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { EmptyView, ErrorState, LoadingState } from '../components/feedback'
 import Icon from '../components/Icon'
-import { Badge, Card, PageHeader, Pagination } from '../components/ui'
+import { Badge, Card, PageHeader, Pagination, Segmented } from '../components/ui'
 import { tr } from '../i18n'
+import CrewType from './CrewType'
 import { retryNetworkOnly } from './FleetModel'
 import { MASTERS, columnLabel } from './MasterModel'
 
@@ -19,6 +20,7 @@ export default function MasterList({ kind }) {
   const [params, setParams] = useSearchParams()
   const q = params.get('q') || ''
   const active = params.get('active') || '1'
+  const type = master.types ? params.get('type') || '' : ''
   const [search, setSearch] = useState(q)
 
   const setFilter = (key, value) => setParams((prev) => {
@@ -35,7 +37,7 @@ export default function MasterList({ kind }) {
     return () => clearTimeout(t)
   }, [search]) // only the typed text drives the URL
 
-  const query = { limit: 25, q: q || undefined, active: active === 'all' ? undefined : active, cursor: params.get('cursor') || undefined }
+  const query = { limit: 25, q: q || undefined, active: active === 'all' ? undefined : active, type: type || undefined, cursor: params.get('cursor') || undefined }
   const result = useQuery({
     queryKey: [kind, 'list', query],
     queryFn: () => api(`/${kind}${buildQuery(query)}`),
@@ -46,7 +48,7 @@ export default function MasterList({ kind }) {
   if (!allowed) return <Navigate to="/" replace />
 
   const rows = result.data?.data || []
-  const filtered = Boolean(q) || active !== '1'
+  const filtered = Boolean(q) || Boolean(type) || active !== '1'
   const addButton = can(master.manage) && <Link to={`/${kind}/new`} className="btn btn-primary"><Icon name="plus" />{tr(`Tambah ${master.one}`, `Add ${master.one}`)}</Link>
 
   return (
@@ -54,6 +56,7 @@ export default function MasterList({ kind }) {
       <PageHeader title={master.title} description={master.description} actions={addButton} />
       <Card bodyClassName="">
         <section aria-label="Filter" className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-4 sm:px-4">
+          {master.types && <Segmented label={tr('Jenis', 'Type')} value={type} onChange={(v) => setFilter('type', v)} options={master.types} />}
           <label className="relative min-w-56 flex-1 sm:max-w-96">
             <span className="sr-only">{tr('Cari', 'Search')}</span>
             <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
@@ -84,8 +87,8 @@ export default function MasterList({ kind }) {
                   {rows.map((row) => (
                     <tr key={row.id}>
                       {master.columns.map((c, i) => (
-                        <td key={c} className={i === 1 ? 'font-medium text-slate-900' : 'text-slate-700'}>
-                          {i === 0 ? <Link to={`/${kind}/${row.id}`} className="link font-mono whitespace-nowrap">{row[c]}</Link> : row[c] || '—'}
+                        <td key={c} className={c === 'name' ? 'font-medium text-slate-900' : 'text-slate-700'}>
+                          {i === 0 ? <Link to={`/${kind}/${row.id}`} className={`link whitespace-nowrap ${c === 'name' ? '' : 'font-mono'}`}>{row[c]}</Link> : c === 'crew' ? <CrewType crew={row.crew} /> : row[c] || '—'}
                         </td>
                       ))}
                       <td><Badge tone={row.isActive ? 'emerald' : 'gray'} dot>{row.isActive ? tr('Aktif', 'Active') : tr('Nonaktif', 'Inactive')}</Badge></td>

@@ -12,6 +12,25 @@ class EmployeeRequest extends MasterRecordRequest
         return Employee::class;
     }
 
+    public function rules(): array
+    {
+        $rules = parent::rules();
+        if ($this->record() === null) {
+            // The ERP has no employee number, so the form does not ask for one: DMS numbers the employee itself.
+            $rules['employee_no'][0] = 'nullable';
+        } elseif ($this->record()->erp_employee_id !== null) {
+            // The ERP decides these; a change here would be undone by the next pull.
+            $rules['name'] = $rules['is_active'] = ['prohibited'];
+        }
+
+        return $rules;
+    }
+
+    public function messages(): array
+    {
+        return parent::messages() + ['name.prohibited' => 'Diatur oleh ERP. Ubah di ERP.', 'is_active.prohibited' => 'Diatur oleh ERP. Ubah di ERP.'];
+    }
+
     protected function parameter(): string
     {
         return 'employee';
@@ -28,6 +47,7 @@ class EmployeeRequest extends MasterRecordRequest
             'name' => [$required, 'string', 'max:120'],
             'department_id' => ['nullable', 'string', 'uuid', Rule::exists('departments', 'id')],
             'position' => ['nullable', 'string', 'max:80'],
+            'site_code' => ['nullable', 'string', 'max:60'],
             'phone' => ['nullable', 'string', 'max:30'],
         ];
     }

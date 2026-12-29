@@ -3,6 +3,7 @@
 namespace App\Domain\Fleet\Models;
 
 use App\Domain\Fleet\Enums\CrewRole;
+use App\Domain\MasterData\Models\Employee;
 use App\Models\User;
 use Database\Factories\CrewMemberFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -18,7 +19,7 @@ class CrewMember extends Model
     use HasFactory, HasUuids;
 
     protected $fillable = [
-        'user_id', 'name', 'role', 'phone', 'license_no', 'is_active',
+        'employee_id', 'user_id', 'name', 'role', 'phone', 'license_no', 'is_active',
         'license_class', 'license_expires_on', 'id_number', 'photo_path',
     ];
 
@@ -34,6 +35,11 @@ class CrewMember extends Model
             'id_number' => 'encrypted',
             'license_no' => 'encrypted',
         ];
+    }
+
+    public function employee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class);
     }
 
     public function user(): BelongsTo
