@@ -237,6 +237,26 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpOrganizat
     }
 
     /**
+     * The warehouses the goods leave from: the ones that prepare them, and for lines nobody prepares yet the one the
+     * order itself names for the line. A pickup that does not say which lines it holds stands for the whole order.
+     *
+     * @param  array<string, mixed>  $row
+     * @return Collection<int, string>
+     */
+    private function warehouseCodes(array $row): Collection
+    {
+        $rows = fn (mixed $list): Collection => collect(is_array($list) ? $list : [])->filter(fn (mixed $entry) => is_array($entry));
+        $code = fn (array $entry): ?string => is_string($entry['warehouse_code'] ?? null) && trim($entry['warehouse_code']) !== '' ? trim($entry['warehouse_code']) : null;
+
+        $pickups = $rows($row['pickups'] ?? null)->filter(fn (array $p) => $code($p) !== null);
+        $isWhole = $pickups->contains(fn (array $p) => $rows($p['items'] ?? null)->isEmpty());
+        $prepared = $pickups->flatMap(fn (array $p) => $rows($p['items'] ?? null)->pluck('line'))->filter()->all();
+        $open = $isWhole ? collect() : $rows($row['items'] ?? null)->reject(fn (array $line) => in_array($line['line'] ?? null, $prepared, true));
+
+        return $pickups->map($code)->concat($open->map($code))->filter()->unique()->values();
+    }
+
+    /**
      * How far each warehouse is. Only information: a value that makes no sense is left out and never refuses the order.
      * Who took the goods is not kept. STOCKWISE does not list its status values: a `ready_at` also means READY.
      *
@@ -350,7 +370,7 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpOrganizat
             $neededBy = $delivery; // the mapper rejects it by field name
         }
         // A transfer without an origin is refused by the mapper; it must not leave from the configured warehouse.
-        $warehouses = $isTransfer ? collect([$text('from_warehouse_code')]) : collect(is_array($row['pickups'] ?? null) ? $row['pickups'] : [])->pluck('warehouse_code')->filter()->unique()->values();
+        $warehouses = $isTransfer ? collect([$text('from_warehouse_code')]) : $this->warehouseCodes($row);
         $remarks = array_filter([
             $text('delivery_address') === null ? null : 'Alamat kirim: '.$text('delivery_address'),
             $isTransfer ? $text('note') : null,
