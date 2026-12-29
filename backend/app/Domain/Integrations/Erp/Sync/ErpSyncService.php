@@ -80,11 +80,11 @@ class ErpSyncService
     {
         $stored = $this->registry->cursor($run->system);
         $since = $stored === null ? null : new ErpCursor($stored->changedAt->subMinutes((int) config('erp.overlap_minutes', 5)), '');
-        $readAll = 'erp:item-warehouses-read:'.$run->system;
+        $readAll = 'erp:warehouses-corrected:'.$run->system;
         if ($since === null) {
             Cache::add($readAll, true, now()->addYears(5)); // the first run reads everything anyway
-        } elseif ($this->pickupsUnknown($run->system) && Cache::add($readAll, true, now()->addYears(5))) {
-            $since = null; // once: orders taken before the DMS kept the warehouse steps (or their ready time), or took the warehouse of a line from the order, are read again
+        } elseif ($this->hasSalesOrders($run->system) && Cache::add($readAll, true, now()->addYears(5))) {
+            $since = null; // once: orders taken by an earlier release get their warehouse steps and the right warehouse
         }
         $pageSize = min((int) config('erp.page_size', 100), 100);
         $maxPages = (int) config('erp.max_pages', 20);
@@ -137,14 +137,10 @@ class ErpSyncService
         }
     }
 
-    private function pickupsUnknown(string $system): bool
+    private function hasSalesOrders(string $system): bool
     {
         return config('erp.driver') === 'http'
-            && DistributionRequest::query()->where('source', 'erp')->where('erp_system', $system)->where('erp_doc_type', 'SO')
-                ->where(fn ($q) => $q->whereNull('erp_pickups')
-                    ->orWhereRaw("CAST(erp_pickups AS TEXT) = '[]'")
-                    ->orWhereRaw("CAST(erp_pickups AS TEXT) LIKE '%\"status\"%' AND CAST(erp_pickups AS TEXT) NOT LIKE '%\"readyAt\"%'"))
-                ->exists();
+            && DistributionRequest::query()->where('source', 'erp')->where('erp_system', $system)->where('erp_doc_type', 'SO')->exists();
     }
 
     /** @return bool true when the document holds the cursor back (a failure that is not quarantined) */
