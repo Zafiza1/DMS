@@ -15,6 +15,8 @@ Schedule::command('dms:expire-role-changes')->hourly();
 
 // ERP pull (T-072). Every minute; the command decides if a run is due (connection interval) and refuses the mock in production.
 Schedule::command('dms:erp-sync')->everyMinute()->withoutOverlapping(15);
+// Delivery steps of ERP sales orders, to the ERP.
+Schedule::command('dms:erp-delivery-updates')->everyMinute()->withoutOverlapping(15);
 // ERP master data (warehouses, sites, customers, employees) once a day at 02:10 WIB (the app runs in UTC).
 Schedule::command('dms:erp-master-sync')->dailyAt('19:10')->withoutOverlapping(30);
 // Daily readiness re-check of approved plans (T-066, FR-025b); time from app_settings.daily_recheck_time (default 01:00).

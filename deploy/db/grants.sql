@@ -52,7 +52,7 @@ DECLARE
         'vehicles=SIU', 'vehicle_attachments=SIUD', 'vehicle_blocks=SIU', 'crew_members=SIU', 'crew_leaves=SIUD', 'shifts=SIU',
         'app_settings=SIU', 'trip_readiness_warnings=SIU', 'checklist_items=SIU', 'trip_loading_checks=SIU',
         -- ERP (no DELETE on runs or failures: history; items are append-only)
-        'erp_connections=SIU', 'erp_sync_cursors=SIU', 'erp_sync_runs=SIU', 'erp_sync_failures=SIU',
+        'erp_connections=SIU', 'erp_sync_cursors=SIU', 'erp_sync_runs=SIU', 'erp_sync_failures=SIU', 'erp_delivery_updates=SIU',
         -- framework
         'cache=SIUD', 'cache_locks=SIUD', 'jobs=SIUD', 'job_batches=SIUD', 'failed_jobs=SIUD',
         'notifications=SIUD', 'outbox_events=SIU',

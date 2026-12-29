@@ -2,6 +2,7 @@
 
 namespace App\Domain\Integrations\Erp\Sync;
 
+use App\Domain\Integrations\Erp\DeliveryStatus\DeliveryReporter;
 use App\Domain\Integrations\Models\ErpSyncFailure;
 use App\Domain\Integrations\Models\ErpSyncRun;
 use App\Domain\Integrations\Models\ErpSyncRunItem;
@@ -17,7 +18,7 @@ class ErpStatusReport
 {
     private const STALE_SUCCESS_HOURS = 2;
 
-    public function __construct(private readonly ErpSyncSchedule $schedule) {}
+    public function __construct(private readonly ErpSyncSchedule $schedule, private readonly DeliveryReporter $deliveries) {}
 
     /** @return array<string, mixed> */
     public function build(): array
@@ -40,6 +41,7 @@ class ErpStatusReport
             'banner' => $this->banner($configured, $finished, $quarantined, $unidentified, $system),
             'quarantined' => $quarantined,
             'unidentifiedPayloads' => $unidentified,
+            'deliveryUpdates' => $this->deliveries->report(),
             'nextRunAt' => $this->schedule->nextRunAt()?->toIso8601String(),
         ];
     }

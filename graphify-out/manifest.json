@@ -162,9 +162,9 @@
     "semantic_hash": ""
   },
   "backend/app/Providers/AppServiceProvider.php": {
-    "mtime": 1798509449.8506284,
-    "seen": 1798509655.072017,
-    "ast_hash": "dee7bef3b91a34fc21db0514ebf9edc6",
+    "mtime": 1798510065.9178314,
+    "seen": 1798510174.5839455,
+    "ast_hash": "38b4305d94311ca40222f3e581253c8d",
     "semantic_hash": ""
   },
   "backend/artisan": {
@@ -368,9 +368,9 @@
     "semantic_hash": ""
   },
   "backend/routes/console.php": {
-    "mtime": 1798509449.8066006,
-    "seen": 1798509655.0920537,
-    "ast_hash": "2ba039e4004b909baae79ca283f9eeef",
+    "mtime": 1798510065.9178314,
+    "seen": 1798510174.6020458,
+    "ast_hash": "65249729156b9e6fcdb62e8a010ecb49",
     "semantic_hash": ""
   },
   "backend/routes/web.php": {
@@ -776,9 +776,9 @@
     "semantic_hash": ""
   },
   "docs/api/API-SPEC.md": {
-    "mtime": 1798509500.8482687,
-    "seen": 1798509655.1765683,
-    "ast_hash": "37dbbbc027e952b961dcee640a68995a",
+    "mtime": 1798510114.866395,
+    "seen": 1798510174.6818163,
+    "ast_hash": "e0cc63309ce27eab63c08eb056cf455c",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0001.md": {
@@ -3344,9 +3344,9 @@
     "semantic_hash": ""
   },
   "backend/config/erp.php": {
-    "mtime": 1798434238.271364,
-    "seen": 1798508253.7541006,
-    "ast_hash": "e30e7ed9eafdbd03afb0cfc53be59755",
+    "mtime": 1798510065.9178314,
+    "seen": 1798510174.587456,
+    "ast_hash": "d76268b43e42d484ac5c493a98274fba",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Erp/ErpConnectionSecretTest.php": {
@@ -4292,9 +4292,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Security/GuardedErpHttp.php": {
-    "mtime": 1798508159.7282796,
-    "seen": 1798508253.7536712,
-    "ast_hash": "d53507cc179bef010a3c6445541c9e13",
+    "mtime": 1798510065.9178314,
+    "seen": 1798510174.5517225,
+    "ast_hash": "8650d238ebc02801838865f62a0fa913",
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Security/HostResolver.php": {
@@ -4322,9 +4322,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Sync/ErpStatusReport.php": {
-    "mtime": 1798420311.584749,
-    "seen": 1798508253.7536924,
-    "ast_hash": "41e3adcfad82e9ce95b8f4695b54541e",
+    "mtime": 1798510065.9178314,
+    "seen": 1798510174.5534205,
+    "ast_hash": "92cfab83470eaec457e8fe29d0242e5f",
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Sync/ErpSyncJob.php": {
@@ -5480,9 +5480,9 @@
     "semantic_hash": ""
   },
   "deploy/gcp/README.md": {
-    "mtime": 1798509500.8482687,
-    "seen": 1798509655.175624,
-    "ast_hash": "eb69af99f9c586360bca0252bfb6a5bd",
+    "mtime": 1798510114.8673942,
+    "seen": 1798510174.6809328,
+    "ast_hash": "c1328bd2332dbb05895b18d9dbb22470",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0014.md": {
@@ -6068,15 +6068,15 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/ErpScreens.test.jsx": {
-    "mtime": 1798509500.8482687,
-    "seen": 1798509655.1595266,
-    "ast_hash": "331beca50a5b90ed9091a8924be65513",
+    "mtime": 1798510114.8653939,
+    "seen": 1798510174.6647928,
+    "ast_hash": "a41ceb7b4fc6de337a0e3ac346c69dfa",
     "semantic_hash": ""
   },
   "frontend/src/pages/ErpSync.jsx": {
-    "mtime": 1798420312.172628,
-    "seen": 1798508253.7551074,
-    "ast_hash": "c1f344f4e7a6782b95609b9de30e8926",
+    "mtime": 1798510114.8644214,
+    "seen": 1798510174.6649458,
+    "ast_hash": "b3805ea488a5f9aa361248d996c0597c",
     "semantic_hash": ""
   },
   "frontend/src/pages/VehicleDocumentFiles.jsx": {
@@ -6602,9 +6602,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Stockwise/StockwiseAdapter.php": {
-    "mtime": 1798509440.433927,
-    "seen": 1798509655.0400152,
-    "ast_hash": "7a2ea49cd70f89daa5980739502c2ddf",
+    "mtime": 1798510065.9178314,
+    "seen": 1798510174.5520344,
+    "ast_hash": "2727290e0ab57dafbccb2b4dca644eae",
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Sync/ErpWarehouseImport.php": {
@@ -6614,9 +6614,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Erp/StockwiseWarehousesTest.php": {
-    "mtime": 1798509527.0552137,
-    "seen": 1798509655.1022408,
-    "ast_hash": "b18d127f285627fd67c0c9a8b915b2d0",
+    "mtime": 1798510065.9178314,
+    "seen": 1798510174.6110904,
+    "ast_hash": "98bb59bd7f7b58be3c2654f89cbb0062",
     "semantic_hash": ""
   },
   "frontend/src/pages/ErpWarehouses.jsx": {
@@ -6722,9 +6722,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/DeliveryStatus/DeliveryStatusQuery.php": {
-    "mtime": 1798445884.4459505,
-    "seen": 1798508253.7535627,
-    "ast_hash": "8b87b0757f58be0a837cea722ffd924e",
+    "mtime": 1798510065.9178314,
+    "seen": 1798510174.5431428,
+    "ast_hash": "b00abc6d53d9967ee914adfa0b9ab318",
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/DeliveryStatus/ErpStatusKey.php": {
@@ -6830,9 +6830,9 @@
     "semantic_hash": ""
   },
   "docs/api/ERP-DELIVERY-STATUS.md": {
-    "mtime": 1798445938.586056,
-    "seen": 1798508253.7553146,
-    "ast_hash": "7ae25f82b27bf948313da94cea287b95",
+    "mtime": 1798510114.866395,
+    "seen": 1798510174.6818194,
+    "ast_hash": "02daa78509957f51d2855fb6434acbf3",
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Console/RunErpMasterSync.php": {
@@ -6893,6 +6893,36 @@
     "mtime": 1798509500.8482687,
     "seen": 1798509655.1592066,
     "ast_hash": "8bf7ec5b6251567bb6afe5bc41a2e6a8",
+    "semantic_hash": ""
+  },
+  "backend/app/Domain/Integrations/Erp/Console/ReportErpDeliveries.php": {
+    "mtime": 1798510065.9178314,
+    "seen": 1798510174.5425074,
+    "ast_hash": "a46c6d6d3711607034d117dd904576f4",
+    "semantic_hash": ""
+  },
+  "backend/app/Domain/Integrations/Erp/DeliveryStatus/DeliveryReporter.php": {
+    "mtime": 1798510087.3833869,
+    "seen": 1798510174.5428224,
+    "ast_hash": "be98645c90fcb3a5bc5e9d24e99fd412",
+    "semantic_hash": ""
+  },
+  "backend/app/Domain/Integrations/Models/ErpDeliveryUpdate.php": {
+    "mtime": 1798510065.9178314,
+    "seen": 1798510174.5544899,
+    "ast_hash": "e1c35b7bc7a72f8a97ac62bb0809cc04",
+    "semantic_hash": ""
+  },
+  "backend/database/migrations/2026_12_05_390000_039_create_erp_delivery_updates.php": {
+    "mtime": 1798510065.9178314,
+    "seen": 1798510174.5997732,
+    "ast_hash": "f7138a2defc942ebe7e949a696c70732",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/Erp/DeliveryReporterTest.php": {
+    "mtime": 1798510065.9178314,
+    "seen": 1798510174.6079602,
+    "ast_hash": "d44990b4e4e39711a63f707b7e08e756",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

@@ -63,11 +63,26 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpOrganizat
         $this->scopes = is_array($scopes) ? array_values(array_filter($scopes, is_string(...))) : null;
     }
 
+    /**
+     * The only thing DMS writes into the ERP (owner decision 2026-12-29): one step of a delivery, shown on the sales
+     * order. It moves no stock and leaves the status of the order as it is.
+     *
+     * @param  array<string, string>  $update
+     * @return int the HTTP status
+     *
+     * @throws ErpAdapterException
+     */
+    public function reportDelivery(array $update, string $idempotencyKey): int
+    {
+        return $this->http->postJson($this->connection, '/delivery-updates', $update, $idempotencyKey);
+    }
+
     /** @return list<string> rights DMS uses that the key lacked at the last ping */
     public function missingRights(): array
     {
         $needed = [
             'sales_orders.read', 'warehouses.read', 'stock.read', 'partners.read', 'items.read', 'masters.read', 'organization.read',
+            ...(config('erp.delivery_updates') === true ? ['deliveries.update'] : []),
             ...(config('erp.purchase_orders') === true ? ['purchase_orders.read'] : []),
             ...((array) config('erp.transfer_statuses', []) === [] ? [] : ['transfers.read']),
         ];

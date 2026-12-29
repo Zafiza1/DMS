@@ -63,6 +63,7 @@ export default function ErpSync() {
       {s?.banner && <Alert tone="warning" role="alert" className="mb-3" title={tr('Perlu perhatian', 'Needs attention')}>{s.banner.message}</Alert>}
 
       {status.isLoading ? <Loading /> : s && <StatusTiles s={s} />}
+      {s?.deliveryUpdates?.enabled && <DeliveryUpdates d={s.deliveryUpdates} />}
 
       <div className="mt-3">
         <Segmented label={tr('Bagian', 'Section')} value={tab} onChange={setTab} options={[
@@ -103,6 +104,20 @@ function StatusTiles({ s }) {
       <Tile label={tr('Dokumen dikarantina', 'Quarantined documents')} hint={s.unidentifiedPayloads ? tr(`${s.unidentifiedPayloads} tidak teridentifikasi`, `${s.unidentifiedPayloads} unidentified`) : null}>
         <span className={s.quarantined ? 'text-amber-700' : undefined}>{s.quarantined}</span>
       </Tile>
+    </div>
+  )
+}
+
+/** The other direction: delivery steps the DMS reports to the ERP by itself. */
+function DeliveryUpdates({ d }) {
+  return (
+    <div className="card mt-3 p-4 text-sm text-slate-700">
+      <p>
+        <span className="font-medium text-slate-900">{tr('Status pengiriman ke ERP', 'Delivery status to the ERP')}</span>:{' '}
+        {d.lastSentAt ? `${tr('terakhir terkirim', 'last sent')} ${formatDateTime(d.lastSentAt)}` : tr('belum ada yang terkirim', 'nothing sent yet')} · {d.pending} {tr('menunggu', 'waiting')}
+      </p>
+      {d.error && <p className="mt-1 text-red-700">{tr('Pengiriman terakhir gagal dan dicoba lagi otomatis', 'The last attempt failed and is repeated by itself')}: {d.error}</p>}
+      {d.refused > 0 && <p className="mt-1 text-amber-700">{d.refused} {tr('status ditolak ERP dalam 7 hari terakhir', 'updates refused by the ERP in the last 7 days')}: {d.refusedOrders.join(', ')}</p>}
     </div>
   )
 }
