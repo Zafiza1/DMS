@@ -261,6 +261,8 @@ final class RbacMatrix
             'DELETE /integrations/erp/status-key' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 404]]),
             'GET /erp/delivery-status' => self::row('erp_key', '-', 'office', [['label' => 'anonymous', 'roles' => []]]),
             'POST /integrations/erp/connection/test' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
+            'GET /integrations/erp/master-data' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
+            'POST /integrations/erp/master-data' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 422]]),
             'GET /integrations/erp/customers' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),
             'POST /integrations/erp/customers' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 422]]),
             'GET /integrations/erp/warehouses' => self::row('office', 'erp:connection', 'office', [['roles' => [self::SA], 'ok' => 200]]),

@@ -6,6 +6,7 @@ use App\Domain\Integrations\Erp\Dto\ErpCursor;
 use App\Domain\Integrations\Erp\Dto\ErpCustomer;
 use App\Domain\Integrations\Erp\Dto\ErpCustomerAddress;
 use App\Domain\Integrations\Erp\Dto\ErpDocument;
+use App\Domain\Integrations\Erp\Dto\ErpEmployee;
 use App\Domain\Integrations\Erp\Dto\ErpItem;
 use App\Domain\Integrations\Erp\Dto\ErpItemUnit;
 use App\Domain\Integrations\Erp\Dto\ErpPage;
@@ -15,6 +16,7 @@ use App\Domain\Integrations\Erp\Dto\ErpStock;
 use App\Domain\Integrations\Erp\Dto\ErpWarehouse;
 use App\Domain\Integrations\Erp\ErpCustomerSource;
 use App\Domain\Integrations\Erp\ErpItemSource;
+use App\Domain\Integrations\Erp\ErpOrganizationSource;
 use App\Domain\Integrations\Erp\ErpSourceAdapter;
 use App\Domain\Integrations\Erp\ErpStockSource;
 use App\Domain\Integrations\Erp\ErpWarehouseSource;
@@ -24,19 +26,22 @@ use App\Domain\Integrations\Erp\Security\GuardedErpHttp;
 use App\Domain\Integrations\Models\ErpConnection;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
 
 /**
  * STOCKWISE API v1 (`ERP_DRIVER=http`; base URL ends in `/api/v1`, Bearer key). Needs the rights `warehouses.read`,
- * `sales_orders.read`, `purchase_orders.read`, `stock.read`, `partners.read`, `items.read` and `masters.read` (unit conversion); also `transfers.read` once
+ * `sales_orders.read`, `purchase_orders.read`, `stock.read`, `partners.read`, `items.read`, `organization.read` (sites and employees) and `masters.read` (unit conversion); also `transfers.read` once
  * warehouse transfers are switched on (`erp.transfer_statuses`).
  */
-class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAdapter, ErpStockSource, ErpWarehouseSource
+class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpOrganizationSource, ErpSourceAdapter, ErpStockSource, ErpWarehouseSource
 {
     private const PER_PAGE = 100;
 
     private const MAX_PAGES = 10;
+
+    private const MASTER_MAX_PAGES = 100;
 
     private const ITEM_MATCHES = 20;
 
@@ -62,7 +67,7 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
     public function missingRights(): array
     {
         $needed = [
-            'sales_orders.read', 'warehouses.read', 'stock.read', 'partners.read', 'items.read', 'masters.read',
+            'sales_orders.read', 'warehouses.read', 'stock.read', 'partners.read', 'items.read', 'masters.read', 'organization.read',
             ...(config('erp.purchase_orders') === true ? ['purchase_orders.read'] : []),
             ...((array) config('erp.transfer_statuses', []) === [] ? [] : ['transfers.read']),
         ];
@@ -107,28 +112,55 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
 
     public function warehouses(): array
     {
+        return $this->ownPlaces('/warehouses');
+    }
+
+    public function sites(): array
+    {
+        return $this->ownPlaces('/organization/sites');
+    }
+
+    public function employees(): array
+    {
+        $text = fn (mixed $value): ?string => trim((string) $value) === '' ? null : trim((string) $value);
+
+        return array_map(fn (array $row): ErpEmployee => new ErpEmployee(
+            (int) $row['id'], trim($row['name']), $text($row['position'] ?? null), $text($row['department'] ?? null), $text($row['site_code'] ?? null), (bool) $row['is_active'],
+        ), $this->records('/organization/employees', [
+            'id' => 'required|integer|min:1',
+            'name' => 'required|string|max:200',
+            'position' => 'nullable|string|max:200',
+            'department' => 'nullable|string|max:200',
+            'site_code' => 'nullable|string|max:60',
+            'is_active' => 'required|boolean',
+        ]));
+    }
+
+    /** @return list<ErpWarehouse> */
+    private function ownPlaces(string $path): array
+    {
         return array_map(function (array $row): ErpWarehouse {
             $address = trim((string) ($row['address'] ?? ''));
 
             return new ErpWarehouse(trim($row['code']), trim($row['name']), $address === '' ? null : $address, (bool) $row['is_active']);
-        }, $this->rows('/warehouses', [
-            'data.*.code' => 'required|string|max:60',
-            'data.*.name' => 'required|string|max:200',
-            'data.*.address' => 'nullable|string|max:1000',
-            'data.*.is_active' => 'required|boolean',
+        }, $this->records($path, [
+            'code' => 'required|string|max:60',
+            'name' => 'required|string|max:200',
+            'address' => 'nullable|string|max:1000',
+            'is_active' => 'required|boolean',
         ]));
     }
 
     public function customers(): array
     {
-        $addresses = collect($this->rows('/customer-addresses', [
-            'data.*.id' => 'required|integer',
-            'data.*.customer_id' => 'required|integer',
-            'data.*.name' => 'nullable|string|max:200',
-            'data.*.address' => 'required|string|max:1000',
-            'data.*.contact_person' => 'nullable|string|max:200',
-            'data.*.phone' => 'nullable|string|max:60',
-            'data.*.is_active' => 'required|boolean',
+        $addresses = collect($this->records('/customer-addresses', [
+            'id' => 'required|integer',
+            'customer_id' => 'required|integer',
+            'name' => 'nullable|string|max:200',
+            'address' => 'required|string|max:1000',
+            'contact_person' => 'nullable|string|max:200',
+            'phone' => 'nullable|string|max:60',
+            'is_active' => 'required|boolean',
         ]))->groupBy('customer_id');
         $text = fn (mixed $value): ?string => trim((string) $value) === '' ? null : trim((string) $value);
 
@@ -137,13 +169,13 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
             $addresses->get($row['id'], collect())->map(fn (array $a) => new ErpCustomerAddress(
                 (int) $a['id'], $text($a['name'] ?? null) ?? "Alamat {$a['id']}", trim($a['address']), $text($a['contact_person'] ?? null), $text($a['phone'] ?? null), (bool) $a['is_active'],
             ))->values()->all(),
-        ), $this->rows('/customers', [
-            'data.*.id' => 'required|integer',
-            'data.*.name' => 'required|string|max:200',
-            'data.*.address' => 'nullable|string|max:1000',
-            'data.*.phone' => 'nullable|string|max:60',
-            'data.*.email' => 'nullable|string|max:190',
-            'data.*.is_active' => 'required|boolean',
+        ), $this->records('/customers', [
+            'id' => 'required|integer',
+            'name' => 'required|string|max:200',
+            'address' => 'nullable|string|max:1000',
+            'phone' => 'nullable|string|max:60',
+            'email' => 'nullable|string|max:190',
+            'is_active' => 'required|boolean',
         ]));
     }
 
@@ -330,6 +362,27 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
     }
 
     /**
+     * The usable rows of a master list. A required field the API no longer sends fails the list; a single row with an
+     * empty or too long value is left out (the ERP allows records without a name or address).
+     *
+     * @param  array<string, string>  $rules
+     * @return list<array<string, mixed>>
+     *
+     * @throws ErpAdapterException
+     */
+    private function records(string $path, array $rules): array
+    {
+        $required = array_keys(array_filter($rules, fn (string $rule) => str_starts_with($rule, 'required')));
+        $rows = $this->rows($path, array_fill_keys(array_map(fn (string $field) => "data.*.{$field}", $required), 'present'), [], self::MASTER_MAX_PAGES);
+        $usable = array_values(array_filter($rows, fn (array $row) => Validator::make($row, $rules)->passes()));
+        if (count($usable) < count($rows)) {
+            Log::warning('ERP master rows left out', ['path' => $path, 'rows' => count($rows) - count($usable)]);
+        }
+
+        return $usable;
+    }
+
+    /**
      * Every row of a list, all pages; a payload that breaks the rules fails as a whole.
      *
      * @param  array<string, string>  $rules
@@ -338,12 +391,12 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpSourceAda
      *
      * @throws ErpAdapterException
      */
-    private function rows(string $path, array $rules, array $query = []): array
+    private function rows(string $path, array $rules, array $query = [], int $maxPages = self::MAX_PAGES): array
     {
         $rows = [];
         for ($page = 1, $last = 1; $page <= $last; $page++) {
-            if ($page > self::MAX_PAGES) {
-                throw ErpAdapterException::because(ErpAdapterException::PAYLOAD_INVALID, "{$path}: lebih dari ".self::MAX_PAGES * self::PER_PAGE.' baris.');
+            if ($page > $maxPages) {
+                throw ErpAdapterException::because(ErpAdapterException::PAYLOAD_INVALID, "{$path}: lebih dari ".$maxPages * self::PER_PAGE.' baris.');
             }
             $body = $this->page($path, $rules, $query + ['page' => $page, 'per_page' => self::PER_PAGE]);
             $last = (int) $body['meta']['last_page'];

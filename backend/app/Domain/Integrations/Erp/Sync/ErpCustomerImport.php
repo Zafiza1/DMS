@@ -61,13 +61,52 @@ class ErpCustomerImport
 
         DB::transaction(function () use ($actor, $chosen): void {
             foreach ($chosen as $place) {
-                $row = $this->compare($place); // again: an earlier row may have created or taken the match
-                $this->linkCustomer($actor, $place);
-                if ($row['status'] !== 'linked') {
-                    $this->linkLocation($actor, $place, $row['location']);
-                }
+                $this->link($place, $actor);
             }
         });
+    }
+
+    /**
+     * @param  Place  $place
+     * @return string what it was: linked, match or new; `inactive` when a new one is not in use in the ERP and was left out
+     */
+    public function link(array $place, ?User $actor, bool $activeOnly = false): string
+    {
+        $row = $this->compare($place); // now: an earlier row may have created or taken the match
+        if ($activeOnly && $row['status'] === 'new' && ! $place['isActive']) {
+            return 'inactive';
+        }
+        $this->linkCustomer($actor, $place);
+        if ($row['status'] !== 'linked') {
+            $this->linkLocation($actor, $place, $row['location']);
+        }
+
+        return $row['status'];
+    }
+
+    /**
+     * Contact details of the ERP for fields that are still empty in DMS; what is filled in stays.
+     *
+     * @param  Place  $place
+     */
+    public function fillBlanks(array $place): bool
+    {
+        $erp = $place['customer'];
+        $changed = false;
+        $rows = [
+            [Customer::query()->where('erp_partner_code', ErpPartnerLocations::key($place['partner']))->first(), ['contact_phone' => $this->cut($erp?->phone, 30), 'email' => $erp?->email, 'address' => $erp?->address]],
+            [Location::query()->where('erp_partner_code', $place['key'])->first(), ['contact_name' => $this->cut($place['contactName'], 120), 'contact_phone' => $this->cut($place['contactPhone'], 30)]],
+        ];
+        foreach ($rows as [$model, $values]) {
+            $missing = $model === null ? [] : array_filter($values, fn (?string $value, string $field) => $value !== null && trim((string) $model->getAttribute($field)) === '', ARRAY_FILTER_USE_BOTH);
+            if ($missing !== []) {
+                $model->forceFill($missing)->save();
+                AuditLogger::record('erp.contact_filled', $model, null, ['code' => $model->code, 'fields' => array_keys($missing)]);
+                $changed = true;
+            }
+        }
+
+        return $changed;
     }
 
     /**

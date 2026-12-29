@@ -3083,6 +3083,80 @@
             ]
         },
         {
+            "name": "MasterData",
+            "item": [
+                {
+                    "name": "GET /integrations/erp/master-data",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/integrations/erp/master-data",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "integrations",
+                                "erp",
+                                "master-data"
+                            ],
+                            "variable": []
+                        },
+                        "description": "MasterData: show",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "POST /integrations/erp/master-data",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/integrations/erp/master-data",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "integrations",
+                                "erp",
+                                "master-data"
+                            ],
+                            "variable": []
+                        },
+                        "description": "MasterData: store",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        {
             "name": "Notification",
             "item": [
                 {

@@ -102,7 +102,7 @@ class StockwiseWarehousesTest extends TestCase
 
             return $this->postJson('/api/v1/integrations/erp/connection/test')->assertOk()->assertJsonPath('data.ok', true);
         };
-        $all = ['sales_orders.read', 'warehouses.read', 'stock.read', 'partners.read', 'items.read', 'masters.read'];
+        $all = ['sales_orders.read', 'warehouses.read', 'stock.read', 'partners.read', 'items.read', 'masters.read', 'organization.read'];
 
         $answer(['data' => ['scopes' => $all]])->assertJsonPath('data.missingRights', []);
         $answer(['data' => ['scopes' => array_slice($all, 1)]])->assertJsonPath('data.missingRights', ['sales_orders.read']);

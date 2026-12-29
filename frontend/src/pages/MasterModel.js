@@ -33,7 +33,8 @@ export const MASTERS = {
     icon: 'user',
     view: 'employee:view',
     manage: 'employee:manage',
-    columns: ['employeeNo', 'name', 'department', 'position', 'phone'],
+    columns: ['employeeNo', 'name', 'department', 'position', 'siteCode', 'phone'],
+    get readOnlyLabels() { return { siteCode: tr('Site (ERP)', 'Site (ERP)') } },
     get title() { return tr('Karyawan', 'Employees') },
     get one() { return tr('karyawan', 'employee') },
     get description() { return tr('Data karyawan perusahaan. Sopir dan kru dengan SIM tetap dikelola di menu Sopir & kru.', 'Company employees. Drivers and crew with licences stay under Drivers & crew.') },
@@ -52,7 +53,7 @@ export const MASTERS = {
   },
 }
 
-export const columnLabel = (master, prop) => master.fields.find((f) => (f.show || f.prop) === prop)?.label
+export const columnLabel = (master, prop) => master.fields.find((f) => (f.show || f.prop) === prop)?.label ?? master.readOnlyLabels?.[prop]
 
 /** Response row to form values ('' for empty). */
 export const toValues = (master, row = {}) => Object.fromEntries(master.fields.map((f) => [f.key, row[f.prop] ?? '']))

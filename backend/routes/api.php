@@ -31,6 +31,7 @@ use App\Domain\Integrations\Erp\DeliveryStatus\StatusKeyController;
 use App\Domain\Integrations\Erp\Http\ConnectionController;
 use App\Domain\Integrations\Erp\Http\CustomerImportController;
 use App\Domain\Integrations\Erp\Http\ItemController;
+use App\Domain\Integrations\Erp\Http\MasterDataController;
 use App\Domain\Integrations\Erp\Http\SyncController;
 use App\Domain\Integrations\Erp\Http\WarehouseController;
 use App\Domain\Locations\Http\Controllers\LocationController;
@@ -169,6 +170,8 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::post('/integrations/erp/status-key', [StatusKeyController::class, 'store'])->middleware('throttle:10,1,erp-status-key');
         Route::delete('/integrations/erp/status-key', [StatusKeyController::class, 'destroy'])->middleware('throttle:10,1,erp-status-key');
         Route::put('/integrations/erp/connection', [ConnectionController::class, 'update'])->middleware('throttle:20,1,erp-connection');
+        Route::get('/integrations/erp/master-data', [MasterDataController::class, 'show'])->middleware('throttle:60,1,erp-master-data');
+        Route::post('/integrations/erp/master-data', [MasterDataController::class, 'store'])->middleware('throttle:10,1,erp-master-data-pull');
         Route::get('/integrations/erp/customers', [CustomerImportController::class, 'index'])->middleware('throttle:20,1,erp-customers');
         Route::post('/integrations/erp/customers', [CustomerImportController::class, 'store'])->middleware('throttle:10,1,erp-customers-import');
         Route::get('/integrations/erp/warehouses', [WarehouseController::class, 'index'])->middleware('throttle:20,1,erp-warehouses');
