@@ -22,6 +22,7 @@ use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Shared\Services\AppSettings;
 use App\Models\User;
 use App\Support\Errors\ApiProblem;
+use App\Support\Language\Language;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -75,11 +76,11 @@ class PlanChangeService
             $violations = $this->dryRun($locked, $kind, $proposal);
             $errors = $violations->filter->isError();
             if ($errors->isNotEmpty()) {
-                ConstraintRefusal::throw("The change would leave plan {$locked->code} with {$errors->count()} constraint error(s).", $violations);
+                ConstraintRefusal::throw(Language::pick("Perubahan ini membuat rencana {$locked->code} melanggar {$errors->count()} aturan.", "The change would leave plan {$locked->code} breaking {$errors->count()} rule(s)."), $violations);
             }
             $warnings = $violations->reject->isError();
             if ($warnings->isNotEmpty() && ! $acknowledgeWarnings) {
-                ConstraintRefusal::throw("The change leaves {$warnings->count()} warning(s); acknowledge them to submit it.", $violations);
+                ConstraintRefusal::throw(Language::pick("Perubahan ini menimbulkan {$warnings->count()} peringatan; setujui peringatannya untuk mengajukan.", "The change leaves {$warnings->count()} warning(s); acknowledge them to submit it."), $violations);
             }
 
             $tripIds = collect($proposal['trips'] ?? [])->pluck('trip_id')->unique();
@@ -142,7 +143,7 @@ class PlanChangeService
             $violations = $this->checker->check(DistributionPlan::query()->findOrFail($plan->id));
             $errors = $violations->filter->isError();
             if ($errors->isNotEmpty()) {
-                ConstraintRefusal::throw("Change cannot be approved: plan {$plan->code} would have {$errors->count()} constraint error(s). Reject it with a note.", $violations);
+                ConstraintRefusal::throw(Language::pick("Perubahan tidak dapat disetujui: rencana {$plan->code} akan melanggar {$errors->count()} aturan. Tolak dengan catatan.", "Change cannot be approved: plan {$plan->code} would break {$errors->count()} rule(s). Reject it with a note."), $violations);
             }
 
             $from = $plan->version;

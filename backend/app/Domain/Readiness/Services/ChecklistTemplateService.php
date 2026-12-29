@@ -9,6 +9,7 @@ use App\Domain\Readiness\Models\ChecklistItem;
 use App\Domain\Readiness\Models\ChecklistItemChange;
 use App\Models\User;
 use App\Support\Errors\ApiProblem;
+use App\Support\Language\Language;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -120,7 +121,7 @@ class ChecklistTemplateService
     private function create(User $actor, array $input, bool $default, array &$pendingCreates): ?ChecklistItemChange
     {
         if (! isset($input['label'])) {
-            throw ValidationException::withMessages(['items' => "Item baru '{$input['key']}' perlu label."]);
+            throw ValidationException::withMessages(['items' => Language::pick("Butir baru '{$input['key']}' perlu nama.", "New item '{$input['key']}' needs a label.")]);
         }
         if (in_array($input['key'], $pendingCreates, true)) {
             throw ApiProblem::of('CRITICAL_CHANGE_NEEDS_MANAGER');

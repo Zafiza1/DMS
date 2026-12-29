@@ -10,6 +10,7 @@ use App\Domain\Planning\Services\PlanLifecycle;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
 use App\Support\Errors\ApiProblem;
+use App\Support\Language\Language;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -269,7 +270,7 @@ class PlanStateTransitionMatrixTest extends TestCase
             $this->fail("{$action} on a plan that is {$nowIn} must be refused");
         } catch (ApiProblem $e) {
             $this->assertSame([409, 'PLAN_STATE_INVALID'], [$e->status, $e->errorCode]);
-            $this->assertStringContainsString($nowIn, $e->getMessage());
+            $this->assertStringContainsString(Language::term($nowIn), $e->getMessage());
         }
 
         $this->assertSame($nowIn, DistributionPlan::findOrFail($stale->id)->status->value, 'status untouched by the refused action');

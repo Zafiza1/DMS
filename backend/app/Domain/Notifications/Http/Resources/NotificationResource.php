@@ -2,6 +2,7 @@
 
 namespace App\Domain\Notifications\Http\Resources;
 
+use App\Support\Language\Language;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -13,8 +14,8 @@ class NotificationResource extends JsonResource
         $data = (array) $this->data;
         $event = (string) ($data['event'] ?? '');
         // Event keys contain dots, so the text is looked up in the array, not by dotted translation key.
-        $text = trans('notifications.events', [], 'id')[$event] ?? null;
-        $message = $text === null ? trans('notifications.fallback', [], 'id') : strtr($text, [':code' => (string) ($data['code'] ?? '-')]);
+        $text = trans('notifications.events', [], Language::current())[$event] ?? null;
+        $message = $text === null ? trans('notifications.fallback', [], Language::current()) : strtr($text, [':code' => (string) ($data['code'] ?? '-')]);
 
         return [
             'id' => $this->id,

@@ -9,6 +9,7 @@ use App\Domain\Field\Models\FieldEventReview;
 use App\Domain\Planning\Audit\PlanEditorTrail;
 use App\Models\User;
 use App\Support\Errors\ApiProblem;
+use App\Support\Language\Language;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -49,7 +50,7 @@ class FieldEventReviewService
             $decided = $review->driver_confirmed_at !== null ? 'confirm' : ($review->driver_disputed_at !== null ? 'dispute' : null);
             if ($decided !== null) {
                 if ($decided !== ($confirm ? 'confirm' : 'dispute')) {
-                    throw ApiProblem::of('CONFLICT', details: [['field' => 'decision', 'issue' => 'ALREADY_DECIDED', 'message' => 'Kejadian ini sudah diputuskan: '.($decided === 'confirm' ? 'dikonfirmasi' : 'disanggah').'.']]);
+                    throw ApiProblem::of('CONFLICT', details: [['field' => 'decision', 'issue' => 'ALREADY_DECIDED', 'message' => Language::pick('Kejadian ini sudah diputuskan: ', 'This event is already decided: ').($decided === 'confirm' ? Language::pick('dikonfirmasi', 'confirmed') : Language::pick('disanggah', 'disputed')).'.']]);
                 }
 
                 return $review;
@@ -113,7 +114,7 @@ class FieldEventReviewService
             }
             if ($review->review_outcome !== null) {
                 if ($review->review_outcome !== $outcome) {
-                    throw ApiProblem::of('CONFLICT', details: [['field' => 'decision', 'issue' => 'ALREADY_DECIDED', 'message' => 'Kejadian ini sudah diputuskan: '.$review->review_outcome.'.']]);
+                    throw ApiProblem::of('CONFLICT', details: [['field' => 'decision', 'issue' => 'ALREADY_DECIDED', 'message' => Language::pick('Kejadian ini sudah diputuskan: ', 'This event is already decided: ').Language::term((string) $review->review_outcome).'.']]);
                 }
 
                 return $review;

@@ -83,7 +83,7 @@ export default function FleetCrew() {
                   <th scope="col">{tr('Peran', 'Role')}</th>
                   {canSeePhone && <th scope="col">{tr('Telepon', 'Phone')}</th>}
                   <th scope="col">SIM</th>
-                  <th scope="col">{tr('Aplikasi pengemudi', 'Driver app')}</th>
+                  <th scope="col">{tr('Aplikasi sopir', 'Driver app')}</th>
                   <th scope="col">Status</th>
                 </tr>
               </thead>

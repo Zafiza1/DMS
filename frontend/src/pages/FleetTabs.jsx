@@ -11,7 +11,7 @@ export default function FleetTabs({ action }) {
   return (
     <PageHeader
       title={tr('Armada', 'Fleet')}
-      description={tr('Kendaraan dan orang yang tersedia untuk trip distribusi. Perencana memilih dari sini saat menugaskan trip.', 'Vehicles and people available for distribution trips. Planners pick from these when they assign a trip.')}
+      description={tr('Kendaraan dan orang yang tersedia untuk perjalanan distribusi. Perencana memilih dari sini saat menugaskan perjalanan.', 'Vehicles and people available for distribution trips. Planners pick from these when they assign a trip.')}
       actions={action}
     >
       <nav aria-label={tr('Bagian armada', 'Fleet sections')} className="mt-3 flex gap-3 border-b border-slate-200">

@@ -1,4 +1,4 @@
-import { tr } from '../i18n'
+import { tr, locale } from '../i18n'
 /** Shared helpers for the plan list, detail and change screens (T-033). */
 import { PLAN_TIME_ZONE, PLAN_TIME_ZONE_LABEL } from '../components/plan/planModel'
 
@@ -29,28 +29,28 @@ export function humanStatus(status) {
 /** Instant shown as WIB wall-clock time, e.g. "10/12/26 07.00 WIB". */
 export function formatWib(iso, withZone = true) {
   if (!iso) return '—'
-  const text = new Date(iso).toLocaleString('id-ID', { timeZone: PLAN_TIME_ZONE, dateStyle: 'short', timeStyle: 'short' })
+  const text = new Date(iso).toLocaleString(locale(), { timeZone: PLAN_TIME_ZONE, dateStyle: 'short', timeStyle: 'short' })
   return withZone ? `${text} ${PLAN_TIME_ZONE_LABEL}` : text
 }
 
 /** Field-by-field differences of a trip between two snapshots (version history). */
 export function tripDiff(before, after) {
-  if (!before) return ['new trip']
-  if (!after) return ['removed']
+  if (!before) return [tr('perjalanan baru', 'new trip')]
+  if (!after) return [tr('dihapus', 'removed')]
   const changes = []
   const fields = [
-    ['vehicle', 'vehicle'], ['trip_date', 'date'], ['shift', 'shift'], ['scheduled_depart_at', 'depart'],
-    ['planned_arrival_at', 'arrival'], ['planned_return_at', 'return'], ['status', 'status'],
+    ['vehicle', tr('kendaraan', 'vehicle')], ['trip_date', tr('tanggal', 'date')], ['shift', 'shift'], ['scheduled_depart_at', tr('berangkat', 'depart')],
+    ['planned_arrival_at', tr('tiba', 'arrival')], ['planned_return_at', tr('kembali', 'return')], ['status', 'status'],
   ]
   for (const [key, label] of fields) {
     if ((before[key] ?? null) !== (after[key] ?? null)) changes.push(label)
   }
   const crew = (t) => JSON.stringify((t.crew || []).map((c) => `${c.crew_member_id}:${c.role}`).sort())
-  if (crew(before) !== crew(after)) changes.push('crew')
+  if (crew(before) !== crew(after)) changes.push(tr('kru', 'crew'))
   const jobs = (t) => JSON.stringify((t.jobs || []).map((j) => `${j.shipment}:${j.status ?? ''}`))
-  if (jobs(before) !== jobs(after)) changes.push('jobs')
+  if (jobs(before) !== jobs(after)) changes.push(tr('tugas', 'jobs'))
   const stops = (t) => JSON.stringify(t.stops || [])
-  if (stops(before) !== stops(after)) changes.push('stops')
+  if (stops(before) !== stops(after)) changes.push(tr('titik', 'stops'))
   return changes
 }
 
@@ -67,20 +67,20 @@ export function snapshotDiff(before, after) {
     if (d.length) out.push([t.code, d])
   }
   for (const t of beforeTrips) {
-    if (!afterTrips.some((x) => x.code === t.code)) out.push([t.code, ['removed']])
+    if (!afterTrips.some((x) => x.code === t.code)) out.push([t.code, [tr('dihapus', 'removed')]])
   }
   const beforeShipments = before.shipments || []
   const afterShipments = after.shipments || []
   for (const s of afterShipments) {
     const old = beforeShipments.find((x) => x.code === s.code)
-    if (!old) { out.push([s.code, ['new shipment']]); continue }
+    if (!old) { out.push([s.code, [tr('kiriman baru', 'new shipment')]]); continue }
     const d = []
-    if (qtySummary(old.planned_qty) !== qtySummary(s.planned_qty)) d.push(`qty ${qtySummary(old.planned_qty)} → ${qtySummary(s.planned_qty)}`)
+    if (qtySummary(old.planned_qty) !== qtySummary(s.planned_qty)) d.push(`${tr('jumlah', 'qty')} ${qtySummary(old.planned_qty)} → ${qtySummary(s.planned_qty)}`)
     if (old.status !== s.status) d.push(`status ${humanStatus(s.status)}`)
     if (d.length) out.push([s.code, d])
   }
   for (const s of beforeShipments) {
-    if (!afterShipments.some((x) => x.code === s.code)) out.push([s.code, ['removed']])
+    if (!afterShipments.some((x) => x.code === s.code)) out.push([s.code, [tr('dihapus', 'removed')]])
   }
   return out
 }

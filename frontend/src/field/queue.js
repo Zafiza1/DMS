@@ -54,7 +54,7 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
 
   /** Append an event in order. `planVersion` is the version last seen by the device. */
   function enqueue({ userId, tripId, planVersion, type, payload = {}, onBehalfOf }) {
-    if (!EVENT_TYPES.includes(type)) throw new Error(`Unknown event type ${type}`)
+    if (!EVENT_TYPES.includes(type)) throw new Error(`Jenis kejadian tidak dikenal ${type}`)
     return locked(async () => {
       const record = {
         seq: await nextSeq(),
@@ -130,7 +130,7 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
       tried.add(r.seq)
       const blob = await store.get('blobs', r.payload.client_upload_id)
       if (!blob) {
-        await store.put('outbox', r.seq, { ...r, status: 'rejected', lastError: { code: 'EVIDENCE_FILE_MISSING', message: 'File foto atau tanda tangan tidak ada lagi di perangkat' } })
+        await store.put('outbox', r.seq, { ...r, status: 'rejected', lastError: { code: 'EVIDENCE_FILE_MISSING', message: 'Berkas foto atau tanda tangan tidak ada lagi di perangkat' } })
         continue
       }
       try {

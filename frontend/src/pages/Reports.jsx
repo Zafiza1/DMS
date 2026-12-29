@@ -5,7 +5,7 @@ import { api } from '../api/client'
 import { Card, PageHeader, Segmented } from '../components/ui'
 import { formatDate } from '../format'
 import { tr } from '../i18n'
-import { PRIORITY, REQUEST_STATUS, TRIP_STATUS, VEHICLE_STATUS } from '../labels'
+import { PRIORITY, REQUEST_STATUS, TRIP_STATUS, VEHICLE_STATUS, typeName } from '../labels'
 import { PERIODS, SERIES, breakdown, dailyBars, kpiTiles, periodRange } from './ReportsModel'
 
 /** Priorities from most to least urgent, the order a reader scans them in. */
@@ -29,7 +29,7 @@ export default function Reports() {
   const seriesLabel = tr(...SERIES.find((s) => s.value === series).label)
   // Type names for the by-type breakdown (the report counts by code); codes stay as the fallback.
   const types = useQuery({ queryKey: ['request-types'], queryFn: () => api('/request-types'), staleTime: 300000 })
-  const typeNames = Object.fromEntries((Array.isArray(types.data) ? types.data : []).map((t) => [t.code, t.name]))
+  const typeNames = Object.fromEntries((Array.isArray(types.data) ? types.data : []).map((t) => [t.code, typeName(t)]))
 
   return (
     <div>
@@ -54,21 +54,21 @@ export default function Reports() {
           <DailyChart bars={bars} label={seriesLabel} loading={q.isLoading} />
         </Card>
 
-        <Card title={tr('Request menurut tipe', 'Requests by type')} description={data ? tr(`${data.requests.total} request dibuat`, `${data.requests.total} requests created`) : undefined}>
-          <BarList rows={breakdown(data?.requests.byType, typeNames)}empty={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada request.', 'No requests yet.')} />
+        <Card title={tr('Permintaan menurut tipe', 'Requests by type')} description={data ? tr(`${data.requests.total} permintaan dibuat`, `${data.requests.total} requests created`) : undefined}>
+          <BarList rows={breakdown(data?.requests.byType, typeNames)}empty={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada permintaan.', 'No requests yet.')} />
         </Card>
 
-        <Card title={tr('Request menurut prioritas', 'Requests by priority')}>
-          <BarList rows={breakdown(data?.requests.byPriority, labelsOf(PRIORITY), PRIORITY_ORDER)} empty={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada request.', 'No requests yet.')} />
+        <Card title={tr('Permintaan menurut prioritas', 'Requests by priority')}>
+          <BarList rows={breakdown(data?.requests.byPriority, labelsOf(PRIORITY), PRIORITY_ORDER)} empty={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada permintaan.', 'No requests yet.')} />
         </Card>
 
-        <Card title={tr('Request menurut status', 'Requests by status')}>
-          <BarList rows={breakdown(data?.requests.byStatus, labelsOf(REQUEST_STATUS))} empty={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada request.', 'No requests yet.')} />
+        <Card title={tr('Permintaan menurut status', 'Requests by status')}>
+          <BarList rows={breakdown(data?.requests.byStatus, labelsOf(REQUEST_STATUS))} empty={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada permintaan.', 'No requests yet.')} />
         </Card>
 
-        <Card title={tr('Trip & armada', 'Trips & fleet')} description={data ? tr(`${data.trips.total} trip dalam periode`, `${data.trips.total} trips in the period`) : undefined}>
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">{tr('Trip menurut status', 'Trips by status')}</h3>
-          <BarList rows={breakdown(data?.trips.byStatus, labelsOf(TRIP_STATUS))} empty={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada trip.', 'No trips yet.')} />
+        <Card title={tr('Perjalanan & armada', 'Trips & fleet')} description={data ? tr(`${data.trips.total} perjalanan dalam periode`, `${data.trips.total} trips in the period`) : undefined}>
+          <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">{tr('Perjalanan menurut status', 'Trips by status')}</h3>
+          <BarList rows={breakdown(data?.trips.byStatus, labelsOf(TRIP_STATUS))} empty={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada perjalanan.', 'No trips yet.')} />
           <h3 className="mb-2 mt-3 text-xs font-medium uppercase tracking-wide text-slate-500">{tr('Kendaraan saat ini', 'Vehicles now')}</h3>
           <BarList rows={breakdown(data?.fleetNow, labelsOf(VEHICLE_STATUS))} empty={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Belum ada kendaraan.', 'No vehicles yet.')} />
         </Card>

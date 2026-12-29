@@ -33,7 +33,7 @@ export default function CostAnalytics({ items, rates, ratesError, canManage, reg
       {ratesError && <Alert tone="error">{tr('Tarif tidak dapat dimuat', 'The rates could not be loaded')}: {ratesError.message}</Alert>}
       {editing && <RatesForm rates={rates} regionNames={regionNames} onClose={() => setEditing(false)} />}
 
-      {items.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 px-4 py-4 text-center text-slate-500">{tr('Muat request ke armada untuk melihat biayanya.', 'Load a request onto a vehicle to see its cost.')}</p> : (
+      {items.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 px-4 py-4 text-center text-slate-500">{tr('Muat permintaan ke armada untuk melihat biayanya.', 'Load a request onto a vehicle to see its cost.')}</p> : (
         <>
           <dl className="grid grid-cols-3 gap-2">
             {[['Total', allowance + fuel, 'bg-navy-900', 'text-slate-300', 'text-white'], [tr('Sopir & kernet', 'Driver & helpers'), allowance, 'bg-violet-50', 'text-violet-800', 'text-violet-950'], [tr('BBM', 'Fuel'), fuel, 'bg-amber-50', 'text-amber-800', 'text-amber-950']].map(([k, v, bg, muted, strong]) => (
@@ -51,7 +51,7 @@ export default function CostAnalytics({ items, rates, ratesError, canManage, reg
           <div className="overflow-x-auto">
             <table className="w-full text-left">
               <caption className="text-left text-xs font-semibold text-slate-700">{tr('Uang tambahan per wilayah', 'Allowance per region')}</caption>
-              <thead className="text-xs text-slate-500"><tr><th scope="col" className="py-1">{tr('Wilayah', 'Region')}</th><th scope="col" className="text-right">Trip</th><th scope="col" className="text-right">{tr('Sopir', 'Driver')}</th><th scope="col" className="text-right">{tr('Kernet', 'Helpers')}</th></tr></thead>
+              <thead className="text-xs text-slate-500"><tr><th scope="col" className="py-1">{tr('Wilayah', 'Region')}</th><th scope="col" className="text-right">{tr('Perjalanan', 'Trips')}</th><th scope="col" className="text-right">{tr('Sopir', 'Driver')}</th><th scope="col" className="text-right">{tr('Kernet', 'Helpers')}</th></tr></thead>
               <tbody>{[...byRegion.values()].map((r) => (
                 <tr key={r.region || ''} className="border-t border-slate-100"><td className="py-1">{r.region || tr('Wilayah belum diisi', 'Region not filled in')}</td><td className="text-right tabular-nums">{r.trips}</td><td className="text-right tabular-nums">{rupiah(r.known ? r.driver : null)}</td><td className="text-right tabular-nums">{rupiah(r.known ? r.helper : null)}</td></tr>
               ))}</tbody>
@@ -59,15 +59,15 @@ export default function CostAnalytics({ items, rates, ratesError, canManage, reg
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left">
-              <caption className="text-left text-xs font-semibold text-slate-700">{tr('BBM per trip', 'Fuel per trip')}</caption>
-              <thead className="text-xs text-slate-500"><tr><th scope="col" className="py-1">Trip</th><th scope="col" className="text-right">km</th><th scope="col" className="text-right">Liter</th><th scope="col" className="text-right">{tr('Harga/liter', 'Price/litre')}</th><th scope="col" className="text-right">{tr('Biaya', 'Cost')}</th></tr></thead>
+              <caption className="text-left text-xs font-semibold text-slate-700">{tr('BBM per perjalanan', 'Fuel per trip')}</caption>
+              <thead className="text-xs text-slate-500"><tr><th scope="col" className="py-1">{tr('Perjalanan', 'Trip')}</th><th scope="col" className="text-right">km</th><th scope="col" className="text-right">{tr('Liter', 'Litres')}</th><th scope="col" className="text-right">{tr('Harga/liter', 'Price/litre')}</th><th scope="col" className="text-right">{tr('Biaya', 'Cost')}</th></tr></thead>
               <tbody>{items.map(({ trip, label, estimate: e }) => (
                 <tr key={trip.key} className="border-t border-slate-100"><td className="py-1">{label}</td><td className="text-right tabular-nums">{e.km === null ? '—' : formatQty(Math.round(e.km * 10) / 10)}</td><td className="text-right tabular-nums">{e.liters === null ? '—' : formatQty(Math.round(e.liters * 10) / 10)}</td><td className="text-right tabular-nums">{rupiah(e.fuel ? e.fuel.price : null)}</td><td className="text-right tabular-nums">{rupiah(e.fuelCost)}</td></tr>
               ))}</tbody>
             </table>
           </div>
           </div>
-          <p className="text-xs text-slate-500">{tr('Perkiraan. Uang tambahan dihitung sekali per wilayah tujuan dalam satu trip: satu sopir dan setiap kernet yang dipilih.', 'Estimate. The allowance counts once per destination region in a trip: one driver and every helper chosen.')}</p>
+          <p className="text-xs text-slate-500">{tr('Perkiraan. Uang tambahan dihitung sekali per wilayah tujuan dalam satu perjalanan: satu sopir dan setiap kernet yang dipilih.', 'Estimate. The allowance counts once per destination region in a trip: one driver and every helper chosen.')}</p>
         </>
       )}
     </section>
@@ -99,7 +99,7 @@ function RatesForm({ rates, regionNames, onClose }) {
   return (
     <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} aria-label={tr('Tarif biaya', 'Cost rates')} className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/40 p-4">
       <fieldset className="space-y-2">
-        <legend className="field-label">{tr('Uang tambahan per wilayah (Rp per orang, per trip)', 'Allowance per region (Rp per person, per trip)')}</legend>
+        <legend className="field-label">{tr('Uang tambahan per wilayah (Rp per orang, per perjalanan)', 'Allowance per region (Rp per person, per trip)')}</legend>
         {regions.map((r, i) => (
           <div key={i} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2">
             {cell(tr(`Wilayah ${i + 1}`, `Region ${i + 1}`), r.region, edit(setRegions, i, 'region'), { maxLength: 80, placeholder: tr('Wilayah', 'Region') })}

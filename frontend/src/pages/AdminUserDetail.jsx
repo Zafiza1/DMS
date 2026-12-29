@@ -13,7 +13,7 @@ import {
 import PermissionPicker from './PermissionPicker'
 import { assignableFor } from './PermissionModel'
 
-const pendingText = () => tr('Menunggu konfirmasi Super Admin lain atau Manager.', 'Awaiting confirmation by another Super Admin or a Manager.')
+const pendingText = () => tr('Menunggu konfirmasi Super Admin lain atau Manajer.', 'Awaiting confirmation by another Super Admin or a Manager.')
 
 /** SCR-17 detail: roles, profile and status of one user. Role and status changes of privileged accounts go through SCR-18. */
 export default function AdminUserDetail() {
@@ -154,17 +154,17 @@ function RoleChangeDialog({ user, diff, onClose, onDone }) {
     <Dialog title={fourEyes ? tr('Minta konfirmasi perubahan peran', 'Ask to confirm the role change') : tr(`Ubah peran ${user.name}?`, `Change ${user.name}'s roles?`)} onClose={onClose} busy={busy} dirty={reason.trim() !== ''} initialFocus={input}>
       <form onSubmit={submit} className="space-y-3" noValidate>
         <ApiError error={error} focus />
-        <p><strong>Pengguna:</strong> {user.name}. <strong>Perubahan:</strong> {describeRoleDiff(diff)}.</p>
+        <p><strong>{tr('Pengguna:', 'User:')}</strong> {user.name}. <strong>{tr('Perubahan:', 'Changes:')}</strong> {describeRoleDiff(diff)}.</p>
         <Field label={tr('Alasan', 'Reason')} required id="role-reason" hint={tr(`Minimal ${min} karakter.`, `At least ${min} characters.`)} error={touched ? problem : null}>
           {(p) => <textarea {...p} ref={input} rows={3} maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} className="input" />}
         </Field>
         {fourEyes
-          ? <p>{tr('Perubahan ini baru berlaku setelah Super Admin lain atau Manager mengonfirmasi. Anda tidak dapat mengonfirmasinya sendiri.', 'This change applies only after another Super Admin or a Manager confirms it. You cannot confirm it yourself.')}</p>
-          : <p>{tr('Perubahan dicatat di log audit dan Manager serta semua Super Admin diberi tahu.', 'The change is recorded in the audit log and the Manager and every Super Admin are notified.')}</p>}
+          ? <p>{tr('Perubahan ini baru berlaku setelah Super Admin lain atau Manajer mengonfirmasi. Anda tidak dapat mengonfirmasinya sendiri.', 'This change applies only after another Super Admin or a Manager confirms it. You cannot confirm it yourself.')}</p>
+          : <p>{tr('Perubahan dicatat di catatan audit dan Manajer serta semua Super Admin diberi tahu.', 'The change is recorded in the audit log and the Manager and every Super Admin are notified.')}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>{tr('Batal', 'Cancel')}</button>
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? 'Mengirim…' : fourEyes ? tr('Kirim untuk konfirmasi', 'Send for confirmation') : tr('Ubah peran', 'Change role')}
+            {busy ? tr('Mengirim…', 'Sending…') : fourEyes ? tr('Kirim untuk konfirmasi', 'Send for confirmation') : tr('Ubah peran', 'Change role')}
           </button>
         </div>
       </form>
@@ -218,7 +218,7 @@ function ProfileCard({ user, canWrite, isSelf, onDone }) {
         <StatusDialog user={user} privileged={privileged} onClose={() => setToggling(false)}
           onDone={(res) => {
             setToggling(false)
-            onDone(res, user.isActive ? `${user.name} dinonaktifkan.` : tr(`${user.name} diaktifkan kembali.`, `${user.name} reactivated.`))
+            onDone(res, user.isActive ? tr(`${user.name} dinonaktifkan.`, `${user.name} deactivated.`) : tr(`${user.name} diaktifkan kembali.`, `${user.name} reactivated.`))
           }} />
       )}
     </Card>
@@ -246,16 +246,16 @@ function StatusDialog({ user, privileged, onClose, onDone }) {
   }
   const roles = user.roles.map(roleName).join(', ')
   return (
-    <Dialog title={deactivate ? `Nonaktifkan ${user.name}${privileged ? ` (${roles})` : ''}?` : tr(`Aktifkan kembali ${user.name}?`, `Reactivate ${user.name}?`)} onClose={onClose} busy={busy}>
+    <Dialog title={deactivate ? `${tr('Nonaktifkan', 'Deactivate')} ${user.name}${privileged ? ` (${roles})` : ''}?` : tr(`Aktifkan kembali ${user.name}?`, `Reactivate ${user.name}?`)} onClose={onClose} busy={busy}>
       <form onSubmit={submit} className="space-y-3">
         <ApiError error={error} focus />
         <p>{deactivate ? tr('Pengguna tidak bisa masuk; sesi aktif dicabut.', 'The user cannot sign in; active sessions are revoked.') : tr('Pengguna dapat masuk kembali.', 'The user can sign in again.')}</p>
-        {privileged && <p>{tr('Akun ini memegang peran Manager atau Super Admin, jadi perubahan baru berlaku setelah Super Admin lain mengonfirmasi.', 'This account holds a Manager or Super Admin role, so the change applies only after another Super Admin confirms it.')}</p>}
+        {privileged && <p>{tr('Akun ini memegang peran Manajer atau Super Admin, jadi perubahan baru berlaku setelah Super Admin lain mengonfirmasi.', 'This account holds a Manager or Super Admin role, so the change applies only after another Super Admin confirms it.')}</p>}
         <Field label={tr('Alasan (opsional)', 'Reason (optional)')} id="status-reason">{(p) => <input {...p} maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} className="input" />}</Field>
         <div className="flex justify-end gap-2">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>{tr('Batal', 'Cancel')}</button>
           <button type="submit" className={deactivate ? 'btn btn-danger' : 'btn btn-primary'} disabled={busy}>
-            {busy ? 'Memproses…' : deactivate ? tr('Nonaktifkan', 'Deactivate') : tr('Aktifkan kembali', 'Reactivate')}
+            {busy ? tr('Memproses…', 'Processing…') : deactivate ? tr('Nonaktifkan', 'Deactivate') : tr('Aktifkan kembali', 'Reactivate')}
           </button>
         </div>
       </form>

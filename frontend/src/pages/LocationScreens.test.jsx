@@ -58,7 +58,7 @@ describe('Locations list (SCR-10)', () => {
   it('shows the 403 state to Admin Distribusi and never calls the API', async () => {
     as(['dist_admin'])
     renderAt('/locations', <Locations />)
-    expect(await screen.findByText(/tidak memiliki akses ke master lokasi/)).toBeTruthy()
+    expect(await screen.findByText(/tidak memiliki akses ke data induk lokasi/)).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Tambah lokasi' })).toBeNull()
     expect(api.listLocations).not.toHaveBeenCalled()
   })
@@ -128,7 +128,7 @@ describe('Location form (SCR-11)', () => {
   it('blocks Admin Distribusi from the master form', async () => {
     as(['dist_admin'])
     renderAt('/locations/new', <LocationDetail />)
-    expect(await screen.findByText(/tidak memiliki akses ke master lokasi/)).toBeTruthy()
+    expect(await screen.findByText(/tidak memiliki akses ke data induk lokasi/)).toBeTruthy()
     expect(screen.queryByLabelText(/^Kode( \*)?$/)).toBeNull()
   })
 
@@ -142,7 +142,7 @@ describe('Location form (SCR-11)', () => {
     expect(screen.queryByLabelText(/^Kode( \*)?$/)).toBeNull() // code is fixed after creation
     await user.click(screen.getByRole('button', { name: 'Nonaktifkan' }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText(/dipakai oleh 14 request/)).toBeTruthy()
+    expect(within(dialog).getByText(/dipakai oleh 14 permintaan/)).toBeTruthy()
     await user.click(within(dialog).getByRole('button', { name: 'Nonaktifkan lokasi' }))
     await waitFor(() => expect(api.updateLocation).toHaveBeenCalledWith('l1', { is_active: false }))
     expect(await screen.findByText('Lokasi dinonaktifkan.')).toBeTruthy()
@@ -178,7 +178,7 @@ describe('Location edit, errors and access', () => {
   it('403 state on the detail route for Admin Distribusi, no fetch', async () => {
     as(['dist_admin'])
     renderAt('/locations/l1', <LocationDetail />, '/locations/:id')
-    expect(await screen.findByText(/tidak memiliki akses ke master lokasi/)).toBeTruthy()
+    expect(await screen.findByText(/tidak memiliki akses ke data induk lokasi/)).toBeTruthy()
     expect(api.getLocation).not.toHaveBeenCalled()
   })
 

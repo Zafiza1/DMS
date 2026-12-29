@@ -351,7 +351,7 @@ class PlanBuilderApiTest extends TestCase
             $builder->create($document, $this->planner);
             $this->fail('request planned twice');
         } catch (ValidationException $e) {
-            $this->assertStringContainsString('already in plan', $e->errors()['shipments'][0]);
+            $this->assertStringContainsString('sudah ada di rencana', $e->errors()['shipments'][0]);
         }
 
         $request->update(['status' => 'cancelled']);

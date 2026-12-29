@@ -6,7 +6,7 @@ import { listLocations } from '../api/locations'
 import { useAuth } from '../auth/AuthContext'
 import { Alert, Badge, Card, StatusBadge } from '../components/ui'
 import { formatDateTime } from '../format'
-import { tr } from '../i18n'
+import { tr, locale } from '../i18n'
 import { reasonText } from './ErpModel'
 import { loadErrorMessage, retryNetworkOnly } from './FleetModel'
 
@@ -17,12 +17,12 @@ const STATUS = {
   available: { tone: 'blue', label: () => tr('Siap dimuat', 'Ready to load') },
   loaded: { tone: 'emerald', label: () => tr('Sudah dimuat', 'Loaded') },
 }
-const qty = (n) => (n === null || n === undefined ? '—' : Number(Number(n).toFixed(3)).toLocaleString('id-ID'))
+const qty = (n) => (n === null || n === undefined ? '—' : Number(Number(n).toFixed(3)).toLocaleString(locale()))
 const text = (n) => (n === null || n === undefined ? '' : String(Number(n)))
 const number = (s) => (s.trim() === '' ? null : Number(s))
 
 const NO_STOCK = {
-  NO_ITEM_CODE: () => tr('Kode ERP barang belum diisi di request', 'The item has no ERP code on its request'),
+  NO_ITEM_CODE: () => tr('Kode ERP barang belum diisi di permintaan', 'The item has no ERP code on its request'),
   WAREHOUSE_NOT_LINKED: () => tr('Gudang belum dihubungkan ke ERP', 'The warehouse is not linked to the ERP'),
   NOT_IN_ERP: () => tr('Tidak ada di gudang ini menurut ERP', 'Not in this warehouse according to the ERP'),
 }
@@ -40,7 +40,7 @@ function ErpFigure({ stock, name, uom, onUse }) {
       {stock.sameUnit && use}
       {stock.converted && <span className="block">{`= ${qty(stock.converted.available)} ${uom} (${rule(stock.uom, uom, stock.converted.factor)})`}{use}</span>}
       {!stock.sameUnit && !stock.converted && (
-        <span className="block text-amber-700">{tr(`Satuan berbeda dengan request (${uom || '—'})`, `Unit differs from the request (${uom || '—'})`)}{stock.unitsFailed && tr('; konversinya tidak bisa dibaca dari ERP', '; the conversion could not be read from the ERP')}</span>
+        <span className="block text-amber-700">{tr(`Satuan berbeda dengan permintaan (${uom || '—'})`, `Unit differs from the request (${uom || '—'})`)}{stock.unitsFailed && tr('; konversinya tidak bisa dibaca dari ERP', '; the conversion could not be read from the ERP')}</span>
       )}
     </span>
   )
@@ -50,8 +50,8 @@ function ErpFigure({ stock, name, uom, onUse }) {
 function nextStep(d) {
   const has = (s) => d.lines.some((l) => l.status === s)
   if (d.lines.every((l) => l.status === 'loaded')) return ['success', tr('Semua barang sudah dimuat.', 'Everything is loaded.')]
-  if (has('short')) return ['error', tr('Stok kurang. Beli dulu ke supplier, lalu perbarui stok setelah barang masuk gudang.', 'Stock is short. Buy from a supplier first, then update the stock once the goods are in the warehouse.')]
-  if (has('purchasing')) return ['warning', tr('Menunggu barang dari supplier. Perbarui jumlah tersedia setelah barang masuk gudang.', 'Waiting for the supplier. Update the available quantity once the goods are in the warehouse.')]
+  if (has('short')) return ['error', tr('Stok kurang. Beli dulu ke pemasok, lalu perbarui stok setelah barang masuk gudang.', 'Stock is short. Buy from a supplier first, then update the stock once the goods are in the warehouse.')]
+  if (has('purchasing')) return ['warning', tr('Menunggu barang dari pemasok. Perbarui jumlah tersedia setelah barang masuk gudang.', 'Waiting for the supplier. Update the available quantity once the goods are in the warehouse.')]
   if (has('unchecked')) return ['info', tr('Distribusi mengisi jumlah yang tersedia di gudang.', 'Distribution enters the quantity available in the warehouse.')]
   if (d.planStatus !== 'active') return ['info', tr('Stok cukup. Barang dapat dimuat setelah rencana disetujui.', 'Stock is sufficient. Loading can start once the plan is approved.')]
   return ['info', tr('Stok cukup. Muat barang, lalu isi jumlah yang naik ke truk.', 'Stock is sufficient. Load the goods, then enter the quantity on the truck.')]
@@ -78,7 +78,7 @@ export default function TripLoading({ tripId }) {
   const erpStock = Object.fromEntries((erp.data?.lines || []).map((s) => [s.requestItemId, s]))
   const erpProblem = erp.data?.ok === false ? reasonText(erp.data.error) : erp.error?.message
 
-  if (error) return <Alert tone="error" title={tr('Data loading tidak dapat dibuka', 'Loading data could not be opened')}>{loadErrorMessage(error)}</Alert>
+  if (error) return <Alert tone="error" title={tr('Data pemuatan tidak dapat dibuka', 'Loading data could not be opened')}>{loadErrorMessage(error)}</Alert>
   const d = data?.data
   if (!d || d.lines.length === 0) return null
 
@@ -96,9 +96,9 @@ export default function TripLoading({ tripId }) {
   const where = [d.warehouse, d.loadingPoint, d.loadingAt && formatDateTime(d.loadingAt)].filter(Boolean).join(' · ')
 
   return (
-    <Card id="loading" title={tr('Loading barang', 'Goods loading')} description={where || undefined} bodyClassName="">
+    <Card id="loading" title={tr('Pemuatan barang', 'Goods loading')} description={where || undefined} bodyClassName="">
       <div className="p-4"><Alert tone={tone}>{message}</Alert></div>
-      <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} aria-label={tr('Loading barang', 'Goods loading')}>
+      <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} aria-label={tr('Pemuatan barang', 'Goods loading')}>
         <div className="overflow-x-auto">
           <table className="table">
             <thead>
@@ -183,9 +183,9 @@ function BuyShortage({ tripId, lines, onDone }) {
     onSuccess: onDone,
   })
   return (
-    <form onSubmit={(e) => { e.preventDefault(); buy.mutate() }} aria-label={tr('Beli ke supplier', 'Buy from supplier')} className="border-t border-line bg-canvas p-4 text-sm">
-      <h3 className="font-semibold text-slate-900">{tr('Beli ke supplier', 'Buy from supplier')}</h3>
-      <p className="mt-0.5 text-slate-500">{tr('DMS membuat draft request pengambilan dari supplier ke gudang ini. Lengkapi nomor PO, lalu ajukan.', 'DMS creates a draft pickup request from the supplier to this warehouse. Add the PO number, then submit it.')}</p>
+    <form onSubmit={(e) => { e.preventDefault(); buy.mutate() }} aria-label={tr('Beli ke pemasok', 'Buy from supplier')} className="border-t border-line bg-canvas p-4 text-sm">
+      <h3 className="font-semibold text-slate-900">{tr('Beli ke pemasok', 'Buy from supplier')}</h3>
+      <p className="mt-0.5 text-slate-500">{tr('DMS membuat draf permintaan pengambilan dari pemasok ke gudang ini. Lengkapi nomor PO, lalu ajukan.', 'DMS creates a draft pickup request from the supplier to this warehouse. Add the PO number, then submit it.')}</p>
       <ul className="my-3 space-y-1.5">
         {lines.map((l) => (
           <li key={l.requestItemId}>
@@ -199,14 +199,14 @@ function BuyShortage({ tripId, lines, onDone }) {
       </ul>
       <div className="flex flex-wrap items-end gap-3">
         <label className="block min-w-60 flex-1 sm:max-w-sm">
-          <span className="field-label">Supplier</span>
+          <span className="field-label">{tr('Pemasok', 'Supplier')}</span>
           <select required value={supplier} onChange={(e) => setSupplier(e.target.value)} className="input">
-            <option value="">{tr('— pilih supplier —', '— choose a supplier —')}</option>
+            <option value="">{tr('— pilih pemasok —', '— choose a supplier —')}</option>
             {(suppliers.data?.data || []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </label>
         <button type="submit" className="btn btn-secondary" disabled={buy.isPending || !supplier || chosen.length === 0}>
-          {buy.isPending ? tr('Membuat…', 'Creating…') : tr('Buat request pembelian', 'Create purchase request')}
+          {buy.isPending ? tr('Membuat…', 'Creating…') : tr('Buat permintaan pembelian', 'Create purchase request')}
         </button>
       </div>
       {(buy.error || suppliers.error) && <p role="alert" className="mt-2 font-medium text-red-600">{(buy.error || suppliers.error).message}</p>}

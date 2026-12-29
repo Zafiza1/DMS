@@ -10,6 +10,7 @@ use App\Support\Errors\ErrorRenderer;
 use App\Support\Errors\RejectMalformedJson;
 use App\Support\Errors\SecurityDeniedLog;
 use App\Support\Http\TrustedProxies;
+use App\Support\Language\SetLanguage;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -42,6 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // named in TRUSTED_PROXIES (comma-separated IPs/CIDRs). Default: none. '*' trusts every peer and lets a client
         // pick its own lockout key by spoofing X-Forwarded-For; it is refused here.
         $middleware->trustProxies(at: TrustedProxies::fromEnv(env('TRUSTED_PROXIES')));
+        $middleware->append(SetLanguage::class);
         $middleware->append(CorrelationId::class);
         // T-086 SR-75: nosniff, frame DENY, no-referrer, no-store on the API, HSTS over https in production.
         $middleware->append(SecurityHeaders::class);

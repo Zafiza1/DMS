@@ -14,6 +14,7 @@ use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripCrew;
 use App\Domain\Planning\Models\TripJob;
 use App\Domain\Shared\Services\CodeSequence;
+use App\Support\Language\Language;
 use Illuminate\Support\Collection;
 
 /**
@@ -141,7 +142,7 @@ class PlanChangeApplier
 
         $this->checkTimes($touched);
         if ($this->problems === [] && $this->fingerprint($plan) === $before) {
-            $this->problem('proposed_change', 'The change does not change anything.');
+            $this->problem('proposed_change', Language::pick('Perubahan ini tidak mengubah apa pun.', 'The change does not change anything.'));
         }
         if ($this->problems !== []) {
             throw new ChangeNotApplicable($this->problems);
@@ -158,22 +159,22 @@ class PlanChangeApplier
 
         $used = array_values(array_filter($sections, fn (string $s) => ! empty($proposal[$s])));
         if ($used === []) {
-            $this->problem('proposed_change', 'The change does not change anything.');
+            $this->problem('proposed_change', Language::pick('Perubahan ini tidak mengubah apa pun.', 'The change does not change anything.'));
         }
         foreach (array_diff($used, $allowed['sections']) as $section) {
-            $this->problem($section, "A {$kind->value} change may not contain {$section}.");
+            $this->problem($section, Language::pick('Perubahan jenis '.Language::term($kind->value).' tidak boleh memuat '.Language::term($section).'.', 'A '.Language::term($kind->value).' change may not contain '.Language::term($section).'.'));
         }
 
         foreach ($proposal['trips'] ?? [] as $t => $entry) {
             $fields = array_keys(array_diff_key($entry, ['trip_id' => true]));
             if ($fields === []) {
-                $this->problem("trips.{$t}", 'Name at least one field to change on the trip.');
+                $this->problem("trips.{$t}", Language::pick('Pilih minimal satu hal yang diubah pada perjalanan.', 'Choose at least one thing to change on the trip.'));
             }
             foreach (array_diff($fields, $allowed['trip_fields']) as $field) {
-                $this->problem("trips.{$t}.{$field}", "A {$kind->value} change may not set {$field}.");
+                $this->problem("trips.{$t}.{$field}", Language::pick('Perubahan jenis '.Language::term($kind->value).' tidak boleh mengubah '.Language::term($field).'.', 'A '.Language::term($kind->value).' change may not set the '.Language::term($field).'.'));
             }
             if (! empty($entry['cancel']) && count($fields) > 1) {
-                $this->problem("trips.{$t}.cancel", 'A cancelled trip takes no other changes; move its shipments with the receiving trip.');
+                $this->problem("trips.{$t}.cancel", Language::pick('Perjalanan yang dibatalkan tidak menerima perubahan lain; pindahkan kirimannya lewat perjalanan penerima.', 'A cancelled trip takes no other changes; move its shipments with the receiving trip.'));
             }
         }
     }
@@ -194,9 +195,9 @@ class PlanChangeApplier
         foreach ($proposal['trips'] ?? [] as $t => $entry) {
             $trip = $trips->get($entry['trip_id']);
             if ($trip === null) {
-                $this->problem("trips.{$t}.trip_id", 'This trip is not part of the plan.');
+                $this->problem("trips.{$t}.trip_id", Language::pick('Perjalanan ini bukan bagian dari rencana.', 'This trip is not part of the plan.'));
             } elseif (! in_array($trip->status, self::CHANGEABLE_TRIP_STATUSES, true)) {
-                $this->problem("trips.{$t}.trip_id", "Trip {$trip->code} is {$trip->status->value}; only trips that have not started can be changed.");
+                $this->problem("trips.{$t}.trip_id", Language::pick("Perjalanan {$trip->code} berstatus ".Language::term($trip->status->value).'; hanya perjalanan yang belum dimulai yang dapat diubah.', "Trip {$trip->code} is ".Language::term($trip->status->value).'; only trips that have not started can be changed.'));
             }
             $this->checkTripRefs("trips.{$t}", $entry, $live, $newKeys, $locationIds);
             if ($trip !== null && (array_key_exists('shipments', $entry) || ! empty($entry['cancel']))) {
@@ -210,12 +211,12 @@ class PlanChangeApplier
         foreach ($proposal['shipments'] ?? [] as $i => $line) {
             $shipment = $shipments->get($line['shipment_id']);
             if ($shipment === null) {
-                $this->problem("shipments.{$i}.shipment_id", 'This shipment is not part of the plan.');
+                $this->problem("shipments.{$i}.shipment_id", Language::pick('Kiriman ini bukan bagian dari rencana.', 'This shipment is not part of the plan.'));
 
                 continue;
             }
             if ($shipment->status !== ShipmentStatus::Pending) {
-                $this->problem("shipments.{$i}.shipment_id", "Shipment {$shipment->code} is {$shipment->status->value}; only pending shipments can be changed.");
+                $this->problem("shipments.{$i}.shipment_id", Language::pick("Kiriman {$shipment->code} berstatus ".Language::term($shipment->status->value).'; hanya kiriman yang masih menunggu yang dapat diubah.', "Shipment {$shipment->code} is ".Language::term($shipment->status->value).'; only pending shipments can be changed.'));
             }
             $this->checkLines("shipments.{$i}", $line['planned_qty'], $shipment->request->items->pluck('id')->all());
         }
@@ -223,7 +224,7 @@ class PlanChangeApplier
         foreach ($proposal['new_shipments'] ?? [] as $i => $line) {
             $request = $requests->get($line['distribution_request_id']);
             if ($request === null) {
-                $this->problem("new_shipments.{$i}.distribution_request_id", 'A new shipment can only carry a request already in this plan.');
+                $this->problem("new_shipments.{$i}.distribution_request_id", Language::pick('Kiriman baru hanya boleh membawa permintaan yang sudah ada di rencana ini.', 'A new shipment can only carry a request already in this plan.'));
 
                 continue;
             }
@@ -247,19 +248,19 @@ class PlanChangeApplier
             }
             $shipment = $live->get($ref);
             if ($shipment === null) {
-                $this->problem("{$path}.shipments.{$k}", 'Unknown shipment: use a live shipment id of this plan or a new_shipments key.');
+                $this->problem("{$path}.shipments.{$k}", Language::pick('Kiriman tidak dikenal: pilih kiriman yang masih aktif di rencana ini atau kiriman baru.', 'Unknown shipment: choose a live shipment of this plan or a new shipment.'));
             } else {
                 $this->checkMovable("{$path}.shipments.{$k}", $shipment);
             }
         }
         $crewIds = collect($entry['crew'] ?? [])->pluck('crew_member_id');
         if ($crewIds->duplicates()->isNotEmpty()) {
-            $this->problem("{$path}.crew", 'Each crew member may appear once per trip.');
+            $this->problem("{$path}.crew", Language::pick('Setiap anggota kru hanya boleh sekali per perjalanan.', 'Each crew member may appear once per trip.'));
         }
         foreach ($entry['stops'] ?? [] as $s => $stop) {
             $locationId = $stop['request_location_id'] ?? null;
             if ($locationId !== null && ! in_array($locationId, $locationIds, true)) {
-                $this->problem("{$path}.stops.{$s}.request_location_id", 'The stop location must belong to a request in this plan.');
+                $this->problem("{$path}.stops.{$s}.request_location_id", Language::pick('Lokasi titik harus milik permintaan di rencana ini.', 'The stop location must belong to a request in this plan.'));
             }
         }
     }
@@ -271,14 +272,14 @@ class PlanChangeApplier
     private function checkMovable(string $path, Shipment $shipment): void
     {
         if ($shipment->status !== ShipmentStatus::Pending) {
-            $this->problem($path, "Shipment {$shipment->code} is {$shipment->status->value}; only pending shipments can be moved.");
+            $this->problem($path, Language::pick("Kiriman {$shipment->code} berstatus ".Language::term($shipment->status->value).'; hanya kiriman yang masih menunggu yang dapat dipindahkan.', "Shipment {$shipment->code} is ".Language::term($shipment->status->value).'; only pending shipments can be moved.'));
 
             return;
         }
         $started = $shipment->tripJobs->filter(fn (TripJob $job) => $job->trip
             && ! in_array($job->trip->status, [...self::CHANGEABLE_TRIP_STATUSES, TripStatus::Cancelled], true));
         if ($started->isNotEmpty()) {
-            $this->problem($path, "Shipment {$shipment->code} is on trip {$started->first()->trip->code}, which has already started or closed.");
+            $this->problem($path, Language::pick("Kiriman {$shipment->code} ada di perjalanan {$started->first()->trip->code} yang sudah dimulai atau ditutup.", "Shipment {$shipment->code} is on trip {$started->first()->trip->code}, which has already started or closed."));
         }
     }
 
@@ -296,7 +297,7 @@ class PlanChangeApplier
         foreach ($dropped as $shipmentId) {
             $shipment = $shipments->get($shipmentId);
             if ($shipment !== null && $shipment->status !== ShipmentStatus::Pending) {
-                $this->problem($path, "Shipment {$shipment->code} is {$shipment->status->value}; it cannot be taken off trip {$trip->code}.");
+                $this->problem($path, Language::pick("Kiriman {$shipment->code} berstatus ".Language::term($shipment->status->value)." dan tidak dapat dikeluarkan dari perjalanan {$trip->code}.", "Shipment {$shipment->code} is ".Language::term($shipment->status->value)."; it cannot be taken off trip {$trip->code}."));
             }
         }
     }
@@ -310,9 +311,9 @@ class PlanChangeApplier
         $seen = [];
         foreach ($lines as $j => $line) {
             if (! in_array($line['request_item_id'], $itemIds, true)) {
-                $this->problem("{$path}.planned_qty.{$j}.request_item_id", "This line does not belong to the shipment's request.");
+                $this->problem("{$path}.planned_qty.{$j}.request_item_id", Language::pick('Baris ini bukan milik permintaan kiriman tersebut.', "This line does not belong to the shipment's request."));
             } elseif (isset($seen[$line['request_item_id']])) {
-                $this->problem("{$path}.planned_qty.{$j}.request_item_id", 'Each request line may appear once per shipment.');
+                $this->problem("{$path}.planned_qty.{$j}.request_item_id", Language::pick('Setiap baris permintaan hanya boleh sekali per kiriman.', 'Each request line may appear once per shipment.'));
             }
             $seen[$line['request_item_id']] = true;
         }
@@ -404,7 +405,7 @@ class PlanChangeApplier
 
         foreach ($trips as $trip) {
             if ($trip->scheduled_depart_at && $trip->scheduled_depart_at->toDateString() !== $trip->trip_date->toDateString()) {
-                $this->problem('trips', "Trip {$trip->code}: departure must be on the trip date {$trip->trip_date->toDateString()}.");
+                $this->problem('trips', Language::pick("Perjalanan {$trip->code}: keberangkatan harus pada tanggal perjalanan {$trip->trip_date->format('d-m-Y')}.", "Trip {$trip->code}: departure must be on the trip date {$trip->trip_date->format('d-m-Y')}."));
             }
 
             $depart = $trip->scheduled_depart_at;
@@ -412,7 +413,7 @@ class PlanChangeApplier
             $return = $trip->planned_return_at;
 
             if (($depart && $arrive && $arrive->lt($depart)) || ($return && (($arrive && $return->lt($arrive)) || ($depart && $return->lt($depart))))) {
-                $this->problem('trips', "Trip {$trip->code}: departure, arrival and return must be in order.");
+                $this->problem('trips', Language::pick("Perjalanan {$trip->code}: jam berangkat, tiba dan kembali harus berurutan.", "Trip {$trip->code}: departure, arrival and return must be in order."));
             }
         }
     }

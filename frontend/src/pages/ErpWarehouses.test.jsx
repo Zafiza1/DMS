@@ -30,7 +30,7 @@ describe('ErpWarehouses', () => {
     const row = { ...w('PT A', 'new'), address: 'Jl. Contoh 1' }
     api.mockResolvedValue({ data: { ok: true, customers: [row] } })
     render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><ErpCustomers /></MemoryRouter></QueryClientProvider>)
-    await userEvent.click(screen.getByRole('button', { name: 'Ambil daftar customer' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ambil daftar pelanggan' }))
     expect(await screen.findByText('Jl. Contoh 1')).toBeTruthy()
     await userEvent.click(screen.getByLabelText('PT A'))
     await userEvent.click(screen.getByRole('button', { name: 'Hubungkan yang dipilih' }))

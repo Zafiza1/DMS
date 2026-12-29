@@ -50,7 +50,7 @@ class RequestValidationSodTest extends TestCase
             $this->actingAs($user)->postJson("/api/v1/requests/{$request->id}/validate", $this->body($decision))
                 ->assertForbidden()
                 ->assertJsonPath('error.code', 'SOD_OWN_ENTRY')
-                ->assertJsonPath('error.message', 'Anda tidak dapat memvalidasi request yang Anda entry sendiri');
+                ->assertJsonPath('error.message', 'Anda tidak dapat memvalidasi permintaan yang Anda buat sendiri');
         }
         $this->assertSame('in_review', $request->fresh()->status->value);
         $this->assertFalse($user->can('validate', $request), 'the policy answers the same for can() checks');
@@ -99,7 +99,7 @@ class RequestValidationSodTest extends TestCase
 
         $this->actingAs($submitter)->postJson("/api/v1/requests/{$erp->id}/validate", $this->body('validate'))
             ->assertForbidden()->assertJsonPath('error.code', 'SOD_OWN_COMPLETION')
-            ->assertJsonPath('error.message', 'Anda tidak dapat memvalidasi request yang Anda lengkapi sendiri');
+            ->assertJsonPath('error.message', 'Anda tidak dapat memvalidasi permintaan yang Anda lengkapi sendiri');
         // The one who completed it is a different Admin without validate rights: 403 FORBIDDEN, not a duty code.
         $this->actingAs($this->admin)->postJson("/api/v1/requests/{$erp->id}/validate", $this->body('validate'))
             ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');

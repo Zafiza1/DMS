@@ -16,6 +16,7 @@ import {
 import PanelHeader from './PanelHeader'
 import { DRAG_TYPE } from './planModel'
 import { tr } from '../../i18n'
+import { typeName } from '../../labels'
 
 const DND_TYPE = 'application/x-dms-cylinders'
 
@@ -57,11 +58,11 @@ export default function OrderPool({ trips, canMove, blockedReason, onMove, onAdd
 
   return (
     <section aria-labelledby="pool-heading" className="flex min-h-0 flex-1 flex-col gap-2 p-3 text-[13px]">
-      <PanelHeader id="pool-heading" icon="inbox" title={tr('Daftar request', 'Request list')}>
+      <PanelHeader id="pool-heading" icon="inbox" title={tr('Daftar permintaan', 'Request list')}>
         {tr('Seret ke armada, atau tekan +.', 'Drag onto a vehicle, or press +.')}
       </PanelHeader>
 
-      <form role="search" aria-label={tr('Filter order', 'Order filters')} onSubmit={(e) => e.preventDefault()} className="grid grid-cols-[minmax(0,1fr)_10rem] gap-2">
+      <form role="search" aria-label={tr('Filter pesanan', 'Order filters')} onSubmit={(e) => e.preventDefault()} className="grid grid-cols-[minmax(0,1fr)_10rem] gap-2">
         <input type="search" value={params.get('q') || ''} onChange={(e) => setFilter('q', e.target.value)} className="input"
           aria-label={tr('Cari (kode, ref, lokasi)', 'Search (code, ref, location)')} placeholder={tr('Cari kode, ref, lokasi…', 'Search code, ref, location…')} />
         <select value={params.get('priority') || ''} onChange={(e) => setFilter('priority', e.target.value)} aria-label={tr('Prioritas', 'Priority')} className="input">
@@ -80,7 +81,7 @@ export default function OrderPool({ trips, canMove, blockedReason, onMove, onAdd
         <Field label={tr('Jenis', 'Type')}>
           <select value={params.get('type') || ''} onChange={(e) => setFilter('type', e.target.value)} className="input">
             <option value="">{tr('Semua', 'All')}</option>
-            {(types.data || []).map((t) => <option key={t.id || t.code} value={t.code}>{t.name}</option>)}
+            {(types.data || []).map((t) => <option key={t.id || t.code} value={t.code}>{typeName(t)}</option>)}
           </select>
         </Field>
         <Field label={tr('Departemen', 'Department')}>
@@ -110,17 +111,17 @@ export default function OrderPool({ trips, canMove, blockedReason, onMove, onAdd
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p role="status" aria-live="polite" data-testid="pool-count" className="text-xs text-slate-500">
-          {meta ? tr(`Menampilkan ${meta.shown} dari ${meta.total} order`, `Showing ${meta.shown} of ${meta.total} orders`) : pool.isLoading ? tr('Memuat order…', 'Loading orders…') : ''}
+          {meta ? tr(`Menampilkan ${meta.shown} dari ${meta.total} pesanan`, `Showing ${meta.shown} of ${meta.total} orders`) : pool.isLoading ? tr('Memuat pesanan…', 'Loading orders…') : ''}
         </p>
         {activeCount > 0 && <button type="button" onClick={clear} className="btn btn-ghost btn-sm">{tr('Hapus filter', 'Clear filters')} ({activeCount})</button>}
       </div>
 
-      {pool.error && <Alert tone="error">{tr('Order tidak dapat dimuat', 'Orders could not be loaded')}: {pool.error.message}</Alert>}
-      {pool.isLoading ? <Loading label={tr('Memuat order…', 'Loading orders…')} /> : rows.length === 0 && !pool.error ? (
-        <EmptyState icon="inbox" title={activeCount ? tr('Tidak ada order yang cocok', 'No matching orders') : tr('Tidak ada order siap direncanakan', 'No orders ready to plan')}>
+      {pool.error && <Alert tone="error">{tr('Pesanan tidak dapat dimuat', 'Orders could not be loaded')}: {pool.error.message}</Alert>}
+      {pool.isLoading ? <Loading label={tr('Memuat pesanan…', 'Loading orders…')} /> : rows.length === 0 && !pool.error ? (
+        <EmptyState icon="inbox" title={activeCount ? tr('Tidak ada pesanan yang cocok', 'No matching orders') : tr('Tidak ada pesanan siap direncanakan', 'No orders ready to plan')}>
           {activeCount ? tr('Ubah atau hapus filter.', 'Change or clear the filters.') : (
             <>
-              {tr('Order yang sudah divalidasi dan masih bersisa muncul di sini. Order yang sudah dimasukkan ke draf rencana lain tidak tampil lagi.', 'Validated orders with quantity left appear here. Orders already placed in another draft plan no longer appear.')}{' '}
+              {tr('Pesanan yang sudah divalidasi dan masih bersisa muncul di sini. Pesanan yang sudah dimasukkan ke draf rencana lain tidak tampil lagi.', 'Validated orders with quantity left appear here. Orders already placed in another draft plan no longer appear.')}{' '}
               <Link to="/plans?status=draft" className="font-medium text-blue-600 hover:text-blue-800">{tr('Lihat draf rencana', 'See draft plans')}</Link>
             </>
           )}
@@ -191,7 +192,7 @@ function OrderRow({ order, trips, canMove, blockedReason, open, onToggle, onMove
           </p>
         )}
       </div>
-      {order.urgentReason && <p className="mx-3 mb-3 rounded-md bg-red-50 px-2 py-1 text-xs text-red-800">{tr('Alasan urgent', 'Urgent reason')}: {order.urgentReason}</p>}
+      {order.urgentReason && <p className="mx-3 mb-3 rounded-md bg-red-50 px-2 py-1 text-xs text-red-800">{tr('Alasan mendesak', 'Urgent reason')}: {order.urgentReason}</p>}
       {open && (
         <div id={panelId} className="space-y-3 border-t border-slate-100 p-3">
           {cylinders.map((item) => (

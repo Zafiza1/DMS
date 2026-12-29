@@ -16,6 +16,7 @@ use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Shared\Services\CodeSequence;
 use App\Models\User;
 use App\Support\Errors\ApiProblem;
+use App\Support\Language\Language;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -114,7 +115,7 @@ class PlanBuilder
         $errors = [];
         foreach ($requests as $request) {
             if ($request->status !== RequestStatus::Validated) {
-                $errors[] = "Request {$request->code} is {$request->status->value}; only validated requests can be planned.";
+                $errors[] = Language::pick("Permintaan {$request->code} berstatus ".Language::term($request->status->value).'; hanya permintaan yang sudah divalidasi yang dapat direncanakan.', "Request {$request->code} is ".Language::term($request->status->value).'; only validated requests can be planned.');
             }
         }
 
@@ -126,7 +127,7 @@ class PlanBuilder
             ->get();
         foreach ($taken->unique('distribution_request_id') as $shipment) {
             $code = $requests->firstWhere('id', $shipment->distribution_request_id)?->code;
-            $errors[] = "Request {$code} is already in plan {$shipment->plan->code}.";
+            $errors[] = Language::pick("Permintaan {$code} sudah ada di rencana {$shipment->plan->code}.", "Request {$code} is already in plan {$shipment->plan->code}.");
         }
 
         if ($errors !== []) {

@@ -34,9 +34,9 @@ export default function ChecklistPage({ session, data, actions }) {
 
   return (
     <div className="pb-28">
-      <TopBar title="Checklist kendaraan" subtitle={`${trip.code} · ${trip.vehicle?.plate || ''}`} back={`/trips/${id}`} />
+      <TopBar title="Daftar periksa kendaraan" subtitle={`${trip.code} · ${trip.vehicle?.plate || ''}`} back={`/trips/${id}`} />
       {template.length === 0 ? (
-        <p className="card p-6 text-center text-sm text-slate-600">Daftar checklist belum tersimpan di perangkat. Sambungkan ke internet lalu tekan Perbarui di daftar perjalanan.</p>
+        <p className="card p-6 text-center text-sm text-slate-600">Daftar periksa belum tersimpan di perangkat. Sambungkan ke internet lalu tekan Perbarui di daftar perjalanan.</p>
       ) : (
         <ol className="space-y-3">
           {template.map((item, n) => {
@@ -64,8 +64,8 @@ export default function ChecklistPage({ session, data, actions }) {
       {template.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-white p-4">
           <div className="mx-auto max-w-xl space-y-2">
-            {critical.length > 0 && <p role="alert" className="text-sm font-medium text-red-700">Item kritis tidak baik: kendaraan akan diblokir dan perjalanan tidak bisa dimulai. Supervisor akan diberi tahu.</p>}
-            <BigButton onClick={submit} disabled={!payload || busy}>{busy ? 'Menyimpan…' : payload ? 'Kirim checklist' : `Jawab semua item (${answered}/${template.length})`}</BigButton>
+            {critical.length > 0 && <p role="alert" className="text-sm font-medium text-red-700">Butir kritis tidak baik: kendaraan akan diblokir dan perjalanan tidak bisa dimulai. Supervisor akan diberi tahu.</p>}
+            <BigButton onClick={submit} disabled={!payload || busy}>{busy ? 'Menyimpan…' : payload ? 'Kirim daftar periksa' : `Jawab semua butir (${answered}/${template.length})`}</BigButton>
           </div>
         </div>
       )}

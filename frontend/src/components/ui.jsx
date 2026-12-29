@@ -47,7 +47,7 @@ export function PriorityBadge({ priority, emergency = false, emergencyReason }) 
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       <Badge tone={info.tone}>{info.label}</Badge>
-      {emergency && <Badge tone="solidRed" title={emergencyReason || tr('Request darurat', 'Emergency request')}><Icon name="zap" className="size-3" />{tr('Darurat', 'Emergency')}</Badge>}
+      {emergency && <Badge tone="solidRed" title={emergencyReason || tr('Permintaan darurat', 'Emergency request')}><Icon name="zap" className="size-3" />{tr('Darurat', 'Emergency')}</Badge>}
     </span>
   )
 }

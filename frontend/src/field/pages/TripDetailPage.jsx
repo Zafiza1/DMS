@@ -54,21 +54,21 @@ export default function TripDetailPage({ session, data, actions }) {
         {!view.cancelled && (!view.started || view.startPending || view.checkin.pending || view.checklist.pending) && (
           <Section title="Persiapan berangkat" icon="clipboardCheck">
             <ol className="space-y-3">
-              <Step n={1} title="Check-in" done={view.checkin.done} pending={view.checkin.pending}
-                hint={!view.me ? 'Anda tidak terdaftar sebagai kru perjalanan ini.' : !view.checkin.open && view.checkin.opensAt ? `Check-in dibuka pukul ${timeOf(view.checkin.opensAt.toISOString())}${dayLabel(trip.date, data.now) === 'Hari ini' ? '' : `, ${dayLabel(trip.date, data.now).toLowerCase()}`}.` : null}>
-                {view.checkin.can && <BigButton onClick={() => record('checkin', 'checkin')} disabled={busy !== null}><Icon name="checkCircle" className="size-5" />{busy === 'checkin' ? 'Menyimpan…' : 'Check-in sekarang'}</BigButton>}
+              <Step n={1} title="Lapor hadir" done={view.checkin.done} pending={view.checkin.pending}
+                hint={!view.me ? 'Anda tidak terdaftar sebagai kru perjalanan ini.' : !view.checkin.open && view.checkin.opensAt ? `Lapor hadir dibuka pukul ${timeOf(view.checkin.opensAt.toISOString())}${dayLabel(trip.date, data.now) === 'Hari ini' ? '' : `, ${dayLabel(trip.date, data.now).toLowerCase()}`}.` : null}>
+                {view.checkin.can && <BigButton onClick={() => record('checkin', 'checkin')} disabled={busy !== null}><Icon name="checkCircle" className="size-5" />{busy === 'checkin' ? 'Menyimpan…' : 'Lapor hadir sekarang'}</BigButton>}
               </Step>
               {view.isDriver && (
-                <Step n={2} title="Checklist kendaraan" done={view.checklist.done} pending={view.checklist.pending}
-                  hint={!trip.vehicle ? 'Kendaraan belum ditentukan oleh Supervisor.' : !view.checkin.open ? 'Checklist dibuka bersamaan dengan check-in.' : null}>
-                  {view.checklist.can && <Link to={`/trips/${trip.id}/checklist`} className="btn btn-primary min-h-14 w-full rounded-xl text-base font-semibold"><Icon name="clipboard" className="size-5" />Isi checklist</Link>}
+                <Step n={2} title="Daftar periksa kendaraan" done={view.checklist.done} pending={view.checklist.pending}
+                  hint={!trip.vehicle ? 'Kendaraan belum ditentukan oleh Supervisor.' : !view.checkin.open ? 'Daftar periksa dibuka bersamaan dengan lapor hadir.' : null}>
+                  {view.checklist.can && <Link to={`/trips/${trip.id}/checklist`} className="btn btn-primary min-h-14 w-full rounded-xl text-base font-semibold"><Icon name="clipboard" className="size-5" />Isi daftar periksa</Link>}
                 </Step>
               )}
               <Step n={view.isDriver ? 3 : 2} title="Mulai perjalanan" done={view.started} pending={view.startPending}>
                 {!view.started && view.start.reasons.length > 0 && (
                   <ul className="space-y-1 text-sm text-slate-600">{view.start.reasons.map((code) => <li key={code} className="flex gap-2"><Icon name="info" className="mt-0.5 size-4 shrink-0 text-slate-400" />{reasonText(code)}</li>)}</ul>
                 )}
-                {view.start.warnings.includes('CHECKLIST_NONCRITICAL_FAILED') && !view.started && <p className="text-sm text-amber-700">Ada item checklist non-kritis yang tidak baik. Perjalanan tetap boleh dimulai.</p>}
+                {view.start.warnings.includes('CHECKLIST_NONCRITICAL_FAILED') && !view.started && <p className="text-sm text-amber-700">Ada butir pemeriksaan non-kritis yang tidak baik. Perjalanan tetap boleh dimulai.</p>}
                 {view.start.can && <BigButton tone="success" onClick={() => setConfirmStart(true)} disabled={busy !== null}><Icon name="truck" className="size-5" />Mulai perjalanan</BigButton>}
               </Step>
             </ol>
@@ -101,8 +101,8 @@ export default function TripDetailPage({ session, data, actions }) {
           <ul className="mt-3 divide-y divide-line">
             {view.crew.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <span className="min-w-0"><span className="font-medium text-slate-800">{c.name}</span>{c.id === view.me?.id && <span className="text-slate-500"> (Anda)</span>}<span className="block text-xs text-slate-500">{c.role === 'driver' ? 'Sopir' : 'Helper'}</span></span>
-                {c.checkedIn ? <Badge tone="emerald">Sudah check-in</Badge> : c.pending ? <Badge tone="amber">Menunggu terkirim</Badge> : <Badge>Belum check-in</Badge>}
+                <span className="min-w-0"><span className="font-medium text-slate-800">{c.name}</span>{c.id === view.me?.id && <span className="text-slate-500"> (Anda)</span>}<span className="block text-xs text-slate-500">{c.role === 'driver' ? 'Sopir' : 'Kernet'}</span></span>
+                {c.checkedIn ? <Badge tone="emerald">Sudah lapor hadir</Badge> : c.pending ? <Badge tone="amber">Menunggu terkirim</Badge> : <Badge>Belum lapor hadir</Badge>}
               </li>
             ))}
           </ul>

@@ -43,7 +43,7 @@ export default function FleetVehicleForm() {
   })
 
   if (creating && !can(...FLEET_MAINTAINERS)) {
-    return <NotPermitted back="/fleet/vehicles" label={tr('Kendaraan', 'Vehicles')} what="add vehicles" />
+    return <NotPermitted back="/fleet/vehicles" label={tr('Kendaraan', 'Vehicles')} what={tr('menambah kendaraan', 'add vehicles')} />
   }
   if (!creating && isLoading) return <Loading />
   if (loadError) return <Alert tone="error" title={tr('Kendaraan tidak dapat dibuka', 'Could not open the vehicle')}>{loadErrorMessage(loadError)}</Alert>
@@ -111,13 +111,13 @@ function VehicleEditor({ vehicle }) {
         back={vehicle ? { to: `/fleet/vehicles/${vehicle.id}`, label: tr('Detail kendaraan', 'Vehicle detail') } : { to: '/fleet/vehicles', label: tr('Kendaraan', 'Vehicles') }}
         title={creating ? tr('Tambah kendaraan', 'Add vehicle') : <span className="font-mono">{vehicle.plateNo}</span>}
         meta={vehicle && <StatusBadge kind="vehicle" status={vehicle.status} />}
-        description={creating ? tr('Daftarkan kendaraan agar perencana dapat menugaskannya ke trip.', 'Register a vehicle so planners can assign it to trips.') : `${vehicle.type} · ${Object.fromEntries(OWNERSHIP)[vehicle.ownership] || vehicle.ownership}`}
+        description={creating ? tr('Daftarkan kendaraan agar perencana dapat menugaskannya ke perjalanan.', 'Register a vehicle so planners can assign it to trips.') : `${vehicle.type} · ${Object.fromEntries(OWNERSHIP)[vehicle.ownership] || vehicle.ownership}`}
       />
 
       <div className="grid items-start gap-3 lg:grid-cols-3">
         <form
           onSubmit={(e) => { e.preventDefault(); save.mutate() }}
-          aria-label={tr('Data master kendaraan', 'Vehicle master data')}
+          aria-label={tr('Data induk kendaraan', 'Vehicle master data')}
           className="card grid gap-3 p-4 text-sm sm:grid-cols-2 sm:p-4 lg:col-span-2"
         >
           <div className="sm:col-span-2">
@@ -159,7 +159,7 @@ function VehicleEditor({ vehicle }) {
               {err('capacity_deck_area_m2')}
             </label>
             <div className="flex flex-col gap-1">
-              <span className="text-xs text-gray-500">Load space L × W × H (m)</span>
+              <span className="text-xs text-gray-500">{tr('Ruang muat P × L × T (m)', 'Load space L × W × H (m)')}</span>
               <div className="flex gap-1">
                 <input type="number" min="0.01" step="any" aria-label={tr('Panjang (m)', 'Length (m)')} value={form.length} onChange={set('length')} className={`${input} w-full`} />
                 <input type="number" min="0.01" step="any" aria-label={tr('Lebar (m)', 'Width (m)')} value={form.width} onChange={set('width')} className={`${input} w-full`} />
@@ -198,7 +198,7 @@ function VehicleEditor({ vehicle }) {
               {err('fuel_type')}
             </label>
 
-            <Section title={tr('Dokumen & pajak', 'Documents & tax')} description={tr(`Isi nomor dan masa berlaku; status kedaluwarsa dihitung otomatis.${creating ? ' Berkas (scan/foto) dapat diunggah setelah kendaraan disimpan.' : ''}`, `Enter the number and expiry; the expiry status is computed.${creating ? ' Files (scans/photos) can be uploaded once the vehicle is saved.' : ''}`)} />
+            <Section title={tr('Dokumen & pajak', 'Documents & tax')} description={tr(`Isi nomor dan masa berlaku; status kedaluwarsa dihitung otomatis.${creating ? ' Berkas (pindaian/foto) dapat diunggah setelah kendaraan disimpan.' : ''}`, `Enter the number and expiry; the expiry status is computed.${creating ? ' Files (scans/photos) can be uploaded once the vehicle is saved.' : ''}`)} />
             {DOCUMENT_FIELDS.map((d) => (
               <div key={d.type} className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
                 {field(d.no, d.type === 'insurance' ? 'insurance_policy_no' : `${d.type}_no`, tr(`No. ${DOCUMENT_LABELS[d.type]}`, `${DOCUMENT_LABELS[d.type]} no.`), { maxLength: 60 })}
@@ -213,10 +213,10 @@ function VehicleEditor({ vehicle }) {
             {field('odometerReadOn', 'odometer_read_on', tr('Tanggal baca odometer', 'Odometer read on'), { type: 'date' })}
             {field('requiredLicenseClass', 'required_license_class', tr('Kelas SIM wajib', 'Required licence class'), { maxLength: 10, placeholder: tr('mis. B1, B2 Umum', 'e.g. B1, B2 Umum') })}
             <label className="flex flex-col gap-1">
-              <span className="text-xs text-gray-500">{tr('Depo asal', 'Home depot')}</span>
+              <span className="text-xs text-gray-500">{tr('Depot asal', 'Home depot')}</span>
               <select value={form.homeDepotId} onChange={set('homeDepotId')} className={input}>
                 <option value="">{tr('— tidak ada —', '— none —')}</option>
-                {form.homeDepotId && !depotList.some((l) => l.id === form.homeDepotId) && <option value={form.homeDepotId}>{tr('(depo saat ini)', '(current depot)')}</option>}
+                {form.homeDepotId && !depotList.some((l) => l.id === form.homeDepotId) && <option value={form.homeDepotId}>{tr('(depot saat ini)', '(current depot)')}</option>}
                 {depotList.map((l) => <option key={l.id} value={l.id}>{l.name}{l.code ? ` (${l.code})` : ''}</option>)}
               </select>
               {depots.isError && <span className="text-xs text-slate-500">{tr('Daftar gudang tidak dapat dimuat.', 'The warehouse list could not be loaded.')}</span>}
@@ -279,8 +279,8 @@ function StatusPanel({ vehicle, onChanged }) {
   return (
     <section aria-labelledby="status-heading" className="card p-4 text-sm">
       <h3 id="status-heading" className="font-semibold text-slate-900">{tr('Ubah status', 'Change status')}</h3>
-      <p className="mb-3 text-xs text-slate-500">{tr('Kendaraan yang sedang perawatan, downtime, atau pensiun tidak dapat dimasukkan ke trip.', 'Vehicles in maintenance, downtime or retired cannot be put on trips.')}</p>
-      {vehicle.status === 'assigned' && <Alert tone="info" className="mb-3">{tr('Sedang ditugaskan ke trip (diatur sistem).', 'Currently assigned to trips (set by the system).')}</Alert>}
+      <p className="mb-3 text-xs text-slate-500">{tr('Kendaraan yang sedang perawatan, kerusakan, atau pensiun tidak dapat dimasukkan ke perjalanan.', 'Vehicles in maintenance, downtime or retired cannot be put on trips.')}</p>
+      {vehicle.status === 'assigned' && <Alert tone="info" className="mb-3">{tr('Sedang ditugaskan ke perjalanan (diatur sistem).', 'Currently assigned to trips (set by the system).')}</Alert>}
       <label className="mb-3 flex flex-col gap-1">
         <span className="text-xs font-medium text-slate-600">{tr('Status baru', 'New status')}</span>
         <select value={status} onChange={(e) => setStatus(e.target.value)} className="border px-3 py-2">
@@ -292,7 +292,7 @@ function StatusPanel({ vehicle, onChanged }) {
         <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder={tr('Alasan, bengkel, perkiraan kembali…', 'Reason, workshop, expected return…')} className="border px-3 py-2" />
       </label>
       <button type="button" onClick={() => change.mutate()} disabled={change.isPending || status === vehicle.status} className="btn btn-secondary w-full">
-        {change.isPending ? 'Updating…' : tr('Perbarui status', 'Update status')}
+        {change.isPending ? tr('Memperbarui…', 'Updating…') : tr('Perbarui status', 'Update status')}
       </button>
       {change.error && <p role="alert" className="mt-2 text-red-600">{change.error.message}</p>}
       {change.isSuccess && <p role="status" className="mt-2 font-medium text-emerald-700">{tr('Status diperbarui', 'Status updated')}</p>}
@@ -335,14 +335,14 @@ function AvailabilityPanel({ vehicle }) {
       {result && !isFetching && (
         <div>
           <p className={`mb-2 font-medium ${result.available ? 'text-green-700' : 'text-red-700'}`}>
-            {result.available ? tr('Tersedia', 'Available') : tr('Tidak tersedia', 'Not available')} on {result.date}{result.shift ? ` (${result.shift})` : ''}
+            {result.available ? tr('Tersedia', 'Available') : tr('Tidak tersedia', 'Not available')} {tr('pada', 'on')} {result.date}{result.shift ? ` (${result.shift})` : ''}
             {!['available', 'assigned'].includes(result.vehicleStatus) && tr(` — kendaraan berstatus ${result.vehicleStatus}`, ` — vehicle is ${result.vehicleStatus}`)}
           </p>
           {result.conflicts.length > 0 && (
             <ul className="space-y-1">
               {result.conflicts.map((c) => (
                 <li key={c.tripId} className="rounded bg-gray-50 px-2 py-1 text-xs">
-                  <span className="font-mono">{c.tripCode}</span> in <span className="font-mono">{c.planCode}</span> ({(c.planStatus || tr('tanpa rencana', 'no plan')).replace('_', ' ')})
+                  <span className="font-mono">{c.tripCode}</span> {tr('di', 'in')} <span className="font-mono">{c.planCode}</span> ({(c.planStatus || tr('tanpa rencana', 'no plan')).replace('_', ' ')})
                   {c.shift && `, shift ${c.shift}`}
                   <span className={`ml-1 rounded px-1 ${c.committed ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}`}>{c.committed ? 'booked' : tr('sementara (draf)', 'tentative (draft)')}</span>
                 </li>

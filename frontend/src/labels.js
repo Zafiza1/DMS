@@ -30,7 +30,7 @@ export const REQUEST_STATUS = {
   in_review: entry('indigo', ['Ditinjau', 'In review'], ['Menunggu validasi Supervisor.', 'Waiting for Supervisor validation.']),
   validated: entry('emerald', ['Siap direncanakan', 'Ready to plan'], ['Sudah divalidasi; menunggu masuk rencana distribusi.', 'Validated; waiting to be put on a distribution plan.']),
   revision: entry('amber', ['Perlu revisi', 'Needs revision'], ['Dikembalikan ke Admin Distribusi untuk diperbaiki dan diajukan ulang.', 'Returned to Distribution Admin to fix and resubmit.']),
-  rejected: entry('red', ['Ditolak', 'Rejected'], ['Admin dapat merevisi lalu mengajukan lagi untuk approval.', 'Admin can correct it and submit it for approval again.']),
+  rejected: entry('red', ['Ditolak', 'Rejected'], ['Admin dapat merevisi lalu mengajukan lagi untuk persetujuan.', 'Admin can correct it and submit it for approval again.']),
   planned: entry('violet', ['Direncanakan', 'Planned'], ['Masuk rencana yang disetujui, kendaraan dan kru sudah ditetapkan.', 'On an approved plan with vehicle and crew assigned.']),
   in_progress: entry('cyan', ['Dalam pengiriman', 'In delivery'], ['Pengiriman sedang berjalan.', 'Delivery is under way.']),
   reconciliation: entry('orange', ['Rekonsiliasi', 'Reconciliation'], ['Sudah terkirim; jumlah dan dokumen sedang diperiksa.', 'Delivered; quantities and documents are being checked.']),
@@ -40,24 +40,24 @@ export const REQUEST_STATUS = {
 
 /** What happens next for a request in each status, as shown under its progress tracker. */
 export const REQUEST_NEXT = wording({
-  draft: ['Admin Distribusi melengkapi request, lalu mengajukannya ke Supervisor.', 'Distribution Admin completes the request, then submits it to the Supervisor.'],
-  in_review: ['Supervisor memeriksa request, menetapkan prioritas operasional, dan memvalidasinya.', 'The Supervisor checks the request, sets the operational priority and validates it.'],
-  validated: ['Supervisor memasukkan request ke rencana distribusi dengan kendaraan dan kru.', 'The Supervisor puts the request on a distribution plan with vehicle and crew.'],
-  revision: ['Admin Distribusi memperbaiki request dan mengajukannya ulang.', 'Distribution Admin fixes the request and resubmits it.'],
+  draft: ['Admin Distribusi melengkapi permintaan, lalu mengajukannya ke Supervisor.', 'Distribution Admin completes the request, then submits it to the Supervisor.'],
+  in_review: ['Supervisor memeriksa permintaan, menetapkan prioritas operasional, dan memvalidasinya.', 'The Supervisor checks the request, sets the operational priority and validates it.'],
+  validated: ['Supervisor memasukkan permintaan ke rencana distribusi dengan kendaraan dan kru.', 'The Supervisor puts the request on a distribution plan with vehicle and crew.'],
+  revision: ['Admin Distribusi memperbaiki permintaan dan mengajukannya ulang.', 'Distribution Admin fixes the request and resubmits it.'],
   planned: ['perjalanan berangkat sesuai rencana yang disetujui.', 'the trip departs as the approved plan says.'],
   in_progress: ['sopir menyelesaikan pengiriman.', 'the driver completes the delivery.'],
-  reconciliation: ['Distribusi memeriksa jumlah dan dokumen terkirim, lalu menutup request.', 'Distribution checks delivered quantities and documents, then closes the request.'],
-  closed: ['tidak ada, request sudah selesai.', 'nothing, the request is finished.'],
-  cancelled: ['tidak ada, request dibatalkan.', 'nothing, the request was cancelled.'],
-  rejected: ['Admin Distribusi merevisi request dan mengajukannya lagi.', 'Distribution Admin corrects the request and submits it again.'],
+  reconciliation: ['Distribusi memeriksa jumlah dan dokumen terkirim, lalu menutup permintaan.', 'Distribution checks delivered quantities and documents, then closes the request.'],
+  closed: ['tidak ada, permintaan sudah selesai.', 'nothing, the request is finished.'],
+  cancelled: ['tidak ada, permintaan dibatalkan.', 'nothing, the request was cancelled.'],
+  rejected: ['Admin Distribusi merevisi permintaan dan mengajukannya lagi.', 'Distribution Admin corrects the request and submits it again.'],
 })
 
 export const PLAN_STATUS = {
   draft: entry('slate', ['Draf', 'Draft'], ['Sedang disusun perencana.', 'Being prepared by the planner.']),
-  pending_approval: entry('amber', ['Menunggu persetujuan', 'Awaiting approval'], ['Sudah diajukan; Manager Distribusi harus menyetujuinya.', 'Submitted; a Distribution Manager must approve it.']),
+  pending_approval: entry('amber', ['Menunggu persetujuan', 'Awaiting approval'], ['Sudah diajukan; Manajer Distribusi harus menyetujuinya.', 'Submitted; a Distribution Manager must approve it.']),
   active: entry('emerald', ['Aktif', 'Active'], ['Disetujui — rencana ini yang diikuti perjalanan.', 'Approved — this is the plan the trips follow.']),
   superseded: entry('slate', ['Digantikan', 'Superseded'], ['Diganti rencana yang lebih baru.', 'Replaced by a newer plan.']),
-  cancelled: entry('red', ['Dibatalkan', 'Cancelled'], ['Dibatalkan; request-nya kembali ke antrean.', 'Cancelled; its requests went back to the queue.']),
+  cancelled: entry('red', ['Dibatalkan', 'Cancelled'], ['Dibatalkan; permintaannya kembali ke antrean.', 'Cancelled; its requests went back to the queue.']),
 }
 
 export const CHANGE_STATUS = {
@@ -71,7 +71,7 @@ export const VEHICLE_STATUS = {
   available: entry('emerald', ['Tersedia', 'Available']),
   assigned: entry('blue', ['Bertugas', 'Assigned to trips']),
   maintenance: entry('amber', ['Perawatan', 'Maintenance']),
-  downtime: entry('red', ['Downtime', 'Downtime']),
+  downtime: entry('red', ['Kerusakan', 'Downtime']),
   retired: entry('slate', ['Dipensiunkan', 'Retired']),
 }
 
@@ -84,13 +84,13 @@ export const TRIP_STATUS = {
   in_transit: entry('cyan', ['Di perjalanan', 'In transit']),
   partially_completed: entry('amber', ['Selesai sebagian', 'Partially completed']),
   completed: entry('emerald', ['Selesai', 'Completed']),
-  returned: entry('emerald', ['Kembali ke depo', 'Returned']),
+  returned: entry('emerald', ['Kembali ke depot', 'Returned']),
   closed: entry('slate', ['Ditutup', 'Closed']),
   cancelled: entry('red', ['Dibatalkan', 'Cancelled']),
 }
 
 export const PRIORITY = {
-  urgent: entry('red', ['Urgent', 'Urgent']),
+  urgent: entry('red', ['Mendesak', 'Urgent']),
   high: entry('orange', ['Tinggi', 'High']),
   normal: entry('slate', ['Normal', 'Normal']),
   low: entry('gray', ['Rendah', 'Low']),
@@ -98,11 +98,11 @@ export const PRIORITY = {
 
 export const ROLE_LABELS = wording({
   super_admin: ['Super Admin', 'Super Admin'],
-  manager: ['Manager Distribusi', 'Distribution Manager'],
+  manager: ['Manajer Distribusi', 'Distribution Manager'],
   supervisor: ['Supervisor', 'Supervisor'],
   dist_admin: ['Admin Distribusi', 'Distribution Admin'],
   driver: ['Sopir', 'Driver'],
-  helper: ['Helper', 'Helper'],
+  helper: ['Kernet', 'Helper'],
   requester: ['Pemohon', 'Requester'],
   approver: ['Penyetuju departemen', 'Department approver'],
   planner: ['Perencana', 'Planner'],
@@ -125,7 +125,7 @@ export const APPROVAL_ACTIONS = wording({
   revision: ['Diminta revisi', 'Revision requested'],
   reject: ['Ditolak', 'Rejected'],
   validate: ['Divalidasi Distribusi', 'Validated by Distribution'],
-  emergency_approve: ['Emergency disetujui', 'Emergency approved'],
+  emergency_approve: ['Darurat disetujui', 'Emergency approved'],
   cancel: ['Dibatalkan', 'Cancelled'],
 })
 
@@ -137,8 +137,8 @@ export const VIOLATIONS = wording({
   CARGO_INCOMPATIBLE: ['Muatan tidak boleh diangkut bersama', 'Cargo cannot travel together'],
   LOADING_INCOMPLETE: ['Barang belum selesai dimuat', 'Goods are not fully loaded'],
   LOADING_CHECK_MISSING: ['Pemeriksaan muat belum disetujui', 'The loading check is not approved yet'],
-  CHECKLIST_INCOMPLETE: ['Checklist kendaraan belum selesai', 'The vehicle checklist is not complete'],
-  CREW_NOT_CHECKED_IN: ['Belum semua kru check-in', 'Not all crew have checked in'],
+  CHECKLIST_INCOMPLETE: ['Daftar periksa kendaraan belum selesai', 'The vehicle checklist is not complete'],
+  CREW_NOT_CHECKED_IN: ['Belum semua kru lapor hadir', 'Not all crew have checked in'],
   VEHICLE_DOWNTIME: ['Kendaraan sedang tidak dapat dipakai', 'The vehicle is out of service'],
   CARGO_NOT_ELIGIBLE: ['Kendaraan tidak diizinkan untuk muatan ini', 'Vehicle not allowed for this cargo'],
   CREW_DOUBLE_BOOKED: ['Kru sudah dijadwalkan', 'Crew already booked'],
@@ -184,3 +184,22 @@ export const violationTitle = (code) => VIOLATIONS[code] || titleCase(String(cod
 export const roleLabel = (r) => ROLE_LABELS[r] || titleCase(r)
 export const vehicleType = (code) => (code ? VEHICLE_TYPES[code] || titleCase(code) : '—')
 export const pick = (pairs, value) => (pairs.find(([v]) => v === value)?.[1]) || titleCase(value)
+
+/** Request types as the seeder names them (English) with the Indonesian wording. */
+const REQUEST_TYPES = {
+  DLV: ['Pengiriman penjualan', 'Sales Delivery'],
+  PUP: ['Pengambilan pembelian', 'Purchase Pickup'],
+  RET: ['Pengambilan retur', 'Return Pickup'],
+  MOV: ['Perpindahan internal', 'Internal Movement'],
+  TRF: ['Pemindahan aset', 'Asset Transfer'],
+  SRV: ['Permintaan servis', 'Service Request'],
+  DOC: ['Pengantaran dokumen', 'Document Transport'],
+  SPC: ['Permintaan khusus', 'Special Request'],
+}
+
+/** Name of a request type in the current language; a name someone changed in the settings is shown as they wrote it. */
+export function typeName(type) {
+  const known = REQUEST_TYPES[type?.code]
+  if (known && (!type.name || type.name === known[1])) return tr(...known)
+  return type?.name || type?.code || ''
+}

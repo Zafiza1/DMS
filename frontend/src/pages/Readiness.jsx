@@ -11,9 +11,9 @@ import { SUPERVISOR_ONLY, retryNetworkOnly } from './FleetModel'
 export const WARNING_LABELS = {
   get VEHICLE_DOCUMENT_EXPIRED() { return tr('Dokumen kendaraan kedaluwarsa', 'Vehicle document expired') },
   get CREW_DOCUMENT_EXPIRED() { return tr('Dokumen kru kedaluwarsa', 'Crew document expired') },
-  get CHECKLIST_NONCRITICAL_FAILED() { return tr('Item checklist tidak kritis gagal', 'Non-critical checklist item failed') },
+  get CHECKLIST_NONCRITICAL_FAILED() { return tr('Butir pemeriksaan tidak kritis gagal', 'Non-critical checklist item failed') },
 }
-const DOCUMENTS = { stnk: 'STNK', kir: 'KIR', get insurance() { return tr('Asuransi', 'Insurance') }, get license() { return tr('SIM', 'Licence') }, checklist: 'Checklist' }
+const DOCUMENTS = { stnk: 'STNK', kir: 'KIR', get insurance() { return tr('Asuransi', 'Insurance') }, get license() { return tr('SIM', 'Licence') }, get checklist() { return tr('Daftar periksa', 'Checklist') } }
 export const CLEARABLE = 'CHECKLIST_NONCRITICAL_FAILED'
 
 /**
@@ -36,7 +36,7 @@ export default function Readiness() {
   })
 
   if (!allowed) {
-    return <Alert tone="warning" title={tr('Tidak ada akses', 'No access')}>{tr('Anda tidak memiliki akses ke peringatan kesiapan. Halaman ini untuk Supervisor dan Manager.', 'You do not have access to readiness warnings. This page is for Supervisors and Managers.')}</Alert>
+    return <Alert tone="warning" title={tr('Tidak ada akses', 'No access')}>{tr('Anda tidak memiliki akses ke peringatan kesiapan. Halaman ini untuk Supervisor dan Manajer.', 'You do not have access to readiness warnings. This page is for Supervisors and Managers.')}</Alert>
   }
   const rows = data?.data || []
   const next = data?.meta?.nextCursor
@@ -83,10 +83,10 @@ function WarningRow({ w, canClear }) {
       <tr data-testid="warning-row">
         <td><Link to={`/readiness/trips/${w.tripId}`} className="link font-mono text-xs">{w.tripCode || tr('Perjalanan', 'Trip')}</Link></td>
         <td>{formatDate(w.tripDate)}</td>
-        <td>{w.resourceName || '—'} <span className="text-xs text-slate-500">({w.resourceType === 'vehicle' ? 'kendaraan' : 'kru'})</span></td>
+        <td>{w.resourceName || '—'} <span className="text-xs text-slate-500">({w.resourceType === 'vehicle' ? tr('kendaraan', 'vehicle') : tr('kru', 'crew')})</span></td>
         <td>{WARNING_LABELS[w.code] || w.code}{w.document && <span className="text-xs text-slate-500"> · {DOCUMENTS[w.document] || w.document}</span>}</td>
         <td>{formatDate(w.expiresOn)}</td>
-        <td>{w.resolvedAt ? <Badge tone="emerald" dot>Selesai {formatDateTime(w.resolvedAt)}</Badge> : <Badge tone="amber" dot>{tr('Terbuka', 'Open')}</Badge>}</td>
+        <td>{w.resolvedAt ? <Badge tone="emerald" dot>{tr('Selesai', 'Resolved')} {formatDateTime(w.resolvedAt)}</Badge> : <Badge tone="amber" dot>{tr('Terbuka', 'Open')}</Badge>}</td>
         {canClear && (
           <td>{clearable && <button type="button" className="btn btn-secondary" aria-expanded={open} onClick={() => setOpen(!open)}>{tr('Tutup peringatan', 'Close warning')}</button>}</td>
         )}

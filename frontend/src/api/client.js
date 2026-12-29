@@ -1,3 +1,5 @@
+import { lang } from '../i18n.jsx';
+
 const TOKEN_KEY = 'dms_token';
 
 export function getToken() {
@@ -20,8 +22,11 @@ export function fieldErrors(data) {
   return details && !Array.isArray(details) && typeof details === 'object' ? details : undefined;
 }
 
+/** Headers every call to the API carries besides the token: the server answers in the language on screen. */
+export const languageHeader = () => ({ 'X-DMS-Language': lang() });
+
 export async function api(path, { method = 'GET', body, formData } = {}) {
-  const headers = { Accept: 'application/json' };
+  const headers = { Accept: 'application/json', ...languageHeader() };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 

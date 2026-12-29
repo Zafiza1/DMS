@@ -29,7 +29,7 @@ describe('field LoginPage', () => {
   it('follows the browser online/offline events', () => {
     render(<LoginPage actions={{ login: vi.fn() }} />)
     act(() => { window.dispatchEvent(new Event('offline')) })
-    expect(screen.getByText(/Offline/)).toBeTruthy()
+    expect(screen.getByText(/Tanpa internet/)).toBeTruthy()
     act(() => { window.dispatchEvent(new Event('online')) })
     expect(screen.getByText('Terhubung')).toBeTruthy()
   })

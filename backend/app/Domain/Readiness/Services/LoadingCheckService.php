@@ -11,6 +11,7 @@ use App\Domain\Planning\Models\Trip;
 use App\Domain\Readiness\Models\TripLoadingCheck;
 use App\Models\User;
 use App\Support\Errors\ApiProblem;
+use App\Support\Language\Language;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -43,13 +44,13 @@ class LoadingCheckService
 
             $trip = Trip::query()->where('plan_id', $locked->id)->whereKey($data['trip_id'])->lockForUpdate()->first();
             if ($trip === null) {
-                throw ValidationException::withMessages(['trip_id' => 'Perjalanan ini bukan bagian dari rencana ini.']);
+                throw ValidationException::withMessages(['trip_id' => Language::pick('Perjalanan ini bukan bagian dari rencana ini.', 'This trip is not part of this plan.')]);
             }
             if (in_array($trip->status, [TripStatus::Cancelled, TripStatus::Closed, TripStatus::Completed, TripStatus::Returned], true) || $trip->actual_depart_at !== null) {
                 throw ApiProblem::of('TRIP_STARTED', ['trip' => $trip->code]);
             }
             if (! $this->cargo->requiresLoadingCheck($trip)) {
-                throw ValidationException::withMessages(['trip_id' => 'Perjalanan ini tidak memerlukan pemeriksaan muat.']);
+                throw ValidationException::withMessages(['trip_id' => Language::pick('Perjalanan ini tidak memerlukan pemeriksaan muat.', 'This trip needs no loading check.')]);
             }
 
             $check = TripLoadingCheck::query()->where('trip_id', $trip->id)->first();

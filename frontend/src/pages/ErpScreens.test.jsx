@@ -73,7 +73,7 @@ describe('ERP sync screen (SCR-15)', () => {
     as('manager')
     show(<ErpSync />)
     await userEvent.click(await screen.findByRole('button', { expanded: false }))
-    expect(await screen.findByText('Jenis dokumen ERP belum dipetakan ke jenis request')).toBeTruthy()
+    expect(await screen.findByText('Jenis dokumen ERP belum dipetakan ke jenis permintaan')).toBeTruthy()
   })
 
   it('hides Sync now for a Supervisor and retry for Admin Distribusi', async () => {
@@ -156,7 +156,7 @@ describe('ERP connection screen (SCR-19)', () => {
     expect(await screen.findByText(/7 baru/)).toBeTruthy()
     expect(screen.getByText(/HTTP 403/)).toBeTruthy()
     expect(screen.getByText(/Produksi/)).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Tarik semua data master' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tarik semua data induk' }))
     expect(api).toHaveBeenCalledWith('/integrations/erp/master-data', { method: 'POST' })
   })
 

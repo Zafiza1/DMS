@@ -9,6 +9,7 @@ use App\Domain\Fleet\Models\VehicleBlock;
 use App\Domain\Fleet\Vehicles\Support\DocumentStatus;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripCrew;
+use App\Support\Language\Language;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -92,14 +93,14 @@ class EligibilityRules
         if ($vehicle->status === VehicleStatus::Retired || $block !== null) {
             $reason = $vehicle->status === VehicleStatus::Retired ? $vehicle->status->value : $block->block_type->value;
             $out->push($this->error($trip, ViolationCode::VEHICLE_BLOCKED,
-                "uses {$vehicle->plate_no}, which is {$reason}",
+                Language::pick("memakai {$vehicle->plate_no} yang ".Language::term($reason), "uses {$vehicle->plate_no}, which is ".Language::term($reason)),
                 $context + ['document' => self::DOC_BLOCK, 'expires_on' => null]));
         }
 
         // A rental contract must already run on the first trip date; its end is checked with the documents below.
         if ($vehicle->contract_from !== null && $vehicle->contract_from->copy()->startOfDay()->greaterThan($first)) {
             $out->push($this->error($trip, ViolationCode::VEHICLE_DOCUMENT_EXPIRED,
-                "uses {$vehicle->plate_no}, whose rental contract starts on {$vehicle->contract_from->format('d-m-Y')}",
+                Language::pick("memakai {$vehicle->plate_no} yang kontrak sewanya baru mulai {$vehicle->contract_from->format('d-m-Y')}", "uses {$vehicle->plate_no}, whose rental contract starts on {$vehicle->contract_from->format('d-m-Y')}"),
                 $context + ['document' => self::DOC_CONTRACT, 'expires_on' => null,
                     'details' => ['issue' => 'CONTRACT_NOT_STARTED', 'starts_on' => $vehicle->contract_from->toDateString()]]));
         }
@@ -115,7 +116,7 @@ class EligibilityRules
             if ($finding === null) {
                 continue;
             }
-            $label = strtoupper($document).' of '.$vehicle->plate_no;
+            $label = Language::pick(Language::term($document).' '.$vehicle->plate_no, Language::term($document).' of '.$vehicle->plate_no);
             $out->push($this->documentViolation($trip, $finding, ViolationCode::VEHICLE_DOCUMENT_EXPIRED, $label,
                 $context + ['document' => $document, 'expires_on' => $expiresOn->toDateString()]));
         }
@@ -134,7 +135,7 @@ class EligibilityRules
             ->first();
         if ($leave !== null) {
             $out->push($this->error($trip, ViolationCode::CREW_ON_LEAVE,
-                "has {$member->name}, who is on leave {$leave->from_date->toDateString()} to {$leave->to_date->toDateString()}",
+                Language::pick("membawa {$member->name} yang sedang cuti {$leave->from_date->format('d-m-Y')} sampai {$leave->to_date->format('d-m-Y')}", "has {$member->name}, who is on leave {$leave->from_date->format('d-m-Y')} to {$leave->to_date->format('d-m-Y')}"),
                 $context + ['document' => self::DOC_LEAVE, 'expires_on' => null,
                     'from_date' => $leave->from_date->toDateString(), 'to_date' => $leave->to_date->toDateString()]));
         }
@@ -145,14 +146,14 @@ class EligibilityRules
 
         $finding = $this->documentFinding($member->license_expires_on, $last, $window);
         if ($finding !== null) {
-            $out->push($this->documentViolation($trip, $finding, ViolationCode::CREW_DOCUMENT_EXPIRED, "SIM of {$member->name}",
+            $out->push($this->documentViolation($trip, $finding, ViolationCode::CREW_DOCUMENT_EXPIRED, Language::pick("SIM {$member->name}", "licence of {$member->name}"),
                 $context + ['document' => self::DOC_SIM, 'expires_on' => $member->license_expires_on->toDateString()]));
         }
 
         $required = $vehicle?->required_license_class;
         if ($required !== null && $required !== '' && $member->license_class !== $required) {
             $out->push($this->error($trip, ViolationCode::CREW_DOCUMENT_EXPIRED,
-                "has driver {$member->name} with SIM class ".($member->license_class ?? 'none').", but {$vehicle->plate_no} needs {$required}",
+                Language::pick("memakai sopir {$member->name} dengan golongan SIM ".($member->license_class ?? 'kosong').", padahal {$vehicle->plate_no} butuh {$required}", "has driver {$member->name} with licence class ".($member->license_class ?? 'none').", but {$vehicle->plate_no} needs {$required}"),
                 $context + ['document' => self::DOC_SIM_CLASS, 'expires_on' => null,
                     'details' => ['issue' => 'SIM_CLASS_MISMATCH', 'required' => $required, 'actual' => $member->license_class]]));
         }
@@ -180,11 +181,11 @@ class EligibilityRules
     {
         $on = Carbon::parse($context['expires_on'])->format('d-m-Y');
         if ($finding['status'] === DocumentStatus::EXPIRED) {
-            return $this->error($trip, $expiredCode, "has {$label} expired on {$on}", $context);
+            return $this->error($trip, $expiredCode, Language::pick("terhalang {$label} yang habis pada {$on}", "has {$label} expired on {$on}"), $context);
         }
 
         return ConstraintViolation::warning(ViolationCode::DOCUMENT_EXPIRING,
-            "Trip {$trip->code}: {$label} expires on {$on}, in {$finding['daysLeft']} days.",
+            Language::pick("Perjalanan {$trip->code}: {$label} habis pada {$on}, {$finding['daysLeft']} hari lagi.", "Trip {$trip->code}: {$label} expires on {$on}, in {$finding['daysLeft']} days."),
             'trip', $trip->id, $trip->code, $context + ['days_left' => $finding['daysLeft']]);
     }
 

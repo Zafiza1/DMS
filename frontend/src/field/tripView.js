@@ -12,7 +12,7 @@ export const TRIP_STATUS = {
   in_transit: { label: 'Di perjalanan', tone: 'cyan' },
   partially_completed: { label: 'Selesai sebagian', tone: 'amber' },
   completed: { label: 'Selesai', tone: 'emerald' },
-  returned: { label: 'Kembali ke depo', tone: 'emerald' },
+  returned: { label: 'Kembali ke depot', tone: 'emerald' },
   closed: { label: 'Ditutup', tone: 'slate' },
   cancelled: { label: 'Dibatalkan', tone: 'red' },
 }
@@ -21,15 +21,15 @@ export const tripStatus = (s) => TRIP_STATUS[s] || { label: s || '—', tone: 's
 /** Why the trip cannot start yet, in the crew's words (StartGate reason codes). */
 export const REASONS = {
   ONLY_DRIVER_CAN_START: 'Hanya sopir yang dapat memulai perjalanan.',
-  VEHICLE_DOWNTIME: 'Kendaraan sedang diblokir (downtime). Hubungi Supervisor.',
-  CHECKLIST_INCOMPLETE: 'Checklist kendaraan belum diisi.',
-  CREW_NOT_CHECKED_IN: 'Belum semua kru check-in.',
+  VEHICLE_DOWNTIME: 'Kendaraan sedang diblokir (kerusakan). Hubungi Supervisor.',
+  CHECKLIST_INCOMPLETE: 'Daftar periksa kendaraan belum diisi.',
+  CREW_NOT_CHECKED_IN: 'Belum semua kru lapor hadir.',
   LOADING_INCOMPLETE: 'Barang belum selesai dimuat di gudang.',
   LOADING_CHECK_MISSING: 'Pemeriksaan muat belum disetujui gudang.',
 }
 export const reasonText = (code) => REASONS[code] || code
 
-export const STOP_ROLES = { depot: 'Depo', pickup: 'Ambil barang', delivery: 'Antar barang', service_point: 'Titik layanan', return: 'Kembali ke depo' }
+export const STOP_ROLES = { depot: 'Depot', pickup: 'Ambil barang', delivery: 'Antar barang', service_point: 'Titik layanan', return: 'Kembali ke depot' }
 
 const pad = (n) => String(n).padStart(2, '0')
 export const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`

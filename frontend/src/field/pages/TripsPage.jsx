@@ -12,7 +12,7 @@ export default function TripsPage({ session, sync, data, actions }) {
 
   return (
     <div>
-      <TopBar title="Perjalanan saya" subtitle={`${user?.name || ''} · ${user?.role === 'driver' ? 'Sopir' : 'Helper'}`} />
+      <TopBar title="Perjalanan saya" subtitle={`${user?.name || ''} · ${user?.role === 'driver' ? 'Sopir' : 'Kernet'}`} />
       <div className="space-y-4 pb-20">
         <SyncStatus sync={sync} />
         {session.mustChangePassword && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Anda harus mengganti kata sandi sebelum memakai data perjalanan.</p>}
@@ -51,9 +51,9 @@ function TripCard({ trip, view, stops, finished }) {
   const status = tripStatus(trip.status)
   let next = null
   if (!view.cancelled && !view.started) {
-    if (!view.checkin.open && view.checkin.opensAt) next = `Check-in dibuka ${timeOf(view.checkin.opensAt.toISOString())}`
-    else if (view.checkin.can) next = 'Perlu check-in'
-    else if (view.checklist.can) next = 'Isi checklist kendaraan'
+    if (!view.checkin.open && view.checkin.opensAt) next = `Lapor hadir dibuka ${timeOf(view.checkin.opensAt.toISOString())}`
+    else if (view.checkin.can) next = 'Perlu lapor hadir'
+    else if (view.checklist.can) next = 'Isi daftar periksa kendaraan'
     else if (view.start.can) next = 'Siap dimulai'
   } else if (view.started && !finished) {
     const current = stops.find((s) => s.current)

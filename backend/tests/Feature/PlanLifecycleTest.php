@@ -220,7 +220,7 @@ class PlanLifecycleTest extends TestCase
 
         $this->actingAs($this->manager)->postJson('/api/v1/_t/approve')->assertConflict()
             ->assertJsonPath('error.code', 'PLAN_STATE_INVALID')
-            ->assertJsonPath('error.message', 'Status rencana tidak mengizinkan aksi ini (active)');
+            ->assertJsonPath('error.message', 'Status rencana tidak mengizinkan aksi ini (aktif)');
     }
 
     public function test_versions_list_approved_snapshots_for_plan_viewers_only(): void
@@ -373,7 +373,7 @@ class PlanLifecycleTest extends TestCase
 
         $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertForbidden()
             ->assertJsonPath('error.code', 'SOD_OWN_PLAN')
-            ->assertJsonPath('error.message', 'Anda ikut menyusun, mengubah, atau mengajukan rencana ini. Persetujuan harus dari Manager lain');
+            ->assertJsonPath('error.message', 'Anda ikut menyusun, mengubah, atau mengajukan rencana ini. Persetujuan harus dari Manajer lain');
 
         $otherManager = User::factory()->create();
         $otherManager->roles()->attach(Role::where('code', Role::MANAGER)->firstOrFail());

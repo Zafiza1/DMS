@@ -15,6 +15,7 @@ use App\Domain\Planning\Models\TripCrew;
 use App\Domain\Requests\Enums\CargoClass;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestItem;
+use App\Support\Language\Language;
 use Illuminate\Support\Collection;
 
 /**
@@ -101,10 +102,10 @@ class PlanConstraintChecker
 
             if ($activeTrips->isEmpty()) {
                 $violations->push(ConstraintViolation::error(ViolationCode::SHIPMENT_NOT_ON_TRIP,
-                    "Shipment {$shipment->code} is not assigned to a trip.", 'shipment', $shipment->id, $shipment->code));
+                    Language::pick("Kiriman {$shipment->code} belum dimasukkan ke perjalanan.", "Shipment {$shipment->code} is not assigned to a trip."), 'shipment', $shipment->id, $shipment->code));
             } elseif ($activeTrips->count() > 1) {
                 $violations->push(ConstraintViolation::error(ViolationCode::SHIPMENT_ON_MULTIPLE_TRIPS,
-                    "Shipment {$shipment->code} is on {$activeTrips->count()} trips; split it into separate shipments instead.",
+                    Language::pick("Kiriman {$shipment->code} ada di {$activeTrips->count()} perjalanan; pecah menjadi kiriman terpisah.", "Shipment {$shipment->code} is on {$activeTrips->count()} trips; split it into separate shipments instead."),
                     'shipment', $shipment->id, $shipment->code, ['trips' => $activeTrips->pluck('trip.code')->values()->all()]));
             }
 
@@ -121,7 +122,7 @@ class PlanConstraintChecker
                 $planned = $group->sum(fn (Shipment $s) => $this->lineQty($s, $item->id));
                 if (abs($planned - (float) $item->qty) > 0.0005) {
                     $violations->push(ConstraintViolation::error(ViolationCode::QTY_MISMATCH,
-                        "Request {$request->code} line {$item->line_no}: planned {$planned} of {$item->qty} {$item->uom}.",
+                        Language::pick("Permintaan {$request->code} baris {$item->line_no}: direncanakan {$planned} dari {$item->qty} {$item->uom}.", "Request {$request->code} line {$item->line_no}: planned {$planned} of {$item->qty} {$item->uom}."),
                         'request', $request->id, $request->code,
                         ['request_item_id' => $item->id, 'requested' => (float) $item->qty, 'planned' => $planned]));
                 }
@@ -142,7 +143,7 @@ class PlanConstraintChecker
 
             if (! $valid) {
                 $violations->push(ConstraintViolation::error(ViolationCode::INVALID_SHIPMENT_LINE,
-                    "Shipment {$shipment->code} has a line that is not a single positive quantity of its request's cargo.",
+                    Language::pick("Kiriman {$shipment->code} punya baris yang bukan jumlah positif dari muatan permintaannya.", "Shipment {$shipment->code} has a line that is not a single positive quantity of its request's cargo."),
                     'shipment', $shipment->id, $shipment->code, ['line' => $line]));
             }
             if (is_string($itemId)) {
@@ -176,20 +177,20 @@ class PlanConstraintChecker
     private function checkAssignment(Trip $trip, Collection $violations): void
     {
         if ($trip->jobs->isEmpty()) {
-            $violations->push($this->tripError($trip, ViolationCode::TRIP_NO_JOBS, 'has no shipments'));
+            $violations->push($this->tripError($trip, ViolationCode::TRIP_NO_JOBS, Language::pick('belum punya kiriman', 'has no shipments')));
         }
         if ($trip->vehicle_id === null) {
-            $violations->push($this->tripError($trip, ViolationCode::TRIP_NO_VEHICLE, 'has no vehicle'));
+            $violations->push($this->tripError($trip, ViolationCode::TRIP_NO_VEHICLE, Language::pick('belum punya kendaraan', 'has no vehicle')));
         }
         if ($trip->scheduled_depart_at === null) {
-            $violations->push($this->tripError($trip, ViolationCode::TRIP_NO_SCHEDULE, 'has no departure time'));
+            $violations->push($this->tripError($trip, ViolationCode::TRIP_NO_SCHEDULE, Language::pick('belum punya jam berangkat', 'has no departure time')));
         }
 
         $drivers = $trip->crew->filter(fn (TripCrew $c) => $c->role->value === 'driver')->count();
         if ($drivers === 0) {
-            $violations->push($this->tripError($trip, ViolationCode::TRIP_NO_DRIVER, 'has no driver'));
+            $violations->push($this->tripError($trip, ViolationCode::TRIP_NO_DRIVER, Language::pick('belum punya sopir', 'has no driver')));
         } elseif ($drivers > 1) {
-            $violations->push($this->tripError($trip, ViolationCode::TRIP_MULTIPLE_DRIVERS, "has {$drivers} drivers"));
+            $violations->push($this->tripError($trip, ViolationCode::TRIP_MULTIPLE_DRIVERS, Language::pick("punya {$drivers} sopir", "has {$drivers} drivers")));
         }
     }
 
@@ -205,9 +206,9 @@ class PlanConstraintChecker
             $context = ['vehicle_id' => $vehicle->id, 'other_trip' => $other->code];
             $violations->push(VehicleAvailability::isCommitted($other)
                 ? $this->tripError($trip, ViolationCode::VEHICLE_DOUBLE_BOOKED,
-                    "uses {$vehicle->plate_no}, already booked on a submitted or active plan at an overlapping time", $context)
+                    Language::pick("memakai {$vehicle->plate_no} yang sudah dipakai rencana lain (diajukan atau aktif) pada waktu yang bertumpuk", "uses {$vehicle->plate_no}, already booked on a submitted or active plan at an overlapping time"), $context)
                 : ConstraintViolation::warning(ViolationCode::VEHICLE_TENTATIVELY_BOOKED,
-                    "Trip {$trip->code} uses {$vehicle->plate_no}, also used in another draft plan at an overlapping time; whichever is approved first gets it.",
+                    Language::pick("Perjalanan {$trip->code} memakai {$vehicle->plate_no} yang juga dipakai rencana draf lain pada waktu yang bertumpuk; yang disetujui lebih dulu yang mendapatkannya.", "Trip {$trip->code} uses {$vehicle->plate_no}, also used in another draft plan at an overlapping time; whichever is approved first gets it."),
                     'trip', $trip->id, $trip->code, $context));
         }
     }
@@ -246,7 +247,7 @@ class PlanConstraintChecker
         foreach ($incomplete as $code => $dimensions) {
             $dimensions = array_values(array_unique($dimensions));
             $violations->push($this->tripError($trip, ViolationCode::CARGO_DIMENSIONS_REQUIRED,
-                "carries request {$code} without ".implode(', ', $dimensions).'; complete the cargo dimensions so capacity can be checked',
+                Language::pick("membawa permintaan {$code} tanpa ".Language::terms($dimensions).'; lengkapi ukuran muatan supaya kapasitas dapat diperiksa', "carries request {$code} without ".Language::terms($dimensions).'; complete the cargo dimensions so capacity can be checked'),
                 ['request' => $code, 'dimensions' => $dimensions]));
         }
 
@@ -258,7 +259,7 @@ class PlanConstraintChecker
             $missing = array_keys(array_filter($capacity, fn ($v) => $v === null || (float) $v <= 0));
             if ($missing !== []) {
                 $violations->push($this->tripError($trip, ViolationCode::VEHICLE_CAPACITY_MISSING,
-                    "uses {$vehicle->plate_no}, which has no capacity for ".implode(', ', $missing),
+                    Language::pick("memakai {$vehicle->plate_no} yang belum punya data kapasitas ".Language::terms($missing), "uses {$vehicle->plate_no}, which has no capacity for ".Language::terms($missing)),
                     ['vehicle_id' => $vehicle->id, 'dimensions' => $missing]));
             }
 
@@ -270,8 +271,8 @@ class PlanConstraintChecker
             }
             if ($over !== []) {
                 $violations->push($this->tripError($trip, ViolationCode::CAPACITY_EXCEEDED,
-                    'exceeds '.$vehicle->plate_no.' capacity: '.implode('; ', array_map(
-                        fn ($d) => sprintf('%s %.2f of %.2f %s', $d['dimension'], $d['load'], $d['capacity'], $d['unit']), $over)),
+                    Language::pick("melebihi kapasitas {$vehicle->plate_no}: ", "exceeds {$vehicle->plate_no} capacity: ").implode('; ', array_map(
+                        fn ($d) => sprintf(Language::pick('%s %.2f dari %.2f %s', '%s %.2f of %.2f %s'), Language::term($d['dimension']), $d['load'], $d['capacity'], $d['unit']), $over)),
                     ['vehicle_id' => $vehicle->id, 'details' => $over]));
             }
 
@@ -279,7 +280,7 @@ class PlanConstraintChecker
                 $cargo = CargoClass::tryFrom($class);
                 if ($cargo === null || ! $vehicle->canCarry($cargo)) {
                     $violations->push($this->tripError($trip, ViolationCode::CARGO_NOT_ELIGIBLE,
-                        "carries {$class}, which {$vehicle->plate_no} is not registered for",
+                        Language::pick('membawa '.Language::term($class)." yang tidak terdaftar untuk {$vehicle->plate_no}", 'carries '.Language::term($class).", which {$vehicle->plate_no} is not registered for"),
                         ['cargo_class' => $class, 'vehicle_id' => $vehicle->id]));
                 }
             }
@@ -325,7 +326,7 @@ class PlanConstraintChecker
                 // Missing pair or unknown class: fail closed as an error.
                 $severity = $rule?->severity ?? RuleSeverity::Error;
                 $violations->push(new ConstraintViolation(ViolationCode::CARGO_INCOMPATIBLE, $severity,
-                    "Trip {$trip->code} mixes {$a} and {$b}, which may not share a trip.",
+                    Language::pick("Perjalanan {$trip->code} mencampur ".Language::term($a).' dan '.Language::term($b).' yang tidak boleh satu perjalanan.', "Trip {$trip->code} mixes ".Language::term($a).' and '.Language::term($b).', which may not share a trip.'),
                     'trip', $trip->id, $trip->code,
                     ['pair' => [$a, $b], 'rule_id' => $rule?->id, 'provisional' => $rule?->is_provisional ?? true]));
             }
@@ -339,16 +340,16 @@ class PlanConstraintChecker
             $member = $assignment->member;
             if (! $member->is_active) {
                 $violations->push($this->tripError($trip, ViolationCode::CREW_INACTIVE,
-                    "has inactive crew member {$member->name}", ['crew_member_id' => $member->id]));
+                    Language::pick("memakai anggota kru nonaktif {$member->name}", "has inactive crew member {$member->name}"), ['crew_member_id' => $member->id]));
             }
 
             foreach ($this->crewClashes($member, $trip, $ownTripIds) as $other) {
                 $context = ['crew_member_id' => $member->id, 'other_trip' => $other->code];
                 $violations->push(VehicleAvailability::isCommitted($other)
                     ? $this->tripError($trip, ViolationCode::CREW_DOUBLE_BOOKED,
-                        "has {$member->name}, already on a submitted or active plan at an overlapping time", $context)
+                        Language::pick("memakai {$member->name} yang sudah ada di rencana lain (diajukan atau aktif) pada waktu yang bertumpuk", "has {$member->name}, already on a submitted or active plan at an overlapping time"), $context)
                     : ConstraintViolation::warning(ViolationCode::CREW_TENTATIVELY_BOOKED,
-                        "Trip {$trip->code} has {$member->name}, also in another draft plan at an overlapping time.",
+                        Language::pick("Perjalanan {$trip->code} memakai {$member->name} yang juga ada di rencana draf lain pada waktu yang bertumpuk.", "Trip {$trip->code} has {$member->name}, also in another draft plan at an overlapping time."),
                         'trip', $trip->id, $trip->code, $context));
             }
         }
@@ -380,12 +381,12 @@ class PlanConstraintChecker
                 }
                 if ($a->vehicle_id !== null && $a->vehicle_id === $b->vehicle_id) {
                     $violations->push($this->tripError($b, ViolationCode::VEHICLE_DOUBLE_BOOKED,
-                        "uses the same vehicle as {$a->code} in this plan", ['other_trip' => $a->code]));
+                        Language::pick("memakai kendaraan yang sama dengan {$a->code} di rencana ini", "uses the same vehicle as {$a->code} in this plan"), ['other_trip' => $a->code]));
                 }
                 $shared = $a->crew->pluck('crew_member_id')->intersect($b->crew->pluck('crew_member_id'))->sort();
                 foreach ($shared as $memberId) {
                     $violations->push($this->tripError($b, ViolationCode::CREW_DOUBLE_BOOKED,
-                        "shares a crew member with {$a->code} in this plan", ['crew_member_id' => $memberId, 'other_trip' => $a->code]));
+                        Language::pick("memakai anggota kru yang sama dengan {$a->code} di rencana ini", "shares a crew member with {$a->code} in this plan"), ['crew_member_id' => $memberId, 'other_trip' => $a->code]));
                 }
             }
         }
@@ -418,7 +419,7 @@ class PlanConstraintChecker
         foreach ($trip->jobs->map(fn ($job) => $job->shipment->request)->unique('id') as $request) {
             if ($request->needed_by !== null && $arrival->greaterThan($request->needed_by)) {
                 $violations->push(ConstraintViolation::warning(ViolationCode::DEADLINE_MISSED,
-                    "Request {$request->code} is needed by {$request->needed_by->toDateTimeString()}; trip {$trip->code} arrives {$arrival->toDateTimeString()}.",
+                    Language::pick("Permintaan {$request->code} dibutuhkan {$request->needed_by->format('d-m-Y H:i')}; perjalanan {$trip->code} tiba {$arrival->format('d-m-Y H:i')}.", "Request {$request->code} is needed by {$request->needed_by->format('d-m-Y H:i')}; trip {$trip->code} arrives {$arrival->format('d-m-Y H:i')}."),
                     'request', $request->id, $request->code, ['trip' => $trip->code]));
             }
         }
@@ -427,6 +428,6 @@ class PlanConstraintChecker
     /** @param  array<string, mixed>  $context */
     private function tripError(Trip $trip, string $code, string $what, array $context = []): ConstraintViolation
     {
-        return ConstraintViolation::error($code, "Trip {$trip->code} {$what}.", 'trip', $trip->id, $trip->code, $context);
+        return ConstraintViolation::error($code, Language::pick("Perjalanan {$trip->code} {$what}.", "Trip {$trip->code} {$what}."), 'trip', $trip->id, $trip->code, $context);
     }
 }

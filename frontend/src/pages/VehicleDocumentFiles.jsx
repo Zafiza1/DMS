@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
-import { api, getToken } from '../api/client'
+import { api, getToken, languageHeader } from '../api/client'
 import { openBlob } from '../api/openBlob'
 import Icon from '../components/Icon'
 import { Card } from '../components/ui'
@@ -10,7 +10,7 @@ import { ATTACHMENT_ACCEPT, DOCUMENT_FIELDS, attachmentProblem } from './Vehicle
 
 /** The download route needs the bearer token, so a plain link would 401: fetch the blob and open it. */
 async function openFile(vehicleId, attachment) {
-  const res = await fetch(`/api/v1/vehicles/${vehicleId}/documents/${attachment.id}`, { headers: { Authorization: `Bearer ${getToken()}` } })
+  const res = await fetch(`/api/v1/vehicles/${vehicleId}/documents/${attachment.id}`, { headers: { ...languageHeader(), Authorization: `Bearer ${getToken()}` } })
   if (!res.ok) throw new Error(tr('Berkas tidak dapat diunduh.', 'The file could not be downloaded.'))
   openBlob(await res.blob(), attachment.name)
 }
@@ -53,7 +53,7 @@ export default function VehicleDocumentFiles({ vehicle, canEdit }) {
   const filesOf = (type) => docs.find((d) => d.type === type)?.attachments || []
 
   return (
-    <Card title={tr('Berkas dokumen', 'Document files')} description={tr('Scan atau foto STNK, KIR, dan polis asuransi.', 'Scans or photos of the registration, KIR and insurance policy.')}>
+    <Card title={tr('Berkas dokumen', 'Document files')} description={tr('Pindaian atau foto STNK, KIR, dan polis asuransi.', 'Scans or photos of the registration, KIR and insurance policy.')}>
       <ul className="space-y-3 text-sm">
         {DOCUMENT_FIELDS.map(({ type }) => (
           <li key={type}>

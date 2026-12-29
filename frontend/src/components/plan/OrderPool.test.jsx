@@ -40,7 +40,7 @@ afterEach(cleanup)
 describe('OrderPool', () => {
   it('shows the shown/total count', async () => {
     show([order([cyl(10)])])
-    expect(await screen.findByText('Menampilkan 1 dari 87 order')).toBeTruthy()
+    expect(await screen.findByText('Menampilkan 1 dari 87 pesanan')).toBeTruthy()
   })
 
   it('shows on the card that the ERP already received the goods', async () => {

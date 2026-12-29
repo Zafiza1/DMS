@@ -5,7 +5,7 @@ import Icon from '../Icon'
 export default function PlanSteps({ step, onStep, trips, errors }) {
   const steps = [
     { key: 'canvas', title: tr('Muat armada', 'Load vehicles') },
-    { key: 'trips', title: tr('Detail trip', 'Trip details'), count: trips },
+    { key: 'trips', title: tr('Detail perjalanan', 'Trip details'), count: trips },
   ]
   return (
     <nav aria-label={tr('Langkah rencana', 'Plan steps')}>
@@ -20,8 +20,8 @@ export default function PlanSteps({ step, onStep, trips, errors }) {
                 <span aria-hidden="true" className={`flex size-5 items-center justify-center rounded-full text-[11px] font-semibold ${current ? 'bg-white/20' : 'bg-slate-100 text-slate-600'}`}>{i + 1}</span>
                 {s.title}
                 {s.key === 'trips' && errors > 0
-                  ? <span className="rounded-full bg-red-600 px-1.5 text-[11px] font-semibold text-white">{errors} error</span>
-                  : s.count > 0 && <span className={`rounded-full px-1.5 text-[11px] font-semibold ${current ? 'bg-white/20' : 'bg-blue-50 text-blue-700'}`}>{s.count} trip</span>}
+                  ? <span className="rounded-full bg-red-600 px-1.5 text-[11px] font-semibold text-white">{errors} {tr('kesalahan', 'error(s)')}</span>
+                  : s.count > 0 && <span className={`rounded-full px-1.5 text-[11px] font-semibold ${current ? 'bg-white/20' : 'bg-blue-50 text-blue-700'}`}>{tr(`${s.count} perjalanan`, `${s.count} trip(s)`)}</span>}
               </button>
             </li>
           )

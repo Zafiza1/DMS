@@ -11,8 +11,8 @@ const KEY = ['erp', 'master-data']
 
 const sectionName = (key) => ({
   warehouses: tr('Gudang', 'Warehouses'),
-  sites: tr('Site perusahaan', 'Company sites'),
-  customers: tr('Customer & alamat kirim', 'Customers & delivery addresses'),
+  sites: tr('Lokasi perusahaan', 'Company sites'),
+  customers: tr('Pelanggan & alamat kirim', 'Customers & delivery addresses'),
   employees: tr('Karyawan', 'Employees'),
 }[key] ?? key)
 
@@ -30,11 +30,11 @@ export default function ErpMasterData() {
   const status = state ? runStatus(state.status) : null
 
   return (
-    <Card title={tr('Data master dari ERP', 'Master data from the ERP')} className="mt-4"
-      description={tr('Menarik semua gudang, site, customer beserta alamatnya, dan karyawan yang aktif di ERP. Berjalan sendiri setiap malam. Isian yang sudah ada di DMS tidak ditimpa, kecuali nama, jabatan, departemen, site dan status karyawan yang mengikuti ERP.', 'Takes all warehouses, sites, customers with their addresses, and employees that are active in the ERP. Runs by itself every night. What DMS already holds is kept, except the name, position, department, site and status of employees, which follow the ERP.')}>
+    <Card title={tr('Data induk dari ERP', 'Master data from the ERP')} className="mt-4"
+      description={tr('Menarik semua gudang, lokasi, pelanggan beserta alamatnya, dan karyawan yang aktif di ERP. Berjalan sendiri setiap malam. Isian yang sudah ada di DMS tidak ditimpa, kecuali nama, jabatan, departemen, lokasi dan status karyawan yang mengikuti ERP.', 'Takes all warehouses, sites, customers with their addresses, and employees that are active in the ERP. Runs by itself every night. What DMS already holds is kept, except the name, position, department, site and status of employees, which follow the ERP.')}>
       <button type="button" className="btn btn-primary" disabled={pull.isPending || running} onClick={() => pull.mutate()}>
         <Icon name="refresh" className={running ? 'animate-spin' : undefined} />
-        {running ? tr('Sedang menarik data…', 'Taking the data…') : tr('Tarik semua data master', 'Take all master data')}
+        {running ? tr('Sedang menarik data…', 'Taking the data…') : tr('Tarik semua data induk', 'Take all master data')}
       </button>
       {(pull.error || last.error) && <Alert tone="error" className="mt-3" role="alert">{(pull.error || last.error).message}</Alert>}
       {state && (

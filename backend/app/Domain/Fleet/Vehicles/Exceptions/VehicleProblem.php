@@ -3,6 +3,7 @@
 namespace App\Domain\Fleet\Vehicles\Exceptions;
 
 use App\Support\Errors\ApiProblem;
+use App\Support\Language\Language;
 
 /** Business refusals of the vehicle API with stable catalogue codes (API-SPEC 4a, 5.4). */
 class VehicleProblem extends ApiProblem
@@ -23,7 +24,7 @@ class VehicleProblem extends ApiProblem
     public static function noteRequired(): self
     {
         return self::of('NOTE_REQUIRED', details: [
-            ['field' => 'note', 'issue' => 'NOTE_REQUIRED', 'message' => 'Catatan wajib diisi (minimal 10 karakter).'],
+            ['field' => 'note', 'issue' => 'NOTE_REQUIRED', 'message' => Language::pick('Catatan wajib diisi (minimal 10 karakter).', 'A note is required (at least 10 characters).')],
         ]);
     }
 }

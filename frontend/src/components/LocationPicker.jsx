@@ -12,7 +12,7 @@ import { tr } from '../i18n'
 function AddLocationDialog({ requestId, asAdmin, onClose, onCreated }) {
   return (
     <Dialog title={tr('Tambah lokasi', 'Add location')} onClose={onClose} dirty>
-      <p className="text-slate-500">{tr('Lokasi baru langsung aktif dan bisa dipilih untuk stop ini.', 'A new location is active at once and can be picked for this stop.')}{asAdmin ? tr(' Setelah dibuat, hanya Supervisor yang dapat mengubahnya.', ' Once created, only a Supervisor can change it.') : ''}</p>
+      <p className="text-slate-500">{tr('Lokasi baru langsung aktif dan bisa dipilih untuk titik ini.', 'A new location is active at once and can be picked for this stop.')}{asAdmin ? tr(' Setelah dibuat, hanya Supervisor yang dapat mengubahnya.', ' Once created, only a Supervisor can change it.') : ''}</p>
       <LocationForm idPrefix="picker-new" initial={EMPTY_LOCATION} withCode={!asAdmin} submitLabel={tr('Simpan lokasi', 'Save location')} onCancel={onClose}
         save={(body) => (asAdmin ? createRequestLocation(requestId, body) : createLocation(body))} onSaved={onCreated} />
     </Dialog>
@@ -60,7 +60,7 @@ export default function LocationPicker({ value, onChange, requestId, label = tr(
     else if (e.key === 'Enter' && open && active >= 0 && rows[active] && !result.isPlaceholderData) { e.preventDefault(); pick(rows[active]) }
     else if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false) }
   }
-  const status = !open || value ? '' : result.isLoading ? 'Memuat lokasi' : result.error ? tr('Lokasi tidak dapat dimuat', 'Locations could not be loaded') : tr(`${rows.length} lokasi ditemukan`, `${rows.length} locations found`)
+  const status = !open || value ? '' : result.isLoading ? tr('Memuat lokasi', 'Loading locations') : result.error ? tr('Lokasi tidak dapat dimuat', 'Locations could not be loaded') : tr(`${rows.length} lokasi ditemukan`, `${rows.length} locations found`)
   const errId = `${base}-error`
 
   return (
@@ -74,7 +74,7 @@ export default function LocationPicker({ value, onChange, requestId, label = tr(
           <div className="min-w-0">
             <p className="font-medium text-slate-900"><span>{value.name}</span> <span className="font-mono text-xs text-slate-500">{value.code}</span></p>
             <p className="text-slate-600">{[value.address, value.city].filter(Boolean).join(', ')}</p>
-            <p className="text-xs text-slate-500">{typeLabel(value.type)} · Jendela waktu {formatWindow(value)}</p>
+            <p className="text-xs text-slate-500">{typeLabel(value.type)} · {tr('Jendela waktu', 'Time window')} {formatWindow(value)}</p>
           </div>
           <button type="button" id={base} className="btn btn-secondary btn-sm" disabled={disabled} onClick={() => { onChange(null); setTimeout(() => input.current?.focus(), 0) }}
             aria-label={tr(`Ganti lokasi ${locationLabel(value)}`, `Change location ${locationLabel(value)}`)}>{tr('Ganti', 'Change')}</button>

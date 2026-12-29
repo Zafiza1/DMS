@@ -9,6 +9,7 @@ use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Shipment;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
+use App\Support\Language\Language;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -107,13 +108,13 @@ class PlanRequest extends FormRequest
         foreach ($shipments as $i => $shipment) {
             $request = $requests->get($shipment['distribution_request_id']);
             if ($request === null) {
-                $validator->errors()->add("shipments.{$i}.distribution_request_id", 'Unknown distribution request.');
+                $validator->errors()->add("shipments.{$i}.distribution_request_id", Language::pick('Permintaan tidak dikenal.', 'Unknown distribution request.'));
 
                 continue;
             }
             if ($request->status !== RequestStatus::Validated) {
                 $validator->errors()->add("shipments.{$i}.distribution_request_id",
-                    "Request {$request->code} is {$request->status->value}; only validated requests can be planned.");
+                    Language::pick("Permintaan {$request->code} berstatus ".Language::term($request->status->value).'; hanya permintaan yang sudah divalidasi yang dapat direncanakan.', "Request {$request->code} is ".Language::term($request->status->value).'; only validated requests can be planned.'));
             }
         }
 
@@ -129,7 +130,7 @@ class PlanRequest extends FormRequest
         foreach ($shipments as $i => $shipment) {
             if ($other = $taken->get($shipment['distribution_request_id'])) {
                 $validator->errors()->add("shipments.{$i}.distribution_request_id",
-                    "Request {$requests[$shipment['distribution_request_id']]->code} is already in plan {$other->plan->code}.");
+                    Language::pick("Permintaan {$requests[$shipment['distribution_request_id']]->code} sudah ada di rencana {$other->plan->code}.", "Request {$requests[$shipment['distribution_request_id']]->code} is already in plan {$other->plan->code}."));
             }
         }
     }
@@ -144,9 +145,9 @@ class PlanRequest extends FormRequest
             foreach ($shipment['planned_qty'] as $j => $line) {
                 $itemId = $line['request_item_id'];
                 if (! in_array($itemId, $itemIds, true)) {
-                    $validator->errors()->add("shipments.{$i}.planned_qty.{$j}.request_item_id", 'This line does not belong to the shipment\'s request.');
+                    $validator->errors()->add("shipments.{$i}.planned_qty.{$j}.request_item_id", Language::pick('Baris ini bukan milik permintaan kiriman tersebut.', 'This line does not belong to the shipment\'s request.'));
                 } elseif (isset($seen[$itemId])) {
-                    $validator->errors()->add("shipments.{$i}.planned_qty.{$j}.request_item_id", 'Each request line may appear once per shipment.');
+                    $validator->errors()->add("shipments.{$i}.planned_qty.{$j}.request_item_id", Language::pick('Setiap baris permintaan hanya boleh sekali per kiriman.', 'Each request line may appear once per shipment.'));
                 }
                 $seen[$itemId] = true;
             }
@@ -163,23 +164,23 @@ class PlanRequest extends FormRequest
             $seenKeys = [];
             foreach ($trip['shipment_keys'] as $k => $key) {
                 if (! in_array($key, $keys, true)) {
-                    $validator->errors()->add("trips.{$t}.shipment_keys.{$k}", "Unknown shipment key {$key}.");
+                    $validator->errors()->add("trips.{$t}.shipment_keys.{$k}", Language::pick('Kiriman pada perjalanan ini tidak dikenal.', 'Unknown shipment on this trip.'));
                 } elseif (isset($seenKeys[$key])) {
-                    $validator->errors()->add("trips.{$t}.shipment_keys.{$k}", "Shipment {$key} is listed twice on this trip.");
+                    $validator->errors()->add("trips.{$t}.shipment_keys.{$k}", Language::pick('Ada kiriman yang tercantum dua kali di perjalanan ini.', 'A shipment is listed twice on this trip.'));
                 }
                 $seenKeys[$key] = true;
             }
             $seenCrew = [];
             foreach ($trip['crew'] as $c => $member) {
                 if (isset($seenCrew[$member['crew_member_id']])) {
-                    $validator->errors()->add("trips.{$t}.crew.{$c}.crew_member_id", 'A crew member is listed twice on this trip.');
+                    $validator->errors()->add("trips.{$t}.crew.{$c}.crew_member_id", Language::pick('Ada anggota kru yang tercantum dua kali di perjalanan ini.', 'A crew member is listed twice on this trip.'));
                 }
                 $seenCrew[$member['crew_member_id']] = true;
             }
             foreach ($trip['stops'] as $s => $stop) {
                 $locationId = $stop['request_location_id'] ?? null;
                 if ($locationId !== null && ! in_array($locationId, $locationIds, true)) {
-                    $validator->errors()->add("trips.{$t}.stops.{$s}.request_location_id", 'The stop location must belong to a request in this plan.');
+                    $validator->errors()->add("trips.{$t}.stops.{$s}.request_location_id", Language::pick('Lokasi titik harus milik permintaan di rencana ini.', 'The stop location must belong to a request in this plan.'));
                 }
             }
         }

@@ -29,7 +29,7 @@ describe('MonitoringModel', () => {
   })
 
   it('names field events in Indonesian with a readable fallback', () => {
-    expect(eventLabel('stop.arrive')).toBe('Tiba di stop')
+    expect(eventLabel('stop.arrive')).toBe('Tiba di titik')
     expect(eventLabel('crew.member_added')).toBe('crew member added')
     expect(eventLabel(null)).toBe('—')
   })

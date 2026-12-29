@@ -202,7 +202,7 @@ class ErrorFormatTest extends TestCase
         });
 
         $r = $this->assertEnvelope($this->getJson('/api/v1/_t/loc/restricted'), 403, 'LOCATION_CREATE_RESTRICTED');
-        $this->assertSame('Anda hanya dapat menambah lokasi dari formulir request', $r['error']['message']);
+        $this->assertSame('Anda hanya dapat menambah lokasi dari formulir permintaan', $r['error']['message']);
         $t = $this->assertEnvelope($this->getJson('/api/v1/_t/loc/taken'), 422, 'LOCATION_CODE_TAKEN');
         $this->assertSame('LOCATION_CODE_TAKEN', $t['error']['details'][0]['issue']);
         $e = $this->assertEnvelope($this->getJson('/api/v1/_t/loc/erp'), 422, 'VALIDATION_FAILED');

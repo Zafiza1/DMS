@@ -10,7 +10,7 @@ test('send back with a reason: the Supervisor sees it, edits the draft and resub
   const manager = await open('manager')
   await manager.goto(`/plans/${plan.id}`)
   await manager.getByRole('button', { name: 'Send back to planner' }).click()
-  const sendBack = manager.getByRole('form', { name: 'reject plan' }).getByRole('button', { name: 'Send back to planner' })
+  const sendBack = manager.getByRole('form', { name: 'Plan decision' }).getByRole('button', { name: 'Send back to planner' })
   await expect(sendBack).toBeVisible()
   await manager.getByLabel(/Reason \(shown to the planner/).fill('no')
   await sendBack.click() // too short: the browser blocks it

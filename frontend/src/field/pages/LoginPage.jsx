@@ -47,12 +47,12 @@ export default function LoginPage({ actions, lockedNotice = false, onAssist }) {
         <span className="grid size-14 place-items-center rounded-2xl bg-navy-900 text-white"><Icon name="truck" className="size-7" /></span>
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">DMS Lapangan</h1>
-          <p className="text-sm text-slate-500">Aplikasi sopir &amp; helper</p>
+          <p className="text-sm text-slate-500">Aplikasi sopir &amp; kernet</p>
         </div>
       </header>
       <p className={`flex items-center gap-2 text-sm ${online ? 'text-emerald-700' : 'text-amber-700'}`} aria-live="polite">
         <span className={`size-2 rounded-full ${online ? 'bg-emerald-500' : 'bg-amber-500'}`} aria-hidden="true" />
-        {online ? 'Terhubung' : 'Offline — masuk memerlukan jaringan'}
+        {online ? 'Terhubung' : 'Tanpa internet — masuk memerlukan jaringan'}
       </p>
       {lockedNotice && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">PIN terkunci. Masuk dengan kata sandi untuk membuka kembali; antrean tetap tersimpan.</p>}
       <label className="block text-sm text-slate-700">Nama pengguna

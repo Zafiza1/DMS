@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
+import InstallApp from '../components/InstallApp'
 import LanguageSwitch from '../components/LanguageSwitch'
 import { Alert } from '../components/ui'
 import { tr } from '../i18n'
@@ -36,10 +37,10 @@ export default function Login() {
           <span className="text-lg font-semibold">DMS</span>
         </div>
         <div className="max-w-md">
-          <h2 className="text-3xl leading-tight font-semibold">Distribution Management System</h2>
-          <p className="mt-3 text-blue-100">{tr('Ajukan pengiriman, rencanakan trip, dan pantau setiap pengiriman dari request sampai selesai — dalam satu tempat.', 'Request deliveries, plan trips and follow every shipment from request to closing — in one place.')}</p>
+          <h2 className="text-3xl leading-tight font-semibold">{tr('Sistem Manajemen Distribusi', 'Distribution Management System')}</h2>
+          <p className="mt-3 text-blue-100">{tr('Ajukan pengiriman, rencanakan perjalanan, dan pantau setiap pengiriman dari permintaan sampai selesai — dalam satu tempat.', 'Request deliveries, plan trips and follow every shipment from request to closing — in one place.')}</p>
           <ul className="mt-8 space-y-3 text-sm text-blue-50">
-            {[['filePlus', tr('Ajukan dan pantau request distribusi', 'Submit and track distribution requests')], ['clipboard', tr('Rencanakan muatan, kendaraan, dan kru', 'Plan loads, vehicles and crew')], ['checkCircle', tr('Setujui rencana dan perubahan terkendali', 'Approve plans and controlled changes')]].map(([icon, text]) => (
+            {[['filePlus', tr('Ajukan dan pantau permintaan distribusi', 'Submit and track distribution requests')], ['clipboard', tr('Rencanakan muatan, kendaraan, dan kru', 'Plan loads, vehicles and crew')], ['checkCircle', tr('Setujui rencana dan perubahan terkendali', 'Approve plans and controlled changes')]].map(([icon, text]) => (
               <li key={text} className="flex items-center gap-3"><Icon name={icon} className="size-5 text-blue-200" />{text}</li>
             ))}
           </ul>
@@ -62,6 +63,7 @@ export default function Login() {
           <button type="submit" disabled={busy} className="btn btn-primary w-full py-2.5">
             {busy ? tr('Sedang masuk…', 'Signing in…') : tr('Masuk', 'Sign in')}
           </button>
+          <div className="mt-6"><InstallApp className="mx-auto flex min-h-11 items-center gap-2 text-sm font-medium text-blue-700 hover:underline" /></div>
         </form>
       </div>
     </div>

@@ -16,7 +16,7 @@ describe('Requests list model', () => {
   it('builds the five summary cards with overdue/urgent as the total hint', () => {
     const cards = summaryCards(counts)
     expect(cards.map((c) => c.value)).toEqual([10, 3, 2, 2, 1])
-    expect(cards[0].hint).toBe('2 terlambat · 1 urgent')
+    expect(cards[0].hint).toBe('2 terlambat · 1 mendesak')
     expect(summaryCards(null).every((c) => c.value === null)).toBe(true)
   })
 
@@ -55,6 +55,6 @@ describe('Dashboard model', () => {
 
   it('picks the focus from permissions', () => {
     expect(focusOf((...p) => p.includes('plan:approve')).title).toBe('Ringkasan operasional')
-    expect(focusOf((...p) => p.includes('request:enter')).title).toBe('Request saya')
+    expect(focusOf((...p) => p.includes('request:enter')).title).toBe('Permintaan saya')
   })
 })

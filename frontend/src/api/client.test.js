@@ -15,9 +15,9 @@ const constraintBody = {
 }
 
 const validationBody = {
-  message: 'The name field is required.',
-  errors: { name: ['The name field is required.'] },
-  error: { code: 'VALIDATION_FAILED', message: 'x', details: [{ field: 'name', issue: 'required', message: 'The name field is required.' }], correlationId: 'c-2' },
+  message: 'name wajib diisi.',
+  errors: { name: ['name wajib diisi.'] },
+  error: { code: 'VALIDATION_FAILED', message: 'x', details: [{ field: 'name', issue: 'required', message: 'name wajib diisi.' }], correlationId: 'c-2' },
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -34,7 +34,7 @@ describe('fieldErrors', () => {
   })
 
   it('keeps the legacy errors map of a validation 422', () => {
-    expect(fieldErrors(validationBody)).toEqual({ name: ['The name field is required.'] })
+    expect(fieldErrors(validationBody)).toEqual({ name: ['name wajib diisi.'] })
   })
 
   it('accepts a plain details map', () => {
@@ -53,6 +53,6 @@ describe('api() on a constraint 422', () => {
 
   it('still lists field errors of a validation 422', async () => {
     const err = await failWith(422, validationBody)
-    expect(readableErrors(err.errors)).toEqual(['The this field field is required.'])
+    expect(readableErrors(err.errors)).toEqual(['isian ini wajib diisi.'])
   })
 })

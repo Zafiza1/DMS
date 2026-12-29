@@ -9,9 +9,9 @@ export const PERIODS = [
 ]
 
 export const SERIES = [
-  { value: 'requests', label: ['Request masuk', 'New requests'] },
-  { value: 'trips', label: ['Trip', 'Trips'] },
-  { value: 'jobsDone', label: ['Job selesai', 'Jobs done'] },
+  { value: 'requests', label: ['Permintaan masuk', 'New requests'] },
+  { value: 'trips', label: ['Perjalanan', 'Trips'] },
+  { value: 'jobsDone', label: ['Tugas selesai', 'Jobs done'] },
 ]
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -29,10 +29,10 @@ export const pct = (rate) => (rate === null || rate === undefined ? '–' : `${N
 export function kpiTiles(data) {
   if (!data) return []
   return [
-    { key: 'otd', label: 'On-Time Delivery', value: pct(data.onTimeDelivery?.rate), hint: tr(`${data.onTimeDelivery?.onTime ?? 0} dari ${data.onTimeDelivery?.measured ?? 0} stop pengiriman`, `${data.onTimeDelivery?.onTime ?? 0} of ${data.onTimeDelivery?.measured ?? 0} delivery stops`) },
-    { key: 'otp', label: 'On-Time Pickup', value: pct(data.onTimePickup?.rate), hint: tr(`${data.onTimePickup?.onTime ?? 0} dari ${data.onTimePickup?.measured ?? 0} stop pickup`, `${data.onTimePickup?.onTime ?? 0} of ${data.onTimePickup?.measured ?? 0} pickup stops`) },
+    { key: 'otd', label: tr('Pengiriman tepat waktu', 'On-time delivery'), value: pct(data.onTimeDelivery?.rate), hint: tr(`${data.onTimeDelivery?.onTime ?? 0} dari ${data.onTimeDelivery?.measured ?? 0} titik pengiriman`, `${data.onTimeDelivery?.onTime ?? 0} of ${data.onTimeDelivery?.measured ?? 0} delivery stops`) },
+    { key: 'otp', label: tr('Pengambilan tepat waktu', 'On-time pickup'), value: pct(data.onTimePickup?.rate), hint: tr(`${data.onTimePickup?.onTime ?? 0} dari ${data.onTimePickup?.measured ?? 0} titik pengambilan`, `${data.onTimePickup?.onTime ?? 0} of ${data.onTimePickup?.measured ?? 0} pickup stops`) },
     { key: 'util', label: tr('Utilisasi armada', 'Fleet utilisation'), value: pct(data.utilisation?.rate), hint: tr(`${data.utilisation?.vehicleDaysUsed ?? 0} hari-kendaraan · ${data.utilisation?.activeVehicles ?? 0} kendaraan aktif`, `${data.utilisation?.vehicleDaysUsed ?? 0} vehicle-days · ${data.utilisation?.activeVehicles ?? 0} active vehicles`) },
-    { key: 'success', label: tr('Keberhasilan job', 'Job success'), value: pct(data.jobs?.successRate), hint: tr(`${data.jobs?.done ?? 0} selesai · ${data.jobs?.problem ?? 0} bermasalah`, `${data.jobs?.done ?? 0} done · ${data.jobs?.problem ?? 0} with problems`) },
+    { key: 'success', label: tr('Keberhasilan tugas', 'Job success'), value: pct(data.jobs?.successRate), hint: tr(`${data.jobs?.done ?? 0} selesai · ${data.jobs?.problem ?? 0} bermasalah`, `${data.jobs?.done ?? 0} done · ${data.jobs?.problem ?? 0} with problems`) },
   ]
 }
 

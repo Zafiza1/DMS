@@ -40,13 +40,13 @@ export function itemOutcome(outcome) {
 
 /** Reason codes (ErrorCatalogue RUN_ITEM + ERP warnings) in plain language; unknown codes show as is. */
 const REASONS = {
-  UNMAPPED_DOC_TYPE: ['Jenis dokumen ERP belum dipetakan ke jenis request', 'ERP document type is not mapped to a request type'],
+  UNMAPPED_DOC_TYPE: ['Jenis dokumen ERP belum dipetakan ke jenis permintaan', 'ERP document type is not mapped to a request type'],
   STALE_REVISION: ['Revisi lebih lama dari yang sudah ada', 'Older revision than the one already imported'],
   UNCHANGED: ['Isi dokumen tidak berubah', 'Document content did not change'],
   CANCELLED_BEFORE_IMPORT: ['Dibatalkan di ERP sebelum diimpor', 'Cancelled in the ERP before import'],
   GOODS_HANDED_OVER: ['Barang sudah diserahkan gudang menurut ERP', 'Goods already handed over according to the ERP'],
   GOODS_RECEIVED: ['Barang sudah diterima gudang menurut ERP', 'Goods already received according to the ERP'],
-  REQUEST_TERMINAL: ['Request sudah selesai/dibatalkan; revisi tidak diterapkan', 'Request already closed; revision not applied'],
+  REQUEST_TERMINAL: ['Permintaan sudah selesai/dibatalkan; revisi tidak diterapkan', 'Request already closed; revision not applied'],
   PAYLOAD_INVALID: ['Data dari ERP tidak valid', 'Invalid data from the ERP'],
   RUN_ABANDONED: ['Sinkronisasi terhenti sebelum selesai', 'The run stopped before finishing'],
   CHANGED_AT_IN_FUTURE: ['Waktu perubahan di ERP ada di masa depan', 'ERP change time is in the future'],

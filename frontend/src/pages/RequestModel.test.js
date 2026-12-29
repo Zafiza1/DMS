@@ -90,7 +90,7 @@ describe('checkForm', () => {
   it('flags an item row with values but no item name instead of dropping it (QA T-078 F2)', () => {
     const form = filled({})
     form.items = [{ ...form.items[0] }, { direction: 'outbound', description: ' ', qty: '5', uom: '', weight_kg: '', cargo_class: 'general' }]
-    expect(checkForm(form, { submit: false }).items).toMatch(/^Item 2: nama item wajib diisi/)
+    expect(checkForm(form, { submit: false }).items).toMatch(/^Barang 2: nama barang wajib diisi/)
     form.items[1] = { ...form.items[1], qty: '' }
     expect(checkForm(form, { submit: false }).items).toBeUndefined()
   })

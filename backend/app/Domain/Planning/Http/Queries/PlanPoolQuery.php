@@ -12,6 +12,7 @@ use App\Domain\Requests\Enums\CargoClass;
 use App\Domain\Requests\Enums\RequestPriority;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
+use App\Support\Language\Language;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -51,7 +52,7 @@ class PlanPoolQuery
 
         foreach (['priority' => array_column(RequestPriority::cases(), 'value'), 'cargoClass' => CargoClass::values()] as $key => $allowed) {
             if (isset($f[$key]) && array_diff($this->list($f[$key]), $allowed) !== []) {
-                throw ValidationException::withMessages([$key => ["Unknown {$key} value."]]);
+                throw ValidationException::withMessages([$key => [Language::pick('Nilai penyaring tidak dikenal.', 'Unknown filter value.')]]);
             }
         }
         if (isset($f['department'])) { // a list of department ids or codes; a mix is fine, anything else cannot match

@@ -36,7 +36,7 @@ class LoginHardeningTest extends LoginTestCase
             ->assertJsonPath('error.code', 'VALIDATION_FAILED')
             ->assertJsonPath('error.details.0.field', 'email')
             ->assertJsonPath('error.details.0.issue', 'INVALID_CREDENTIALS')
-            ->assertJsonPath('error.details.0.message', 'E-mail atau kata sandi salah');
+            ->assertJsonPath('error.details.0.message', 'Email atau kata sandi salah');
     }
 
     public function test_lock_after_10_failures(): void

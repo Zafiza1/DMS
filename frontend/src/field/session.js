@@ -5,7 +5,7 @@ export async function wipeLocal(store, cacheStorage = globalThis.caches) {
   if (cacheStorage) for (const name of await cacheStorage.keys()) await cacheStorage.delete(name) // D10: all caches
 }
 
-export function createSessionService({ store, api, queue, uuid = () => crypto.randomUUID(), cacheStorage, deviceName = 'Browser' }) {
+export function createSessionService({ store, api, queue, uuid = () => crypto.randomUUID(), cacheStorage, deviceName = 'Peramban' }) {
   async function deviceId() {
     let id = await store.get('meta', 'deviceId')
     if (!id) {

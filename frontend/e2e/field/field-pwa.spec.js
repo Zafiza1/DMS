@@ -79,7 +79,7 @@ test('events recorded offline replay exactly once; a rejection shows a conflict 
 
   // Offline: the check-in is stored on the phone only.
   await context.setOffline(true)
-  await page.getByRole('button', { name: 'Check-in sekarang' }).click()
+  await page.getByRole('button', { name: 'Lapor hadir sekarang' }).click()
   await expect(page.getByText('Menunggu terkirim').first()).toBeVisible()
   expect(await serverEvents(trip.tripId)).toEqual([])
 
@@ -92,10 +92,10 @@ test('events recorded offline replay exactly once; a rejection shows a conflict 
   expect((await serverEvents(trip.tripId)).filter((e) => e.type === 'checkin')).toHaveLength(1)
 
   // Offline checklist while the Manager cancels the trip: the replay is rejected and shown as a conflict.
-  await page.getByRole('link', { name: 'Isi checklist' }).click() // the reload kept the trip page open
+  await page.getByRole('link', { name: 'Isi daftar periksa' }).click() // the reload kept the trip page open
   await context.setOffline(true)
   for (const ok of await page.getByRole('radio', { name: 'Baik' }).all()) await ok.click()
-  await page.getByRole('button', { name: 'Kirim checklist' }).click()
+  await page.getByRole('button', { name: 'Kirim daftar periksa' }).click()
   await expect(page).toHaveURL(new RegExp(`/app/trips/${trip.tripId}$`))
   const cancel = await manager.post(`/api/v1/trips/${trip.tripId}/cancel`, { data: { note: 'E2E: dibatalkan saat sopir offline' } })
   expect(cancel.ok(), await cancel.text()).toBeTruthy()

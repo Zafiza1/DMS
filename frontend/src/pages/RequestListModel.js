@@ -10,7 +10,7 @@ const tab = (key, [labelId, labelEn], [titleId, titleEn], statuses) => ({
 })
 
 export const STATUS_TABS = [
-  tab('all', ['Semua', 'All'], ['Daftar request', 'Request list']),
+  tab('all', ['Semua', 'All'], ['Daftar permintaan', 'Request list']),
   tab('draft', ['Draf & revisi', 'Draft & revision'], ['Draf & perlu revisi', 'Draft & needs revision'], ['draft', 'revision']),
   tab('pending', ['Menunggu tinjauan', 'Pending review'], ['Menunggu tinjauan', 'Pending review'], ['submitted', 'in_review']),
   tab('ready', ['Siap direncanakan', 'Ready to plan'], ['Siap direncanakan', 'Ready to plan'], ['validated']),
@@ -60,9 +60,9 @@ export function summaryCards(counts) {
   const v = (key) => (ok ? tabCount(counts, key) : null)
   const overdue = ok ? counts.overdue || 0 : 0
   const urgent = ok ? counts.urgent || 0 : 0
-  const attention = [overdue && tr(`${overdue} terlambat`, `${overdue} overdue`), urgent && `${urgent} urgent`].filter(Boolean).join(' · ')
+  const attention = [overdue && tr(`${overdue} terlambat`, `${overdue} overdue`), urgent && tr(`${urgent} mendesak`, `${urgent} urgent`)].filter(Boolean).join(' · ')
   return [
-    { key: 'total', tab: 'all', label: tr('Total request', 'Total requests'), value: v('all'), dot: 'bg-slate-400', hint: attention || null, hintTone: overdue ? 'text-red-600' : 'text-amber-700' },
+    { key: 'total', tab: 'all', label: tr('Total permintaan', 'Total requests'), value: v('all'), dot: 'bg-slate-400', hint: attention || null, hintTone: overdue ? 'text-red-600' : 'text-amber-700' },
     { key: 'pending', tab: 'pending', label: tr('Menunggu tinjauan', 'Pending review'), value: v('pending'), dot: 'bg-amber-500' },
     { key: 'ready', tab: 'ready', label: tr('Siap direncanakan', 'Ready to plan'), value: v('ready'), dot: 'bg-blue-500' },
     { key: 'progress', tab: 'progress', label: tr('Dalam proses', 'In progress'), value: v('progress'), dot: 'bg-indigo-500' },

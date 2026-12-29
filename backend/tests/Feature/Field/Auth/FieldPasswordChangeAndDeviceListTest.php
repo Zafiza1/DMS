@@ -48,7 +48,7 @@ class FieldPasswordChangeAndDeviceListTest extends FieldAuthTestCase
         $user = $this->driver();
 
         $this->fieldLogin($user->email, 'wrong-password-1')->assertStatus(401)
-            ->assertJsonPath('error.code', 'UNAUTHENTICATED')->assertJsonPath('error.message', 'E-mail atau kata sandi salah');
+            ->assertJsonPath('error.code', 'UNAUTHENTICATED')->assertJsonPath('error.message', 'Email atau kata sandi salah');
     }
 
     public function test_device_list_filters_paginates_and_hides_secrets(): void

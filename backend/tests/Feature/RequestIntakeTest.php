@@ -276,7 +276,7 @@ class RequestIntakeTest extends TestCase
             ->assertStatus(422)->assertJsonPath('error.code', 'REQUEST_INCOMPLETE');
         $fields = array_column($response->json('error.details'), 'field');
         $this->assertEqualsCanonicalizing(['items.0.qty', 'items.0.uom', 'locations'], $fields);
-        $this->assertSame('Data request belum lengkap: jumlah item 1 (Tanpa jumlah), satuan item 1 (Tanpa jumlah), titik rute (minimal 2)', $response->json('error.message'));
+        $this->assertSame('Data permintaan belum lengkap: jumlah barang 1 (Tanpa jumlah), satuan barang 1 (Tanpa jumlah), titik rute (minimal 2)', $response->json('error.message'));
     }
 
     public function test_erp_draft_is_completed_by_any_admin_and_submitted_when_complete(): void
@@ -368,7 +368,7 @@ class RequestIntakeTest extends TestCase
 
         $this->actingAs($this->admin)->patchJson("/api/v1/requests/{$request->id}", ['expected_updated_at' => $this->stamp($request), 'description' => 'x'])
             ->assertStatus(409)->assertJsonPath('error.code', 'REQUEST_STATE_INVALID')
-            ->assertJsonPath('error.message', 'Status request tidak mengizinkan aksi ini (in_review)');
+            ->assertJsonPath('error.message', 'Status permintaan tidak mengizinkan aksi ini (ditinjau)');
         $this->actingAs($this->admin)->postJson("/api/v1/requests/{$request->id}/submit")
             ->assertStatus(409)->assertJsonPath('error.code', 'REQUEST_STATE_INVALID');
     }

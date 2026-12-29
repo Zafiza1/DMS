@@ -40,10 +40,10 @@ export default function Monitoring() {
 
   return (
     <div>
-      <PageHeader title={tr('Pemantauan trip', 'Trip monitoring')} description={tr('Pantau trip hari ini: progres stop dan job, laporan terakhir dari kru, dan trip yang perlu ditindaklanjuti.', 'Follow today\'s trips: stop and job progress, the crew\'s latest report, and trips that need follow-up.')}
+      <PageHeader title={tr('Pemantauan perjalanan', 'Trip monitoring')} description={tr('Pantau perjalanan hari ini: progres titik dan tugas, laporan terakhir dari kru, dan perjalanan yang perlu ditindaklanjuti.', 'Follow today\'s trips: stop and job progress, the crew\'s latest report, and trips that need follow-up.')}
         actions={
           <div className="flex items-center gap-2">
-            <label className="sr-only" htmlFor="monitor-date">{tr('Tanggal trip', 'Trip date')}</label>
+            <label className="sr-only" htmlFor="monitor-date">{tr('Tanggal perjalanan', 'Trip date')}</label>
             <input id="monitor-date" type="date" className="input w-auto" value={date} onChange={(e) => set('date', e.target.value)} />
             <button type="button" className="btn btn-secondary" onClick={() => q.refetch()} disabled={q.isFetching}>
               <Icon name="refresh" className={q.isFetching ? 'size-4 animate-spin' : 'size-4'} />{tr('Muat ulang', 'Refresh')}
@@ -51,9 +51,9 @@ export default function Monitoring() {
           </div>
         } />
 
-      <section aria-label={tr('Ringkasan trip', 'Trip summary')} className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <section aria-label={tr('Ringkasan perjalanan', 'Trip summary')} className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
-          [tr('Total trip', 'Total trips'), counts.all, 'bg-slate-400'],
+          [tr('Total perjalanan', 'Total trips'), counts.all, 'bg-slate-400'],
           [tr('Di perjalanan', 'On the road'), counts.onRoad, 'bg-cyan-500'],
           [tr('Belum berangkat', 'Not started'), counts.notStarted, 'bg-blue-500'],
           [tr('Perlu perhatian', 'Needs attention'), counts.attention, 'bg-red-500'],
@@ -66,21 +66,21 @@ export default function Monitoring() {
       </section>
 
       <Card bodyClassName=""
-        title="Trip"
+        title={tr('Daftar perjalanan', 'Trips')}
         description={meta?.generatedAt ? tr(`Diperbarui ${time(meta.generatedAt)} · otomatis tiap menit`, `Updated ${time(meta.generatedAt)} · refreshes every minute`) : undefined}
-        actions={<Segmented label={tr('Tahap trip', 'Trip stage')} value={phase} onChange={(v) => set('phase', v)} options={PHASES.map((p) => [p.key, tr(...p.label), counts[p.key]])} />}>
+        actions={<Segmented label={tr('Tahap perjalanan', 'Trip stage')} value={phase} onChange={(v) => set('phase', v)} options={PHASES.map((p) => [p.key, tr(...p.label), counts[p.key]])} />}>
         {q.isError ? (
-          <p className="px-4 py-5 text-sm text-red-600">{tr('Gagal memuat trip. Coba muat ulang.', 'Could not load trips. Try refreshing.')}</p>
+          <p className="px-4 py-5 text-sm text-red-600">{tr('Gagal memuat perjalanan. Coba muat ulang.', 'Could not load trips. Try refreshing.')}</p>
         ) : rows.length === 0 ? (
-          <EmptyState icon="truck" title={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Tidak ada trip', 'No trips')}>
-            {q.isLoading ? null : phase === 'attention' ? tr('Semua trip berjalan sesuai jadwal.', 'All trips are on schedule.') : tr('Belum ada trip terjadwal untuk tanggal ini.', 'No trips scheduled for this date.')}
+          <EmptyState icon="truck" title={q.isLoading ? tr('Memuat…', 'Loading…') : tr('Tidak ada perjalanan', 'No trips')}>
+            {q.isLoading ? null : phase === 'attention' ? tr('Semua perjalanan berjalan sesuai jadwal.', 'All trips are on schedule.') : tr('Belum ada perjalanan terjadwal untuk tanggal ini.', 'No trips scheduled for this date.')}
           </EmptyState>
         ) : (
           <ul className="divide-y divide-line">
             {rows.map((t) => <TripRow key={t.id} trip={t} />)}
           </ul>
         )}
-        {meta?.truncated && <p className="border-t border-line px-4 py-3 text-xs text-amber-700">{tr(`Menampilkan ${meta.maxTrips} trip pertama.`, `Showing the first ${meta.maxTrips} trips.`)}</p>}
+        {meta?.truncated && <p className="border-t border-line px-4 py-3 text-xs text-amber-700">{tr(`Menampilkan ${meta.maxTrips} perjalanan pertama.`, `Showing the first ${meta.maxTrips} trips.`)}</p>}
       </Card>
     </div>
   )
@@ -106,7 +106,7 @@ function TripRow({ trip: t }) {
 
       <div>
         <div className="flex items-center justify-between text-xs text-slate-500">
-          <span>Stop {t.stops.arrived}/{t.stops.total} · Job {t.jobs.done}/{t.jobs.total}{t.jobs.problem ? <span className="text-red-600"> · {t.jobs.problem} {tr('bermasalah', 'with problems')}</span> : null}</span>
+          <span>{tr('Titik', 'Stop')} {t.stops.arrived}/{t.stops.total} · {tr('Tugas', 'Job')} {t.jobs.done}/{t.jobs.total}{t.jobs.problem ? <span className="text-red-600"> · {t.jobs.problem} {tr('bermasalah', 'with problems')}</span> : null}</span>
           <span className="font-medium text-slate-700 tabular-nums">{progress}%</span>
         </div>
         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label={tr(`Progres ${t.code}`, `Progress ${t.code}`)}>
@@ -116,7 +116,7 @@ function TripRow({ trip: t }) {
 
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
         <dt className="text-slate-500">{tr('Berangkat', 'Departure')}</dt><dd className="text-right text-slate-700 tabular-nums">{time(t.scheduledDepartAt)}</dd>
-        <dt className="text-slate-500">{tr('Stop berikutnya', 'Next stop')}</dt>
+        <dt className="text-slate-500">{tr('Titik berikutnya', 'Next stop')}</dt>
         <dd className="truncate text-right text-slate-700" title={t.nextStop?.label}>{t.nextStop ? `${t.nextStop.label} · ${time(t.nextStop.plannedArrivalAt)}` : '—'}</dd>
         <dt className="text-slate-500">{tr('Laporan terakhir', 'Latest report')}</dt>
         <dd className="truncate text-right text-slate-700">{t.lastEvent ? `${eventLabel(t.lastEvent.type)} · ${time(t.lastEvent.at)}` : tr('Belum ada', 'None yet')}</dd>

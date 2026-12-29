@@ -39,7 +39,7 @@ export default function FleetPanel({ vehicles, state, requestsById, tripLabels, 
     <section aria-labelledby="fleet-heading" className="card space-y-2 p-3 text-[13px]">
       <PanelHeader id="fleet-heading" icon="truck" title={tr('Armada', 'Fleet')}
         aside={<p className="text-xs text-slate-500" data-testid="fleet-count">{tr(`Menampilkan ${shown.length} dari ${vehicles.length} armada`, `Showing ${shown.length} of ${vehicles.length} vehicles`)}</p>}>
-        {tr('Lepas request di kendaraan untuk memuatnya.', 'Drop a request on a vehicle to load it.')}
+        {tr('Lepas permintaan di kendaraan untuk memuatnya.', 'Drop a request on a vehicle to load it.')}
       </PanelHeader>
       <div role="search" aria-label={tr('Filter armada', 'Fleet filters')} className="grid grid-cols-2 gap-2 xl:grid-cols-4">
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr('Cari armada', 'Search fleet')} className="input" placeholder={tr('Cari armada…', 'Search fleet…')} />

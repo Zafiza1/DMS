@@ -51,7 +51,7 @@ export default function FleetCrewForm() {
   })
 
   if (!id && !can(...FLEET_MAINTAINERS)) {
-    return <NotPermitted back="/fleet/crew" label={tr('Pengemudi & kru', 'Drivers & crew')} what="add crew members" />
+    return <NotPermitted back="/fleet/crew" label={tr('Sopir & kru', 'Drivers & crew')} what={tr('menambah kru', 'add crew members')} />
   }
   if ((id && isLoading) || (employeeId && employee.isLoading)) return <Loading />
   if (error || employee.error) return <Alert tone="error" title={tr('Data orang ini tidak dapat dibuka', 'Could not open this person')}>{loadErrorMessage(error || employee.error)}</Alert>
@@ -111,7 +111,7 @@ function CrewEditor({ member, employee, startRole }) {
   return (
     <div>
       <PageHeader
-        back={{ to: creating ? '/fleet/crew' : `/fleet/crew/${member.id}`, label: creating ? tr('Pengemudi & kru', 'Drivers & crew') : tr('Detail kru', 'Crew detail') }}
+        back={{ to: creating ? '/fleet/crew' : `/fleet/crew/${member.id}`, label: creating ? tr('Sopir & kru', 'Drivers & crew') : tr('Detail kru', 'Crew detail') }}
         title={creating ? employee?.name || tr('Tambah anggota kru', 'Add crew member') : member.name}
         meta={member && (member.isActive ? <Badge tone="emerald" dot>{tr('Aktif', 'Active')}</Badge> : <Badge tone="slate" dot>{tr('Nonaktif', 'Inactive')}</Badge>)}
         description={creating ? tr('Sopir wajib punya nomor SIM. Kru tidak pernah dihapus — nonaktifkan saja.', 'Drivers need a licence number. Crew are never deleted — set them inactive instead.') : undefined}
@@ -182,7 +182,7 @@ function CrewEditor({ member, employee, startRole }) {
           {!creating && (
             <label className="flex items-center gap-2 sm:col-span-2">
               <input type="checkbox" checked={form.isActive} onChange={set('isActive')} />
-              {tr('Aktif (kru nonaktif tidak dapat ditugaskan ke trip)', 'Active (inactive crew cannot be assigned to trips)')}
+              {tr('Aktif (kru nonaktif tidak dapat ditugaskan ke perjalanan)', 'Active (inactive crew cannot be assigned to trips)')}
             </label>
           )}
         </fieldset>

@@ -38,7 +38,7 @@ class ErpMockGuardTest extends TestCase
         $this->production();
         $this->assertTrue(ErpMockGuard::violated());
         $this->expectException(ApiProblem::class);
-        $this->expectExceptionMessage('Mode contoh (mock) tidak diizinkan di produksi');
+        $this->expectExceptionMessage('Mode contoh tidak diizinkan di produksi');
 
         app(ErpAdapterResolver::class)->make('ERP-A');
     }

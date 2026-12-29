@@ -8,6 +8,7 @@ import { PriorityBadge } from '../ui'
 import { ViolationList } from './ConstraintPanel'
 import { formatQty } from '../../format'
 import { tr } from '../../i18n'
+import { typeName } from '../../labels'
 
 
 /**
@@ -42,10 +43,10 @@ export default function ShipmentsSection({ state, requestsById, tripLabels, vali
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 id="requests-heading" className="text-base font-semibold text-slate-900">{tr('Jumlah dimuat', 'Loaded quantities')}</h2>
-          <p className="text-sm text-slate-500">{tr('Setiap baris adalah satu shipment di satu trip. Ubah jumlah atau pindahkan ke trip lain bila muatan otomatis perlu disesuaikan.', 'Each row is one shipment on a trip. Change a quantity or move it to another trip if the automatic load needs adjusting.')}</p>
+          <p className="text-sm text-slate-500">{tr('Setiap baris adalah satu kiriman di satu perjalanan. Ubah jumlah atau pindahkan ke perjalanan lain bila muatan otomatis perlu disesuaikan.', 'Each row is one shipment on a trip. Change a quantity or move it to another trip if the automatic load needs adjusting.')}</p>
         </div>
       </div>
-      {requestIds.length === 0 && <p className="rounded-lg bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">{tr('Belum ada yang dimuat — seret request ke trip.', 'Nothing loaded yet — drag a request onto a trip.')}</p>}
+      {requestIds.length === 0 && <p className="rounded-lg bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">{tr('Belum ada yang dimuat — seret permintaan ke perjalanan.', 'Nothing loaded yet — drag a request onto a trip.')}</p>}
 
       <div className="space-y-3">
         {requestIds.map((requestId) => {
@@ -56,15 +57,15 @@ export default function ShipmentsSection({ state, requestsById, tripLabels, vali
           const items = plannableItems(request)
 
           return (
-            <article key={requestId} aria-label={`Request ${request.code}`} className="overflow-hidden rounded-lg border border-slate-200">
+            <article key={requestId} aria-label={tr(`Permintaan ${request.code}`, `Request ${request.code}`)} className="overflow-hidden rounded-lg border border-slate-200">
               <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-sm">
                 <span className="font-mono font-semibold">{request.code}</span>
-                <span className="text-slate-600">{request.type?.name || request.type?.code} · {request.department}</span>
+                <span className="text-slate-600">{typeName(request.type)} · {request.department}</span>
                 <PriorityBadge priority={request.priority} emergency={request.isEmergency} />
                 {request.neededBy && <span className="text-xs text-slate-500">{tr('dibutuhkan', 'needed by')} {new Date(request.neededBy).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span>}
                 {!readOnly && (
                   <span className="ml-auto flex gap-2">
-                    <button type="button" onClick={() => split(request)} className="btn btn-secondary btn-sm" title={tr('Tambah shipment lain untuk request ini, mis. untuk mengirim sebagian di trip lain', 'Add another shipment for this request, e.g. to send part of it on another trip')}><Icon name="split" className="size-3.5" />{tr('Pecah', 'Split')}</button>
+                    <button type="button" onClick={() => split(request)} className="btn btn-secondary btn-sm" title={tr('Tambah kiriman lain untuk permintaan ini, mis. untuk mengirim sebagian di perjalanan lain', 'Add another shipment for this request, e.g. to send part of it on another trip')}><Icon name="split" className="size-3.5" />{tr('Pecah', 'Split')}</button>
                     <button type="button" onClick={() => onRemoveRequest(requestId)} aria-label={tr(`Hapus ${request.code} dari rencana`, `Remove ${request.code} from the plan`)} className="btn btn-ghost btn-sm text-slate-500 hover:text-red-600"><Icon name="trash" className="size-3.5" />{tr('Hapus', 'Remove')}</button>
                   </span>
                 )}
@@ -74,20 +75,20 @@ export default function ShipmentsSection({ state, requestsById, tripLabels, vali
                 <div className="px-3 pt-2"><ViolationList violations={violationsFor(validation, request.code)} compact /></div>
               )}
               {items.length === 0 ? (
-                <p className="px-3 py-2 text-sm text-amber-700">{tr('Request ini tidak punya baris dengan jumlah, jadi tidak dapat direncanakan sebagai shipment.', 'This request has no line with a quantity, so it cannot be planned as a shipment.')}</p>
+                <p className="px-3 py-2 text-sm text-amber-700">{tr('Permintaan ini tidak punya baris dengan jumlah, jadi tidak dapat direncanakan sebagai kiriman.', 'This request has no line with a quantity, so it cannot be planned as a shipment.')}</p>
               ) : (
                 <div className="relative overflow-x-auto">
                   <table className="w-full text-sm">
-                    <caption className="sr-only">{tr('Shipment untuk', 'Shipments of')} {request.code}</caption>
+                    <caption className="sr-only">{tr('Kiriman untuk', 'Shipments of')} {request.code}</caption>
                     <thead className="text-left text-xs font-medium text-slate-500">
                       <tr>
-                        <th scope="col" className="px-3 py-1.5">{tr('Shipment', 'Shipment')}</th>
+                        <th scope="col" className="px-3 py-1.5">{tr('Kiriman', 'Shipment')}</th>
                         {items.map((i) => (
                           <th key={i.id} scope="col" className="px-3 py-1.5">
                             {i.description} <span className="font-normal text-slate-500">({cargoClassLabel(i.cargoClass)}, {i.uom})</span>
                           </th>
                         ))}
-                        <th scope="col" className="px-3 py-1.5">{tr('Trip', 'Trip')}</th>
+                        <th scope="col" className="px-3 py-1.5">{tr('Perjalanan', 'Trip')}</th>
                         <th scope="col" className="px-3 py-1.5"><span className="sr-only">{tr('Tindakan', 'Actions')}</span></th>
                       </tr>
                     </thead>
@@ -104,20 +105,20 @@ export default function ShipmentsSection({ state, requestsById, tripLabels, vali
                               <td key={i.id} className="px-3 py-1.5">
                                 <input type="number" min="0" step="any" value={s.qty[i.id] ?? ''} disabled={readOnly}
                                   onChange={(e) => setQty(s.key, i.id, e.target.value)}
-                                  aria-label={tr(`Jumlah baris ${i.lineNo} pada shipment ${index + 1} dari ${request.code}`, `Quantity of line ${i.lineNo} in shipment ${index + 1} of ${request.code}`)}
+                                  aria-label={tr(`Jumlah baris ${i.lineNo} pada kiriman ${index + 1} dari ${request.code}`, `Quantity of line ${i.lineNo} in shipment ${index + 1} of ${request.code}`)}
                                   className="w-28 border px-2.5 py-1.5" />
                               </td>
                             ))}
                             <td className="px-3 py-1.5">
                               <select value={tripOf(state, s.key)} disabled={readOnly} onChange={(e) => onAssign(s.key, e.target.value)}
-                                aria-label={tr(`Trip untuk shipment ${index + 1} dari ${request.code}`, `Trip for shipment ${index + 1} of ${request.code}`)} className="border px-2.5 py-1.5">
-                                <option value="">{tr('— tidak di trip —', '— not on a trip —')}</option>
-                                {state.trips.map((t, ti) => <option key={t.key} value={t.key}>{tripLabels[t.key] || `Trip ${ti + 1}`}</option>)}
+                                aria-label={tr(`Perjalanan untuk kiriman ${index + 1} dari ${request.code}`, `Trip for shipment ${index + 1} of ${request.code}`)} className="border px-2.5 py-1.5">
+                                <option value="">{tr('— tidak di perjalanan —', '— not on a trip —')}</option>
+                                {state.trips.map((t, ti) => <option key={t.key} value={t.key}>{tripLabels[t.key] || tr(`Perjalanan ${ti + 1}`, `Trip ${ti + 1}`)}</option>)}
                               </select>
                             </td>
                             <td className="px-3 py-1.5 text-right">
                               {!readOnly && shipments.length > 1 && (
-                                <button type="button" onClick={() => removeShipment(s.key)} aria-label={tr(`Hapus shipment ${index + 1} dari ${request.code}`, `Remove shipment ${index + 1} of ${request.code}`)}
+                                <button type="button" onClick={() => removeShipment(s.key)} aria-label={tr(`Hapus kiriman ${index + 1} dari ${request.code}`, `Remove shipment ${index + 1} of ${request.code}`)}
                                   className="text-xs text-red-700 hover:underline">{tr('Hapus', 'Remove')}</button>
                               )}
                             </td>
@@ -173,12 +174,12 @@ export function RequestPicker({ exclude, onPick }) {
   }
 
   if (!open) {
-    return <button type="button" onClick={() => setOpen(true)} className="btn btn-secondary btn-sm"><Icon name="plus" className="size-3.5" />{tr('Tambah request', 'Add request')}</button>
+    return <button type="button" onClick={() => setOpen(true)} className="btn btn-secondary btn-sm"><Icon name="plus" className="size-3.5" />{tr('Tambah permintaan', 'Add request')}</button>
   }
   return (
     <div className="w-full rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
       <div className="mb-1 flex items-center justify-between">
-        <span className="font-medium">{tr('Request tervalidasi yang belum direncanakan', 'Validated requests not yet planned')}</span>
+        <span className="font-medium">{tr('Permintaan tervalidasi yang belum direncanakan', 'Validated requests not yet planned')}</span>
         <button type="button" onClick={() => setOpen(false)} className="text-xs text-slate-600 hover:underline">{tr('Tutup', 'Close')}</button>
       </div>
       {isLoading && <p className="text-slate-500">{tr('Memuat…', 'Loading…')}</p>}
@@ -188,9 +189,9 @@ export function RequestPicker({ exclude, onPick }) {
         {options.map((r) => (
           <li key={r.id} className="flex items-center gap-2 border-t py-1">
             <span className="font-mono">{r.code}</span>
-            <span className="text-slate-600">{r.type?.name || r.type?.code} · {r.department}</span><PriorityBadge priority={r.priority} emergency={r.isEmergency} />
+            <span className="text-slate-600">{typeName(r.type)} · {r.department}</span><PriorityBadge priority={r.priority} emergency={r.isEmergency} />
             <button type="button" disabled={busy !== null} onClick={() => pick(r.id)} className="btn btn-secondary btn-sm ml-auto">
-              {busy === r.id ? 'Adding…' : tr('Tambah', 'Add')}
+              {busy === r.id ? tr('Menambahkan…', 'Adding…') : tr('Tambah', 'Add')}
             </button>
           </li>
         ))}

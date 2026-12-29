@@ -83,12 +83,12 @@ function RecordForm({ kind, master, row, readOnly }) {
           </button>
         )} />
       {readOnly && <Banner tone="info" className="mb-3">{tr('Anda hanya dapat melihat data ini.', 'You can only view this record.')}</Banner>}
-      {fromErp && !readOnly && <Banner tone="info" className="mb-3">{tr(`Data dari ERP (ID ${row.erpEmployeeId}). Nama dan status diubah di ERP. Jabatan, departemen, dan site ditimpa bila ERP mengisinya.`, `From the ERP (ID ${row.erpEmployeeId}). Change name and status in the ERP. Position, department and site are overwritten when the ERP has a value.`)}</Banner>}
+      {fromErp && !readOnly && <Banner tone="info" className="mb-3">{tr(`Data dari ERP (ID ${row.erpEmployeeId}). Nama dan status diubah di ERP. Jabatan, departemen, dan lokasi ditimpa bila ERP mengisinya.`, `From the ERP (ID ${row.erpEmployeeId}). Change name and status in the ERP. Position, department and site are overwritten when the ERP has a value.`)}</Banner>}
       <ApiError error={save.error} className="mb-3" />
       <Card bodyClassName="p-4 sm:p-4">
         {kind === 'employees' && !editing && can(...FLEET_MAINTAINERS) && (
           <div className="mb-3">
-            <Segmented label={tr('Jenis', 'Type')} value={crewRole} onChange={setCrewRole} options={[['', tr('Karyawan', 'Staff')], ['driver', tr('Sopir', 'Driver')], ['helper', 'Helper']]} />
+            <Segmented label={tr('Jenis', 'Type')} value={crewRole} onChange={setCrewRole} options={[['', tr('Karyawan', 'Staff')], ['driver', tr('Sopir', 'Driver')], ['helper', tr('Kernet', 'Helper')]]} />
             {crewRole && <p className="mt-1 text-xs text-slate-500">{tr('Setelah disimpan, Anda langsung mengisi SIM dan data kru.', 'After saving you go straight to the licence and crew data.')}</p>}
           </div>
         )}

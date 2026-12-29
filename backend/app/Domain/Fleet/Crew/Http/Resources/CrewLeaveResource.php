@@ -3,6 +3,7 @@
 namespace App\Domain\Fleet\Crew\Http\Resources;
 
 use App\Domain\Fleet\Models\CrewMember;
+use App\Support\Language\Language;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -16,7 +17,7 @@ class CrewLeaveResource extends JsonResource
             'crewMemberId' => $this->crew_member_id,
             'from' => $this->from_date->toDateString(),
             'to' => $this->to_date->toDateString(),
-            'label' => 'tidak tersedia',
+            'label' => Language::pick('tidak tersedia', 'unavailable'),
             'reason' => $this->when((bool) $request->user()?->can('viewPii', CrewMember::class), $this->reason),
         ];
     }

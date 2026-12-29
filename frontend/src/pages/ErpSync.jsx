@@ -42,8 +42,8 @@ export default function ErpSync() {
     <div>
       <PageHeader
         title={tr('Integrasi ERP', 'ERP integration')}
-        description={tr('Request dari ERP ditarik otomatis secara terjadwal. Pantau hasil setiap sinkronisasi dan dokumen yang dikarantina.', 'Requests are pulled from the ERP on a schedule. Follow each run and the quarantined documents.')}
-        meta={s?.mock && <Badge tone="amber" title={tr('Driver ERP tiruan aktif: data bukan dari ERP sungguhan', 'Mock ERP driver: data is not from the real ERP')}>{tr('Data contoh', 'Sample data')}</Badge>}
+        description={tr('Permintaan dari ERP ditarik otomatis secara terjadwal. Pantau hasil setiap sinkronisasi dan dokumen yang dikarantina.', 'Requests are pulled from the ERP on a schedule. Follow each run and the quarantined documents.')}
+        meta={s?.mock && <Badge tone="amber" title={tr('Data contoh ERP aktif: data bukan dari ERP sungguhan', 'Mock ERP driver: data is not from the real ERP')}>{tr('Data contoh', 'Sample data')}</Badge>}
         actions={(
           <>
             {can('erp:connection') && <Link to="/integrations/erp/connection" className="btn btn-secondary"><Icon name="shield" />{tr('Pengaturan koneksi', 'Connection settings')}</Link>}
@@ -92,7 +92,7 @@ function StatusTiles({ s }) {
   const last = s.lastRun ? runStatus(s.lastRun.status) : null
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Tile label={tr('Koneksi', 'Connection')} hint={s.mock ? tr('Driver tiruan (mock)', 'Mock driver') : s.erpDriver?.toUpperCase()}>
+      <Tile label={tr('Koneksi', 'Connection')} hint={s.mock ? tr('Sumber contoh', 'Mock driver') : s.erpDriver?.toUpperCase()}>
         {s.connected ? <Badge tone="emerald" dot>{tr('Terhubung', 'Configured')}</Badge> : <Badge tone="slate" dot>{tr('Belum diatur', 'Not configured')}</Badge>}
       </Tile>
       <Tile label={tr('Sinkronisasi terakhir', 'Last run')} hint={s.lastRun?.finishedAt ? formatDateTime(s.lastRun.finishedAt) : s.lastRun ? tr('Belum selesai', 'Not finished') : null}>
@@ -202,7 +202,7 @@ function RunItems({ id, polling }) {
         <caption className="sr-only">{tr('Dokumen dalam sinkronisasi', 'Documents in the run')}</caption>
         <thead><tr>
           <th scope="col">{tr('Dokumen', 'Document')}</th><th scope="col">{tr('Revisi', 'Revision')}</th>
-          <th scope="col">{tr('Hasil', 'Outcome')}</th><th scope="col">{tr('Keterangan', 'Reason')}</th><th scope="col">Request</th>
+          <th scope="col">{tr('Hasil', 'Outcome')}</th><th scope="col">{tr('Keterangan', 'Reason')}</th><th scope="col">{tr('Permintaan', 'Request')}</th>
         </tr></thead>
         <tbody>
           {items.map((it, i) => {

@@ -1,4 +1,4 @@
-import { tr } from '../i18n'
+import { tr, locale } from '../i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { cancelChange, confirmChange, listRoleChanges, rejectChange } from '../api/admin'
@@ -10,19 +10,19 @@ import { changeActions, changeStatus, describeChange, roleName } from './AdminMo
 const option = (value, id, en) => Object.defineProperty([value], 1, { enumerable: true, get: () => tr(id, en) })
 const STATUSES = [option('pending', 'Menunggu', 'Pending'), option('applied', 'Diterapkan', 'Applied'), option('rejected', 'Ditolak', 'Rejected'), option('cancelled', 'Dibatalkan', 'Cancelled'), option('expired', 'Kedaluwarsa', 'Expired'), option('', 'Semua', 'All')]
 
-const fmt = (iso) => (iso ? new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-')
+const fmt = (iso) => (iso ? new Date(iso).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) : '-')
 
 /** Dialog copy per action. Confirm names the change, as SCR-18 asks ("Berikan peran Manager kepada Doni?"). */
 function dialogCopy(action, change) {
-  const target = change.targetName || 'pengguna'
+  const target = change.targetName || tr('pengguna', 'the user')
   if (action === 'confirm') {
     if (change.changeType === 'roles') {
       const add = (change.addRoles || []).map(roleName).join(', ')
       const rem = (change.removeRoles || []).map(roleName).join(', ')
       const text = [add && tr(`Berikan peran ${add} kepada ${target}`, `Give ${target} the ${add} role`), rem && tr(`Cabut peran ${rem} dari ${target}`, `Remove the ${rem} role from ${target}`)].filter(Boolean).join(tr(' dan ', ' and '))
-      return { title: `${text}?`, body: tr('Manager dan semua Super Admin akan diberi tahu.', 'The Manager and every Super Admin will be notified.'), button: tr('Konfirmasi perubahan', 'Confirm change'), done: tr('Perubahan dikonfirmasi dan diterapkan.', 'Change confirmed and applied.') }
+      return { title: `${text}?`, body: tr('Manajer dan semua Super Admin akan diberi tahu.', 'The Manager and every Super Admin will be notified.'), button: tr('Konfirmasi perubahan', 'Confirm change'), done: tr('Perubahan dikonfirmasi dan diterapkan.', 'Change confirmed and applied.') }
     }
-    return { title: `${describeChange(change)}: ${target}?`, body: tr('Sesi aktif pengguna dicabut. Manager dan semua Super Admin akan diberi tahu.', 'The user\'s active sessions are revoked. The Manager and every Super Admin will be notified.'), button: tr('Konfirmasi perubahan', 'Confirm change'), done: tr('Perubahan dikonfirmasi dan diterapkan.', 'Change confirmed and applied.') }
+    return { title: `${describeChange(change)}: ${target}?`, body: tr('Sesi aktif pengguna dicabut. Manajer dan semua Super Admin akan diberi tahu.', 'The user\'s active sessions are revoked. The Manager and every Super Admin will be notified.'), button: tr('Konfirmasi perubahan', 'Confirm change'), done: tr('Perubahan dikonfirmasi dan diterapkan.', 'Change confirmed and applied.') }
   }
   if (action === 'reject') return { title: tr(`Tolak perubahan untuk ${target}?`, `Reject the change for ${target}?`), body: tr('Perubahan tidak akan diterapkan.', 'The change will not be applied.'), button: tr('Tolak', 'Reject'), done: tr('Perubahan ditolak.', 'Change rejected.') }
   return { title: tr('Batalkan permintaan Anda?', 'Cancel your request?'), body: tr(`Permintaan untuk ${target} dibatalkan.`, `The request for ${target} is cancelled.`), button: tr('Batalkan permintaan', 'Cancel request'), done: tr('Permintaan dibatalkan.', 'Request cancelled.') }
@@ -46,7 +46,7 @@ export default function AdminRoleRequests() {
 
   return (
     <div>
-      <PageHeader title={tr('Permintaan perubahan peran', 'Role change requests')} description={tr('Perubahan peran, kredensial, dan status akun Manager atau Super Admin berlaku setelah orang kedua mengonfirmasi.', 'Role, credential and status changes for Manager or Super Admin accounts apply after a second person confirms them.')} />
+      <PageHeader title={tr('Permintaan perubahan peran', 'Role change requests')} description={tr('Perubahan peran, kredensial, dan status akun Manajer atau Super Admin berlaku setelah orang kedua mengonfirmasi.', 'Role, credential and status changes for Manager or Super Admin accounts apply after a second person confirms them.')} />
       {notice && <div ref={noticeRef} tabIndex={-1} className="mb-3 outline-none"><Banner tone={notice.tone} onDismiss={() => setNotice(null)}>{notice.text}</Banner></div>}
       <Card bodyClassName="p-0">
         <div className="flex items-end gap-3 border-b border-slate-100 p-4">
@@ -113,7 +113,7 @@ function ActionDialog({ action, change, onClose, onDone, onStale }) {
         <>
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={mutation.isPending}>{tr('Batal', 'Cancel')}</button>
           <button type="button" className={action === 'confirm' ? 'btn btn-primary' : 'btn btn-danger'} disabled={mutation.isPending} onClick={() => mutation.mutate()}>
-            {mutation.isPending ? 'Memproses…' : copy.button}
+            {mutation.isPending ? tr('Memproses…', 'Processing…') : copy.button}
           </button>
         </>
       )}>

@@ -3,6 +3,7 @@
 namespace App\Domain\Planning\Http\Queries;
 
 use App\Domain\Planning\Enums\PlanStatus;
+use App\Support\Language\Language;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -31,7 +32,7 @@ final class PlanListFilters
             $statuses = array_values(array_filter(array_map('trim', explode(',', $filters['status'])), fn ($v) => $v !== ''));
             $unknown = array_diff($statuses, array_column(PlanStatus::cases(), 'value'));
             if ($statuses === [] || $unknown !== []) {
-                throw ValidationException::withMessages(['status' => ['Unknown plan status.']]);
+                throw ValidationException::withMessages(['status' => [Language::pick('Status rencana tidak dikenal.', 'Unknown plan status.')]]);
             }
             $filters['status'] = $statuses;
         }
