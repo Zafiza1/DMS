@@ -63,8 +63,16 @@ class ErpDocumentProcessor
             if ($doc->receipt !== null) {
                 return ErpOutcome::skipped('GOODS_RECEIVED');
             }
+            if ($doc->isHandedOver()) {
+                return ErpOutcome::skipped('GOODS_HANDED_OVER');
+            }
             try {
-                return DB::transaction(fn () => $this->create($run, $doc));
+                return DB::transaction(function () use ($run, $doc): ErpOutcome {
+                    $outcome = $this->create($run, $doc);
+                    $this->keepPickups($doc, $outcome->requestId);
+
+                    return $outcome;
+                });
             } catch (UniqueConstraintViolationException) {
                 $existing = $this->find($doc);
                 if ($existing === null) {
@@ -73,7 +81,20 @@ class ErpDocumentProcessor
             }
         }
 
+        $this->keepPickups($doc, $existing->id);
+        if (! $doc->isCancelled && $doc->isHandedOver()) {
+            return ErpOutcome::skipped('GOODS_HANDED_OVER', $existing->id);
+        }
+
         return $this->apply($run, $doc, $existing);
+    }
+
+    /** Past the model on purpose: a step in the warehouse is no edit of the request, so nobody's open form goes stale. */
+    private function keepPickups(ErpDocument $doc, ?string $requestId): void
+    {
+        if ($doc->pickups !== null && $requestId !== null) {
+            DB::table('distribution_requests')->where('id', $requestId)->update(['erp_pickups' => json_encode($doc->pickups, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+        }
     }
 
     private function find(ErpDocument $doc): ?DistributionRequest

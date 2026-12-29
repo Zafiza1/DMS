@@ -91,8 +91,8 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpOrganizat
     }
 
     /**
-     * New orders only (owner decisions 2026-12-24): dated on or after go-live, sales orders that are confirmed and not
-     * yet handed over and that the company delivers itself (`delivery_method` DELIVERY, not PICKUP or COURIER), purchase orders that are sent, plus cancellations of both and what came in of a purchase order. The API lists newest first, the sync
+     * New orders only (owner decisions 2026-12-24): dated on or after go-live, sales orders that are confirmed (one that
+     * was handed over before DMS knew it is skipped by the processor) and that the company delivers itself (`delivery_method` DELIVERY, not PICKUP or COURIER), purchase orders that are sent, plus cancellations of both and what came in of a purchase order. The API lists newest first, the sync
      * needs oldest first: read all changes, then sort.
      */
     public function fetchChanges(?ErpCursor $since, int $limit): ErpPage
@@ -107,7 +107,6 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpOrganizat
             'data.*.delivery_method' => 'present|nullable|string',
         ])
             ->filter(fn (array $row) => mb_strtoupper(trim((string) $row['delivery_method'])) === 'DELIVERY')
-            ->reject(fn (array $row) => $row['status'] !== 'CANCELLED' && $this->handedOver($row))
             ->concat($this->purchases($query))
             ->concat($this->transfers($query))
             // The date filter is the API's; an older order must not get in if it is ever ignored.
@@ -238,15 +237,28 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpOrganizat
     }
 
     /**
-     * True when every pickup of the order has left the warehouse: nothing remains for DMS to deliver.
+     * How far each warehouse is. Only information: a value that makes no sense is left out and never refuses the order.
+     * Who took the goods is not kept.
      *
      * @param  array<string, mixed>  $row
+     * @return list<array{warehouse: ?string, status: string, preparedAt: ?string, handedOverAt: ?string}>
      */
-    private function handedOver(array $row): bool
+    private function pickups(array $row): array
     {
-        $pickups = collect(is_array($row['pickups'] ?? null) ? $row['pickups'] : []);
+        $text = fn (mixed $value, int $max): ?string => is_string($value) && trim($value) !== '' ? mb_substr(trim($value), 0, $max) : null;
+        $time = function (mixed $value) use ($text): ?string {
+            try {
+                return $text($value, 40) === null ? null : CarbonImmutable::parse($value)->utc()->toIso8601String();
+            } catch (Throwable) {
+                return null;
+            }
+        };
 
-        return $pickups->isNotEmpty() && $pickups->every(fn (mixed $p) => is_array($p) && ($p['status'] ?? null) === 'HANDED_OVER');
+        return collect(is_array($row['pickups'] ?? null) ? $row['pickups'] : [])->filter(fn (mixed $p) => is_array($p))->take(20)->map(fn (array $p) => [
+            'warehouse' => $text($p['warehouse_name'] ?? null, 200) ?? $text($p['warehouse_code'] ?? null, 60),
+            'status' => mb_strtoupper($text($p['status'] ?? null, 30) ?? 'UNKNOWN'),
+            'preparedAt' => $time($p['prepared_at'] ?? null), 'handedOverAt' => $time($p['handed_over_at'] ?? null),
+        ])->values()->all();
     }
 
     /**
@@ -354,6 +366,7 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpOrganizat
                 'uom' => $line['unit'] ?? null,
             ], array_values($row['items'])),
             'warehouses' => $warehouses->all(),
+            'pickups' => $row['doc_type'] === 'SO' ? $this->pickups($row) : null,
             'remarks' => $remarks === [] ? null : mb_substr(implode("\n", $remarks), 0, 2000),
         ];
     }

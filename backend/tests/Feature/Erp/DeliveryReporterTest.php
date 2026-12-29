@@ -6,7 +6,10 @@ use App\Domain\Field\Models\FieldEvent;
 use App\Domain\Integrations\Erp\Security\HostResolver;
 use App\Domain\Integrations\Models\ErpConnection;
 use App\Domain\Integrations\Models\ErpDeliveryUpdate;
+use App\Domain\Locations\Models\Location;
 use App\Domain\Planning\Models\Trip;
+use App\Domain\Readiness\Models\TripLoadingCheck;
+use App\Domain\Readiness\Services\TripCargo;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
@@ -91,6 +94,51 @@ class DeliveryReporterTest extends TestCase
         $this->assertSame(['DELIVERED'], $this->report());
         $this->assertSame([], $this->report());
         $this->assertSame(4, ErpDeliveryUpdate::query()->where('state', 'sent')->count());
+    }
+
+    private function load(int $qty): void
+    {
+        $item = $this->trip->jobs()->firstOrFail()->shipment->planned_qty[0]['request_item_id'];
+        $this->actingAs($this->seededUser('distadmin@dms.local'))
+            ->putJson("/api/v1/readiness/trips/{$this->trip->id}/loading", ['lines' => [['request_item_id' => $item, 'available_qty' => 100, 'loaded_qty' => $qty]]])->assertOk();
+    }
+
+    public function test_the_goods_are_told_as_picked_up_when_everything_is_loaded(): void
+    {
+        $this->trip->update(['loading_location_id' => Location::factory()->warehouse()->create()->id]);
+        $this->assertSame(['ASSIGNED'], $this->report());
+        $this->load(60);
+        $this->assertSame([], $this->report(), 'only a part is loaded');
+        $this->load(100);
+        $this->assertSame(['PICKED_UP'], $this->report());
+        $this->assertSame('Barang diambil', $this->sent[0]['status_label']);
+        $this->load(60);
+        $this->assertSame([], $this->report(), 'a corrected figure takes nothing back');
+
+        $this->trip->forceFill(['status' => 'in_transit', 'actual_depart_at' => now()])->save();
+        $this->assertSame(['ON_THE_WAY'], $this->report());
+    }
+
+    public function test_loading_and_departure_between_two_runs_are_both_told(): void
+    {
+        $this->trip->update(['loading_location_id' => Location::factory()->warehouse()->create()->id]);
+        $this->report();
+        $this->load(100);
+        $this->trip->forceFill(['status' => 'in_transit', 'actual_depart_at' => now()])->save();
+        $this->assertSame(['PICKED_UP', 'ON_THE_WAY'], $this->report());
+    }
+
+    public function test_cargo_that_needs_a_loading_check_is_picked_up_after_it_passed(): void
+    {
+        $this->trip->update(['loading_location_id' => Location::factory()->warehouse()->create()->id]);
+        $this->mock(TripCargo::class, fn ($m) => $m->makePartial()->shouldReceive('requiresLoadingCheck')->andReturn(true));
+        $this->load(100);
+        $this->assertSame(['ASSIGNED'], $this->report());
+        $check = new TripLoadingCheck(['trip_id' => $this->trip->id, 'result' => 'not_ok']);
+        $check->forceFill(['plan_id' => $this->trip->plan_id, 'checked_by' => $this->seededUser('distadmin@dms.local')->id, 'checked_at' => now()])->save();
+        $this->assertSame([], $this->report());
+        $check->update(['result' => 'ok']);
+        $this->assertSame(['PICKED_UP'], $this->report());
     }
 
     public function test_a_failed_delivery_and_a_truck_back_without_a_result_are_told(): void

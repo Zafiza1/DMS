@@ -106,6 +106,7 @@ class ErpPayloadMapper
             rawHash: hash('sha256', json_encode($canonical, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)),
             warehouseCodes: $canonical['warehouses'],
             receipt: isset($validated['receipt']) ? new ErpReceipt($validated['receipt']['state'], array_values($validated['receipt']['outstanding'] ?? [])) : null,
+            pickups: $payload['pickups'] ?? null, // made by the adapter, already checked
         );
     }
 

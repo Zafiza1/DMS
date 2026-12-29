@@ -234,6 +234,7 @@ class PlanPoolQuery
             'neededBy' => $r->needed_by?->toIso8601String(),
             'source' => $r->source,
             'erpNotice' => $r->warnings->first()?->code,
+            'erpPickups' => $r->erp_pickups,
             'urgentReason' => $r->urgent_reason,
             'businessRef' => ['type' => $r->business_ref_type, 'no' => $r->business_ref_no],
             'requesterName' => $r->requester_name,

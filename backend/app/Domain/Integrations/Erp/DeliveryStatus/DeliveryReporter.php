@@ -11,6 +11,9 @@ use App\Domain\Planning\Enums\TripJobStatus;
 use App\Domain\Planning\Enums\TripStatus;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripJob;
+use App\Domain\Readiness\Models\TripLoadingCheck;
+use App\Domain\Readiness\Services\TripCargo;
+use App\Domain\Readiness\Services\TripLoadingService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -30,7 +33,7 @@ class DeliveryReporter
     /** Nothing more is expected of the delivery after these. */
     private const FINAL = ['DELIVERED', 'FAILED', 'CANCELLED'];
 
-    public function __construct(private readonly DeliveryStatusQuery $orders, private readonly ErpAdapterResolver $adapters) {}
+    public function __construct(private readonly DeliveryStatusQuery $orders, private readonly ErpAdapterResolver $adapters, private readonly TripLoadingService $loading, private readonly TripCargo $cargo) {}
 
     /** @return int how many steps the ERP took */
     public function run(): int
@@ -99,26 +102,48 @@ class DeliveryReporter
     private function newSteps(array $delivery, Collection $known): array
     {
         $step = fn (int $step, string $status, DeliveryStage $stage, ?string $at): array => ['step' => $step, 'status' => $status, 'label' => $stage->label(), 'at' => $at];
-        $onTheWay = $delivery['departedAt'] === null ? null : $step(2, 'ON_THE_WAY', DeliveryStage::InTransit, $delivery['departedAt']);
-        $arrived = $delivery['arrivedAt'] === null ? null : $step(3, 'ARRIVED', DeliveryStage::Arrived, $delivery['arrivedAt']);
+        $last = $known->last();
+        $pickedUpAt = ($last->step ?? 0) < 2 ? $this->pickedUpAt($delivery['tripNumber']) : null;
+        $pickedUp = $pickedUpAt === null ? null : ['step' => 2, 'status' => 'PICKED_UP', 'label' => 'Barang diambil', 'at' => $pickedUpAt];
+        $onTheWay = $delivery['departedAt'] === null ? null : $step(3, 'ON_THE_WAY', DeliveryStage::InTransit, $delivery['departedAt']);
+        $arrived = $delivery['arrivedAt'] === null ? null : $step(4, 'ARRIVED', DeliveryStage::Arrived, $delivery['arrivedAt']);
         $stage = DeliveryStage::from($delivery['status']);
         $now = match ($stage) {
-            DeliveryStage::Scheduled => $step(1, 'ASSIGNED', $stage, null),
+            // Once told as picked up it stays so until the departure, also when a loading figure is corrected.
+            DeliveryStage::Scheduled => $pickedUp ?? (($last->step ?? 0) === 2 ? null : $step(1, 'ASSIGNED', $stage, null)),
             DeliveryStage::InTransit => $onTheWay,
             DeliveryStage::Arrived => $arrived,
             // The ERP has no such status: where the goods were last seen, in our words.
-            DeliveryStage::Unconfirmed => $step(3, $arrived === null ? 'ON_THE_WAY' : 'ARRIVED', $stage, null),
-            DeliveryStage::Delivered, DeliveryStage::PartiallyDelivered => $step(4, 'DELIVERED', $stage, $delivery['completedAt']),
-            DeliveryStage::Failed => $step(4, 'FAILED', $stage, $delivery['completedAt']),
+            DeliveryStage::Unconfirmed => $step(4, $arrived === null ? 'ON_THE_WAY' : 'ARRIVED', $stage, null),
+            DeliveryStage::Delivered, DeliveryStage::PartiallyDelivered => $step(5, 'DELIVERED', $stage, $delivery['completedAt']),
+            DeliveryStage::Failed => $step(5, 'FAILED', $stage, $delivery['completedAt']),
             default => null,
         };
-        $last = $known->last();
         if ($now === null || ($last !== null && [$last->status, $last->status_label] === [$now['status'], $now['label']])) {
             return [];
         }
-        $passed = array_filter([$onTheWay, $arrived], fn (?array $s) => $s !== null && $s !== $now && $s['step'] <= $now['step'] && $s['step'] > ($last->step ?? 0));
+        $passed = array_filter([$pickedUp, $onTheWay, $arrived], fn (?array $s) => $s !== null && $s !== $now && $s['step'] <= $now['step'] && $s['step'] > ($last->step ?? 0));
 
         return [...array_values($passed), $now];
+    }
+
+    /** When the last goods were recorded as loaded, or the required loading check passed after that. Null: not finished, or nothing was recorded. */
+    private function pickedUpAt(string $tripCode): ?string
+    {
+        $trip = Trip::query()->where('code', $tripCode)->where('status', '!=', TripStatus::Cancelled->value)->first();
+        if ($trip === null) {
+            return null;
+        }
+        $lines = $this->loading->lines($trip);
+        if ($lines->contains(fn (array $row) => $row['status'] !== 'loaded')) {
+            return null;
+        }
+        $check = TripLoadingCheck::query()->where('trip_id', $trip->id)->where('result', 'ok')->first();
+        if ($check === null && $this->cargo->requiresLoadingCheck($trip)) {
+            return null;
+        }
+
+        return $lines->map(fn (array $row) => $row['line']?->loaded_at)->push($check?->checked_at)->filter()->max()?->toIso8601String();
     }
 
     /** @param  array{step: int, status: string, label: string, at: ?string}  $step */

@@ -3,7 +3,7 @@
 Read-only API of the DMS for the STOCKWISE team: how far the delivery of each sales order is. The ERP calls the DMS.
 
 Since 2026-12-29 the DMS also reports each step itself to `POST /delivery-updates` of STOCKWISE, so reading this API is optional. `delivery_number` is the DMS trip number.
-Sent are `ASSIGNED`, `ON_THE_WAY`, `ARRIVED`, `DELIVERED` (also a partial delivery, named in `status_label`), `FAILED` and `CANCELLED`, with driver name and plate number.
+Sent are `ASSIGNED`, `PICKED_UP` (all goods recorded as loaded, and the loading check passed where one is required), `ON_THE_WAY`, `ARRIVED`, `DELIVERED` (also a partial delivery, named in `status_label`), `FAILED` and `CANCELLED`, with driver name and plate number.
 
 ## Call
 

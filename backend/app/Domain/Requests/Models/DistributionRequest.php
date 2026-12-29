@@ -55,6 +55,7 @@ class DistributionRequest extends Model
             'validated_at' => 'datetime',
             'erp_revision' => 'integer',
             'erp_snapshot' => 'array',
+            'erp_pickups' => 'array',
             'last_human_edit_at' => 'datetime',
             'cargo_weight_kg' => 'decimal:2',
             'cargo_volume_m3' => 'decimal:3',
