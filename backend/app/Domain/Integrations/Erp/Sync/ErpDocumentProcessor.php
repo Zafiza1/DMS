@@ -158,7 +158,9 @@ class ErpDocumentProcessor
         }
 
         if ($doc->revision <= $this->storedRevision($existing)) {
-            return ErpOutcome::skipped('STALE_REVISION', $existing->id);
+            return $this->hasWrongWarehouse($doc, $existing)
+                ? $this->update($run, $doc, $existing)
+                : ErpOutcome::skipped('STALE_REVISION', $existing->id);
         }
         if ($doc->receipt === null) {
             foreach (self::RECEIPT_CODES as $code) {
@@ -218,6 +220,20 @@ class ErpDocumentProcessor
         if (! is_array($seen) || ! $doc->sameContentAs($seen)) {
             return false;
         }
+
+        return $this->leavesFromItsWarehouses($doc, $existing);
+    }
+
+    /** The revision the request was made from, but an earlier release gave it a warehouse the ERP does not name. Only while nobody worked on it. */
+    private function hasWrongWarehouse(ErpDocument $doc, DistributionRequest $existing): bool
+    {
+        return $doc->docType === 'SO' && $doc->revision === (int) $existing->erp_revision && $doc->revision === $this->storedRevision($existing)
+            && $existing->last_human_edit_at === null && in_array($existing->status, self::EDITABLE, true)
+            && ! $this->leavesFromItsWarehouses($doc, $existing);
+    }
+
+    private function leavesFromItsWarehouses(ErpDocument $doc, DistributionRequest $existing): bool
+    {
         $stops = $existing->locations()->where('role', $this->mapper->requestTypeCode($doc->docType) === 'PUP' ? 'delivery' : 'pickup')->get();
 
         // A warehouse that is not linked is matched by name, until a person has filled in the stop.

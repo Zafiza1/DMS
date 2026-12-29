@@ -505,6 +505,42 @@ class StockwiseOrdersTest extends TestCase
         $this->assertSame('draft', DistributionRequest::query()->where('business_ref_no', 'SO/4')->sole()->status->value, 'no warehouse from the ERP: a person picks');
     }
 
+    public function test_a_wrong_warehouse_is_corrected_although_the_order_did_not_change_in_the_erp(): void
+    {
+        foreach ([1, 3] as $n) {
+            Location::factory()->warehouse()->erpMapped("GUDANG {$n}")->create(['name' => "GUDANG {$n}"]);
+        }
+        $old = Location::factory()->warehouse()->create(['name' => 'Gudang 4']);
+        $pickups = [['status' => 'PREPARED', 'warehouse_code' => 'GUDANG 1'], ['status' => 'PREPARED', 'warehouse_code' => 'GUDANG 3']];
+        $orders = array_map(fn (int $n) => $this->order("SO/{$n}", 'CONFIRMED', '2026-12-12T09:00:00+00:00', ['pickups' => $pickups]), [1, 2, 3]);
+        $this->serve($orders);
+        $this->syncNow();
+
+        $request = fn (int $n): DistributionRequest => DistributionRequest::query()->where('business_ref_no', "SO/{$n}")->sole();
+        foreach ([1, 2, 3] as $n) { // as an earlier release left them: the home warehouse
+            $request($n)->locations()->where('role', 'pickup')->where('seq', 2)->delete();
+            $request($n)->locations()->where('role', 'pickup')->update(['location_id' => $old->id, 'location_name' => $old->name]);
+        }
+        $request(2)->forceFill(['last_human_edit_at' => now()])->save();
+        $request(3)->forceFill(['status' => 'planned'])->save();
+        Cache::flush();
+
+        $this->serve($orders);
+        $this->syncNow();
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'updated_since'));
+
+        $from = fn (int $n): array => $request($n)->locations()->where('role', 'pickup')->orderBy('seq')->pluck('location_name')->all();
+        $this->assertSame(['GUDANG 1', 'GUDANG 3'], $from(1));
+        $this->assertSame(['Gudang 4'], $from(2), 'what a person edited stays');
+        $this->assertSame(['Gudang 4'], $from(3), 'a planned request stays');
+
+        $stamp = $request(1)->updated_at;
+        $this->travel(5)->minutes();
+        $this->serve($orders);
+        $this->syncNow();
+        $this->assertTrue($stamp->equalTo($request(1)->updated_at), 'corrected once, then left alone');
+    }
+
     public function test_goods_that_are_ready_to_be_picked_up_are_told_apart_from_prepared_ones(): void
     {
         $ready = ['prepared_at' => '2026-12-12T08:00:00+07:00', 'ready_at' => '2026-12-12T08:30:00+07:00'];
@@ -531,7 +567,7 @@ class StockwiseOrdersTest extends TestCase
         $request = DistributionRequest::query()->where('business_ref_no', 'SO/1')->sole();
         $request->forceFill(['erp_pickups' => $old])->save();
         Cache::put('erp:pickups-read:'.$request->erp_system, true); // the first re-read was already used
-        Cache::forget('erp:item-warehouses-read:'.$request->erp_system);
+        Cache::forget('erp:warehouses-corrected:'.$request->erp_system);
 
         $this->serve($orders);
         $this->syncNow();
@@ -549,7 +585,7 @@ class StockwiseOrdersTest extends TestCase
         $this->serve($orders);
         $this->syncNow();
         DistributionRequest::query()->update(['erp_pickups' => null]);
-        Cache::forget('erp:item-warehouses-read:'.config('erp.system')); // taken by an earlier release
+        Cache::forget('erp:warehouses-corrected:'.config('erp.system')); // taken by an earlier release
 
         $this->serve($orders);
         $this->syncNow();
