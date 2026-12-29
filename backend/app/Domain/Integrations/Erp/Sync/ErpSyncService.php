@@ -80,8 +80,8 @@ class ErpSyncService
     {
         $stored = $this->registry->cursor($run->system);
         $since = $stored === null ? null : new ErpCursor($stored->changedAt->subMinutes((int) config('erp.overlap_minutes', 5)), '');
-        if ($since !== null && $this->pickupsUnknown($run->system) && Cache::add('erp:pickups-read:'.$run->system, true, now()->addYears(5))) {
-            $since = null; // once: orders taken before the DMS kept the warehouse steps are read again
+        if ($since !== null && $this->pickupsUnknown($run->system) && Cache::add('erp:pickups-ready-read:'.$run->system, true, now()->addYears(5))) {
+            $since = null; // once: orders taken before the DMS kept the warehouse steps (or their ready time) are read again
         }
         $pageSize = min((int) config('erp.page_size', 100), 100);
         $maxPages = (int) config('erp.max_pages', 20);
@@ -137,7 +137,10 @@ class ErpSyncService
     private function pickupsUnknown(string $system): bool
     {
         return config('erp.driver') === 'http'
-            && DistributionRequest::query()->where('source', 'erp')->where('erp_system', $system)->where('erp_doc_type', 'SO')->whereNull('erp_pickups')->exists();
+            && DistributionRequest::query()->where('source', 'erp')->where('erp_system', $system)->where('erp_doc_type', 'SO')
+                ->where(fn ($q) => $q->whereNull('erp_pickups')
+                    ->orWhereRaw("CAST(erp_pickups AS TEXT) LIKE '%\"status\"%' AND CAST(erp_pickups AS TEXT) NOT LIKE '%\"readyAt\"%'"))
+                ->exists();
     }
 
     /** @return bool true when the document holds the cursor back (a failure that is not quarantined) */

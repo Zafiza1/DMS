@@ -238,10 +238,10 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpOrganizat
 
     /**
      * How far each warehouse is. Only information: a value that makes no sense is left out and never refuses the order.
-     * Who took the goods is not kept.
+     * Who took the goods is not kept. STOCKWISE does not list its status values: a `ready_at` also means READY.
      *
      * @param  array<string, mixed>  $row
-     * @return list<array{warehouse: ?string, status: string, preparedAt: ?string, handedOverAt: ?string}>
+     * @return list<array{warehouse: ?string, status: string, preparedAt: ?string, readyAt: ?string, handedOverAt: ?string}>
      */
     private function pickups(array $row): array
     {
@@ -254,10 +254,17 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpOrganizat
             }
         };
 
+        $status = function (array $p) use ($text, $time): string {
+            $status = mb_strtoupper($text($p['status'] ?? null, 30) ?? 'UNKNOWN');
+            $ready = str_starts_with($status, 'READY') || ($time($p['ready_at'] ?? null) !== null && $status !== 'HANDED_OVER' && ! str_starts_with($status, 'CANCEL'));
+
+            return $ready ? 'READY' : $status;
+        };
+
         return collect(is_array($row['pickups'] ?? null) ? $row['pickups'] : [])->filter(fn (mixed $p) => is_array($p))->take(20)->map(fn (array $p) => [
             'warehouse' => $text($p['warehouse_name'] ?? null, 200) ?? $text($p['warehouse_code'] ?? null, 60),
-            'status' => mb_strtoupper($text($p['status'] ?? null, 30) ?? 'UNKNOWN'),
-            'preparedAt' => $time($p['prepared_at'] ?? null), 'handedOverAt' => $time($p['handed_over_at'] ?? null),
+            'status' => $status($p),
+            'preparedAt' => $time($p['prepared_at'] ?? null), 'readyAt' => $time($p['ready_at'] ?? null), 'handedOverAt' => $time($p['handed_over_at'] ?? null),
         ])->values()->all();
     }
 
