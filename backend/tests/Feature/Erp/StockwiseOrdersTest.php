@@ -480,6 +480,31 @@ class StockwiseOrdersTest extends TestCase
         $this->assertDatabaseHas('erp_sync_run_items', ['reason_code' => 'GOODS_HANDED_OVER', 'distribution_request_id' => $request->id]);
     }
 
+    public function test_the_order_itself_names_the_warehouse_of_lines_nobody_prepares_yet(): void
+    {
+        config(['erp.home_location_code' => null]);
+        foreach ([1, 2, 3] as $n) {
+            Location::factory()->warehouse()->erpMapped("GUDANG {$n}")->create(['name' => "GUDANG {$n}"]);
+        }
+        $line = fn (int $n, ?string $warehouse): array => ['line' => $n, 'item_code' => "SSP.000{$n}", 'description' => 'Selang', 'qty' => 2, 'unit' => 'PCS', 'warehouse_code' => $warehouse];
+        $pickup = fn (array $lines): array => ['status' => 'PREPARED', 'warehouse_code' => 'GUDANG 3', 'items' => array_map(fn (int $n) => ['line' => $n, 'qty' => 2], $lines)];
+        $at = '2026-12-12T09:00:00+00:00';
+        $items = [$line(1, 'GUDANG 1'), $line(2, 'GUDANG 2'), $line(3, 'GUDANG 2')];
+        $this->serve([
+            $this->order('SO/1', 'CONFIRMED', $at, ['items' => $items, 'pickups' => []]),
+            $this->order('SO/2', 'CONFIRMED', $at, ['items' => $items, 'pickups' => [$pickup([1])]]),
+            $this->order('SO/3', 'CONFIRMED', $at, ['items' => $items, 'pickups' => [$pickup([])]]),
+            $this->order('SO/4', 'CONFIRMED', $at, ['items' => [$line(1, null)]]),
+        ]);
+        $this->syncNow();
+
+        $from = fn (string $no): array => DistributionRequest::query()->where('business_ref_no', $no)->sole()->locations()->where('role', 'pickup')->orderBy('seq')->pluck('location_name')->all();
+        $this->assertSame(['GUDANG 1', 'GUDANG 2'], $from('SO/1'));
+        $this->assertSame(['GUDANG 3', 'GUDANG 2'], $from('SO/2'));
+        $this->assertSame(['GUDANG 3'], $from('SO/3'));
+        $this->assertSame('draft', DistributionRequest::query()->where('business_ref_no', 'SO/4')->sole()->status->value, 'no warehouse from the ERP: a person picks');
+    }
+
     public function test_goods_that_are_ready_to_be_picked_up_are_told_apart_from_prepared_ones(): void
     {
         $ready = ['prepared_at' => '2026-12-12T08:00:00+07:00', 'ready_at' => '2026-12-12T08:30:00+07:00'];
@@ -506,6 +531,7 @@ class StockwiseOrdersTest extends TestCase
         $request = DistributionRequest::query()->where('business_ref_no', 'SO/1')->sole();
         $request->forceFill(['erp_pickups' => $old])->save();
         Cache::put('erp:pickups-read:'.$request->erp_system, true); // the first re-read was already used
+        Cache::forget('erp:item-warehouses-read:'.$request->erp_system);
 
         $this->serve($orders);
         $this->syncNow();
@@ -523,6 +549,7 @@ class StockwiseOrdersTest extends TestCase
         $this->serve($orders);
         $this->syncNow();
         DistributionRequest::query()->update(['erp_pickups' => null]);
+        Cache::forget('erp:item-warehouses-read:'.config('erp.system')); // taken by an earlier release
 
         $this->serve($orders);
         $this->syncNow();
