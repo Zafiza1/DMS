@@ -28,7 +28,15 @@ final class ErpDocument
         public readonly array $warehouseCodes = [],
         /** Purchase orders only, null while nothing came in. Not part of the content: it is the ERP's own step. */
         public readonly ?ErpReceipt $receipt = null,
+        /** @var list<array{warehouse: ?string, status: string, preparedAt: ?string, handedOverAt: ?string}>|null sales orders only; not part of the content either */
+        public readonly ?array $pickups = null,
     ) {}
+
+    /** Everything has left the warehouses: a new request would have nothing left to deliver. */
+    public function isHandedOver(): bool
+    {
+        return $this->pickups !== null && $this->pickups !== [] && array_diff(array_column($this->pickups, 'status'), ['HANDED_OVER']) === [];
+    }
 
     /** Trim, collapse inner whitespace, uppercase: `so-1001 ` and `SO-1001` are one document. */
     public static function normaliseDocNo(string $docNo): string

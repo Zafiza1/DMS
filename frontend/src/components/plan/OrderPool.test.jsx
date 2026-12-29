@@ -47,6 +47,19 @@ describe('OrderPool', () => {
     expect(await screen.findAllByText('Barang PO sudah diterima gudang')).toHaveLength(1)
   })
 
+  it('shows how far the ERP warehouses are, and nothing when that is unknown', async () => {
+    const at = '2026-12-28T02:00:00Z'
+    show([
+      { ...order([cyl(10)]), erpPickups: [{ warehouse: 'GUDANG 1', status: 'PREPARED', preparedAt: at, handedOverAt: null }, { warehouse: 'GUDANG 5', status: 'HANDED_OVER', preparedAt: at, handedOverAt: at }] },
+      { ...order([cyl(5)]), id: 'r2', code: 'DR-021', erpPickups: [] },
+      { ...order([cyl(5)]), id: 'r3', code: 'DR-022', erpPickups: null },
+    ])
+    expect(await screen.findByText('Sudah disiapkan')).toBeTruthy()
+    expect(screen.getByText('Sudah diserahkan')).toBeTruthy()
+    expect(screen.getByText(/GUDANG 5/)).toBeTruthy()
+    expect(screen.getAllByText('Gudang: belum disiapkan')).toHaveLength(1)
+  })
+
   it('tells ERP and manual orders apart', async () => {
     show([order([cyl(10)]), { ...order([cyl(5)]), id: 'r2', code: 'DR-021', source: 'manual' }])
     expect(await screen.findAllByText('ERP', { selector: 'span' })).toHaveLength(1)

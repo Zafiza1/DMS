@@ -456,4 +456,44 @@ class StockwiseOrdersTest extends TestCase
         $this->assertSame('PAYLOAD_INVALID', $run->error_code);
         $this->assertStringContainsString('data.*.delivery_method', $run->error_message);
     }
+
+    public function test_the_steps_of_the_warehouse_are_kept_without_touching_the_request(): void
+    {
+        $pickup = fn (string $status, array $over = []): array => $over + ['status' => $status, 'warehouse_code' => 'GUDANG 1', 'warehouse_name' => 'Gudang Satu', 'prepared_at' => '2026-12-12T08:00:00+07:00', 'handed_over_at' => null, 'taken_by' => 'Nama Orang'];
+        $serve = fn (string $time, array $pickups) => $this->serve([$this->order('SO/1', 'CONFIRMED', $time, ['pickups' => $pickups])]);
+
+        $serve('2026-12-12T09:00:00+00:00', []);
+        $this->syncNow();
+        $request = DistributionRequest::query()->where('source', 'erp')->sole();
+        $this->assertSame([], $request->erp_pickups);
+        $stamp = $request->updated_at;
+
+        $this->travel(5)->minutes();
+        $request->locations()->where('role', 'pickup')->update(['location_name' => 'GUDANG 1']);
+        $serve('2026-12-12T10:00:00+00:00', [$pickup('HANDED_OVER', ['handed_over_at' => 'not a time'])]);
+        $this->assertSame('succeeded', $this->syncNow());
+        $request->refresh();
+        $this->assertEquals([['warehouse' => 'Gudang Satu', 'status' => 'HANDED_OVER', 'preparedAt' => '2026-12-12T01:00:00+00:00', 'handedOverAt' => null]], $request->erp_pickups);
+        $this->assertStringNotContainsString('Nama Orang', $request->toJson());
+        $this->assertTrue($stamp->equalTo($request->updated_at), 'an open form does not go stale');
+        $this->assertDatabaseHas('erp_sync_run_items', ['reason_code' => 'GOODS_HANDED_OVER', 'distribution_request_id' => $request->id]);
+    }
+
+    public function test_orders_from_before_the_warehouse_steps_were_kept_are_read_once_more(): void
+    {
+        $orders = [$this->order('SO/1', 'CONFIRMED', '2026-12-12T09:00:00+00:00', ['pickups' => [['status' => 'PREPARED', 'warehouse_code' => 'GUDANG 1']]]), $this->order('SO/2', 'CONFIRMED', '2026-12-14T09:00:00+00:00')];
+        $this->serve($orders);
+        $this->syncNow();
+        DistributionRequest::query()->update(['erp_pickups' => null]);
+
+        $this->serve($orders);
+        $this->syncNow();
+        $this->assertSame('PREPARED', DistributionRequest::query()->where('business_ref_no', 'SO/1')->sole()->erp_pickups[0]['status']);
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'updated_since'));
+
+        DistributionRequest::query()->update(['erp_pickups' => null]);
+        $this->serve($orders);
+        $this->syncNow();
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'updated_since'));
+    }
 }

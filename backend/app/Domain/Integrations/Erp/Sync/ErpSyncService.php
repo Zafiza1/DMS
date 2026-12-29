@@ -12,6 +12,8 @@ use App\Domain\Integrations\Erp\Exceptions\ErpAdapterException;
 use App\Domain\Integrations\Erp\Exceptions\ErpOwnershipLost;
 use App\Domain\Integrations\Models\ErpSyncRun;
 use App\Domain\Integrations\Models\ErpSyncRunItem;
+use App\Domain\Requests\Models\DistributionRequest;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -78,6 +80,9 @@ class ErpSyncService
     {
         $stored = $this->registry->cursor($run->system);
         $since = $stored === null ? null : new ErpCursor($stored->changedAt->subMinutes((int) config('erp.overlap_minutes', 5)), '');
+        if ($since !== null && $this->pickupsUnknown($run->system) && Cache::add('erp:pickups-read:'.$run->system, true, now()->addYears(5))) {
+            $since = null; // once: orders taken before the DMS kept the warehouse steps are read again
+        }
         $pageSize = min((int) config('erp.page_size', 100), 100);
         $maxPages = (int) config('erp.max_pages', 20);
         $maxDocuments = (int) config('erp.max_documents', 2000);
@@ -127,6 +132,12 @@ class ErpSyncService
             }
             $since = $page->nextCursor;
         }
+    }
+
+    private function pickupsUnknown(string $system): bool
+    {
+        return config('erp.driver') === 'http'
+            && DistributionRequest::query()->where('source', 'erp')->where('erp_system', $system)->where('erp_doc_type', 'SO')->whereNull('erp_pickups')->exists();
     }
 
     /** @return bool true when the document holds the cursor back (a failure that is not quarantined) */

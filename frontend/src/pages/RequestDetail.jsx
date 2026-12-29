@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext'
 import { ApiError, Banner, ErrorState, Field, LoadingState } from '../components/feedback'
 import Icon from '../components/Icon'
 import SourceBadge from '../components/SourceBadge'
+import ErpPickups from '../components/ErpPickups'
 import { Badge, Card, Details, PageHeader, PriorityBadge, ProgressTracker, StatusBadge } from '../components/ui'
 import { CARGO_CLASSES } from '../constants'
 import { formatDateTime, formatQty } from '../format'
@@ -246,6 +247,7 @@ export default function RequestDetail() {
               [tr('Kontak pemohon', 'Requester contact'), r.requesterContact || '—'],
               [tr('Diinput oleh', 'Entered by'), r.enteredBy?.name || (r.source === 'erp' ? 'ERP' : '—')],
               [tr('Referensi', 'Reference'), r.businessRef?.type || r.businessRef?.no ? `${r.businessRef?.type || ''} ${r.businessRef?.no || ''}`.trim() : '—'],
+              Array.isArray(r.erpPickups) && [tr('Gudang (ERP)', 'Warehouse (ERP)'), <ErpPickups key="pickups" pickups={r.erpPickups} />, true],
               noteOf(r) && [tr('Catatan', 'Notes'), <span key="note" className="whitespace-pre-line">{noteOf(r)}</span>, true],
             ].filter(Boolean)} />
             {r.urgentReason && <Banner tone="error" title={tr('Alasan urgent', 'Urgent reason')} className="mt-3">{r.urgentReason}</Banner>}

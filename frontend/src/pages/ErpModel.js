@@ -44,6 +44,7 @@ const REASONS = {
   STALE_REVISION: ['Revisi lebih lama dari yang sudah ada', 'Older revision than the one already imported'],
   UNCHANGED: ['Isi dokumen tidak berubah', 'Document content did not change'],
   CANCELLED_BEFORE_IMPORT: ['Dibatalkan di ERP sebelum diimpor', 'Cancelled in the ERP before import'],
+  GOODS_HANDED_OVER: ['Barang sudah diserahkan gudang menurut ERP', 'Goods already handed over according to the ERP'],
   GOODS_RECEIVED: ['Barang sudah diterima gudang menurut ERP', 'Goods already received according to the ERP'],
   REQUEST_TERMINAL: ['Request sudah selesai/dibatalkan; revisi tidak diterapkan', 'Request already closed; revision not applied'],
   PAYLOAD_INVALID: ['Data dari ERP tidak valid', 'Invalid data from the ERP'],

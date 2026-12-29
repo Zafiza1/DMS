@@ -121,7 +121,7 @@ class ErpCustomerImport
         }
         $places = null;
         foreach ($entries as $doc) {
-            if (! $doc instanceof ErpDocument || $doc->isCancelled || $this->mapper->requestTypeCode($doc->docType) !== 'DLV' || ErpPartnerLocations::resolve($doc->partner) !== null) {
+            if (! $doc instanceof ErpDocument || $doc->isCancelled || $doc->isHandedOver() || $this->mapper->requestTypeCode($doc->docType) !== 'DLV' || ErpPartnerLocations::resolve($doc->partner) !== null) {
                 continue;
             }
             if (! ErpPartnerLocations::hasAddress($doc->partner->address) && ErpPartnerLocations::of($doc->partner->code)->isNotEmpty()) {

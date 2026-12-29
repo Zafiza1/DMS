@@ -137,7 +137,7 @@ final class ErrorCatalogue
         $add('ERP_SYNC_FAILED', self::WARNING, null);
         $add('WEIGHT_MISSING_ENTRY', self::WARNING, null);
         $add('CHECKLIST_NONCRITICAL_FAILED', self::WARNING, null); // addition (T-067): start-gate warning and the Supervisor-cleared not_ready flag
-        foreach (['UNMAPPED_DOC_TYPE', 'STALE_REVISION', 'CANCELLED_BEFORE_IMPORT', 'GOODS_RECEIVED', 'REQUEST_TERMINAL', 'PAYLOAD_INVALID', 'RUN_ABANDONED', 'CHANGED_AT_IN_FUTURE', 'ERP_ORDER_VIOLATION', 'RUN_CAP_REACHED', 'QUARANTINED'] as $code) {
+        foreach (['UNMAPPED_DOC_TYPE', 'STALE_REVISION', 'CANCELLED_BEFORE_IMPORT', 'GOODS_RECEIVED', 'GOODS_HANDED_OVER', 'REQUEST_TERMINAL', 'PAYLOAD_INVALID', 'RUN_ABANDONED', 'CHANGED_AT_IN_FUTURE', 'ERP_ORDER_VIOLATION', 'RUN_CAP_REACHED', 'QUARANTINED'] as $code) {
             $add($code, self::RUN_ITEM, null, 'T-070');
         }
         $add('QUARANTINE_NOT_FOUND', self::HTTP, 404);
