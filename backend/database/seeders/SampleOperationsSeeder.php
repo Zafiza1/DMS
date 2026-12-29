@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Domain\Fleet\Crew\Services\CrewEmployeeLink;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Identity\Models\Department;
@@ -110,14 +111,14 @@ class SampleOperationsSeeder
             ['Gilang Contoh', 'helper', 'A'], ['Hadi Contoh', 'helper', 'A'], ['Imam Contoh', 'helper', 'A'], ['Joko Contoh', 'helper', 'A'],
         ];
         foreach ($rows as $i => [$name, $role, $licence]) {
-            CrewMember::create([
+            app(CrewEmployeeLink::class)->ensure(CrewMember::create([
                 // Field-app logins of the deleted crew move to the new crew of the same role.
                 'user_id' => array_shift($logins[$role]),
                 'name' => $name, 'role' => $role, 'is_active' => true,
                 'phone' => sprintf('0812-0000-5%03d', $i + 1), 'license_no' => sprintf('0000-0000-%06d', $i + 1),
                 'license_class' => $licence, 'license_expires_on' => now()->addMonths(18 + $i)->toDateString(),
                 'id_number' => sprintf('%016d', $i + 1),
-            ]);
+            ]));
         }
     }
 

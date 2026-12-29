@@ -2,6 +2,7 @@
 
 namespace App\Domain\MasterData\Http\Controllers;
 
+use App\Domain\Fleet\Crew\Services\CrewEmployeeLink;
 use App\Domain\MasterData\Http\Requests\EmployeeRequest;
 use App\Domain\MasterData\Http\Resources\EmployeeResource;
 use App\Domain\MasterData\Models\Employee;
@@ -26,11 +27,15 @@ class EmployeeController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
             'active' => ['nullable', 'in:0,1'],
             'department' => ['nullable', 'string', 'uuid'],
+            'type' => ['nullable', 'in:staff,crew,driver,helper'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
-        $query = Employee::query()->with('department:id,name')
+        $query = Employee::query()->with(['department:id,name', 'crew'])
             ->when(isset($filters['active']), fn ($q) => $q->where('is_active', $filters['active'] === '1'))
             ->when(isset($filters['department']), fn ($q) => $q->where('department_id', $filters['department']))
+            ->when(($filters['type'] ?? null) === 'staff', fn ($q) => $q->whereDoesntHave('crew'))
+            ->when(($filters['type'] ?? null) === 'crew', fn ($q) => $q->whereHas('crew'))
+            ->when(in_array($filters['type'] ?? null, ['driver', 'helper'], true), fn ($q) => $q->whereHas('crew', fn ($c) => $c->where('role', $filters['type'])))
             ->orderBy('name')
             ->orderBy('id');
         $this->records->search($query, $filters['q'] ?? null, ['employee_no', 'name', 'position']);
@@ -42,18 +47,20 @@ class EmployeeController extends Controller
     {
         $this->authorize('view', $employee);
 
-        return new EmployeeResource($employee->load('department'));
+        return new EmployeeResource($employee->load(['department', 'crew']));
     }
 
-    public function store(EmployeeRequest $request): JsonResponse
+    public function store(EmployeeRequest $request, CrewEmployeeLink $link): JsonResponse
     {
-        $employee = $this->records->create(Employee::class, 'employee', $request->validated(), $request->user());
+        $data = $request->validated();
+        $data['employee_no'] ??= $link->freeNumber();
+        $employee = $this->records->create(Employee::class, 'employee', $data, $request->user());
 
-        return (new EmployeeResource($employee->load('department')))->response()->setStatusCode(201);
+        return (new EmployeeResource($employee->load(['department', 'crew'])))->response()->setStatusCode(201);
     }
 
     public function update(EmployeeRequest $request, Employee $employee): EmployeeResource
     {
-        return new EmployeeResource($this->records->update($employee, 'employee', $request->validated(), $request->user())->load('department'));
+        return new EmployeeResource($this->records->update($employee, 'employee', $request->validated(), $request->user())->load(['department', 'crew']));
     }
 }

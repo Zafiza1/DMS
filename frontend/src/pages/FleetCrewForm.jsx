@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
@@ -20,8 +20,10 @@ const LICENSE_CLASSES = ['A', 'B1', 'B2', 'C', 'D', 'A Umum', 'B1 Umum', 'B2 Umu
  * KTP and SIM numbers never come back from the API, so an empty field means "unchanged" on edit:
  * PII is only sent when typed, and phone only when it differs from what was loaded.
  */
-export function crewBody(form, member) {
-  const body = { name: form.name.trim(), role: form.role, is_active: form.isActive }
+export function crewBody(form, member, employee) {
+  const body = { role: form.role, is_active: form.isActive }
+  if (employee) body.employee_id = employee.id
+  else body.name = form.name.trim()
   const phone = form.phone.trim()
   if (!member || phone !== (member.phone || '')) body.phone = phone || null
   if (form.licenseNo.trim()) body.license_no = form.licenseNo.trim()
@@ -36,7 +38,11 @@ export function crewBody(form, member) {
 
 export default function FleetCrewForm() {
   const { id } = useParams()
+  const [params] = useSearchParams()
   const { can } = useAuth()
+  // "Make driver" on an employee: the crew record is added to that employee.
+  const employeeId = id ? null : params.get('employee')
+  const employee = useQuery({ queryKey: ['employees', 'record', employeeId], queryFn: () => api(`/employees/${employeeId}`), enabled: Boolean(employeeId), retry: retryNetworkOnly })
   const { data, isLoading, error } = useQuery({
     queryKey: ['crew-member', id],
     queryFn: () => api(`/crew/${id}`),
@@ -47,21 +53,21 @@ export default function FleetCrewForm() {
   if (!id && !can(...FLEET_MAINTAINERS)) {
     return <NotPermitted back="/fleet/crew" label={tr('Pengemudi & kru', 'Drivers & crew')} what="add crew members" />
   }
-  if (id && isLoading) return <Loading />
-  if (error) return <Alert tone="error" title={tr('Data orang ini tidak dapat dibuka', 'Could not open this person')}>{loadErrorMessage(error)}</Alert>
+  if ((id && isLoading) || (employeeId && employee.isLoading)) return <Loading />
+  if (error || employee.error) return <Alert tone="error" title={tr('Data orang ini tidak dapat dibuka', 'Could not open this person')}>{loadErrorMessage(error || employee.error)}</Alert>
 
-  return <CrewEditor key={id || 'new'} member={data?.data} />
+  return <CrewEditor key={id || 'new'} member={data?.data} employee={employeeId ? employee.data?.data : undefined} startRole={params.get('role')} />
 }
 
-function CrewEditor({ member }) {
+function CrewEditor({ member, employee, startRole }) {
   const creating = !member
   const { can } = useAuth()
   const canEdit = can(...FLEET_MAINTAINERS)
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [form, setForm] = useState({
-    name: member?.name || '',
-    role: member?.role || 'driver',
+    name: member?.name || employee?.name || '',
+    role: member?.role || (startRole === 'helper' ? 'helper' : 'driver'),
     phone: member?.phone || '',
     licenseNo: '',
     idNumber: '',
@@ -88,10 +94,11 @@ function CrewEditor({ member }) {
   const save = useMutation({
     mutationFn: () => api(creating ? '/crew' : `/crew/${member.id}`, {
       method: creating ? 'POST' : 'PATCH',
-      body: crewBody(form, member),
+      body: crewBody(form, member, employee),
     }),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['crew'] })
+      qc.invalidateQueries({ queryKey: ['employees'] })
       qc.setQueryData(['crew-member', res.data.id], res)
       if (creating) navigate(`/fleet/crew/${res.data.id}`, { replace: true })
       else { setSaved(true); setForm((f) => ({ ...f, licenseNo: '', idNumber: '' })) }
@@ -105,7 +112,7 @@ function CrewEditor({ member }) {
     <div>
       <PageHeader
         back={{ to: creating ? '/fleet/crew' : `/fleet/crew/${member.id}`, label: creating ? tr('Pengemudi & kru', 'Drivers & crew') : tr('Detail kru', 'Crew detail') }}
-        title={creating ? tr('Tambah anggota kru', 'Add crew member') : member.name}
+        title={creating ? employee?.name || tr('Tambah anggota kru', 'Add crew member') : member.name}
         meta={member && (member.isActive ? <Badge tone="emerald" dot>{tr('Aktif', 'Active')}</Badge> : <Badge tone="slate" dot>{tr('Nonaktif', 'Inactive')}</Badge>)}
         description={creating ? tr('Sopir wajib punya nomor SIM. Kru tidak pernah dihapus — nonaktifkan saja.', 'Drivers need a licence number. Crew are never deleted — set them inactive instead.') : undefined}
       />
@@ -115,7 +122,7 @@ function CrewEditor({ member }) {
         <fieldset disabled={!canEdit} className="contents">
           <label className="flex flex-col gap-1">
             <span className="text-xs text-gray-500">{tr('Nama *', 'Name *')}</span>
-            <input value={form.name} onChange={set('name')} required maxLength={120} className={input} />
+            <input value={form.name} onChange={set('name')} disabled={Boolean(employee)} required maxLength={120} className={input} />
             {err('name')}
           </label>
           <label className="flex flex-col gap-1">

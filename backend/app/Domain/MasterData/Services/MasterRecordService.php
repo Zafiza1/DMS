@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 class MasterRecordService
 {
     /** Columns whose values may appear in the audit trail. */
-    private const AUDITED = ['code', 'employee_no', 'name', 'department_id', 'position', 'city', 'region', 'erp_partner_code', 'is_active'];
+    private const AUDITED = ['code', 'employee_no', 'name', 'department_id', 'position', 'site_code', 'city', 'region', 'erp_partner_code', 'is_active'];
 
     /**
      * @param  class-string<Model>  $model

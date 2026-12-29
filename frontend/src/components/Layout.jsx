@@ -127,7 +127,7 @@ export function Layout() {
       title: tr('Manajemen armada', 'Fleet management'),
       links: [
         { to: '/fleet/vehicles', label: tr('Kendaraan', 'Vehicles'), icon: 'truck', show: can('fleet:view') },
-        { to: '/fleet/crew', label: tr('Sopir & kru', 'Drivers & crew'), icon: 'steering', show: can('fleet:view') },
+        { to: '/fleet/crew', label: tr('Sopir & kru', 'Drivers & crew'), icon: 'steering', show: can('fleet:view') && !can('employee:view') },
       ],
     },
     {

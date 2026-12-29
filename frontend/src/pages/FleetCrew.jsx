@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
@@ -15,6 +15,7 @@ import { tr } from '../i18n'
 export default function FleetCrew() {
   const [params, setParams] = useSearchParams()
   const { can } = useAuth()
+  const inEmployees = can('employee:view') // one list of people; this page is for who may only see the fleet
   const canEdit = can(...FLEET_MAINTAINERS)
   const canSeePhone = can(...PII_VIEWERS)
 
@@ -30,8 +31,10 @@ export default function FleetCrew() {
     queryKey: ['crew', query.toString()],
     queryFn: () => api(`/crew?${query}`),
     placeholderData: (previous) => previous,
+    enabled: !inEmployees,
     retry: retryNetworkOnly,
   })
+  if (inEmployees) return <Navigate to={`/employees?type=${params.get('role') || 'crew'}`} replace />
   const rows = data?.data || []
 
   const setFilter = (key, value) => setParams((prev) => {

@@ -21,6 +21,7 @@ class CrewMemberResource extends JsonResource
 
         return [
             'id' => $this->id,
+            'employeeId' => $this->employee_id,
             'name' => $this->name,
             'role' => $this->role->value,
             'isActive' => $this->is_active,

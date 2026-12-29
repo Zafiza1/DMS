@@ -41,7 +41,10 @@ export default function FleetCrewDetail() {
         back={{ to: '/fleet/crew', label: tr('Pengemudi & kru', 'Drivers & crew') }}
         title={m.name}
         meta={m.isActive ? <Badge tone="emerald" dot>{tr('Aktif', 'Active')}</Badge> : <Badge tone="slate" dot>{tr('Nonaktif', 'Inactive')}</Badge>}
-        actions={canEdit && <Link to={`/fleet/crew/${m.id}/edit`} className="btn btn-secondary">{tr('Ubah', 'Edit')}</Link>}
+        actions={<>
+          {m.employeeId && can('employee:view') && <Link to={`/employees/${m.employeeId}`} className="btn btn-secondary">{tr('Data karyawan', 'Employee data')}</Link>}
+          {canEdit && <Link to={`/fleet/crew/${m.id}/edit`} className="btn btn-secondary">{tr('Ubah', 'Edit')}</Link>}
+        </>}
       />
 
       <Card title={tr('Identitas', 'Identity')}>
