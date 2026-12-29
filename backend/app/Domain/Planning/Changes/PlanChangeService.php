@@ -105,6 +105,10 @@ class PlanChangeService
                 'base_version' => $baseVersion,
                 'acknowledged_warnings' => $warnings->pluck('code')->values()->all(),
             ]);
+            // A Super Admin waits for nobody: the change is applied at once.
+            if (! $actor->needsPlanApproval()) {
+                return ['change' => $this->approve($change, $actor, null)['change'], 'violations' => $violations];
+            }
             PlanChangeRequested::dispatch($change);
 
             return ['change' => $change, 'violations' => $violations];
@@ -247,12 +251,16 @@ class PlanChangeService
     }
 
     /**
-     * Separation of duties on the locked row (APR-0005 D-04): a manager never decides their own request.
+     * Separation of duties on the locked row (APR-0005 D-04): a manager never decides their own request;
+     * a Super Admin may.
      * The role is re-read inside the transaction so a manager demoted meanwhile cannot finish a decision.
      */
     private function assertIndependentDecider(PlanChangeRequest $change, User $actor): void
     {
         $current = $actor->fresh();
+        if ($current?->is_active && ! $current->needsPlanApproval()) {
+            return;
+        }
         if ($current === null || ! $current->is_active || ! $current->hasPermission('plan_change:approve')) {
             throw ApiProblem::of('FORBIDDEN');
         }

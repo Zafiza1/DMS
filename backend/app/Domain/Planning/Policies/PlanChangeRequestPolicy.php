@@ -21,8 +21,7 @@ class PlanChangeRequestPolicy
         return $user->is_active
             && $user->hasPermission('plan_change:approve')
             && $change->status === PlanChangeStatus::Pending
-            && $user->id !== $change->requested_by
-            && ! $this->strictlyExcluded($user, $change);
+            && (! $user->needsPlanApproval() || ($user->id !== $change->requested_by && ! $this->strictlyExcluded($user, $change)));
     }
 
     /** Q-S7-6 (SEC-08), default off: the decider is also not the plan's creator or submitter. */

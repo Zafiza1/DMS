@@ -1892,9 +1892,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/VehicleBlockMigrationTest.php": {
-    "mtime": 1798420311.8564231,
-    "seen": 1798508253.7547383,
-    "ast_hash": "442758d00c0417277227ca9a19fe1b42",
+    "mtime": 1798526774.820298,
+    "seen": 1798526891.2773767,
+    "ast_hash": "c75ee683f35d455fd9a9026649922a98",
     "semantic_hash": ""
   },
   "docs/audits/T-040-QA-REVIEW.md": {
@@ -6968,9 +6968,9 @@
     "semantic_hash": ""
   },
   "backend/database/migrations/2026_12_05_410000_041_link_crew_to_employees.php": {
-    "mtime": 1798526370.8897593,
-    "seen": 1798526535.4355178,
-    "ast_hash": "a3023faffebe40480daaff7307f0b2ee",
+    "mtime": 1798526765.4761298,
+    "seen": 1798526891.2370577,
+    "ast_hash": "b2c0a35f46ee7b6792ff484634ea243f",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Fleet/CrewEmployeeLinkTest.php": {

@@ -430,7 +430,34 @@ class PlanLifecycleTest extends TestCase
         $this->actingAs($second)->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))->assertOk()->assertJsonPath('data.status', 'active');
     }
 
-    public function test_super_admin_cannot_approve_plan(): void
+    public function test_a_super_admin_activates_their_own_plan_without_a_manager(): void
+    {
+        $superAdmin = User::where('is_primary_super_admin', true)->firstOrFail();
+        $this->planner = $superAdmin->fresh();
+        $draft = $this->draft();
+        $id = $draft['plan']['id'];
+
+        $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit", ['acknowledge_warnings' => true])
+            ->assertOk()->assertJsonPath('data.status', 'active')->assertJsonPath('data.trips.0.status', 'planned');
+
+        $plan = DistributionPlan::find($id);
+        $this->assertSame([$superAdmin->id, $superAdmin->id], [$plan->submitted_by, $plan->approved_by]);
+        $this->assertSame('planned', $draft['request']->fresh()->status->value);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'plan.submitted', 'entity_id' => $id]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'plan.approved', 'entity_id' => $id]);
+    }
+
+    public function test_a_super_admin_approves_an_own_plan_that_was_already_waiting(): void
+    {
+        $superAdmin = User::where('is_primary_super_admin', true)->firstOrFail();
+        $id = $this->submitted()['plan']['id'];
+        DistributionPlan::whereKey($id)->update(['created_by' => $superAdmin->id, 'submitted_by' => $superAdmin->id]);
+
+        $this->actingAs($superAdmin->fresh())->postJson("/api/v1/plans/{$id}/approve", $this->reviewed($id))
+            ->assertOk()->assertJsonPath('data.status', 'active');
+    }
+
+    public function test_super_admin_without_the_permission_cannot_approve_plan(): void
     {
         $id = $this->submitted()['plan']['id'];
         $superAdmin = $this->user('superadmin@dms.local');
