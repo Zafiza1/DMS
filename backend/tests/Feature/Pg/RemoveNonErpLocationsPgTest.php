@@ -33,6 +33,7 @@ class RemoveNonErpLocationsPgTest extends PgTestCase
     {
         $make = fn (?string $erp = null): Location => Location::factory()->create(['erp_partner_code' => $erp, 'is_active' => true]);
         [$erp, $unused, $finished, $open, $depot, $home, $loading] = [$make('GUDANG 1'), $make(), $make(), $make(), $make(), $make(), $make()];
+        $sample = Location::factory()->create(['code' => 'GDG-9', 'erp_partner_code' => 'ERP-GDG-9']);
         $this->stop($finished, 'closed');
         $this->stop($finished, 'cancelled');
         $this->stop($open, 'closed');
@@ -42,9 +43,10 @@ class RemoveNonErpLocationsPgTest extends PgTestCase
         Trip::factory()->create()->forceFill(['loading_location_id' => $loading->id])->save();
 
         $this->artisan('dms:remove-non-erp-locations', ['--confirm' => $this->confirm()])
-            ->expectsOutputToContain('Delete: 1. Deactivate: 1. Keep: 4.')->assertSuccessful();
+            ->expectsOutputToContain('From the ERP (untouched): 1. Delete: 2. Deactivate: 1. Keep: 4.')->assertSuccessful();
 
         $this->assertModelMissing($unused);
+        $this->assertModelMissing($sample);
         $this->assertFalse($finished->refresh()->is_active);
         foreach ([$erp, $open, $depot, $home, $loading] as $kept) {
             $this->assertTrue($kept->refresh()->is_active);

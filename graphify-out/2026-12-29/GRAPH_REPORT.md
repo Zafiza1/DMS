@@ -1,7 +1,7 @@
 # Graph Report - dms-stock  (2026-12-29)
 
 ## Corpus Check
-- 1000 files · ~733,324 words
+- 1000 files · ~733,367 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 33 file(s) not represented in the graph (top: (none) 25, .conf 3, .example 1)
 
@@ -378,12 +378,12 @@
   backend/app/Domain/Integrations/Erp/Mapping/ErpRequestMapper.php → backend/app/Domain/Requests/Models/RequestItem.php
 - `{closure#3}()` --calls--> `CutoverRefused`  [INFERRED]
   backend/app/Domain/Identity/Cutover/RoleCutoverSignoff.php → backend/app/Domain/Identity/Cutover/CutoverRefused.php
-- `{closure#1}()` --references--> `RequestStatus`  [EXTRACTED]
-  backend/app/Domain/Planning/Monitoring/KpiReport.php → backend/app/Domain/Requests/Enums/RequestStatus.php
-- `{closure#8}()` --references--> `TripCrew`  [EXTRACTED]
-  backend/app/Domain/Planning/Changes/PlanChangeApplier.php → backend/app/Domain/Planning/Models/TripCrew.php
+- `{closure#40}()` --references--> `Shipment`  [EXTRACTED]
+  backend/app/Domain/Requests/Http/Queries/RequestListQuery.php → backend/app/Domain/Planning/Models/Shipment.php
 - `{closure#17}()` --calls--> `ErpItemUnit`  [INFERRED]
   backend/app/Domain/Integrations/Erp/Stockwise/StockwiseAdapter.php → backend/app/Domain/Integrations/Erp/Dto/ErpItemUnit.php
+- `{closure#1}()` --references--> `RequestStatus`  [EXTRACTED]
+  backend/app/Domain/Planning/Monitoring/KpiReport.php → backend/app/Domain/Requests/Enums/RequestStatus.php
 
 ## Import Cycles
 - None detected.
@@ -1167,7 +1167,7 @@ Cohesion: 0.50
 Nodes (3): DB_PASSWORD, DB_USERNAME, remove-locations.sh script
 
 ## Knowledge Gaps
-- **172 isolated node(s):** `DB_USERNAME`, `DB_PASSWORD`, `Cancelled`, `Closed`, `Draft` (+167 more)
+- **172 isolated node(s):** `ADR-0006`, `ADR-0006`, `ADR-0006`, `DB_CONNECTION`, `DB_DATABASE` (+167 more)
   These have ≤1 connection - possible missing edges. (Counts symbols only; 2559 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **178 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -1175,16 +1175,16 @@ Nodes (3): DB_PASSWORD, DB_USERNAME, remove-locations.sh script
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `User` connect `User` to `PlanBuilderApiTest`, `Illuminate\Database\Eloquent\Relations\BelongsTo`, `.userWithRole`, `RequestListQuery.php`, `.count`, `.account`, `.api`, `RoleChangeService`, `FleetDetailSchemaTest.php`, `RoleTablesSchemaTest.php`, `FleetApiTest`, `ImmutableColumnsTest.php`, `.ev`, `KpiReportTest`, `FieldTablesSchemaTest.php`, `FieldTablesPgTest.php`, `FieldEventReviewService.php`, `Carbon\CarbonImmutable`, `PlanLifecycleTest`, `FieldDevice`, `PlanGherkinGapsTest`, `Illuminate\Validation\Rule`, `VehicleBlock`, `FleetDetailSchemaPgTest.php`, `PlanChangeRequest`, `RequestIntakeSchemaTest.php`, `Trip`, `MasterRecordService.php`, `RoleTablesPgTest.php`, `RoleCutoverTest.php`, `ReadinessSchemaTest.php`, `ErpConnection`, `TokenUuidMorphTest.php`, `PlanStateTransitionMatrixTest`, `ErpSchemaTest.php`, `TripLoadingTest`, `.userWith`, `TripCrew`, `PlanConstraintChecker.php`, `Illuminate\Database\Eloquent\Builder`, `PlanningAuthorizationTest`, `PlanChangeTest`, `App\Domain\Requests\Models\DistributionRequest`, `RequestFilterTest`, `CrewMemberController.php`, `RoleCutoverRollbackTest`, `ConfirmRevalidationTest`, `CutoverScenario.php`, `FieldAssistTest`, `.user`, `.of`, `RequestIntakePgTest.php`, `DistributionRequestController.php`, `AdminProblem`, `RequestValidationSodTest`, `.withTwoOfEach`, `DbGrantsTest.php`, `RoleAdminPgTest`, `UserPermissionTest`, `AdminTestCase`, `RequestAttachmentTest`, `AlertRulesTest`, `ErrorCatalogueTest.php`, `FieldEventReviewService.php`, `.as`, `2026_12_05_150000_015_request_data_migration.php`, `FieldUpload`, `.issueWeb`, `.record`, `FieldUploadTest`, `App\Models\User`, `Illuminate\Support\Facades\DB`, `Notifier`, `CrewLeaveController.php`, `HardeningTest`, `UserAdminService.php`, `CylinderAllocationTest`, `ChecklistItem`, `ErrorFormatTest.php`, `RoleChangeRequest.php`, `IntakeService`, `RequestListQuery`, `generate-api-docs.php`, `ErpSecretTest`, `ErpEndpointsTest`, `Illuminate\Database\Eloquent\Factories\Factory`, `TripTimeAndLoadingTest`, `TokenAbilityMatrixTest`, `LocationApiPgTest`, `MassAssignmentRequestTest`, `PlanChangeQaTest`, `.attach`, `FieldConcurrencyPgTest`, `ApiProblem`, `Illuminate\Support\Facades\Log`, `PgTestCase`, `CrewMemberRequest.php`, `RuntimeException`, `RequestQueueTest`, `RequestSummaryTest`, `Illuminate\Console\Command`, `CargoDimensionsTest`, `RequestQueueQaTest`, `Illuminate\Foundation\Testing\RefreshDatabase`, `PlanAuditTest.php`, `FieldAuthPgTest`, `ReadinessServicesPgTest`, `TripLoadingService.php`, `BootstrapAdminsTest`, `CrewLoginLinkTest`, `RequestFormLookupTest`, `NotificationApiTest`, `EventReviewTest`, `EligibilityOnApproveTest`, `CargoRuleHseGateTest`, `RoleChangePolicy`, `MasterDataApiTest`, `NotificationEventsTest`?**
-  _High betweenness centrality (0.140) - this node is a cross-community bridge._
-- **What connects `DB_USERNAME`, `DB_PASSWORD`, `Cancelled` to the rest of the system?**
+  _High betweenness centrality (0.168) - this node is a cross-community bridge._
+- **What connects `ADR-0006`, `ADR-0006`, `ADR-0006` to the rest of the system?**
   _172 weakly-connected nodes found - possible missing edges._
 - **Should `PlanBuilder.jsx` be split into smaller, more focused modules?**
   _Cohesion score 0.05672948791166952 - nodes in this community are weakly interconnected._
 - **Why does `TestCase` connect `Illuminate\Foundation\Testing\RefreshDatabase` to `PlanBuilderApiTest`, `.userWithRole`, `.count`, `ReadinessSchemaTest`, `.account`, `FleetDetailSchemaTest.php`, `RoleTablesSchemaTest.php`, `ConstraintEngineTest`, `FleetApiTest`, `ImmutableColumnsTest.php`, `PlanningSchemaTest`, `LoginThrottle`, `KpiReportTest`, `LocationApiTest`, `FieldTablesSchemaTest.php`, `AppServiceProvider.php`, `FleetMasterDataTest.php`, `Carbon\CarbonImmutable`, `LocationMigrationTest`, `PlanLifecycleTest`, `PlanGherkinGapsTest`, `RunsRbacMatrix`, `FleetDetailSchemaTest`, `FieldTablesSchemaTest`, `RoleTablesSchemaTest`, `RequestIntakeSchemaTest.php`, `CrewPiiMigrationTest`, `RoleCutoverTest.php`, `ReadinessSchemaTest.php`, `PlanStateTransitionMatrixTest`, `ErpSchemaTest.php`, `TripLoadingTest`, `ProtectedRows`, `TripCrew`, `.buildScenario`, `PlanningAuthorizationTest`, `PlanChangeTest`, `RoleCutoverSignoffTest.php`, `ErpPayloadLimitsTest.php`, `AttributionFkTest`, `RequestFilterTest`, `.rotateKeys`, `RoleCutoverRollbackTest`, `MockErpAdapter`, `User`, `.setUp`, `ErpSchemaTest`, `RequestDataMigrationTest`, `.user`, `ErpSsrfTest`, `VehicleBlockMigrationTest`, `ErrorFormatTest`, `.rotateKeys`, `AdminTestCase`, `RequestAttachmentTest`, `AlertRulesTest`, `ErrorCatalogueTest.php`, `ErpSsrfTest.php`, `ThreeDimensionCapacityTest`, `.issueWeb`, `TokenMigrationGuardTest`, `EligibilityRulesTest`, `Illuminate\Support\Facades\DB`, `HardeningTest`, `CrewPiiMigrationTest.php`, `CylinderAllocationTest`, `.assertTriggerRefuses`, `ErrorFormatTest.php`, `VehicleTestCase`, `ErpSecretTest`, `ErpEndpointsTest`, `RetentionTest`, `TripTimeAndLoadingTest`, `VehicleBlockMigrationTest.php`, `RetentionScheduleTest.php`, `TokenAbilityMatrixTest`, `.row`, `MassAssignmentRequestTest`, `PlanChangeQaTest`, `ErrorCatalogueTest`, `.attach`, `Illuminate\Support\Facades\Log`, `PgTestCase`, `RequestQueueTest`, `RequestSummaryTest`, `CargoDimensionsTest`, `RequestQueueQaTest`, `ReadinessRecheckJobTest`, `CrewRoleReportTest`, `AuditCoverageTest.php`, `DowntimePermissionTest`, `RequestFormLookupTest`, `NotificationApiTest`, `ErpSyncSchedule`, `EligibilityOnApproveTest`, `CargoRuleHseGateTest`, `VehicleCapacityTest`, `ErpConnectionSecretTest`, `MasterDataApiTest`, `ReadinessWarningsApiTest`, `NotificationEventsTest`, `T060MigrationRoundTripSqliteTest.php`, `HardeningTest.php`, `RevokeAllTokensTest`?**
-  _High betweenness centrality (0.077) - this node is a cross-community bridge._
+  _High betweenness centrality (0.070) - this node is a cross-community bridge._
 - **Should `Illuminate\Database\Migrations\Migration` be split into smaller, more focused modules?**
   _Cohesion score 0.06666666666666667 - nodes in this community are weakly interconnected._
-- **Why does `Trip` connect `Trip` to `Illuminate\Database\Eloquent\Relations\BelongsTo`, `Illuminate\Support\Collection`, `Illuminate\Http\JsonResponse`, `CrewMemberController.php`, `FieldConcurrencyPgTest`, `VehicleController.php`, `PgTestCase`, `.uuid`, `FleetDetailSchemaTest.php`, `ConstraintEngineTest`, `ImmutableColumnsTest.php`, `PlanningSchemaTest`, `.ev`, `KpiReportTest`, `Illuminate\Foundation\Testing\RefreshDatabase`, `ScheduleBoardTest`, `FieldTablesSchemaTest.php`, `FieldTablesPgTest.php`, `ReadinessRecheckJobTest`, `FieldEventReviewService.php`, `Illuminate\Foundation\Http\FormRequest`, `KpiReport.php`, `ThreeDimensionCapacityTest`, `FieldUpload`, `FleetDetailSchemaPgTest.php`, `FieldUploadTest`, `PlanChangeApplier`, `EligibilityRulesTest`, `Illuminate\Support\Facades\DB`, `ReadinessController.php`, `ChecklistItem`, `TripLoadingTest`, `TripCrew`, `Illuminate\Database\Eloquent\Builder`, `Illuminate\Database\Eloquent\Factories\Factory`, `CylinderAllocator.php`, `VehicleAvailability`?**
-  _High betweenness centrality (0.030) - this node is a cross-community bridge._
+- **Why does `DistributionRequest` connect `Illuminate\Foundation\Testing\RefreshDatabase` to `PlanBuilderApiTest`, `TripLoadingTest.php`, `Illuminate\Database\Eloquent\Relations\BelongsTo`, `LocationApiPgTest`, `Tests\TestCase`, `.message`, `ErpSyncServiceTest`, `PlanPoolQuery.php`, `RequestListQuery.php`, `ItemController.php`, `.row`, `RequestFilterTest`, `MassAssignmentRequestTest`, `PgTestCase`, `LocationController.php`, `RequestIntakeTest`, `RuntimeException`, `.of`, `RequestIntakePgTest.php`, `DistributionRequestController.php`, `RequestQueueTest`, `.warnings`, `ConstraintEngineTest`, `RequestSummaryTest`, `CargoDimensionsTest`, `RequestQueueQaTest`, `LocationApiTest`, `DbGrantsTest.php`, `.count`, `PlanAuditTest.php`, `ErpDocument`, `AppServiceProvider.php`, `RequestAttachmentTest`, `TripLoadingService.php`, `ErrorCatalogueTest.php`, `Illuminate\Http\Request`, `PlanGherkinGapsTest`, `Illuminate\Validation\Rule`, `KpiReport.php`, `ThreeDimensionCapacityTest`, `FieldUpload`, `VehicleBlock`, `PlanChangeRequest`, `StockwiseOrdersTest`, `App\Models\User`, `RequestIntakeSchemaTest.php`, `Trip`, `Illuminate\Support\Facades\DB`, `Notifier`, `PlanPoolQuery`, `ErpRequestMapper.php`, `Illuminate\Validation\Validator`, `CylinderAllocationTest`, `ChecklistItem`, `ErpSchemaTest.php`, `TripLoadingTest`, `IntakeService`, `RequestIntakeTest.php`, `TripCrew`, `Illuminate\Database\Eloquent\Factories\Factory`, `CylinderAllocator.php`?**
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._
 - **Should `ErpMasterSync.php` be split into smaller, more focused modules?**
   _Cohesion score 0.06120218579234973 - nodes in this community are weakly interconnected._
