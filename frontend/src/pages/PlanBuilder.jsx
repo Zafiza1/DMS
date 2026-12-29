@@ -26,6 +26,7 @@ import {
   assignShipment, emptyTrip, generateStops, initialState, loadOntoTrip, planToState, readableErrors, structuralProblems, toDocument, todayLocal, tripLoad, unloadShipment, unloadedLines,
 } from '../components/plan/planModel'
 import { formatQty } from '../format'
+import { isSuperAdmin } from './FleetModel'
 import { tr } from '../i18n'
 
 const networkOnly = (count, error) => !error?.status && count < 2
@@ -167,7 +168,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
   const [acknowledged, setAcknowledged] = useState(false)
   const [status, setStatus] = useState(notice)
   const [dragging, setDragging] = useState(null)
-  const { can } = useAuth()
+  const { user, can } = useAuth()
   const [day, setDay] = useState(() => entered.trips[0]?.tripDate || todayLocal())
   const schedule = useQuery({
     queryKey: ['schedule-board', day, 'canvas'],
@@ -549,7 +550,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
                 </label>
               )}
               <button type="button" onClick={() => submit.mutate()} disabled={!canSubmit || submit.isPending} className={`btn w-full ${dirty ? 'btn-secondary' : 'btn-primary'}`}>
-                <Icon name="send" />{submit.isPending ? tr('Mengajukan…', 'Submitting…') : tr('Ajukan untuk persetujuan', 'Submit for approval')}
+                <Icon name="send" />{submit.isPending ? tr('Mengajukan…', 'Submitting…') : isSuperAdmin(user) ? tr('Setujui & aktifkan', 'Approve & activate') : tr('Ajukan untuk persetujuan', 'Submit for approval')}
               </button>
               <p className="text-xs text-slate-500">
                 {!plan && tr('Simpan draf dulu — menyimpan menjalankan pengecekan rencana.', 'Save the draft first — saving runs the plan check.')}

@@ -81,6 +81,10 @@ class PlanLifecycle
                 'acknowledged_warnings' => $warnings->pluck('code')->values()->all(),
             ]);
 
+            // A Super Admin waits for nobody. A refusal of the approval undoes the submit, so the plan stays a draft.
+            if (! $actor->needsPlanApproval()) {
+                return $this->approve($locked, $actor, null, $locked->refresh()->updated_at->toISOString());
+            }
             $this->notifier->planSubmitted($locked, $actor);
 
             return $locked;
@@ -188,10 +192,13 @@ class PlanLifecycle
     /**
      * Separation of duties on the locked row (APR-0005 D-04): the approver is not the creator, the
      * submitter, or anyone who edited the plan (from the audit trail). Re-checked here because the
-     * policy ran on an unlocked model before the transaction.
+     * policy ran on an unlocked model before the transaction. A Super Admin is exempt.
      */
     private function assertIndependentApprover(DistributionPlan $plan, User $actor): void
     {
+        if ($plan->submitted_by !== null && ! $actor->needsPlanApproval()) {
+            return;
+        }
         $editors = PlanEditorTrail::editorIds($plan);
 
         if ($plan->submitted_by === null || in_array($actor->id, [$plan->created_by, $plan->submitted_by, ...$editors], true)) {

@@ -24,6 +24,9 @@ export const VEHICLE_TYPE_SUGGESTIONS = ['Truk', 'Truk Box', 'Pickup', 'Van', 'T
 
 /** Roles that read fleet data, and the subset that maintains it (FleetPolicy). */
 export const FLEET_READERS = ['fleet_coordinator', 'admin', 'planner', 'manager', 'auditor', 'supervisor', 'super_admin', 'dist_admin']
+/** A Super Admin's plans and plan changes need nobody's approval; the server decides (User::needsPlanApproval). */
+export const isSuperAdmin = (user) => Boolean(user?.roles?.includes('super_admin'))
+
 export const FLEET_MAINTAINERS = ['fleet:manage'] // permission codes (APR-0018)
 /** `fleet:pii-view`: only these see masked KTP/SIM and may reveal them (PC-03). */
 export const PII_VIEWERS = ['fleet:pii-view']
