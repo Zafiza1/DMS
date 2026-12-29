@@ -65,6 +65,18 @@ gcloud run jobs execute dms-migrate --region asia-southeast2 --wait --update-env
 gcloud run jobs update dms-migrate --region asia-southeast2 --command=/var/www/deploy/gcp/migrate.sh --args=""
 ```
 
+## Remove locations that are not from the ERP
+Run "Tarik semua data master" first, so that locations with the name of an ERP one are linked. Unused ones are deleted, ones with
+only finished work are deactivated, ones still needed (home depot, `ERP_HOME_LOCATION_CODE`, open requests or trips) stay and are
+listed with the reason. Back up first. The first run only lists; `REMOVE_CONFIRM=dms` runs it, in one transaction.
+The job does not have the settings of the service: pass `ERP_HOME_LOCATION_CODE` along (`<code>` below), or that location is not protected.
+```bash
+gcloud run jobs update dms-migrate --region asia-southeast2 --command=/var/www/deploy/gcp/remove-locations.sh --args=""
+gcloud run jobs execute dms-migrate --region asia-southeast2 --wait --update-env-vars=ERP_HOME_LOCATION_CODE=<code>
+gcloud run jobs execute dms-migrate --region asia-southeast2 --wait --update-env-vars=ERP_HOME_LOCATION_CODE=<code>,REMOVE_CONFIRM=dms
+gcloud run jobs update dms-migrate --region asia-southeast2 --command=/var/www/deploy/gcp/migrate.sh --args=""
+```
+
 ## Connect STOCKWISE (once)
 ```bash
 gcloud run services update dms --region asia-southeast2 \
