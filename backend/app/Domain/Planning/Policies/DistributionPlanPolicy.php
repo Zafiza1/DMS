@@ -48,8 +48,7 @@ class DistributionPlanPolicy
             && $user->hasPermission('plan:approve')
             && $plan->status === PlanStatus::PendingApproval
             && $plan->submitted_by !== null // fail closed: an unrecorded submitter cannot be checked for SoD
-            && $user->id !== $plan->created_by
-            && $user->id !== $plan->submitted_by;
+            && (! $user->needsPlanApproval() || ($user->id !== $plan->created_by && $user->id !== $plan->submitted_by));
     }
 
     /** Returning a submitted plan to draft follows the same authority as approving it. */

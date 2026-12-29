@@ -135,6 +135,12 @@ class User extends Authenticatable
         return $this->isRestrictedBy(self::REQUEST_APPROVAL);
     }
 
+    /** Do this user's plans and plan changes wait for a Manager? Never for a Super Admin (owner decision 2026-12-29). */
+    public function needsPlanApproval(): bool
+    {
+        return ! $this->hasRole(Role::SUPER_ADMIN);
+    }
+
     /** Do the trips of plans this user submitted need a loading check by somebody else before they start? */
     public function needsReadinessApproval(): bool
     {

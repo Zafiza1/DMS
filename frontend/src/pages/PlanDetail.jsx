@@ -10,6 +10,7 @@ import { Alert, Badge, Card, Details, EmptyState, Loading, PageHeader, StatusBad
 import { changeStatus, titleCase } from '../labels'
 import PlanChangeForm from './PlanChangeForm'
 import { BUILDERS, CHANGE_KINDS, CREW_READERS, VIEWERS, formatWib, qtySummary, snapshotDiff } from './PlanModel'
+import { isSuperAdmin } from './FleetModel'
 import { tr } from '../i18n'
 
 const kindLabel = (kind) => ({ ...Object.fromEntries(CHANGE_KINDS), split: tr('Pecah', 'Split'), other: tr('Lainnya', 'Other') })[kind]
@@ -231,9 +232,9 @@ function PlanActions({ plan, user, can, onRequestChange }) {
   )
 }
 
-/** Mirrors DistributionPlanPolicy::approve: a manager who neither created nor submitted the plan. */
+/** Mirrors DistributionPlanPolicy::approve: a manager who neither created nor submitted the plan, or a Super Admin. */
 function isIndependentManager(plan, user, can) {
-  return can('plan:approve') && Boolean(plan.submittedById) && user?.id !== plan.createdById && user?.id !== plan.submittedById
+  return can('plan:approve') && Boolean(plan.submittedById) && (isSuperAdmin(user) || (user?.id !== plan.createdById && user?.id !== plan.submittedById))
 }
 
 const PLAN_STEPS = [
@@ -372,7 +373,7 @@ function ChangeItem({ plan, change, user, can, vehicles, vehiclesLoading, crewNa
   const [mode, setMode] = useState(null)
   const [note, setNote] = useState('')
   const mine = change.requestedBy?.id === user?.id
-  const canDecide = change.status === 'pending' && can('plan_change:approve') && !mine
+  const canDecide = change.status === 'pending' && can('plan_change:approve') && (!mine || isSuperAdmin(user))
   const canWithdraw = change.status === 'pending' && mine
 
   const act = useMutation({
@@ -409,7 +410,7 @@ function ChangeItem({ plan, change, user, can, vehicles, vehiclesLoading, crewNa
           {canWithdraw && <button type="button" onClick={() => setMode('cancel')} className="btn btn-secondary btn-sm">{tr('Tarik kembali', 'Withdraw')}</button>}
         </div>
       )}
-      {change.status === 'pending' && mine && can('plan_change:approve') && <p className="mt-2 text-xs text-slate-500">{tr('Manager Distribusi lain yang memutuskan permintaan Anda sendiri.', 'Another Distribution Manager decides your own request.')}</p>}
+      {change.status === 'pending' && mine && !isSuperAdmin(user) && can('plan_change:approve') && <p className="mt-2 text-xs text-slate-500">{tr('Manager Distribusi lain yang memutuskan permintaan Anda sendiri.', 'Another Distribution Manager decides your own request.')}</p>}
 
       {mode && (
         <form onSubmit={(e) => { e.preventDefault(); act.mutate(mode) }} aria-label={`${mode} change`} className="mt-4 space-y-3 rounded-lg bg-slate-50 p-4">

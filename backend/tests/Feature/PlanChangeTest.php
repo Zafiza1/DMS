@@ -98,6 +98,19 @@ class PlanChangeTest extends TestCase
         ] + $extra + $sections);
     }
 
+    public function test_a_change_by_a_super_admin_is_applied_at_once(): void
+    {
+        $active = $this->activePlan();
+        $superAdmin = User::where('is_primary_super_admin', true)->firstOrFail();
+        $truck = Vehicle::factory()->create(['capacity_weight_kg' => 2000]);
+        $tripId = $active['plan']->trips()->value('id');
+
+        $this->change($active['plan'], 'vehicle', ['trips' => [['trip_id' => $tripId, 'vehicle_id' => $truck->id]]], $superAdmin->fresh(), ['acknowledge_warnings' => true])
+            ->assertCreated()->assertJsonPath('data.status', 'approved');
+        $this->assertSame(2, $active['plan']->fresh()->version);
+        $this->assertDatabaseHas('trips', ['id' => $tripId, 'vehicle_id' => $truck->id]);
+    }
+
     public function test_vehicle_change_is_pending_until_the_manager_approves_it_as_version_2(): void
     {
         Event::fake([PlanChangeRequested::class, PlanChangeDecided::class]);
