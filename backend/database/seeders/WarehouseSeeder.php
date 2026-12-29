@@ -20,6 +20,9 @@ class WarehouseSeeder extends Seeder
 
     public function run(): void
     {
+        if (Location::query()->where('type', LocationType::Warehouse->value)->exists()) {
+            return; // runs at every release: warehouses that were replaced by those of the ERP must not come back
+        }
         for ($n = 1; $n <= self::COUNT; $n++) {
             Location::firstOrCreate(['code' => "GDG-{$n}"], [
                 'name' => "Gudang {$n}",

@@ -70,6 +70,8 @@ Run "Tarik semua data master" first, so that locations with the name of an ERP o
 only finished work are deactivated, ones still needed (home depot, `ERP_HOME_LOCATION_CODE`, open requests or trips) stay and are
 listed with the reason. Back up first. The first run only lists; `REMOVE_CONFIRM=dms` runs it, in one transaction.
 The job does not have the settings of the service: pass `ERP_HOME_LOCATION_CODE` along (`<code>` below), or that location is not protected.
+`REMOVE_MOVE=GDG-1:GUDANG-1,GDG-2:GUDANG-2` first gives the vehicles, stops, trips and loading lines of a location to an ERP one, so that it
+can go. The commas need another separator in gcloud: `--update-env-vars=^@^ERP_HOME_LOCATION_CODE=<code>@REMOVE_MOVE=<pairs>@REMOVE_CONFIRM=dms`.
 ```bash
 gcloud run jobs update dms-migrate --region asia-southeast2 --command=/var/www/deploy/gcp/remove-locations.sh --args=""
 gcloud run jobs execute dms-migrate --region asia-southeast2 --wait --update-env-vars=ERP_HOME_LOCATION_CODE=<code>
