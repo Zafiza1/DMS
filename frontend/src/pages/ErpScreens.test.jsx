@@ -42,7 +42,7 @@ function route(path, opts) {
 }
 const COUNTS = { created: 0, linked: 0, updated: 0, unchanged: 0, inactive: 0, failed: 0, error: null }
 const MASTER = {
-  status: 'partial', startedAt: '2026-12-29T01:00:00Z', finishedAt: '2026-12-29T01:01:00Z', unknownDepartments: ['Produksi'],
+  status: 'partial', startedAt: '2026-12-29T01:00:00Z', finishedAt: '2026-12-29T01:01:00Z', newDepartments: ['Produksi'], employeePhones: 0,
   sections: { customers: { ...COUNTS, created: 7 }, employees: { ...COUNTS, error: 'ERP_AUTH_FAILED /organization/employees: HTTP 403' } },
 }
 const CONN = { system: 'SAP', baseUrl: 'https://erp.example.com/api', authType: 'api_key', hasSecret: true, secretChangedAt: '2026-12-01T00:00:00Z', isActive: true, intervalMinutes: 15 }
@@ -156,6 +156,7 @@ describe('ERP connection screen (SCR-19)', () => {
     expect(await screen.findByText(/7 baru/)).toBeTruthy()
     expect(screen.getByText(/HTTP 403/)).toBeTruthy()
     expect(screen.getByText(/Produksi/)).toBeTruthy()
+    expect(screen.getByText(/ERP tidak mengirim nomor HP/)).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Tarik semua data induk' }))
     expect(api).toHaveBeenCalledWith('/integrations/erp/master-data', { method: 'POST' })
   })

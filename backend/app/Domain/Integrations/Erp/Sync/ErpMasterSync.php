@@ -62,7 +62,7 @@ class ErpMasterSync
 
     public function mark(string $status): void
     {
-        Cache::forever(self::STATE, ['status' => $status, 'startedAt' => now()->toIso8601String(), 'finishedAt' => null, 'sections' => [], 'unknownDepartments' => []]);
+        Cache::forever(self::STATE, ['status' => $status, 'startedAt' => now()->toIso8601String(), 'finishedAt' => null, 'sections' => [], 'newDepartments' => [], 'employeePhones' => null]);
     }
 
     /** Null: another one is running. */
@@ -74,7 +74,7 @@ class ErpMasterSync
         }
         try {
             $this->mark('running');
-            $unknown = [];
+            $seen = ['newDepartments' => [], 'employeePhones' => null];
             $sections = [
                 'warehouses' => $this->section(fn () => $this->source(ErpWarehouseSource::class)->warehouses(), fn (ErpWarehouse $w) => $this->warehouses->link($w, $actor, true)),
                 'sites' => $this->section(fn () => $this->source(ErpOrganizationSource::class)->sites(), fn (ErpWarehouse $s) => $this->site($s, $actor)),
@@ -83,14 +83,14 @@ class ErpMasterSync
 
                     return $status !== 'inactive' && $this->customers->fillBlanks($place) && $status === 'linked' ? 'updated' : $status;
                 }),
-                'employees' => $this->employeeSection($actor, $unknown),
+                'employees' => $this->employeeSection($actor, $seen),
             ];
             $failed = array_filter($sections, fn (array $s) => $s['error'] !== null);
             $state = ['status' => match (true) {
                 count($failed) === count($sections) => 'failed',
                 $failed !== [] || array_sum(array_column($sections, 'failed')) > 0 => 'partial',
                 default => 'succeeded',
-            }, 'finishedAt' => now()->toIso8601String(), 'sections' => $sections, 'unknownDepartments' => $unknown] + (array) Cache::get(self::STATE);
+            }, 'finishedAt' => now()->toIso8601String(), 'sections' => $sections] + $seen + (array) Cache::get(self::STATE);
             Cache::forever(self::STATE, $state);
             AuditLogger::record('erp.master_synced', ErpConnection::query()->where('system', (string) config('erp.system'))->first(), null, ['status' => $state['status'], 'sections' => $sections], $actor?->id);
 
@@ -125,20 +125,21 @@ class ErpMasterSync
         return $counts;
     }
 
-    /** @param  list<string>  $unknown  receives the ERP departments DMS does not have */
-    private function employeeSection(?User $actor, array &$unknown): array
+    /** @param  array{newDepartments: list<string>, employeePhones: ?int}  $seen  receives what the screen tells beside the counts */
+    private function employeeSection(?User $actor, array &$seen): array
     {
-        $departments = $this->employees->departments();
+        $departments = collect();
         $names = [];
 
-        return $this->section(function () use (&$names, &$unknown, $departments): array {
+        return $this->section(function () use (&$names, &$seen, &$departments, $actor): array {
             $rows = $this->source(ErpOrganizationSource::class)->employees();
             $names = array_count_values(array_map(fn (ErpEmployee $e) => ErpEmployeeImport::key($e->name), $rows));
-            $unknown = collect($rows)->filter(fn (ErpEmployee $e) => $e->isActive && $e->department !== null && ! $departments->has(ErpEmployeeImport::key($e->department)))
-                ->pluck('department')->unique()->sort()->values()->all();
+            $seen['newDepartments'] = $this->employees->addDepartments($rows, $actor);
+            $seen['employeePhones'] = count(array_filter($rows, fn (ErpEmployee $e) => $e->isActive && $e->phone !== null));
+            $departments = $this->employees->departments();
 
             return $rows;
-        }, function (ErpEmployee $e) use (&$names, $actor, $departments): string {
+        }, function (ErpEmployee $e) use (&$names, &$departments, $actor): string {
             return $this->employees->link($e, $actor, $departments, $names[ErpEmployeeImport::key($e->name)] === 1);
         });
     }

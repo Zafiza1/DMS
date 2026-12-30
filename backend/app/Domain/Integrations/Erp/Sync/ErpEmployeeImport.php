@@ -8,10 +8,12 @@ use App\Domain\Integrations\Erp\Dto\ErpEmployee;
 use App\Domain\MasterData\Models\Employee;
 use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Keeps the employee master equal to the ERP for what the ERP holds: name, position, department, site and whether the
- * person still works here. Employee number, phone, email and notes belong to DMS. Never makes a login or a department.
+ * person still works here, and the phone when the ERP has one. Employee number, email and notes belong to DMS. A
+ * department the ERP uses is made when DMS lacks it (owner decision 2026-12-30); a login never is.
  */
 class ErpEmployeeImport
 {
@@ -41,6 +43,7 @@ class ErpEmployeeImport
             'position' => $erp->position === null ? null : mb_substr($erp->position, 0, 80),
             'department_id' => $department,
             'site_code' => $erp->siteCode,
+            'phone' => $erp->phone,
         ], fn (?string $value) => $value !== null) + ['erp_employee_id' => $erp->id, 'name' => mb_substr($erp->name, 0, 120), 'is_active' => $erp->isActive]);
         if (! $employee->isDirty()) {
             return 'linked';
@@ -58,6 +61,39 @@ class ErpEmployeeImport
         $all = Department::query()->orderBy('code')->get();
 
         return $all->mapWithKeys(fn (Department $d) => [self::key($d->code) => $d->id])->merge($all->mapWithKeys(fn (Department $d) => [self::key($d->name) => $d->id]));
+    }
+
+    /**
+     * Makes the departments active ERP employees are in and DMS does not have, named as in the ERP.
+     *
+     * @param  list<ErpEmployee>  $employees
+     * @return list<string> the names of the new ones
+     */
+    public function addDepartments(array $employees, ?User $actor): array
+    {
+        $known = $this->departments();
+        $missing = collect($employees)->filter(fn (ErpEmployee $e) => $e->isActive && $e->department !== null)
+            ->map(fn (ErpEmployee $e) => mb_substr((string) preg_replace('/\s+/u', ' ', $e->department), 0, 120))
+            ->unique(fn (string $name) => self::key($name))->reject(fn (string $name) => $known->has(self::key($name)))->sort()->values();
+
+        return DB::transaction(function () use ($missing, $actor): array {
+            foreach ($missing as $name) {
+                $department = Department::create(['code' => $this->freeCode($name), 'name' => $name, 'is_active' => true]);
+                AuditLogger::record('erp.department_added', $department, null, ['code' => $department->code, 'name' => $name], $actor?->id);
+            }
+
+            return $missing->all();
+        });
+    }
+
+    private function freeCode(string $name): string
+    {
+        $base = mb_strtoupper($name);
+        for ($code = trim(mb_substr($base, 0, 20)), $n = 2; Department::query()->where('code', $code)->exists(); $n++) {
+            $code = trim(mb_substr($base, 0, 19 - strlen((string) $n))).'-'.$n;
+        }
+
+        return $code;
     }
 
     public static function key(string $text): string
