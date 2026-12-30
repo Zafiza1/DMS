@@ -45,6 +45,7 @@ export function createFieldApi({ store, fetchFn = (...a) => globalThis.fetch(...
   return {
     login: (payload) => request('/auth/field-login', { method: 'POST', body: payload, session: null }),
     logout: (session) => request('/auth/logout', { method: 'POST', session }),
+    changePassword: (payload) => request('/field/change-password', { method: 'POST', body: payload }),
     postBatch: (events) => request('/field/events/batch', { method: 'POST', body: { sentAt: new Date().toISOString(), events } }),
     postDiscards: (discards) => request('/field/events/discards', { method: 'POST', body: { discards } }),
     getSession: () => request('/field/session'),
