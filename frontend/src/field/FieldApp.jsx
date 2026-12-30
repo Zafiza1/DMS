@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { requestPersistence } from './register'
 import { createSyncRunner } from './syncRunner'
+import ChangePasswordPage from './pages/ChangePasswordPage'
 import LoginPage from './pages/LoginPage.jsx'
 import PinPage from './pages/PinPage.jsx'
 import QueuePage from './pages/QueuePage.jsx'
@@ -93,6 +94,10 @@ export default function FieldApp({ services }) {
         await refresh()
         return s
       },
+      async changePassword(input) {
+        await sessions.changePassword(input)
+        await refresh()
+      },
       async logout(opts) {
         const result = await sessions.logout(opts)
         if (!result.blocked) {
@@ -151,6 +156,7 @@ export default function FieldApp({ services }) {
   let gate = null
   if (assistMode) gate = <AssistPage assist={assist} onCancel={() => setAssistMode(false)} onWiped={async () => { setAssistMode(false); await refresh(); navigate('/login') }} />
   else if (!session) gate = <LoginPage actions={actions} onAssist={hasQueue ? startAssist : undefined} />
+  else if (session.mustChangePassword) gate = <ChangePasswordPage actions={actions} />
   else if (!hasPin) gate = <PinPage mode="set" pin={pin} session={session} onDone={refresh} />
   else if (locked) gate = <LoginPage actions={actions} lockedNotice onAssist={hasQueue ? startAssist : undefined} />
   else if (needsUnlock) gate = <PinPage mode="unlock" pin={pin} session={session} onDone={refresh} onAssist={hasQueue ? startAssist : undefined} />

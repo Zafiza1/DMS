@@ -50,6 +50,12 @@ export function createSessionService({ store, api, queue, uuid = () => crypto.ra
     return session
   }
 
+  /** The office chose the first password; the token stays valid after the change. */
+  async function changePassword({ current: currentPassword, next }) {
+    await api.changePassword({ current_password: currentPassword, password: next })
+    await store.put('session', 'current', { ...(await current()), mustChangePassword: false })
+  }
+
   /**
    * Logout. With unsent items and no `force`, returns `{blocked: true, count}` and changes nothing. Otherwise: send discard
    * notices for the lost items when `force` (best effort, online), revoke the token (best effort), wipe IndexedDB + caches.
@@ -69,5 +75,5 @@ export function createSessionService({ store, api, queue, uuid = () => crypto.ra
     return { blocked: false }
   }
 
-  return { login, logout, current, deviceId }
+  return { login, changePassword, logout, current, deviceId }
 }

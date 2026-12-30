@@ -101,7 +101,7 @@ foreach ($spec['fieldTrips'] ?? [] as $f) {
     $user = User::where('username', $f['driver'])->first() ?? new User;
     $user->forceFill([
         'username' => $f['driver'], 'name' => 'Sopir '.$f['driver'], 'password' => Hash::make('password'),
-        'department_id' => Department::where('code', 'DISTRIBUTION')->value('id'), 'is_active' => true, 'must_change_password' => false,
+        'department_id' => Department::where('code', 'DISTRIBUTION')->value('id'), 'is_active' => true, 'must_change_password' => $f['mustChangePassword'] ?? false,
     ])->save();
     $user->roles()->sync(Role::whereIn('code', [Role::DRIVER])->pluck('id'));
     $crew = CrewMember::where('user_id', $user->id)->first() ?? CrewMember::factory()->create([
