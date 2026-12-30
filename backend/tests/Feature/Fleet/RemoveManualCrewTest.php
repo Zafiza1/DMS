@@ -8,6 +8,7 @@ use App\Domain\Planning\Models\TripCrew;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\ReadinessScenario;
 use Tests\TestCase;
 
@@ -16,6 +17,7 @@ class RemoveManualCrewTest extends TestCase
 {
     use ReadinessScenario, RefreshDatabase;
 
+    #[Group('pg-owner')] // dms_app may not delete people; the job runs as the table owner
     public function test_only_crew_that_is_not_from_the_erp_goes(): void
     {
         $this->seed(DmsSeeder::class);
