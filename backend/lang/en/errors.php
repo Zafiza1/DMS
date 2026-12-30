@@ -66,6 +66,7 @@ return [
     'CARGO_INCOMPATIBLE' => ':a and :b may not be combined',
     'VEHICLE_DOCUMENT_EXPIRED' => ':doc of :plate expired on :date',
     'CREW_DOCUMENT_EXPIRED' => 'The licence of :name expired on :date',
+    'SIM_MISSING' => 'The licence of :name has not been entered',
     'SIM_CLASS_MISMATCH' => 'The licence class of :name does not fit the vehicle',
     'VEHICLE_BLOCKED' => 'Vehicle :plate is unavailable (:reason) on :date',
     'CREW_ON_LEAVE' => ':name is on leave on :date',

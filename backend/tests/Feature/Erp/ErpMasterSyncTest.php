@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Erp;
 
+use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Identity\Models\Department;
 use App\Domain\Integrations\Erp\Security\HostResolver;
 use App\Domain\Integrations\Models\ErpConnection;
@@ -159,6 +160,30 @@ class ErpMasterSyncTest extends TestCase
 
         $siti->update(['site_code' => 'LAIN']);
         $this->getJson("/api/v1/employees/{$siti->id}")->assertJsonPath('data.siteName', 'LAIN'); // not a site of the ERP
+    }
+
+    public function test_people_of_the_crew_departments_become_crew_once(): void
+    {
+        $this->lists['/organization/employees'] = [
+            $this->employee(31, 'Sopir', ['department' => 'DRIVER', 'phone' => '081211112222']),
+            $this->employee(32, 'Kernet', ['department' => 'helper']),
+            $this->employee(33, 'Sopir Direktur', ['department' => 'DRIVER DIREKTUR']),
+            $this->employee(34, 'Keluar', ['department' => 'DRIVER', 'is_active' => false]),
+        ];
+        $this->assertSame(2, $this->pull()['newCrew']);
+        $crew = CrewMember::query()->orderByDesc('name')->get();
+        $this->assertSame([['Sopir', 'driver', true], ['Kernet', 'helper', false]], $crew->map(fn (CrewMember $c) => [$c->name, $c->role->value, $c->lacksLicense()])->all());
+        $this->assertSame('081211112222', $crew[0]->phone);
+
+        // What the office decides stays, and nobody is made twice.
+        $crew[0]->update(['is_active' => false]);
+        $this->assertSame(0, $this->pull()['newCrew']);
+        $this->assertFalse($crew[0]->fresh()->is_active);
+
+        // An employee who was already here is picked up as well.
+        $crew[1]->update(['employee_id' => null]);
+        $result = $this->pull();
+        $this->assertSame([1, 1], [$result['newCrew'], $result['sections']['employees']['updated']]);
     }
 
     public function test_two_people_with_one_name_are_never_linked_by_name(): void

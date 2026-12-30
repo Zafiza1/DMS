@@ -161,6 +161,7 @@ final class ErrorCatalogue
         $add('VEHICLE_DOCUMENT_EXPIRED', self::VIOLATION, 422);
         $add('CREW_DOCUMENT_EXPIRED', self::VIOLATION, 422);
         $add('SIM_CLASS_MISMATCH', self::ISSUE, 422, 'T-066');
+        $add('SIM_MISSING', self::ISSUE, 422, 'T-066');
         $add('VEHICLE_BLOCKED', self::VIOLATION, 422);
         $add('CREW_ON_LEAVE', self::VIOLATION, 422);
         $add('CREW_INACTIVE', self::VIOLATION, 422);

@@ -70,6 +70,7 @@ return [
     'CARGO_INCOMPATIBLE' => 'Muatan :a dan :b tidak boleh digabung',
     'VEHICLE_DOCUMENT_EXPIRED' => ':doc :plate habis :date',
     'CREW_DOCUMENT_EXPIRED' => 'SIM :name habis :date',
+    'SIM_MISSING' => 'Data SIM :name belum diisi',
     'SIM_CLASS_MISMATCH' => 'Golongan SIM :name tidak sesuai dengan kendaraan',
     'VEHICLE_BLOCKED' => 'Kendaraan :plate tidak tersedia (:reason) pada :date',
     'CREW_ON_LEAVE' => ':name sedang cuti pada :date',

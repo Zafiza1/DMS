@@ -144,6 +144,15 @@ class EligibilityRules
             return; // helpers need no SIM
         }
 
+        if (blank($member->license_no)) {
+            // A driver taken over from the ERP has no licence until the office enters it.
+            $out->push($this->error($trip, ViolationCode::CREW_DOCUMENT_EXPIRED,
+                Language::pick("memakai sopir {$member->name} yang data SIM-nya belum diisi", "has driver {$member->name}, whose licence has not been entered"),
+                $context + ['document' => self::DOC_SIM, 'expires_on' => null, 'details' => ['issue' => 'SIM_MISSING']]));
+
+            return;
+        }
+
         $finding = $this->documentFinding($member->license_expires_on, $last, $window);
         if ($finding !== null) {
             $out->push($this->documentViolation($trip, $finding, ViolationCode::CREW_DOCUMENT_EXPIRED, Language::pick("SIM {$member->name}", "licence of {$member->name}"),

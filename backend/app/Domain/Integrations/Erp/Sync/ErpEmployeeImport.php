@@ -3,6 +3,7 @@
 namespace App\Domain\Integrations\Erp\Sync;
 
 use App\Domain\Audit\Services\AuditLogger;
+use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Identity\Models\Department;
 use App\Domain\Integrations\Erp\Dto\ErpEmployee;
 use App\Domain\MasterData\Models\Employee;
@@ -46,13 +47,36 @@ class ErpEmployeeImport
             'phone' => $erp->phone,
         ], fn (?string $value) => $value !== null) + ['erp_employee_id' => $erp->id, 'name' => mb_substr($erp->name, 0, 120), 'is_active' => $erp->isActive]);
         if (! $employee->isDirty()) {
-            return 'linked';
+            return $this->makeCrew($employee, $erp, $actor) ? 'updated' : 'linked';
         }
         $fields = array_keys($employee->getDirty());
         $employee->forceFill(['updated_by' => $actor->id ?? $employee->updated_by])->save();
         AuditLogger::record('erp.employee_synced', $employee, null, ['employee_no' => $employee->employee_no, 'fields' => $fields], $actor?->id);
+        $this->makeCrew($employee, $erp, $actor);
 
         return $status === 'linked' ? 'updated' : $status;
+    }
+
+    /**
+     * An active employee of a crew department becomes driver or helper once. A driver comes without a licence, so nobody
+     * can plan them until the office enters it. An existing crew record is never changed: its role, and whether it is
+     * switched off, stay the office's decision.
+     */
+    private function makeCrew(Employee $employee, ErpEmployee $erp, ?User $actor): bool
+    {
+        if (! $erp->isActive || $erp->department === null || $employee->crew()->exists()) {
+            return false;
+        }
+        foreach ((array) config('erp.crew_departments') as $role => $departments) {
+            if (in_array(self::key($erp->department), array_map(self::key(...), $departments), true)) {
+                $crew = CrewMember::create(['employee_id' => $employee->id, 'name' => $employee->name, 'role' => $role, 'phone' => $employee->phone, 'is_active' => true]);
+                AuditLogger::record('crew.created', $crew, null, ['name' => $crew->name, 'role' => $role, 'is_active' => true, 'reason' => 'erp_department'], $actor?->id);
+
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return Collection<string, string> ids of the departments by name and by code */

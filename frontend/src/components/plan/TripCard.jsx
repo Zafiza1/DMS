@@ -144,7 +144,7 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
               <span className="field-label">{tr('Sopir', 'Driver')}</span>
               <select value={driver?.crewMemberId || ''} onChange={(e) => setDriver(e.target.value)} className="input">
                 <option value="">{tr('— pilih —', '— choose —')}</option>
-                {drivers.filter((d) => d.id === driver?.crewMemberId || !usedIds.includes(d.id)).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                {drivers.filter((d) => d.id === driver?.crewMemberId || !usedIds.includes(d.id)).map((d) => <option key={d.id} value={d.id} disabled={d.licenseMissing && d.id !== driver?.crewMemberId}>{d.name}{d.licenseMissing ? tr(' (SIM belum diisi)', ' (licence not entered)') : ''}</option>)}
               </select>
             </label>
             <div className="min-w-0">

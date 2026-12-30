@@ -100,6 +100,7 @@ export default function MasterList({ kind }) {
                       {master.columns.map((c, i) => (
                         <td key={c} className={c === 'name' ? 'font-medium text-slate-900' : 'text-slate-700'}>
                           {i === 0 ? <Link to={`/${kind}/${row.id}`} className={`link whitespace-nowrap ${c === 'name' ? '' : 'font-mono'}`}>{row[c]}</Link> : row[c] || '—'}
+                          {i === 0 && row.crew?.licenseMissing && <Badge tone="red" className="ml-2">{tr('SIM belum diisi', 'Licence not entered')}</Badge>}
                         </td>
                       ))}
                       <td><Badge tone={row.isActive ? 'emerald' : 'gray'} dot>{row.isActive ? tr('Aktif', 'Active') : tr('Nonaktif', 'Inactive')}</Badge></td>

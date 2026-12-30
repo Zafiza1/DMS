@@ -56,6 +56,7 @@ export default function ErpMasterData() {
           {state.newDepartments?.length > 0 && (
             <Alert tone="info" className="mt-3">{tr('Departemen baru dari ERP', 'New departments from the ERP')}: {state.newDepartments.join(', ')}</Alert>
           )}
+          {state.newCrew > 0 && <p className="mt-2">{tr(`${state.newCrew} sopir dan kernet baru terdaftar dari ERP. Isi SIM setiap sopir sebelum ditugaskan.`, `${state.newCrew} new drivers and helpers from the ERP. Enter each driver's licence before planning them.`)}</p>}
           {state.employeePhones > 0 && <p className="mt-2">{tr(`${state.employeePhones} karyawan punya nomor HP di ERP.`, `${state.employeePhones} employees have a mobile number in the ERP.`)}</p>}
           {state.employeePhones === 0 && (
             <Alert tone="warning" className="mt-3">{tr('ERP tidak mengirim nomor HP karyawan. Minta tim ERP menambahkannya ke API karyawan.', 'The ERP sent no mobile numbers of employees. Ask the ERP team to add them to its employee API.')}</Alert>

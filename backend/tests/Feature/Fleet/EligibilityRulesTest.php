@@ -154,6 +154,14 @@ class EligibilityRulesTest extends TestCase
             $this->findings($this->trip(null, $this->driver(['license_expires_on' => '2026-12-31']))));
     }
 
+    public function test_a_driver_without_a_licence_cannot_be_planned(): void
+    {
+        $violations = app(EligibilityRules::class)->check($this->trip(null, $this->driver(['license_no' => null])));
+
+        $this->assertSame(['CREW_DOCUMENT_EXPIRED'], $violations->pluck('code')->all());
+        $this->assertSame('SIM_MISSING', $violations->first()->context['details']['issue']);
+    }
+
     public function test_sim_class_mismatch_is_reported_as_crew_document_expired_with_issue(): void
     {
         $vehicle = Vehicle::factory()->create(['required_license_class' => 'B2']);
