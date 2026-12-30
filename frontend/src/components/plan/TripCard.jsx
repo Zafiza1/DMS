@@ -187,7 +187,7 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
           </div>
           <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
             <Icon name="info" className="size-3.5 shrink-0" />
-            {tr('Stok gudang belum tersambung ke WMS; pastikan stok langsung ke gudang.', 'Warehouse stock is not connected to the WMS yet; confirm it with the warehouse.')}
+            {tr('Stok gudang diambil dari ERP. Setelah rencana disimpan, cek di Pemuatan & kesiapan lalu tekan Ambil stok ERP.', 'Warehouse stock comes from the ERP. After saving the plan, check it under Loading & readiness with Get ERP stock.')}
           </p>
         </Block>
 
