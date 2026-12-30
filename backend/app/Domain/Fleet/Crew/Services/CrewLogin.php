@@ -6,6 +6,7 @@ use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Fleet\Enums\CrewRole;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\MasterData\Models\Employee;
+use App\Domain\Planning\Services\TripLogins;
 use App\Models\User;
 use App\Support\Language\Language;
 use Illuminate\Support\Facades\Gate;
@@ -39,6 +40,7 @@ final class CrewLogin
             $crew->role === CrewRole::Driver ? 'Karyawan ini terdaftar sebagai Sopir. Pilih peran Sopir.' : 'Karyawan ini terdaftar sebagai Kernet. Pilih peran Kernet.',
             $crew->role === CrewRole::Driver ? 'This employee is registered as a driver. Choose the role Driver.' : 'This employee is registered as a helper. Choose the role Helper.');
         $crew->update(['user_id' => $user->id]);
+        TripLogins::follow($crew);
         AuditLogger::record('crew.updated', $crew, ['user_id' => null], ['user_id' => $user->id]);
 
         return $crew;

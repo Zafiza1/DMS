@@ -111,7 +111,7 @@ class PlanLifecycle
             $this->loading->assertNoKnownShortage($locked);
 
             $locked->update(['status' => PlanStatus::Active, 'approved_by' => $actor->id, 'approved_at' => now()]);
-            $this->activeTrips($locked)->each(fn (Trip $trip) => $trip->update(['status' => TripStatus::Planned]));
+            $this->activeTrips($locked)->each(fn (Trip $trip) => $trip->update(['status' => TripStatus::Assigned, 'driver_id' => TripLogins::driverOf($trip)]));
 
             foreach ($requests as $request) {
                 $this->requests->transition($request, RequestStatus::Planned, $actor, "Planned in {$locked->code}");

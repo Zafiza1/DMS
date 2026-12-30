@@ -183,7 +183,7 @@ class PlanStateTransitionMatrixTest extends TestCase
         $this->assertSame($requestAfter, $fixture['request']->fresh()->status->value, 'request status');
 
         if ($planAfter === 'active') {
-            $this->assertSame(['planned'], Trip::where('plan_id', $fixture['plan']->id)->pluck('status')->map->value->unique()->values()->all());
+            $this->assertSame(['assigned'], Trip::where('plan_id', $fixture['plan']->id)->pluck('status')->map->value->unique()->values()->all());
         }
         if ($planAfter === 'cancelled') {
             $this->assertSame(['cancelled'], Trip::where('plan_id', $fixture['plan']->id)->pluck('status')->map->value->unique()->values()->all());

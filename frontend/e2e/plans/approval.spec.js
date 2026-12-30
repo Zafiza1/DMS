@@ -42,7 +42,7 @@ test('the Supervisor submits, the manager approves: plan Active and the requests
     }
     const after = (await api('supervisor').get(`/plans/${plan.id}`)).data
     expect(after.status).toBe('active')
-    expect(after.trips.every((t) => t.status === 'planned')).toBe(true)
+    expect(after.trips.every((t) => t.status === 'assigned')).toBe(true)
   })
 })
 
