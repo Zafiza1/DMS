@@ -30,6 +30,8 @@ class ErpMasterSync
 
     private const LOCK = 'erp:master-sync';
 
+    private const SITE_NAMES = 'erp:site-names';
+
     private const MAX_SECONDS = 900;
 
     private const UNKNOWN = 'Belum diisi';
@@ -77,7 +79,7 @@ class ErpMasterSync
             $seen = ['newDepartments' => [], 'employeePhones' => null];
             $sections = [
                 'warehouses' => $this->section(fn () => $this->source(ErpWarehouseSource::class)->warehouses(), fn (ErpWarehouse $w) => $this->warehouses->link($w, $actor, true)),
-                'sites' => $this->section(fn () => $this->source(ErpOrganizationSource::class)->sites(), fn (ErpWarehouse $s) => $this->site($s, $actor)),
+                'sites' => $this->section(fn () => $this->sites(), fn (ErpWarehouse $s) => $this->site($s, $actor)),
                 'customers' => $this->section(fn () => $this->customers->preview()->pluck('place')->all(), function (array $place) use ($actor): string {
                     $status = $this->customers->link($place, $actor, true);
 
@@ -142,6 +144,21 @@ class ErpMasterSync
         }, function (ErpEmployee $e) use (&$names, &$departments, $actor): string {
             return $this->employees->link($e, $actor, $departments, $names[ErpEmployeeImport::key($e->name)] === 1);
         });
+    }
+
+    /** @return list<ErpWarehouse> */
+    private function sites(): array
+    {
+        $sites = $this->source(ErpOrganizationSource::class)->sites();
+        Cache::memo()->forever(self::SITE_NAMES, array_column(array_map(fn (ErpWarehouse $s) => ['code' => $s->code, 'name' => $s->name], $sites), 'name', 'code'));
+
+        return $sites;
+    }
+
+    /** Name of an ERP site as of the last pull; the code itself when it is not known. */
+    public static function siteName(?string $code): ?string
+    {
+        return $code === null ? null : ((array) Cache::memo()->get(self::SITE_NAMES, []))[$code] ?? $code;
     }
 
     /** A site becomes a location of its own, unless DMS has a place of that name already (often the warehouse). */

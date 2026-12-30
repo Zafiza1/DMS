@@ -95,7 +95,7 @@ function RecordForm({ kind, master, row, readOnly }) {
         <div className="grid gap-3 sm:grid-cols-2">
           {master.fields.map((f) => (
             <div key={f.key} className={f.type === 'textarea' ? 'sm:col-span-2' : ''}>
-              <Field label={f.label} required={f.required} error={errors[f.key]} id={`master-${f.key}`} hint={editing && f.fixed && !readOnly ? tr('Tidak dapat diubah setelah dibuat.', 'Cannot be changed after creation.') : undefined}>{control(f)}</Field>
+              <Field label={f.label} required={f.required} error={errors[f.key]} id={`master-${f.key}`} hint={editing && f.fixed && !readOnly ? tr('Tidak dapat diubah setelah dibuat.', 'Cannot be changed after creation.') : f.key === 'site_code' && row?.siteName !== row?.siteCode ? row.siteName : undefined}>{control(f)}</Field>
             </div>
           ))}
         </div>

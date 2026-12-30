@@ -92,8 +92,7 @@ export default function Locations() {
               <span className="text-xs font-medium text-slate-500">{tr('Wilayah', 'Region')}</span>
               <input value={region} onChange={(e) => setRegion(e.target.value)} onBlur={() => region.trim() !== urlRegion && setFilter('region', region.trim(), { replace: true })}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setFilter('region', region.trim(), { replace: true }) } }}
-                aria-describedby="region-hint" placeholder={tr('mis. Jawa Timur', 'e.g. Jawa Timur')} maxLength={80} className="border px-3 py-2" />
-              <span id="region-hint" className="text-xs text-slate-500">{tr('Nama wilayah lengkap; tekan Enter', 'Full region name; press Enter')}</span>
+                placeholder={tr('mis. Jawa Timur', 'e.g. Jawa Timur')} maxLength={80} className="border px-3 py-2" />
             </label>
             <label className="flex min-w-32 flex-col gap-1">
               <span className="text-xs font-medium text-slate-500">Status</span>

@@ -34,7 +34,7 @@ export default function FleetCrew() {
     enabled: !inEmployees,
     retry: retryNetworkOnly,
   })
-  if (inEmployees) return <Navigate to={`/employees?type=${params.get('role') || 'crew'}`} replace />
+  if (inEmployees) return <Navigate to="/employees" replace />
   const rows = data?.data || []
 
   const setFilter = (key, value) => setParams((prev) => {

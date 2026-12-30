@@ -63,13 +63,15 @@ describe('Customer and employee masters', () => {
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/fleet/crew/new'))
   })
 
-  it('tells drivers from staff and filters by type', async () => {
+  it('filters by the department and work site of the ERP', async () => {
     as('supervisor')
-    api.mockResolvedValue({ data: [{ id: 'e1', name: 'Budi', isActive: true, crew: { id: 'k1', role: 'driver', isActive: true } }, { id: 'e2', name: 'Siti', isActive: true, crew: null }], meta: {} })
-    renderAt('/employees?type=crew', <Route path="/employees" element={<MasterList kind="employees" />} />)
-    expect((await screen.findByRole('link', { name: 'Budi' })).closest('tr').textContent).toContain('Sopir')
-    expect(screen.getByRole('link', { name: 'Siti' }).closest('tr').textContent).toContain('Karyawan')
-    expect(api.mock.calls[0][0]).toContain('type=crew')
+    api.mockResolvedValue({ filters: { departments: [{ id: 'd1', name: 'DRIVER' }], sites: [{ code: 'S1', name: 'Kantor Pusat' }] }, data: [{ id: 'e1', name: 'Budi', isActive: true, crew: { id: 'k1', role: 'driver', isActive: true } }, { id: 'e2', name: 'Siti', isActive: true, crew: null }], meta: {} })
+    renderAt('/employees?department=d1', <Route path="/employees" element={<MasterList kind="employees" />} />)
+    expect(await screen.findByRole('link', { name: 'Budi' })).toBeTruthy()
+    expect(api.mock.calls[0][0]).toContain('department=d1')
+    expect(screen.queryByText('Semua kru')).toBeNull()
+    await userEvent.selectOptions(screen.getByLabelText('Lokasi kerja'), 'Kantor Pusat')
+    await waitFor(() => expect(api.mock.calls.at(-1)[0]).toContain('site=S1'))
   })
 
   it('leaves name and status of an ERP employee to the ERP', async () => {

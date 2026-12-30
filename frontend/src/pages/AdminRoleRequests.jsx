@@ -1,3 +1,4 @@
+import { useKeptState } from '../keptFilters'
 import { tr, locale } from '../i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
@@ -34,7 +35,7 @@ const CALLS = { confirm: confirmChange, reject: rejectChange, cancel: cancelChan
 export default function AdminRoleRequests() {
   const { user: me } = useAuth()
   const queryClient = useQueryClient()
-  const [status, setStatus] = useState('pending')
+  const [status, setStatus] = useKeptState(me?.id, 'role-requests', 'pending')
   const [cursor, setCursor] = useState(undefined)
   const [acting, setActing] = useState(null) // { action, change }
   const [notice, setNotice] = useState(null)

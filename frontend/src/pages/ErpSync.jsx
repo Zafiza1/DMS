@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
 import { Alert, Badge, Card, EmptyState, Loading, PageHeader, Pagination, Segmented } from '../components/ui'
 import { formatDateTime } from '../format'
+import { useKeptState } from '../keptFilters'
 import { tr } from '../i18n'
 import {
   RUN_STATUSES, isActiveRun, itemOutcome, reasonText, runCounts, runDuration, runStatus, triggerLabel,
@@ -123,8 +124,9 @@ function DeliveryUpdates({ d }) {
 }
 
 function RunLog({ polling }) {
-  const [statusFilter, setStatusFilter] = useState('')
-  const [trigger, setTrigger] = useState('')
+  const { user } = useAuth()
+  const [statusFilter, setStatusFilter] = useKeptState(user?.id, 'erp-runs-status', '')
+  const [trigger, setTrigger] = useKeptState(user?.id, 'erp-runs-trigger', '')
   const [cursor, setCursor] = useState(null)
   const [open, setOpen] = useState(null)
   const qs = new URLSearchParams({ limit: '20' })

@@ -151,6 +151,16 @@ class ErpMasterSyncTest extends TestCase
         $this->assertSame('0899', Employee::query()->where('name', 'Dua')->value('phone'));
     }
 
+    public function test_an_employee_shows_the_name_of_the_erp_site(): void
+    {
+        $this->pull();
+        $siti = Employee::query()->where('name', 'Siti Contoh')->sole();
+        $this->getJson("/api/v1/employees/{$siti->id}")->assertOk()->assertJsonPath('data.siteCode', 'S1')->assertJsonPath('data.siteName', 'Kantor Pusat');
+
+        $siti->update(['site_code' => 'LAIN']);
+        $this->getJson("/api/v1/employees/{$siti->id}")->assertJsonPath('data.siteName', 'LAIN'); // not a site of the ERP
+    }
+
     public function test_two_people_with_one_name_are_never_linked_by_name(): void
     {
         $mine = Employee::factory()->create(['name' => 'Siti Contoh']);

@@ -1,8 +1,9 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import { keepSearch, keptSearch } from '../keptFilters'
 import { tr } from '../i18n'
 import { roleLabel } from '../labels'
 import LanguageSwitch from './LanguageSwitch'
@@ -59,6 +60,19 @@ export function breadcrumbOf(pathname) {
  * with breadcrumb, notifications and the user; a slide-in menu on small screens. On large screens the
  * sidebar can shrink to icons; the choice is kept in this browser.
  */
+/** Puts the filters of a list back when it is opened again; clearing them on the page itself stays cleared. */
+function KeptFilters({ userId, children }) {
+  const { pathname, search, state } = useLocation()
+  const [shown, setShown] = useState(null)
+  const kept = shown === pathname ? null : keptSearch(userId, pathname, search)
+  useEffect(() => {
+    if (kept) return
+    setShown(pathname)
+    keepSearch(userId, pathname, search)
+  }, [userId, pathname, search, kept])
+  return kept ? <Navigate to={{ pathname, search: kept }} state={state} replace /> : children
+}
+
 export function Layout() {
   const { user, logout, can } = useAuth()
   const navigate = useNavigate()
@@ -267,7 +281,7 @@ export function Layout() {
       <main id="main" inert={menuOpen || undefined} className="transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none lg:pl-[var(--sidebar-width)]">
         <div className="mx-auto max-w-[110rem] px-4 py-4 lg:px-5">
           {can('erp:sync') && !location.pathname.startsWith('/integrations/erp') && <ErpBanner />}
-          <Suspense fallback={<Loading />}><Outlet /></Suspense>
+          <Suspense fallback={<Loading />}><KeptFilters userId={user?.id}><Outlet /></KeptFilters></Suspense>
         </div>
       </main>
     </div>
