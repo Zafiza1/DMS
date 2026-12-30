@@ -81,6 +81,7 @@ gcloud run jobs update dms-migrate --region asia-southeast2 --command=/var/www/d
 
 ## Remove the drivers and crew that are not from the ERP (once)
 People never on a trip are deleted, ones on finished trips are deactivated, ones on an open trip stay; logins stay. Back up first.
+`REMOVE_FROM_TRIPS=1` takes them off their trips first, so that they all go; those trips then need a driver from the ERP.
 ```bash
 gcloud run jobs update dms-migrate --region asia-southeast2 --command=/var/www/deploy/gcp/remove-manual-crew.sh --args=""
 gcloud run jobs execute dms-migrate --region asia-southeast2 --wait

@@ -5,6 +5,7 @@ namespace Tests\Feature\Fleet;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\MasterData\Models\Employee;
 use App\Domain\Planning\Models\TripCrew;
+use App\Domain\Readiness\Models\TripCheckIn;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,30 @@ class RemoveManualCrewTest extends TestCase
         $trip->forceFill(['status' => 'closed'])->save();
         $this->artisan('dms:remove-manual-crew', $confirm)->assertSuccessful();
         $this->assertFalse(CrewMember::query()->findOrFail($busy)->is_active);
+    }
+
+    #[Group('pg-owner')]
+    public function test_from_trips_takes_them_off_and_keeps_the_trip(): void
+    {
+        $this->seed(DmsSeeder::class);
+        $trip = $this->activeScenario('general')['trip'];
+        $crew = TripCrew::query()->where('trip_id', $trip->id)->pluck('crew_member_id');
+        $seen = $crew->first();
+        $confirm = ['--from-trips' => true, '--confirm' => basename((string) DB::connection()->getDatabaseName())];
+
+        $this->artisan('dms:remove-manual-crew', ['--from-trips' => true])->expectsOutputToContain($trip->code)->assertSuccessful();
+        $this->assertSame($crew->count(), TripCrew::query()->where('trip_id', $trip->id)->count());
+
+        TripCheckIn::query()->where('trip_id', $trip->id)->delete();
+        TripCheckIn::query()->forceCreate(['trip_id' => $trip->id, 'crew_member_id' => $seen, 'recorded_by' => $this->seededUser('distadmin@dms.local')->id, 'on_behalf' => true, 'received_at' => now()]);
+        $other = CrewMember::factory()->create();
+        TripCrew::query()->create(['trip_id' => $trip->id, 'crew_member_id' => $other->id, 'role' => 'helper']);
+
+        $this->artisan('dms:remove-manual-crew', $confirm)->assertSuccessful();
+        $this->assertModelMissing($other);
+        $this->assertModelExists($trip);
+        $this->assertFalse(CrewMember::query()->findOrFail($seen)->is_active);
+        $this->assertSame([$seen], TripCrew::query()->where('trip_id', $trip->id)->pluck('crew_member_id')->all());
     }
 
     public function test_the_employee_list_offers_and_applies_the_erp_filters(): void
