@@ -18,11 +18,16 @@ use Throwable;
  * finished trips only is deactivated, so the history stays whole. Someone on an open trip is left alone and named.
  * People of the ERP, employees who are not crew, and login accounts are never touched.
  *
+ * `--from-trips` takes them off every trip first, so that they can all go; the trips stay, without that person. Someone
+ * with a check-in or a field report is evidence of a trip and is only deactivated.
+ *
  * Without `--confirm=<database name>` it does the same work and rolls it back. On PostgreSQL it runs as the table owner.
  */
 class RemoveManualCrew extends Command
 {
-    protected $signature = 'dms:remove-manual-crew {--confirm= : Name of the database to change; without it nothing changes}';
+    protected $signature = 'dms:remove-manual-crew
+        {--from-trips : Take them off their trips first and delete them too}
+        {--confirm= : Name of the database to change; without it nothing changes}';
 
     protected $description = 'Delete the drivers and crew that are not from the ERP; used ones are deactivated or kept (owner role)';
 
@@ -44,8 +49,8 @@ class RemoveManualCrew extends Command
             return self::FAILURE;
         }
 
-        $this->table(['Name', 'Role', 'Login', 'Action', 'Reason'], $rows->map(fn (array $row) => [
-            $row['crew']->name, $row['crew']->role->value, $row['login'] ?? '-', $row['action'], $row['reason'],
+        $this->table(['Name', 'Role', 'Login', 'Action', 'Reason', 'Trips'], $rows->map(fn (array $row) => [
+            $row['crew']->name, $row['crew']->role->value, $row['login'] ?? '-', $row['action'], $row['reason'], $row['trips'],
         ])->all());
         $count = $rows->countBy('action');
         $this->line(sprintf('Delete: %d. Deactivate: %d. Keep: %d. Crew from the ERP (untouched): %d. Employees typed into DMS who are not crew (untouched): %d.',
@@ -64,10 +69,15 @@ class RemoveManualCrew extends Command
         return self::SUCCESS;
     }
 
-    /** @return Collection<int, array{crew: CrewMember, login: ?string, action: string, reason: string}> */
+    /** @return Collection<int, array{crew: CrewMember, login: ?string, trips: string, action: string, reason: string}> */
     private function plan(): Collection
     {
-        $onTrips = DB::table('trip_crew')->distinct()->pluck('crew_member_id')->flip();
+        $trips = DB::table('trip_crew')->join('trips', 'trips.id', '=', 'trip_crew.trip_id')->orderBy('trips.code')
+            ->get(['trip_crew.crew_member_id', 'trips.code', 'trips.status'])->groupBy('crew_member_id');
+        $evidence = DB::table('trip_check_ins')->distinct()->pluck('crew_member_id')
+            ->concat(DB::table('field_events')->whereNotNull('on_behalf_of')->distinct()->pluck('on_behalf_of'))->flip();
+        $replaced = DB::table('trip_assignment_history')->distinct()->pluck('crew_member_id')->flip();
+        $fromTrips = (bool) $this->option('from-trips');
         $onOpenTrips = DB::table('trip_crew')->join('trips', 'trips.id', '=', 'trip_crew.trip_id')->join('distribution_plans', 'distribution_plans.id', '=', 'trips.plan_id')
             ->whereNotIn('distribution_plans.status', [PlanStatus::Superseded->value, PlanStatus::Cancelled->value])
             ->whereNotIn('trips.status', [TripStatus::Closed->value, TripStatus::Cancelled->value])
@@ -76,9 +86,14 @@ class RemoveManualCrew extends Command
         return CrewMember::query()->with(['employee', 'user'])
             ->whereDoesntHave('employee', fn ($q) => $q->whereNotNull('erp_employee_id'))
             ->orderBy('name')->lockForUpdate()->get()
-            ->map(fn (CrewMember $crew): array => ['crew' => $crew, 'login' => $crew->user?->username] + match (true) {
+            ->map(fn (CrewMember $crew): array => [
+                'crew' => $crew, 'login' => $crew->user?->username,
+                'trips' => $trips->get($crew->id, collect())->map(fn (object $t) => "{$t->code} ({$t->status})")->implode(', '),
+            ] + match (true) {
+                $evidence->has($crew->id) && ($fromTrips || ! $onOpenTrips->has($crew->id)) => ['action' => 'deactivate', 'reason' => 'has check-ins or field reports'],
+                $fromTrips && ($trips->has($crew->id) || $replaced->has($crew->id)) => ['action' => 'delete', 'reason' => 'taken off the trips'],
                 $onOpenTrips->has($crew->id) => ['action' => 'keep', 'reason' => 'on an open trip'],
-                $onTrips->has($crew->id) => ['action' => 'deactivate', 'reason' => 'on finished trips'],
+                $trips->has($crew->id) || $replaced->has($crew->id) => ['action' => 'deactivate', 'reason' => 'on finished trips'],
                 default => ['action' => 'delete', 'reason' => 'never on a trip'],
             });
     }
@@ -97,8 +112,11 @@ class RemoveManualCrew extends Command
 
             return;
         }
+        $codes = DB::table('trip_crew')->join('trips', 'trips.id', '=', 'trip_crew.trip_id')->where('crew_member_id', $crew->id)->orderBy('trips.code')->pluck('trips.code')->all();
+        DB::table('trip_crew')->where('crew_member_id', $crew->id)->delete();
+        DB::table('trip_assignment_history')->where('crew_member_id', $crew->id)->delete();
         $crew->delete();
-        AuditLogger::record('crew.deleted', $crew, $before, null);
+        AuditLogger::record('crew.deleted', $crew, $before + ['trips' => $codes], null);
         if ($employee !== null) {
             $employee->delete();
             AuditLogger::record('employee.deleted', $employee, ['employee_no' => $employee->employee_no, 'name' => $employee->name], null);
