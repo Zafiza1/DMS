@@ -31,7 +31,7 @@ export default function ErpMasterData() {
 
   return (
     <Card title={tr('Data induk dari ERP', 'Master data from the ERP')} className="mt-4"
-      description={tr('Menarik semua gudang, lokasi, pelanggan beserta alamatnya, dan karyawan yang aktif di ERP. Berjalan sendiri setiap malam. Isian yang sudah ada di DMS tidak ditimpa, kecuali nama, jabatan, departemen, lokasi dan status karyawan yang mengikuti ERP.', 'Takes all warehouses, sites, customers with their addresses, and employees that are active in the ERP. Runs by itself every night. What DMS already holds is kept, except the name, position, department, site and status of employees, which follow the ERP.')}>
+      description={tr('Menarik semua gudang, lokasi, pelanggan beserta alamatnya, dan karyawan yang aktif di ERP. Berjalan sendiri setiap malam. Isian yang sudah ada di DMS tidak ditimpa, kecuali nama, jabatan, departemen, nomor HP, lokasi dan status karyawan yang mengikuti ERP.', 'Takes all warehouses, sites, customers with their addresses, and employees that are active in the ERP. Runs by itself every night. What DMS already holds is kept, except the name, position, department, mobile number, site and status of employees, which follow the ERP.')}>
       <button type="button" className="btn btn-primary" disabled={pull.isPending || running} onClick={() => pull.mutate()}>
         <Icon name="refresh" className={running ? 'animate-spin' : undefined} />
         {running ? tr('Sedang menarik data…', 'Taking the data…') : tr('Tarik semua data induk', 'Take all master data')}
@@ -53,8 +53,12 @@ export default function ErpMasterData() {
               </li>
             ))}
           </ul>
-          {state.unknownDepartments?.length > 0 && (
-            <Alert tone="warning" className="mt-3">{tr('Departemen ERP yang belum ada di DMS (karyawannya masuk tanpa departemen)', 'ERP departments that DMS does not have (their employees come in without one)')}: {state.unknownDepartments.join(', ')}</Alert>
+          {state.newDepartments?.length > 0 && (
+            <Alert tone="info" className="mt-3">{tr('Departemen baru dari ERP', 'New departments from the ERP')}: {state.newDepartments.join(', ')}</Alert>
+          )}
+          {state.employeePhones > 0 && <p className="mt-2">{tr(`${state.employeePhones} karyawan punya nomor HP di ERP.`, `${state.employeePhones} employees have a mobile number in the ERP.`)}</p>}
+          {state.employeePhones === 0 && (
+            <Alert tone="warning" className="mt-3">{tr('ERP tidak mengirim nomor HP karyawan. Minta tim ERP menambahkannya ke API karyawan.', 'The ERP sent no mobile numbers of employees. Ask the ERP team to add them to its employee API.')}</Alert>
           )}
         </div>
       )}

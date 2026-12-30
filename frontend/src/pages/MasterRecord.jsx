@@ -83,7 +83,7 @@ function RecordForm({ kind, master, row, readOnly }) {
           </button>
         )} />
       {readOnly && <Banner tone="info" className="mb-3">{tr('Anda hanya dapat melihat data ini.', 'You can only view this record.')}</Banner>}
-      {fromErp && !readOnly && <Banner tone="info" className="mb-3">{tr(`Data dari ERP (ID ${row.erpEmployeeId}). Nama dan status diubah di ERP. Jabatan, departemen, dan lokasi ditimpa bila ERP mengisinya.`, `From the ERP (ID ${row.erpEmployeeId}). Change name and status in the ERP. Position, department and site are overwritten when the ERP has a value.`)}</Banner>}
+      {fromErp && !readOnly && <Banner tone="info" className="mb-3">{tr(`Data dari ERP (ID ${row.erpEmployeeId}). Nama dan status diubah di ERP. Jabatan, departemen, nomor HP, dan lokasi ditimpa bila ERP mengisinya.`, `From the ERP (ID ${row.erpEmployeeId}). Change name and status in the ERP. Position, department, mobile number and site are overwritten when the ERP has a value.`)}</Banner>}
       <ApiError error={save.error} className="mb-3" />
       <Card bodyClassName="p-4 sm:p-4">
         {kind === 'employees' && !editing && can(...FLEET_MAINTAINERS) && (

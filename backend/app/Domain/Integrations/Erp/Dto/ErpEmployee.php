@@ -11,5 +11,6 @@ final class ErpEmployee
         public readonly ?string $department,
         public readonly ?string $siteCode,
         public readonly bool $isActive,
+        public readonly ?string $phone = null,
     ) {}
 }

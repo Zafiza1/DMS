@@ -96,13 +96,13 @@ class ErpMasterSyncTest extends TestCase
         $this->assertSame([1, 1], [$result['sections']['sites']['created'], $result['sections']['sites']['unchanged']], 'a site that is a warehouse is not made twice');
         $this->assertSame([2, 1], [$result['sections']['customers']['created'], $result['sections']['customers']['inactive']]);
         $this->assertSame([2, 1], [$result['sections']['employees']['created'], $result['sections']['employees']['inactive']]);
-        $this->assertSame(['Tidak Dikenal'], $result['unknownDepartments']);
+        $this->assertSame([['Tidak Dikenal'], 0], [$result['newDepartments'], $result['employeePhones']]);
 
         $this->assertSame(['021', 'satu@example.test'], [Customer::query()->sole()->contact_phone, Customer::query()->sole()->email]);
         $this->assertEqualsCanonicalizing(['Gudang Satu', 'Kantor Pusat', 'PT Satu', 'PT Satu - Pabrik'], Location::query()->pluck('name')->all());
         $siti = Employee::query()->where('name', 'Siti Contoh')->sole();
         $this->assertSame(['ERP-11', 'Operasional Uji', 'Staf', 'S1'], [$siti->employee_no, $siti->department->name, $siti->position, $siti->site_code]);
-        $this->assertNull(Employee::query()->where('name', 'Andi Contoh')->sole()->department_id);
+        $this->assertSame('Tidak Dikenal', Employee::query()->where('name', 'Andi Contoh')->sole()->department->name);
     }
 
     public function test_a_second_pull_changes_nothing(): void
@@ -127,6 +127,28 @@ class ErpMasterSyncTest extends TestCase
         $this->lists['/organization/employees'][0]['position'] = null;
         $this->assertSame(1, $this->pull()['sections']['employees']['updated']);
         $this->assertSame([false, 'Staf'], [$mine->refresh()->is_active, $mine->position]);
+    }
+
+    public function test_departments_of_the_erp_are_made_once_and_phones_follow_the_erp(): void
+    {
+        $this->lists['/organization/employees'] = [
+            $this->employee(21, 'Satu', ['department' => 'KA. MAINTENANCE DISTRIBUSI', 'phone' => '0812-1111 / 0813-2222']),
+            $this->employee(22, 'Dua', ['department' => 'KA. MAINTENANCE DISTRIK', 'phone' => null]),
+            $this->employee(23, 'Tiga', ['department' => 'ka.  maintenance distrik', 'phone' => '-']),
+            $this->employee(24, 'Keluar', ['department' => 'LAMA', 'is_active' => false]),
+        ];
+        $result = $this->pull();
+
+        $this->assertSame([['KA. MAINTENANCE DISTRIBUSI', 'KA. MAINTENANCE DISTRIK'], 1], [$result['newDepartments'], $result['employeePhones']]);
+        $this->assertSame(['KA. MAINTENANCE DIST', 'KA. MAINTENANCE DI-2'], Department::query()->where('name', 'like', 'KA.%')->orderBy('name')->pluck('code')->all());
+        $this->assertSame('0812-1111', Employee::query()->where('name', 'Satu')->value('phone'));
+        $this->assertSame(Employee::query()->where('name', 'Dua')->value('department_id'), Employee::query()->where('name', 'Tiga')->value('department_id'));
+        $this->assertDatabaseMissing('departments', ['name' => 'LAMA']);
+
+        // A number typed in DMS stays while the ERP has none; the next pull makes nothing new.
+        Employee::query()->where('name', 'Dua')->update(['phone' => '0899']);
+        $this->assertSame([], $this->pull()['newDepartments']);
+        $this->assertSame('0899', Employee::query()->where('name', 'Dua')->value('phone'));
     }
 
     public function test_two_people_with_one_name_are_never_linked_by_name(): void

@@ -139,7 +139,7 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpOrganizat
         $text = fn (mixed $value): ?string => trim((string) $value) === '' ? null : trim((string) $value);
 
         return array_map(fn (array $row): ErpEmployee => new ErpEmployee(
-            (int) $row['id'], trim($row['name']), $text($row['position'] ?? null), $text($row['department'] ?? null), $text($row['site_code'] ?? null), (bool) $row['is_active'],
+            (int) $row['id'], trim($row['name']), $text($row['position'] ?? null), $text($row['department'] ?? null), $text($row['site_code'] ?? null), (bool) $row['is_active'], $this->phone($row),
         ), $this->records('/organization/employees', [
             'id' => 'required|integer|min:1',
             'name' => 'required|string|max:200',
@@ -148,6 +148,25 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpOrganizat
             'site_code' => 'nullable|string|max:60',
             'is_active' => 'required|boolean',
         ]));
+    }
+
+    /**
+     * The phone of an employee. The API got it later than the other fields, so the usual names are accepted; of several
+     * numbers in one field the first is taken.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function phone(array $row): ?string
+    {
+        foreach (['phone', 'phone_number', 'mobile', 'mobile_phone', 'no_hp'] as $field) {
+            $value = $row[$field] ?? null;
+            $number = is_string($value) || is_int($value) ? trim((string) preg_split('~[/,;]~', (string) $value)[0]) : '';
+            if ($number !== '' && mb_strlen($number) <= 30 && preg_match('/\d{5}/', (string) preg_replace('/\D/', '', $number)) === 1) {
+                return $number;
+            }
+        }
+
+        return null;
     }
 
     /** @return list<ErpWarehouse> */

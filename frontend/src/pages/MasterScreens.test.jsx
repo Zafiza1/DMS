@@ -49,7 +49,7 @@ describe('Customer and employee masters', () => {
     await user.type(screen.getByLabelText(/^Nama/), 'Siti')
     await user.click(screen.getByRole('button', { name: 'Simpan' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/employees'))
-    expect(api).toHaveBeenCalledWith('/employees', { method: 'POST', body: { name: 'Siti', department_id: null, position: null, site_code: null } })
+    expect(api).toHaveBeenCalledWith('/employees', { method: 'POST', body: { name: 'Siti', department_id: null, position: null, phone: null, site_code: null } })
   })
 
   it('continues to the licence data when the new employee is a driver', async () => {
