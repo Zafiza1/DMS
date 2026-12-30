@@ -1,9 +1,10 @@
 import { tr } from '../i18n'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { createUser, listRoleChanges, listRoles, listUsers } from '../api/admin'
 import { useAuth } from '../auth/AuthContext'
+import EmployeeInput from '../components/EmployeeInput'
 import { ApiError, Banner, Dialog, EmptyView, Field, firstError, QueryState } from '../components/feedback'
 import { Badge, Card, PageHeader, Pagination } from '../components/ui'
 import { ROLES, roleName } from './AdminModel'
@@ -16,6 +17,7 @@ const ACTIVE_FILTER = [option('true', 'Aktif', 'Active'), option('false', 'Nonak
 /** SCR-17: users and their roles. */
 export default function AdminUsers() {
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const { can } = useAuth()
   const [q, setQ] = useState('')
   const [applied, setApplied] = useState({ q: '', role: '', active: 'true' })
@@ -96,10 +98,14 @@ export default function AdminUsers() {
 
       {creating && (
         <CreateUserDialog onClose={() => setCreating(false)}
-          onCreated={(u) => {
+          onCreated={(u, employee) => {
             setCreating(false)
-            setNotice({ tone: 'success', text: tr(`Pengguna ${u.name} dibuat. Pengguna wajib mengganti kata sandi saat masuk pertama kali.`, `User ${u.name} created. They must change the password at first sign-in.`) })
+            const linked = u.linkedCrewMemberId ? tr(' Akun terhubung ke data kru dan bisa masuk aplikasi lapangan.', ' The login is connected to the crew record and can use the field app.') : ''
+            setNotice({ tone: 'success', text: tr(`Pengguna ${u.name} dibuat.${linked} Pengguna wajib mengganti kata sandi saat masuk pertama kali.`, `User ${u.name} created.${linked} They must change the password at first sign-in.`) })
             queryClient.invalidateQueries({ queryKey: ['admin-users'] })
+            queryClient.invalidateQueries({ queryKey: ['employees'] })
+            // A new driver has no licence yet: finish on the crew form, with this login already chosen.
+            if (employee && u.roles.includes('driver') && !u.linkedCrewMemberId) navigate(`/fleet/crew/new?employee=${employee.id}&role=driver&user=${u.id}`)
           }} />
       )}
     </div>
@@ -109,6 +115,7 @@ export default function AdminUsers() {
 /** APR-0018: the Super Admin picks the role, then the permissions (the role defaults, editable). No e-mail. */
 function CreateUserDialog({ onClose, onCreated }) {
   const [form, setForm] = useState({ name: '', username: '', phone: '', password: '', role: '' })
+  const [employee, setEmployee] = useState(null)
   const [permissions, setPermissions] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -120,21 +127,28 @@ function CreateUserDialog({ onClose, onCreated }) {
   const defaults = chosen?.permissions || []
   const assignable = chosen ? assignableFor(chosen.channel, allCodes) : []
 
-  const pickRole = (e) => {
-    const code = e.target.value
+  const pickRole = (code) => {
     setForm((f) => ({ ...f, role: code }))
     setPermissions(roleRows.find((r) => r.code === code)?.permissions || [])
   }
+
+  // The role follows the crew record of the employee, so the login fits it.
+  const pickEmployee = (e) => {
+    setEmployee(e)
+    setForm((f) => ({ ...f, name: e.name, phone: e.phone || f.phone }))
+    if (['driver', 'helper'].includes(e.crew?.role)) pickRole(e.crew.role)
+  }
+  const fieldRole = ['driver', 'helper'].includes(form.role)
 
   const submit = async (e) => {
     e.preventDefault()
     setBusy(true)
     setError(null)
     try {
-      const body = { name: form.name.trim(), username: form.username.trim().toLowerCase(), password: form.password, role: form.role, permissions }
+      const body = { ...(employee ? { employee_id: employee.id } : { name: form.name.trim() }), username: form.username.trim().toLowerCase(), password: form.password, role: form.role, permissions }
       if (form.phone.trim()) body.phone = form.phone.trim()
       const res = await createUser(body)
-      onCreated(res?.data ?? res)
+      onCreated(res?.data ?? res, employee)
     } catch (err) {
       setError(err)
       setBusy(false)
@@ -146,7 +160,14 @@ function CreateUserDialog({ onClose, onCreated }) {
     <Dialog title={tr('Tambah pengguna', 'Add user')} onClose={onClose} busy={busy} dirty={Object.values(form).some((v) => v !== '')}>
       <form onSubmit={submit} className="space-y-3" noValidate>
         <ApiError error={error} focus />
-        <Field label={tr('Nama', 'Name')} required error={firstError(fe, 'name')}>{(p) => <input {...p} value={form.name} onChange={set('name')} maxLength={120} className="input" autoComplete="off" />}</Field>
+        <Field label={tr('Nama karyawan', 'Employee name')} required error={firstError(fe, 'employee_id') || firstError(fe, 'name')}
+          hint={employee
+            ? tr(`Diambil dari data karyawan ${employee.employeeNo}.`, `Taken from employee ${employee.employeeNo}.`)
+            : fieldRole
+              ? tr('Pilih dari daftar karyawan. Akun sopir dan kernet harus terhubung ke data karyawan.', 'Choose from the employee list. Driver and helper logins must be connected to an employee.')
+              : tr('Pilih dari daftar karyawan. Kalau orangnya tidak ada di daftar, ketik namanya.', 'Choose from the employee list. If the person is not listed, type the name.')}>
+          {(p) => <EmployeeInput {...p} value={form.name} onPick={pickEmployee} onChange={(name) => { setEmployee(null); setForm((f) => ({ ...f, name })) }} />}
+        </Field>
         <Field label={tr('Nama pengguna', 'Username')} required hint={tr('Untuk masuk. Huruf kecil, angka, titik, garis bawah atau tanda hubung; minimal 3 karakter.', 'Used to sign in. Lowercase letters, digits, dots, underscores or hyphens; at least 3 characters.')} error={firstError(fe, 'username')}>
           {(p) => <input {...p} value={form.username} onChange={set('username')} maxLength={60} className="input" autoComplete="off" autoCapitalize="none" spellCheck={false} />}
         </Field>
@@ -155,7 +176,7 @@ function CreateUserDialog({ onClose, onCreated }) {
           {(p) => <input {...p} type="password" value={form.password} onChange={set('password')} className="input" autoComplete="new-password" />}
         </Field>
         <Field label={tr('Peran', 'Role')} required error={firstError(fe, 'role')}>{(p) => (
-          <select {...p} value={form.role} onChange={pickRole} className="input" disabled={roles.isLoading}>
+          <select {...p} value={form.role} onChange={(e) => pickRole(e.target.value)} className="input" disabled={roles.isLoading}>
             <option value="">{tr('Pilih peran…', 'Choose a role…')}</option>
             {ROLES.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
           </select>
@@ -171,7 +192,7 @@ function CreateUserDialog({ onClose, onCreated }) {
         )}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>{tr('Batal', 'Cancel')}</button>
-          <button type="submit" className="btn btn-primary" disabled={busy || !form.role}>{busy ? tr('Menyimpan…', 'Saving…') : tr('Buat pengguna', 'Create user')}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy || !form.role || (fieldRole && !employee)}>{busy ? tr('Menyimpan…', 'Saving…') : tr('Buat pengguna', 'Create user')}</button>
         </div>
       </form>
     </Dialog>

@@ -68,7 +68,9 @@ class UserAdminController extends Controller
         $request->merge(['email' => $email === '' ? null : mb_strtolower($email)]);
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
+            // The name of a chosen employee comes from the employee record.
+            'employee_id' => ['sometimes', 'nullable', 'bail', 'uuid', Rule::exists('employees', 'id')->where('is_active', true)],
+            'name' => ['required_without:employee_id', 'nullable', 'string', 'max:120'],
             'username' => ['required', 'string', 'min:3', 'max:60', 'regex:/^[a-z0-9._-]+$/', $this->uniqueUsername()],
             'email' => ['sometimes', 'nullable', 'email:rfc', 'max:190', $this->uniqueEmail()],
             'password' => ['required', 'string', ...PasswordPolicy::rules((string) ($request->input('email') ?? $request->input('username')))],

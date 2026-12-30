@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { permsOf } from '../test/roleDefaults'
 
@@ -16,6 +16,8 @@ vi.mock('../api/admin', async (orig) => {
     listRoleChanges: vi.fn(), confirmChange: vi.fn(), rejectChange: vi.fn(), cancelChange: vi.fn(), listRoles: vi.fn(), setPermissions: vi.fn(),
   }
 })
+vi.mock('../api/client', async (orig) => ({ ...(await orig()), api: vi.fn() }))
+const client = await import('../api/client')
 const api = await import('../api/admin')
 const { default: AdminUsers } = await import('./AdminUsers')
 const { default: AdminUserDetail } = await import('./AdminUserDetail')
@@ -30,6 +32,7 @@ const renderAt = (path, element, route = path) => {
     </QueryClientProvider>,
   )
 }
+const Where = () => { const l = useLocation(); return <p>{l.pathname + l.search}</p> }
 const change = (over = {}) => ({
   id: 'c1', status: 'pending', isExpired: false, changeType: 'roles', addRoles: ['manager'], removeRoles: [],
   requestedBy: 1, requestedByName: 'Ani', targetUserId: 2, targetName: 'Doni', reason: 'Promosi', createdAt: '2026-01-01T00:00:00Z', expiresAt: '2026-01-02T00:00:00Z', ...over,
@@ -40,6 +43,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   api.listUsers.mockResolvedValue({ data: [], meta: {} })
   api.listRoleChanges.mockResolvedValue({ data: [], meta: {} })
+  client.api.mockResolvedValue({ data: [] })
 })
 afterEach(cleanup)
 
@@ -63,6 +67,48 @@ describe('AdminUsers', () => {
     expect(await screen.findByText(/Pengguna Budi dibuat/)).toBeTruthy()
     expect(screen.queryByText(/undefined/)).toBeNull()
     expect(api.createUser).toHaveBeenCalledWith({ name: 'Budi', username: 'budi.a', password: 'a-long-password-1', role: 'dist_admin', permissions: ['request:view', 'plan:build'] })
+  })
+
+  const fillDriver = async (user, crew) => {
+    as(1, ['super_admin'])
+    api.listRoles.mockResolvedValue({ data: [{ code: 'driver', channel: 'field', retired: false, permissions: [] }, { code: 'supervisor', channel: 'web', retired: false, permissions: [] }] })
+    client.api.mockResolvedValue({ data: [{ id: 'e1', employeeNo: 'K-07', name: 'Edi Santoso', position: 'Sopir', phone: '0812', crew }] })
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/admin/users']}><Routes>
+          <Route path="/admin/users" element={<AdminUsers />} />
+          <Route path="/fleet/crew/new" element={<Where />} />
+        </Routes></MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await user.click(await screen.findByRole('button', { name: '+ Tambah pengguna' }))
+    await user.type(screen.getByLabelText(/^Nama pengguna/), 'edi1')
+    await user.type(screen.getByLabelText(/^Kata sandi awal/), 'a-long-password-1')
+    await user.type(screen.getByRole('combobox', { name: /^Nama karyawan/ }), 'edi')
+  }
+
+  it('takes the name, phone and field role from the picked employee', async () => {
+    api.createUser.mockResolvedValue({ data: { id: 9, name: 'Edi Santoso', roles: ['driver'], linkedCrewMemberId: 'c1' } })
+    const user = userEvent.setup()
+    await fillDriver(user, { id: 'c1', role: 'driver', isActive: true })
+    await user.click(await screen.findByRole('option', { name: /Edi Santoso/ }))
+    await user.click(screen.getByRole('button', { name: 'Buat pengguna' }))
+    expect(await screen.findByText(/Akun terhubung ke data kru/)).toBeTruthy()
+    expect(api.createUser.mock.calls[0][0]).toMatchObject({ employee_id: 'e1', phone: '0812', role: 'driver' })
+    expect(api.createUser.mock.calls[0][0]).not.toHaveProperty('name')
+  })
+
+  it('refuses a typed name for a driver and opens the crew form when the licence is missing', async () => {
+    api.createUser.mockResolvedValue({ data: { id: 9, name: 'Edi Santoso', roles: ['driver'], linkedCrewMemberId: null } })
+    const user = userEvent.setup()
+    await fillDriver(user, null)
+    await user.selectOptions((await screen.findAllByLabelText(/^Peran/)).at(-1), 'driver')
+    const save = screen.getByRole('button', { name: 'Buat pengguna' })
+    expect(save.disabled).toBe(true)
+    await user.click(screen.getByRole('combobox', { name: /^Nama karyawan/ }))
+    await user.click(await screen.findByRole('option', { name: /Edi Santoso/ }))
+    await user.click(save)
+    expect(await screen.findByText('/fleet/crew/new?employee=e1&role=driver&user=9')).toBeTruthy()
   })
 
   it('hides the add button from a manager', async () => {
