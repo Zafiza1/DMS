@@ -27,6 +27,7 @@ class EmployeeResource extends JsonResource
                 'id' => $this->crew->id,
                 'role' => $this->crew->role->value,
                 'isActive' => $this->crew->is_active,
+                'licenseMissing' => $this->crew->lacksLicense(),
                 'licenseStatus' => DocumentStatus::of($this->crew->license_expires_on)['status'],
             ]),
             'siteCode' => $this->site_code,

@@ -3,6 +3,7 @@
 namespace App\Domain\Integrations\Erp\Sync;
 
 use App\Domain\Audit\Services\AuditLogger;
+use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Integrations\Erp\Dto\ErpEmployee;
 use App\Domain\Integrations\Erp\Dto\ErpWarehouse;
 use App\Domain\Integrations\Erp\ErpAdapterResolver;
@@ -64,7 +65,7 @@ class ErpMasterSync
 
     public function mark(string $status): void
     {
-        Cache::forever(self::STATE, ['status' => $status, 'startedAt' => now()->toIso8601String(), 'finishedAt' => null, 'sections' => [], 'newDepartments' => [], 'employeePhones' => null]);
+        Cache::forever(self::STATE, ['status' => $status, 'startedAt' => now()->toIso8601String(), 'finishedAt' => null, 'sections' => [], 'newDepartments' => [], 'employeePhones' => null, 'newCrew' => 0]);
     }
 
     /** Null: another one is running. */
@@ -76,7 +77,7 @@ class ErpMasterSync
         }
         try {
             $this->mark('running');
-            $seen = ['newDepartments' => [], 'employeePhones' => null];
+            $seen = ['newDepartments' => [], 'employeePhones' => null, 'newCrew' => 0];
             $sections = [
                 'warehouses' => $this->section(fn () => $this->source(ErpWarehouseSource::class)->warehouses(), fn (ErpWarehouse $w) => $this->warehouses->link($w, $actor, true)),
                 'sites' => $this->section(fn () => $this->sites(), fn (ErpWarehouse $s) => $this->site($s, $actor)),
@@ -127,13 +128,15 @@ class ErpMasterSync
         return $counts;
     }
 
-    /** @param  array{newDepartments: list<string>, employeePhones: ?int}  $seen  receives what the screen tells beside the counts */
+    /** @param  array{newDepartments: list<string>, employeePhones: ?int, newCrew: int}  $seen  receives what the screen tells beside the counts */
     private function employeeSection(?User $actor, array &$seen): array
     {
         $departments = collect();
         $names = [];
 
-        return $this->section(function () use (&$names, &$seen, &$departments, $actor): array {
+        $crew = CrewMember::query()->count();
+
+        $counts = $this->section(function () use (&$names, &$seen, &$departments, $actor): array {
             $rows = $this->source(ErpOrganizationSource::class)->employees();
             $names = array_count_values(array_map(fn (ErpEmployee $e) => ErpEmployeeImport::key($e->name), $rows));
             $seen['newDepartments'] = $this->employees->addDepartments($rows, $actor);
@@ -144,6 +147,9 @@ class ErpMasterSync
         }, function (ErpEmployee $e) use (&$names, &$departments, $actor): string {
             return $this->employees->link($e, $actor, $departments, $names[ErpEmployeeImport::key($e->name)] === 1);
         });
+        $seen['newCrew'] = CrewMember::query()->count() - $crew;
+
+        return $counts;
     }
 
     /** @return list<ErpWarehouse> */

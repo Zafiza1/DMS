@@ -53,6 +53,12 @@ return [
     'default_department_code' => env('ERP_DEFAULT_DEPARTMENT_CODE'),
     'home_location_code' => env('ERP_HOME_LOCATION_CODE'),
 
+    /**
+     * ERP departments whose employees become crew in the master data pull (owner decision 2026-12-30). DRIVER DIREKTUR is
+     * left out on purpose: no delivery driver.
+     */
+    'crew_departments' => ['driver' => ['DRIVER'], 'helper' => ['HELPER']],
+
     /** Shown as the requester of a request that came from the ERP. */
     'requester_name' => 'ERP',
 

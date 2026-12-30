@@ -52,6 +52,12 @@ class CrewMember extends Model
         return $this->hasMany(CrewLeave::class);
     }
 
+    /** A driver whose licence was not entered yet cannot be planned; helpers need none. */
+    public function lacksLicense(): bool
+    {
+        return $this->role === CrewRole::Driver && blank($this->license_no);
+    }
+
     protected static function newFactory(): CrewMemberFactory
     {
         return CrewMemberFactory::new();

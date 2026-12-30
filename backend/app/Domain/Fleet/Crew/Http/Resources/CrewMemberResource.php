@@ -27,6 +27,7 @@ class CrewMemberResource extends JsonResource
             'isActive' => $this->is_active,
             'hasLogin' => $this->user_id !== null,
             'licenseStatus' => DocumentStatus::of($this->license_expires_on)['status'],
+            'licenseMissing' => $this->resource->lacksLicense(),
             'licenseClass' => $this->when($maintainer, $this->license_class),
             'licenseExpiresOn' => $this->when($maintainer, $this->license_expires_on?->toDateString()),
             'phone' => $this->when($pii, $this->phone),

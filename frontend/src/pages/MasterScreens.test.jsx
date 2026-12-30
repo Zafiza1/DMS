@@ -65,9 +65,10 @@ describe('Customer and employee masters', () => {
 
   it('filters by the department and work site of the ERP', async () => {
     as('supervisor')
-    api.mockResolvedValue({ filters: { departments: [{ id: 'd1', name: 'DRIVER' }], sites: [{ code: 'S1', name: 'Kantor Pusat' }] }, data: [{ id: 'e1', name: 'Budi', isActive: true, crew: { id: 'k1', role: 'driver', isActive: true } }, { id: 'e2', name: 'Siti', isActive: true, crew: null }], meta: {} })
+    api.mockResolvedValue({ filters: { departments: [{ id: 'd1', name: 'DRIVER' }], sites: [{ code: 'S1', name: 'Kantor Pusat' }] }, data: [{ id: 'e1', name: 'Budi', isActive: true, crew: { id: 'k1', role: 'driver', isActive: true, licenseMissing: true } }, { id: 'e2', name: 'Siti', isActive: true, crew: null }], meta: {} })
     renderAt('/employees?department=d1', <Route path="/employees" element={<MasterList kind="employees" />} />)
-    expect(await screen.findByRole('link', { name: 'Budi' })).toBeTruthy()
+    expect((await screen.findByRole('link', { name: 'Budi' })).closest('tr').textContent).toContain('SIM belum diisi')
+    expect(screen.getAllByText('SIM belum diisi')).toHaveLength(1)
     expect(api.mock.calls[0][0]).toContain('department=d1')
     expect(screen.queryByText('Semua kru')).toBeNull()
     await userEvent.selectOptions(screen.getByLabelText('Lokasi kerja'), 'Kantor Pusat')

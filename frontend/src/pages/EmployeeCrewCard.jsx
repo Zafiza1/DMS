@@ -17,7 +17,8 @@ export default function EmployeeCrewCard({ employee }) {
     <Card title={tr('Tugas di pengiriman', 'Delivery role')} className="mt-3">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <CrewType crew={crew} />
-        {crew && <Badge tone={licence.tone} dot>SIM: {licence.label}</Badge>}
+        {crew?.licenseMissing && <Badge tone="red" dot>{tr('SIM belum diisi', 'Licence not entered')}</Badge>}
+        {crew && !crew.licenseMissing && <Badge tone={licence.tone} dot>SIM: {licence.label}</Badge>}
         {crew && <Link to={`/fleet/crew/${crew.id}`} className="btn btn-secondary">{tr('SIM, KTP & cuti', 'Licence, ID & leave')}</Link>}
         {!crew && employee.isActive && can(...FLEET_MAINTAINERS) && <>{make('driver', tr('Jadikan sopir', 'Make driver'))}{make('helper', tr('Jadikan kernet', 'Make helper'))}</>}
       </div>
