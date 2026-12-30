@@ -293,6 +293,7 @@ final class RbacMatrix
             // T-068: the pool is a builder tool (plan:build), so supervisor and manager only; allocations need a draft plan.
             // An empty-moves body fails validation (422) AFTER authorization, so 422 proves the role passed.
             'GET /plans/pool' => self::row('office', 'plan:build', 'planning', [['roles' => $MS, 'ok' => 200]]),
+            'GET /plans/stock/{distributionRequest}' => self::row('office', 'plan:build', 'planning', [['roles' => $MS, 'ok' => 200]]),
             'POST /plans/{plan}/allocations' => self::row('office', 'plan:build', 'planning', [['roles' => $MS, 'ok' => 422, 'payload' => 'plan_allocate', 'with' => ['plan' => 'draft']]]),
             'GET /plans/cost-rates' => self::row('office', 'plan:view', 'planning', [['roles' => $W4, 'ok' => 200]]),
             'POST /plans/route-matrix' => self::row('office', 'plan:build', 'planning', [['roles' => $MS, 'ok' => 422]]),

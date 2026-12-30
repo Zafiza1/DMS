@@ -1751,6 +1751,25 @@ paths:
           description: Success
         422:
           $ref: '#/components/responses/ValidationFailed'
+  '/plans/stock/{distributionRequest}':
+    get:
+      tags:
+        - TripLoading
+      operationId: tripLoadingRequestStock
+      summary: 'TripLoading: request Stock'
+      parameters:
+        -
+          name: distributionRequest
+          in: path
+          required: true
+          schema:
+            type: string
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
   '/plans/{plan}':
     get:
       tags:

@@ -22,6 +22,7 @@ use App\Domain\Requests\Models\RequestItem;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\Support\ReadinessScenario;
 use Tests\TestCase;
 
@@ -147,6 +148,28 @@ class TripLoadingTest extends TestCase
         $this->assertEquals(120, $warehouses[1]['available']);
     }
 
+    public function test_a_request_shows_its_stock_before_it_is_on_a_trip(): void
+    {
+        $item = RequestItem::query()->findOrFail($this->itemId);
+        $item->forceFill(['item_code' => 'A1', 'uom' => 'pcs'])->save();
+        $url = "/api/v1/plans/stock/{$item->distribution_request_id}";
+        $planner = $this->user(Role::MANAGER);
+        $this->erpHolds(['GUDANG 3' => 60, 'GUDANG 5' => 40]);
+        $this->actingAs($planner)->getJson($url)->assertOk()->assertJsonPath('data.status', null); // names no warehouse
+
+        $this->pickupAt('GUDANG 3');
+        $this->getJson($url)->assertJsonPath('data.status', 'short')->assertJsonPath('data.lines.0.available', 60);
+        $this->pickupAt('GUDANG 5');
+        $this->getJson($url)->assertJsonPath('data.status', 'enough')->assertJsonPath('data.lines.0.available', 100);
+        $this->assertSame(0, TripLoadingLine::count());
+
+        Cache::flush();
+        $this->erpHolds(['GUDANG 3' => 60, 'GUDANG 5' => 40], reserved: 10);
+        $this->getJson($url)->assertJsonPath('data.status', 'reserved')->assertJsonPath('data.lines.0.onHand', 100);
+        $item->forceFill(['item_code' => null])->save();
+        $this->getJson($url)->assertJsonPath('data.status', 'unknown');
+    }
+
     public function test_a_line_is_recorded_for_the_warehouse_it_leaves_from(): void
     {
         $third = $this->pickupAt('GUDANG 3');
@@ -191,15 +214,15 @@ class TripLoadingTest extends TestCase
      * @param  array<string, float>  $stock  available quantity of every item by ERP warehouse code
      * @param  list<ErpItemUnit>|null  $units  null: the ERP refuses to tell
      */
-    private function erpHolds(array $stock, ?array $units = []): void
+    private function erpHolds(array $stock, ?array $units = [], float $reserved = 0): void
     {
-        $adapter = new class($stock, $units) implements ErpSourceAdapter, ErpStockSource
+        $adapter = new class($stock, $units, $reserved) implements ErpSourceAdapter, ErpStockSource
         {
             /**
              * @param  array<string, float>  $stock
              * @param  list<ErpItemUnit>|null  $units
              */
-            public function __construct(private readonly array $stock, private readonly ?array $units) {}
+            public function __construct(private readonly array $stock, private readonly ?array $units, private readonly float $reserved) {}
 
             public function itemUnits(string $itemCode): array
             {
@@ -215,7 +238,7 @@ class TripLoadingTest extends TestCase
 
             public function stock(string $itemCode, string $warehouseCode): ?ErpStock
             {
-                return isset($this->stock[$warehouseCode]) ? new ErpStock($this->stock[$warehouseCode], 0, $this->stock[$warehouseCode], 'PCS') : null;
+                return isset($this->stock[$warehouseCode]) ? new ErpStock($this->stock[$warehouseCode], $this->reserved, $this->stock[$warehouseCode] - $this->reserved, 'PCS') : null;
             }
         };
         $this->mock(ErpAdapterResolver::class)->shouldReceive('make')->andReturn($adapter);

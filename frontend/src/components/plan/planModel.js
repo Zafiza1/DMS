@@ -110,6 +110,20 @@ export function generateStops(trip, shipments, requestsById) {
   return stops
 }
 
+/** The warehouses the trip's requests name themselves (an ERP order brings them), in loading order; only ones that can be chosen. */
+export function requestWarehouses(trip, shipments, requestsById, warehouses) {
+  const ids = trip.shipmentKeys.flatMap((key) => (requestsById[shipments.find((s) => s.key === key)?.requestId]?.locations || [])
+    .filter((l) => l.role === 'pickup').map((l) => l.locationId))
+  return [...new Set(ids)].map((id) => id && warehouses.find((w) => w.id === id)).filter(Boolean)
+}
+
+/** Loading warehouse that follows the requests on the trip. A trip whose requests name none keeps what the planner chose. */
+export function followWarehouse(trip, own, before = []) {
+  const has = (list) => list.some((w) => w.id === trip.loadingLocationId)
+  if (own.length > 0) return has(own) ? trip : { ...trip, loadingLocationId: own[0].id }
+  return has(before) ? { ...trip, loadingLocationId: '' } : trip
+}
+
 export function emptyTrip(date) {
   return {
     key: newKey('t'), vehicleId: '', tripDate: date || todayLocal(), shift: '',

@@ -202,6 +202,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/plans', [PlanController::class, 'index']);
         Route::post('/plans', [PlanController::class, 'store'])->middleware('throttle:30,1');
         Route::get('/plans/pool', [PlanController::class, 'pool']); // before {plan}; FR-012a (T-068)
+        Route::get('/plans/stock/{distributionRequest}', [TripLoadingController::class, 'requestStock'])->whereUuid('distributionRequest')->middleware('throttle:120,1,erp-plan-stock');
         Route::get('/plans/cost-rates', [TripCostRateController::class, 'show']); // before {plan}
         Route::put('/plans/cost-rates', [TripCostRateController::class, 'update'])->middleware('throttle:30,1');
         Route::post('/plans/route-matrix', RouteMatrixController::class)->middleware('throttle:60,1,route-matrix');

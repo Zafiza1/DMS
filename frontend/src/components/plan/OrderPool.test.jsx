@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { formatDateTime } from '../../format'
 
-vi.mock('../../api/plans', () => ({ fetchPool: vi.fn() }))
+vi.mock('../../api/plans', () => ({ fetchPool: vi.fn(), fetchRequestStock: vi.fn(async () => ({ data: { ok: true, status: null, lines: [] } })) }))
 vi.mock('../../api/requests', () => ({ listRequestTypes: vi.fn(), listDepartments: vi.fn() }))
 const plans = await import('../../api/plans')
 const requests = await import('../../api/requests')
