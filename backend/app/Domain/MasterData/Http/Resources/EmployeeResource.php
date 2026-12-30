@@ -4,6 +4,7 @@ namespace App\Domain\MasterData\Http\Resources;
 
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Vehicles\Support\DocumentStatus;
+use App\Domain\Integrations\Erp\Sync\ErpMasterSync;
 use App\Domain\MasterData\Models\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -29,6 +30,7 @@ class EmployeeResource extends JsonResource
                 'licenseStatus' => DocumentStatus::of($this->crew->license_expires_on)['status'],
             ]),
             'siteCode' => $this->site_code,
+            'siteName' => ErpMasterSync::siteName($this->site_code),
             'phone' => $this->phone,
             'email' => $this->email,
             'notes' => $this->notes,

@@ -33,8 +33,8 @@ export const MASTERS = {
     icon: 'user',
     view: 'employee:view',
     manage: 'employee:manage',
-    columns: ['name', 'crew', 'position', 'department', 'phone', 'siteCode'],
-    get readOnlyLabels() { return { crew: tr('Jenis', 'Type') } },
+    columns: ['name', 'crew', 'position', 'department', 'phone', 'siteName'],
+    get readOnlyLabels() { return { crew: tr('Jenis', 'Type'), siteName: tr('Lokasi kerja', 'Work site') } },
     get types() {
       return [['', tr('Semua', 'All')], ['staff', tr('Karyawan', 'Staff')], ['driver', tr('Sopir', 'Drivers')], ['helper', tr('Kernet', 'Helpers')], ['crew', tr('Semua kru', 'All crew')]]
     },
@@ -49,7 +49,7 @@ export const MASTERS = {
         { key: 'position', prop: 'position', label: tr('Jabatan', 'Position'), max: 80 },
         { key: 'department_id', prop: 'departmentId', show: 'department', label: tr('Departemen', 'Department'), type: 'department' },
         { key: 'phone', prop: 'phone', label: tr('Nomor HP', 'Mobile number'), max: 30, type: 'tel' },
-        { key: 'site_code', prop: 'siteCode', label: tr('Kode lokasi', 'Site code'), max: 60 },
+        { key: 'site_code', prop: 'siteCode', label: tr('Kode lokasi kerja', 'Work site code'), max: 60 },
       ]
     },
   },

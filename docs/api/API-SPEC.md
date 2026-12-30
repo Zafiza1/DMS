@@ -366,7 +366,7 @@ Constraint engine (`PlanConstraintChecker`, used by validate/submit/approve and 
 ### 5.4b Customers and employees (`/customers`, `/employees`) **(2026-12-23)**
 | Method & path | Permission | Purpose |
 |---|---|---|
-| `GET /customers`, `GET /employees` | `customer:view`, `employee:view` | List `?q=&active=0|1&limit=&cursor=`; employees also `&department=` (id), `&type=staff\|crew\|driver\|helper` |
+| `GET /customers`, `GET /employees` | `customer:view`, `employee:view` | List `?q=&active=0|1&limit=&cursor=`; employees also `&department=` (id), `&type=staff\|crew\|driver\|helper`. `siteName` is the ERP name of `siteCode` as of the last master data pull (2026-12-30) |
 | `GET /customers/{id}`, `GET /employees/{id}` | same | Detail |
 | `POST /customers` | `customer:manage` | `code` (unique, stored upper-case), `name`, optional `contact_name`, `contact_phone`, `email`, `address`, `city`, `region`, `erp_partner_code`, `notes` |
 | `POST /employees` | `employee:manage` | `name`, optional `department_id`, `position`, `site_code` (the fields of the ERP). Still accepted: `employee_no` (unique; `KRY-000001` when absent), `phone`, `email`, `notes`. **(2026-12-29)** Answers carry `erpEmployeeId` and, with `fleet:view`, `crew: {id, role, isActive, licenseStatus}` or `null`. Name and `is_active` of an ERP employee are refused (422). `POST /crew` takes `employee_id` to make an employee a driver or helper; without it the crew gets an employee of its own. Renaming or deactivating an employee does the same to the crew record |
