@@ -5287,6 +5287,39 @@
             "name": "TripLoading",
             "item": [
                 {
+                    "name": "GET /plans/stock/{distributionRequest}",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/plans/stock/:distributionRequest",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "plans",
+                                "stock",
+                                ":distributionRequest"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "distributionRequest",
+                                    "value": ""
+                                }
+                            ]
+                        },
+                        "description": "TripLoading: request Stock",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
                     "name": "GET /readiness/trips/{trip}/loading",
                     "request": {
                         "method": "GET",

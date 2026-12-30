@@ -128,7 +128,7 @@ return [
         'city' => 'Kota', 'code' => 'Kode', 'colour' => 'Warna', 'company' => 'Perusahaan', 'contact_name' => 'Nama kontak', 'contact_phone' => 'Telepon kontak',
         'contract_from' => 'Awal kontrak', 'contract_no' => 'Nomor kontrak', 'contract_to' => 'Akhir kontrak', 'crew' => 'Kru', 'crew_member_id' => 'Anggota kru',
         'current_password' => 'Kata sandi saat ini', 'date' => 'Tanggal', 'decision' => 'Keputusan', 'department' => 'Departemen', 'department_id' => 'Departemen',
-        'description' => 'Keterangan', 'device_name' => 'Nama perangkat', 'direction' => 'Arah', 'distribution_request_id' => 'Permintaan', 'email' => 'Email',
+        'description' => 'Keterangan', 'device_name' => 'Nama perangkat', 'direction' => 'Arah', 'distribution_request_id' => 'Permintaan', 'email' => 'Email', 'employee_id' => 'Karyawan',
         'engine_no' => 'Nomor mesin', 'equipment' => 'Perlengkapan', 'erp_partner_code' => 'Kode mitra ERP', 'expires_at' => 'Masa berlaku',
         'expires_on' => 'Masa berlaku', 'file' => 'Berkas', 'from' => 'Tanggal mulai', 'fuel_type' => 'Jenis bahan bakar', 'gps_device_id' => 'Perangkat GPS',
         'home_depot_id' => 'Depot asal', 'id_number' => 'Nomor KTP', 'insurance_expires_on' => 'Masa berlaku asuransi', 'insurance_policy_no' => 'Nomor polis asuransi',

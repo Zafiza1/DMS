@@ -46,3 +46,6 @@ export const fetchPlans = (filters) => api(`/plans?${toQuery(filters)}`)
  */
 export const moveCylinders = (planId, moves, expectedUpdatedAt) =>
   api(`/plans/${planId}/allocations`, { method: 'POST', body: { expected_updated_at: expectedUpdatedAt, moves } })
+
+/** ERP stock for one request in the warehouses it names; `{ok: false}` when the ERP does not answer. */
+export const fetchRequestStock = (requestId) => api(`/plans/stock/${requestId}`)

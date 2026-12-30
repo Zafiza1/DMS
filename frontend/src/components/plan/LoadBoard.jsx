@@ -2,6 +2,7 @@ import { cargoClassLabel } from '../../constants'
 import Icon from '../Icon'
 import { PriorityBadge } from '../ui'
 import PanelHeader from './PanelHeader'
+import RequestStock from './RequestStock'
 import { DRAG_TYPE, linesLoad, unloadedLines } from './planModel'
 import { RequestPicker } from './ShipmentsSection'
 import { vehicleType } from '../../labels'
@@ -68,6 +69,7 @@ export default function LoadBoard({ state, requestsById, tripLabels, readOnly, o
                     </li>
                   ))}
                 </ul>
+                {!readOnly && <RequestStock requestId={request.id} />}
                 <p className={`text-xs ${load.weightUnknown ? 'text-amber-700' : 'text-slate-500'}`}>
                   {load.weightUnknown ? tr('Berat sebagian barang tidak diketahui — barang itu dimuat penuh', 'Weight unknown for some goods — they load fully') : `≈ ${fmt(load.kg)} kg${load.m3 ? ` · ${fmt(load.m3)} m³` : ''}`}
                 </p>

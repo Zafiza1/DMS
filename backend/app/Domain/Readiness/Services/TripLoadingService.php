@@ -215,7 +215,21 @@ class TripLoadingService
         }
         $loading = $trip->loadingLocation === null ? [] : [$trip->loadingLocation->id => $trip->loadingLocation->name];
 
-        return $loading + $item->request->locations->sortBy('seq')
+        return $loading + $this->pickupWarehouses($item);
+    }
+
+    /**
+     * The warehouses the request itself names (an ERP order brings them); empty when the line does not leave a warehouse.
+     *
+     * @return array<string, string> name by location id
+     */
+    public function pickupWarehouses(RequestItem $item): array
+    {
+        if (! in_array($item->direction, self::OUTGOING, true)) {
+            return [];
+        }
+
+        return $item->request->locations->sortBy('seq')
             ->filter(fn ($stop) => $stop->role === 'pickup' && $stop->master?->type === LocationType::Warehouse)
             ->mapWithKeys(fn ($stop) => [$stop->location_id => $stop->master->name])->all();
     }

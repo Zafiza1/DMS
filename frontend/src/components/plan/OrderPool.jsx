@@ -14,6 +14,7 @@ import {
   POOL_FILTER_KEYS, PRIORITY_LABELS, SOURCE_LABELS, buildMove, cardsFor, fmtNum, isCylinderItem, moveErrorText, parseMoveCount, remainingOf, unitWord,
 } from './cylinderModel'
 import PanelHeader from './PanelHeader'
+import RequestStock from './RequestStock'
 import { DRAG_TYPE } from './planModel'
 import { tr } from '../../i18n'
 import { typeName } from '../../labels'
@@ -179,6 +180,7 @@ function OrderRow({ order, trips, canMove, blockedReason, open, onToggle, onMove
         <p className="mt-1 truncate font-medium text-slate-800" title={summary}>{summary}{kg !== null && <span className="font-normal text-slate-500"> · {fmtNum(kg)} kg</span>}</p>
         {order.erpNotice && <Badge tone="red">{reasonText(order.erpNotice)}</Badge>}
         <ErpPickups pickups={order.erpPickups} className="mt-0.5" />
+        <RequestStock requestId={order.id} />
         {stops.length > 0 && (
           <p className="mt-0.5 flex items-start gap-1.5 text-xs text-slate-600">
             <Icon name="mapPin" className="mt-px size-3.5 shrink-0 text-slate-400" />

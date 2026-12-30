@@ -4,6 +4,7 @@ namespace App\Domain\Readiness\Http\Controllers;
 
 use App\Domain\Integrations\Erp\Exceptions\ErpAdapterException;
 use App\Domain\Locations\Enums\LocationType;
+use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Readiness\Models\TripLoadingLine;
 use App\Domain\Readiness\Services\ErpStockLookup;
@@ -50,6 +51,18 @@ class TripLoadingController extends Controller
         $this->authorize('recordLoading', TripLoadingLine::class);
         try {
             return response()->json(['data' => ['ok' => true, 'lines' => $lookup->forTrip($trip)]]);
+        } catch (ErpAdapterException $e) {
+            return response()->json(['data' => ['ok' => false, 'error' => $e->reason]]);
+        }
+    }
+
+    /** Stock for one request while a plan is made: only a warning, nothing is stored or reserved. */
+    public function requestStock(DistributionRequest $distributionRequest, ErpStockLookup $lookup): JsonResponse
+    {
+        $this->authorize('create', DistributionPlan::class);
+        $this->authorize('view', $distributionRequest);
+        try {
+            return response()->json(['data' => ['ok' => true] + $lookup->forRequest($distributionRequest)]);
         } catch (ErpAdapterException $e) {
             return response()->json(['data' => ['ok' => false, 'error' => $e->reason]]);
         }

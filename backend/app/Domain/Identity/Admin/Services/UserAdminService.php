@@ -3,12 +3,15 @@
 namespace App\Domain\Identity\Admin\Services;
 
 use App\Domain\Audit\Services\AuditLogger;
+use App\Domain\Fleet\Crew\Services\CrewLogin;
+use App\Domain\Fleet\Enums\CrewRole;
 use App\Domain\Identity\Admin\Exceptions\AdminProblem;
 use App\Domain\Identity\Auth\TokenRevoker;
 use App\Domain\Identity\Models\Permission;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Identity\Models\RoleChangeRequest;
 use App\Domain\Identity\Rbac\PermissionCatalogue;
+use App\Domain\MasterData\Models\Employee;
 use App\Models\User;
 use App\Support\Language\Language;
 use Illuminate\Contracts\Pagination\CursorPaginator;
@@ -27,7 +30,7 @@ use Illuminate\Validation\ValidationException;
  */
 class UserAdminService
 {
-    public function __construct(private readonly RoleChangeService $changes, private readonly AdminNotifier $notifier) {}
+    public function __construct(private readonly RoleChangeService $changes, private readonly AdminNotifier $notifier, private readonly CrewLogin $crewLogin) {}
 
     /** @param array{role?: list<string>, active?: bool, q?: string} $filters */
     public function list(array $filters, int $limit): CursorPaginator
@@ -58,14 +61,19 @@ class UserAdminService
     /**
      * Creates the user with one role and its permissions in one step (APR-0018). `permissions` absent means the role
      * defaults; given, it is the full list the user holds (a subset of the role's channel codes) and is stored as
-     * overrides against the defaults. Applies at once and is audited.
+     * overrides against the defaults. Applies at once and is audited. With `employee_id` the name is the employee's, and
+     * a driver or helper login is connected to that employee's crew record.
      *
-     * @param  array{name: string, username: string, email?: ?string, password: string, phone?: ?string, department_id?: ?string, is_active?: bool, role: string, permissions?: list<string>}  $data
+     * @param  array{employee_id?: ?string, name?: ?string, username: string, email?: ?string, password: string, phone?: ?string, department_id?: ?string, is_active?: bool, role: string, permissions?: list<string>}  $data
      */
     public function create(User $actor, array $data): User
     {
         return DB::transaction(function () use ($actor, $data) {
             $role = Role::where('code', $data['role'])->whereNull('retired_at')->firstOrFail();
+            $employee = isset($data['employee_id']) ? Employee::query()->findOrFail($data['employee_id']) : null;
+            if ($employee !== null) {
+                $data['name'] = mb_substr($employee->name, 0, 120);
+            }
 
             $user = new User;
             $user->fill(Arr::only($data, ['name', 'username', 'email', 'password', 'phone', 'department_id']));
@@ -78,6 +86,10 @@ class UserAdminService
             AuditLogger::record('user.created', $user, null, ['isActive' => $user->is_active, 'departmentId' => $user->department_id, 'role' => $role->code]);
             if (array_key_exists('permissions', $data)) {
                 $this->writeOverrides($actor, $user, $data['permissions']);
+            }
+            $crewRole = CrewRole::tryFrom($role->code);
+            if ($employee !== null && $crewRole !== null) {
+                $this->crewLogin->connect($actor, $user, $employee, $crewRole);
             }
             // T-63 / SOD-17: every user creation tells the Manager and all Super Admins.
             $this->notifier->notifyOversight('user.created', [

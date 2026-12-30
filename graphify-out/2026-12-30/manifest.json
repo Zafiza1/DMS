@@ -776,9 +776,9 @@
     "semantic_hash": ""
   },
   "docs/api/API-SPEC.md": {
-    "mtime": 1798532578.4340856,
-    "seen": 1798533088.6471622,
-    "ast_hash": "1060c7bf01e33408bcf57f178055bf7b",
+    "mtime": 1798595265.4355435,
+    "seen": 1798595551.2612402,
+    "ast_hash": "bf17d8bdb72fbfd9ab4d840386b86ede",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0001.md": {
@@ -1382,9 +1382,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/FleetCrewForm.jsx": {
-    "mtime": 1798529899.2647495,
-    "seen": 1798533088.6370869,
-    "ast_hash": "c2c22f821604e44ff125fa17e6fc9a82",
+    "mtime": 1798595299.7153275,
+    "seen": 1798595551.24134,
+    "ast_hash": "0b6cdee8dde7bae335692d955dd159a5",
     "semantic_hash": ""
   },
   "frontend/src/pages/FleetModel.js": {
@@ -2792,9 +2792,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Admin/Http/Controllers/UserAdminController.php": {
-    "mtime": 1798530445.2612321,
-    "seen": 1798533088.5213363,
-    "ast_hash": "f6c14ac4db68d83a434c1328f3e6f7f9",
+    "mtime": 1798595265.4355435,
+    "seen": 1798595551.0856545,
+    "ast_hash": "d7f1422c0a3bf9ba5fc228943ea4213e",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Admin/Http/Resources/RoleChangeResource.php": {
@@ -2846,9 +2846,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Admin/Services/UserAdminService.php": {
-    "mtime": 1798530445.4752073,
-    "seen": 1798533088.5226457,
-    "ast_hash": "5f9e22f6ad394650abeee15f60d60e0c",
+    "mtime": 1798595265.4355435,
+    "seen": 1798595551.0869935,
+    "ast_hash": "44ea9078f9d1f782a47aa3bb4f45c1c3",
     "semantic_hash": ""
   },
   "backend/app/Domain/Identity/Auth/EnforcePasswordChange.php": {
@@ -3782,9 +3782,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/AdminScreens.test.jsx": {
-    "mtime": 1798529984.8742235,
-    "seen": 1798533088.6360645,
-    "ast_hash": "9a18bdfcca222ceef07a2ee6326a9f1c",
+    "mtime": 1798595373.2990377,
+    "seen": 1798595551.2383938,
+    "ast_hash": "6eab89c8e7031976cbaa940b33679476",
     "semantic_hash": ""
   },
   "frontend/src/pages/AdminUserDetail.jsx": {
@@ -3794,9 +3794,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/AdminUsers.jsx": {
-    "mtime": 1798529834.3323104,
-    "seen": 1798533088.6360686,
-    "ast_hash": "22c810e1cfc2ab1c6d4e84f5c351bf63",
+    "mtime": 1798595373.2990377,
+    "seen": 1798595551.2385519,
+    "ast_hash": "cfb898d235515e4b784985794e02110a",
     "semantic_hash": ""
   },
   "frontend/src/pages/ChangePassword.jsx": {
@@ -5174,9 +5174,9 @@
     "semantic_hash": ""
   },
   "frontend/src/field/FieldApp.jsx": {
-    "mtime": 1798529834.3323104,
-    "seen": 1798533088.6289997,
-    "ast_hash": "ad97c3bfd315d656b63192881556cc10",
+    "mtime": 1798534827.6505299,
+    "seen": 1798592950.6075366,
+    "ast_hash": "c2a4036f98efd2d5edec77fe0230c534",
     "semantic_hash": ""
   },
   "frontend/src/field/components/SyncStatus.jsx": {
@@ -5192,9 +5192,9 @@
     "semantic_hash": ""
   },
   "frontend/src/field/fieldApi.js": {
-    "mtime": 1798420312.15711,
-    "seen": 1798508253.755002,
-    "ast_hash": "040b5e762f100d6a8f456e38fe9f3d0c",
+    "mtime": 1798534827.6505299,
+    "seen": 1798592950.608754,
+    "ast_hash": "d19c75ffcad30c19413631313c1b298a",
     "semantic_hash": ""
   },
   "frontend/src/field/main.jsx": {
@@ -5264,9 +5264,9 @@
     "semantic_hash": ""
   },
   "frontend/src/field/session.js": {
-    "mtime": 1798529834.3323104,
-    "seen": 1798533088.6338925,
-    "ast_hash": "79774511ed61829d945c208638741dd6",
+    "mtime": 1798534833.7698176,
+    "seen": 1798592950.6116216,
+    "ast_hash": "f816f3ae553a152b117362c0bf633549",
     "semantic_hash": ""
   },
   "frontend/src/field/session.test.js": {
@@ -5786,9 +5786,9 @@
     "semantic_hash": ""
   },
   "frontend/e2e/field/field-pwa.spec.js": {
-    "mtime": 1798532175.5968623,
-    "seen": 1798533088.6217306,
-    "ast_hash": "0eefea5ae0e93e7b44051664f6db2bb3",
+    "mtime": 1798534827.6505299,
+    "seen": 1798592950.5937562,
+    "ast_hash": "bb82c6215f9df124d1b1b0c9b2742902",
     "semantic_hash": ""
   },
   "frontend/e2e/plans/approval.spec.js": {
@@ -5876,9 +5876,9 @@
     "semantic_hash": ""
   },
   "frontend/e2e/support/seed.php": {
-    "mtime": 1798420312.0851166,
-    "seen": 1798508253.7548535,
-    "ast_hash": "06f1be6f5c200abaf3836ed695f5b41a",
+    "mtime": 1798534827.6505299,
+    "seen": 1798592950.5964806,
+    "ast_hash": "bfba7d9d81fafe05d63c336e6b4e49cb",
     "semantic_hash": ""
   },
   "frontend/e2e/support/start-backend.mjs": {
@@ -7034,9 +7034,9 @@
     "semantic_hash": ""
   },
   "backend/lang/id/validation.php": {
-    "mtime": 1798530443.342684,
-    "seen": 1798533088.5797193,
-    "ast_hash": "adf90498ae6c47cdf3536fcfe77899e1",
+    "mtime": 1798595265.4355435,
+    "seen": 1798595551.154353,
+    "ast_hash": "a9912cee43e4dfa229ed857ca763639a",
     "semantic_hash": ""
   },
   "backend/tests/Feature/LanguageTest.php": {
@@ -7121,6 +7121,36 @@
     "mtime": 1798530948.2705078,
     "seen": 1798533088.6639717,
     "ast_hash": "700b22e53bbdbc1f3fdc388df7ea21c6",
+    "semantic_hash": ""
+  },
+  "frontend/src/field/pages/ChangePasswordPage.jsx": {
+    "mtime": 1798534833.822646,
+    "seen": 1798592950.6092072,
+    "ast_hash": "9f9d4f1a8ca714ac9fe2fd61c7b4d5fa",
+    "semantic_hash": ""
+  },
+  "frontend/src/field/pages/ChangePasswordPage.test.jsx": {
+    "mtime": 1798534827.5345316,
+    "seen": 1798592950.6092107,
+    "ast_hash": "484d25491943b94bb4abc31a59b5594b",
+    "semantic_hash": ""
+  },
+  "backend/app/Domain/Fleet/Crew/Services/CrewLogin.php": {
+    "mtime": 1798595265.303083,
+    "seen": 1798595551.0784647,
+    "ast_hash": "fefeb4a6b3fafcc208ca9b3df63ea612",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/Admin/UserFromEmployeeTest.php": {
+    "mtime": 1798595299.532526,
+    "seen": 1798595551.1574626,
+    "ast_hash": "caabdf369ad5992a157717e7aadf650c",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/EmployeeInput.jsx": {
+    "mtime": 1798595299.5852706,
+    "seen": 1798595551.2185066,
+    "ast_hash": "5bb6256633b74e1f827755baa02aaba4",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

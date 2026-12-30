@@ -56,10 +56,10 @@ export default function FleetCrewForm() {
   if ((id && isLoading) || (employeeId && employee.isLoading)) return <Loading />
   if (error || employee.error) return <Alert tone="error" title={tr('Data orang ini tidak dapat dibuka', 'Could not open this person')}>{loadErrorMessage(error || employee.error)}</Alert>
 
-  return <CrewEditor key={id || 'new'} member={data?.data} employee={employeeId ? employee.data?.data : undefined} startRole={params.get('role')} />
+  return <CrewEditor key={id || 'new'} member={data?.data} employee={employeeId ? employee.data?.data : undefined} startRole={params.get('role')} startUser={params.get('user')} />
 }
 
-function CrewEditor({ member, employee, startRole }) {
+function CrewEditor({ member, employee, startRole, startUser }) {
   const creating = !member
   const { can } = useAuth()
   const canEdit = can(...FLEET_MAINTAINERS)
@@ -68,13 +68,13 @@ function CrewEditor({ member, employee, startRole }) {
   const [form, setForm] = useState({
     name: member?.name || employee?.name || '',
     role: member?.role || (startRole === 'helper' ? 'helper' : 'driver'),
-    phone: member?.phone || '',
+    phone: member?.phone || employee?.phone || '',
     licenseNo: '',
     idNumber: '',
     licenseClass: member?.licenseClass || '',
     licenseExpiresOn: member?.licenseExpiresOn || '',
     isActive: member ? member.isActive : true,
-    userId: member?.userId || '',
+    userId: member?.userId || startUser || '',
   })
   const [saved, setSaved] = useState(false)
   const set = (key) => (e) => {

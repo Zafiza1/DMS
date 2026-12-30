@@ -23,7 +23,7 @@ import { planStatus, requestStatus } from '../labels'
 import ShipmentsSection from '../components/plan/ShipmentsSection'
 import TripCard from '../components/plan/TripCard'
 import {
-  assignShipment, emptyTrip, generateStops, initialState, loadOntoTrip, planToState, readableErrors, structuralProblems, toDocument, todayLocal, tripLoad, unloadShipment, unloadedLines,
+  assignShipment, emptyTrip, followWarehouse, generateStops, initialState, loadOntoTrip, planToState, readableErrors, requestWarehouses, structuralProblems, toDocument, todayLocal, tripLoad, unloadShipment, unloadedLines,
 } from '../components/plan/planModel'
 import { formatQty } from '../format'
 import { isSuperAdmin } from './FleetModel'
@@ -160,7 +160,14 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
   }
   const [plan, setPlan] = useState(initialPlan)
   // What the planner entered. `state` below adds the trip times that follow the route.
-  const [entered, setState] = useState(() => (initialPlan ? planToState(initialPlan) : initialState(requests)))
+  const [entered, setState] = useState(() => {
+    if (!initialPlan) return initialState(requests)
+    const saved = planToState(initialPlan)
+    if (initialPlan.status !== 'draft') return saved
+    // A draft saved without a warehouse gets the one its requests name; a saved choice stays.
+    const known = Object.fromEntries(requests.map((r) => [r.id, r]))
+    return { ...saved, trips: saved.trips.map((t) => (t.loadingLocationId ? t : followWarehouse(t, requestWarehouses(t, saved.shipments, known, warehouses)))) }
+  })
   const [requestsById, setRequestsById] = useState(() => Object.fromEntries(requests.map((r) => [r.id, r])))
   const [validation, setValidation] = useState(initialPlan?.validation || null)
   const [savedDoc, setSavedDoc] = useState(() => (initialPlan ? JSON.stringify(toDocument(planToState(initialPlan))) : null))
@@ -311,9 +318,10 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
   /** Stops the planner has not edited follow the trip's loads; edited stops are left alone. */
   const withAutoStops = (before, after, known = requestsById) => ({
     ...after,
-    trips: after.trips.map((t) => {
-      const old = before.trips.find((x) => x.key === t.key)
-      if (!old || old.shipmentKeys.join() === t.shipmentKeys.join()) return t
+    trips: after.trips.map((next) => {
+      const old = before.trips.find((x) => x.key === next.key)
+      if (!old || old.shipmentKeys.join() === next.shipmentKeys.join()) return next
+      const t = followWarehouse(next, requestWarehouses(next, after.shipments, known, warehouses), requestWarehouses(old, before.shipments, known, warehouses))
       const shape = (stops) => JSON.stringify(stops.map((x) => [x.role, x.label, x.requestLocationId, x.plannedArrivalAt || '']))
       const untouched = old.stops.length === 0 || shape(old.stops) === shape(generateStops(old, before.shipments, known))
       if (!untouched) {

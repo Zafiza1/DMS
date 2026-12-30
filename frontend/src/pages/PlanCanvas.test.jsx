@@ -61,6 +61,29 @@ function drag(from, to) {
 const card = (plate) => screen.getAllByTestId('fleet-vehicle').find((el) => within(el).queryByText(plate))
 
 describe('planning canvas', () => {
+  it('takes the warehouse from the SO and warns about short stock', async () => {
+    const usual = api.getMockImplementation()
+    const so = { ...request, locations: [{ id: 'l0', role: 'pickup', locationId: 'w2', locationName: 'Gudang 1' }, ...request.locations] }
+    api.mockImplementation(async (path, options) => {
+      if (path === '/requests/r1') return { data: so }
+      if (path === '/plans/stock/r1') return { data: { ok: true, status: 'short', lines: [{ requestItemId: 'i1', description: 'Oksigen', qty: 10, uom: 'tabung', status: 'short', available: 4, onHand: 4 }] } }
+      return usual(path, options)
+    })
+    show()
+    const order = await screen.findByTestId('pool-order')
+    expect(await within(order).findByText('Stok kurang')).toBeTruthy()
+    expect(within(order).getByText(/butuh 10, tersedia 4/)).toBeTruthy()
+    await waitFor(() => expect(screen.getAllByTestId('fleet-vehicle')).toHaveLength(2))
+    drag(order.firstChild, card('B 1 FREE'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Lanjut ke detail perjalanan' }))
+
+    expect(screen.getByTestId('trip-warehouse').textContent).toContain('Gudang 1')
+    expect(screen.queryByLabelText('Gudang')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /^Turunkan DR-001/ }))
+    expect(screen.queryByTestId('trip-warehouse')).toBeNull()
+    expect(screen.getByLabelText('Gudang').value).toBe('')
+  })
+
   it('groups the loading warehouses by company and lets the arrivals follow a chosen departure', async () => {
     show()
     const order = await screen.findByTestId('pool-order')
