@@ -776,9 +776,9 @@
     "semantic_hash": ""
   },
   "docs/api/API-SPEC.md": {
-    "mtime": 1798600766.556594,
-    "seen": 1798600860.6934524,
-    "ast_hash": "ba81c803cf9ef4349d4a2efacc757bb2",
+    "mtime": 1798602259.81309,
+    "seen": 1798602278.2459517,
+    "ast_hash": "f71e1d13773720d71451856c26dc5711",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0001.md": {
@@ -6170,9 +6170,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/MasterData/Http/Resources/EmployeeResource.php": {
-    "mtime": 1798526225.250466,
-    "seen": 1798526535.3863664,
-    "ast_hash": "7feed15b5b17780c044a6eeb907a60b4",
+    "mtime": 1798602250.7835171,
+    "seen": 1798602278.1042786,
+    "ast_hash": "73e66aa967ab37592252e0c18faa9f2f",
     "semantic_hash": ""
   },
   "backend/app/Domain/MasterData/Models/Customer.php": {
@@ -6374,15 +6374,15 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/MasterModel.js": {
-    "mtime": 1798600766.5545936,
-    "seen": 1798600860.6791017,
-    "ast_hash": "fb295d84d56aa9658f4af6a35019220d",
+    "mtime": 1798602250.7835171,
+    "seen": 1798602278.2309208,
+    "ast_hash": "6592d1687599df5eae46126d0b234304",
     "semantic_hash": ""
   },
   "frontend/src/pages/MasterRecord.jsx": {
-    "mtime": 1798600766.5545936,
-    "seen": 1798600860.6791043,
-    "ast_hash": "8bbae68da25051a1a5e5498c3cbeb255",
+    "mtime": 1798602259.8100743,
+    "seen": 1798602278.2309277,
+    "ast_hash": "a62e64a93005a8c7dcdd61e4952655df",
     "semantic_hash": ""
   },
   "frontend/src/pages/MasterScreens.test.jsx": {
@@ -6866,9 +6866,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Sync/ErpMasterSync.php": {
-    "mtime": 1798600766.5535948,
-    "seen": 1798600860.5561118,
-    "ast_hash": "3007c5aa79e815c626c6eec97b1c96b7",
+    "mtime": 1798602250.7835171,
+    "seen": 1798602278.0739384,
+    "ast_hash": "1b113e1ea7ab78f42ac7c74da6bb3d22",
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Sync/ErpMasterSyncJob.php": {
@@ -6884,9 +6884,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Erp/ErpMasterSyncTest.php": {
-    "mtime": 1798600766.5535948,
-    "seen": 1798600860.6138055,
-    "ast_hash": "ca76b0ebc98c72fe36d2d3870937d2bb",
+    "mtime": 1798602259.8110816,
+    "seen": 1798602278.1599374,
+    "ast_hash": "91e864fe8bf91107ae1e61a678dc6aa4",
     "semantic_hash": ""
   },
   "frontend/src/pages/ErpMasterData.jsx": {

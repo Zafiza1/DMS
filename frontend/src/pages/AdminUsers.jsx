@@ -1,3 +1,4 @@
+import { useKeptState } from '../keptFilters'
 import { tr } from '../i18n'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -18,11 +19,11 @@ const ACTIVE_FILTER = [option('true', 'Aktif', 'Active'), option('false', 'Nonak
 export default function AdminUsers() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const { can } = useAuth()
-  const [q, setQ] = useState('')
-  const [applied, setApplied] = useState({ q: '', role: '', active: 'true' })
-  const [role, setRole] = useState('')
-  const [active, setActive] = useState('true')
+  const { can, user: me } = useAuth()
+  const [applied, setApplied] = useKeptState(me?.id, 'admin-users', { q: '', role: '', active: 'true' })
+  const [q, setQ] = useState(applied.q)
+  const [role, setRole] = useState(applied.role)
+  const [active, setActive] = useState(applied.active)
   const [cursor, setCursor] = useState(undefined)
   const [creating, setCreating] = useState(false)
   const [notice, setNotice] = useState(null)

@@ -33,11 +33,9 @@ export const MASTERS = {
     icon: 'user',
     view: 'employee:view',
     manage: 'employee:manage',
-    columns: ['name', 'crew', 'position', 'department', 'phone', 'siteName'],
-    get readOnlyLabels() { return { crew: tr('Jenis', 'Type'), siteName: tr('Lokasi kerja', 'Work site') } },
-    get types() {
-      return [['', tr('Semua', 'All')], ['staff', tr('Karyawan', 'Staff')], ['driver', tr('Sopir', 'Drivers')], ['helper', tr('Kernet', 'Helpers')], ['crew', tr('Semua kru', 'All crew')]]
-    },
+    columns: ['name', 'position', 'department', 'phone', 'siteName'], // as in the ERP
+    filters: ['department', 'site'],
+    get readOnlyLabels() { return { siteName: tr('Lokasi kerja', 'Work site') } },
     get title() { return tr('Karyawan', 'Employees') },
     get one() { return tr('karyawan', 'employee') },
     get description() { return tr('Semua orang di perusahaan, termasuk sopir dan kernet. Data diambil dari ERP.', 'Everyone in the company, drivers and helpers included. The data comes from the ERP.') },
