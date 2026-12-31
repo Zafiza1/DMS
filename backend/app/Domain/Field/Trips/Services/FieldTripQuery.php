@@ -14,6 +14,7 @@ use App\Domain\Readiness\Models\TripLoadingCheck;
 use App\Domain\Readiness\Services\StartGate;
 use App\Domain\Requests\Models\RequestItem;
 use App\Models\User;
+use App\Support\BusinessDay;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
@@ -26,6 +27,9 @@ class FieldTripQuery
 {
     private const HORIZON_DAYS = 7;
 
+    /** How many days a trip that did not depart stays visible to its crew. */
+    private const LATE_DAYS = 7;
+
     private const VISIBLE = [TripStatus::Assigned, TripStatus::Ready, TripStatus::InTransit, TripStatus::PartiallyCompleted, TripStatus::Completed, TripStatus::Returned, TripStatus::Cancelled];
 
     public function __construct(private readonly StartGate $gate) {}
@@ -36,8 +40,11 @@ class FieldTripQuery
         $now = now();
         $query = $this->mine($user)->whereIn('status', array_map(fn ($s) => $s->value, self::VISIBLE))
             ->where(fn (Builder $q) => $q
-                ->whereBetween('trip_date', [$now->copy()->startOfDay()->toDateString(), $now->copy()->addDays(self::HORIZON_DAYS)->toDateString()])
-                ->orWhereIn('status', [TripStatus::InTransit->value, TripStatus::PartiallyCompleted->value]))
+                ->whereBetween('trip_date', [BusinessDay::today()->toDateString(), BusinessDay::today()->addDays(self::HORIZON_DAYS)->toDateString()])
+                ->orWhereIn('status', [TripStatus::InTransit->value, TripStatus::PartiallyCompleted->value])
+                // A trip that could not leave on its day stays on the phone, so it can still depart.
+                ->orWhere(fn (Builder $late) => $late->whereIn('status', [TripStatus::Assigned->value, TripStatus::Ready->value])
+                    ->whereBetween('trip_date', [BusinessDay::today()->subDays(self::LATE_DAYS)->toDateString(), BusinessDay::today()->toDateString()])))
             ->orderBy('scheduled_depart_at')->orderBy('code');
 
         if ($since !== null) {

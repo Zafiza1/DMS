@@ -11,6 +11,7 @@ use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Fleet\Models\VehicleBlock;
 use App\Domain\Fleet\Services\VehicleAvailability;
 use App\Domain\Planning\Models\Trip;
+use App\Support\BusinessDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -39,8 +40,8 @@ class ScheduleBoard
      */
     public function build(array $filters, bool $redact): array
     {
-        $from = CarbonImmutable::parse($filters['from'])->startOfDay();
-        $to = CarbonImmutable::parse($filters['to'])->startOfDay();
+        $from = CarbonImmutable::parse($filters['from'], BusinessDay::ZONE)->startOfDay();
+        $to = CarbonImmutable::parse($filters['to'], BusinessDay::ZONE)->startOfDay();
         $end = $to->addDay(); // exclusive
         $resource = $filters['resource'] ?? 'both';
         $truncated = false;
@@ -77,7 +78,7 @@ class ScheduleBoard
 
         $blocks = $vehicleIds === [] ? collect() : VehicleBlock::query()
             ->whereIn('vehicle_id', $vehicleIds)
-            ->overlapping($from, $end)
+            ->overlapping($from->utc(), $end->utc())
             ->orderBy('starts_at')
             ->get(['id', 'vehicle_id', 'block_type', 'starts_at', 'ends_at', 'reason'])
             ->groupBy('vehicle_id');
@@ -92,7 +93,8 @@ class ScheduleBoard
 
         $trips = ($vehicleIds === [] && $crewIds === []) ? collect() : $this->availability->liveTrips()
             ->with(['plan:id,code,status', 'crew:id,trip_id,crew_member_id'])
-            ->where('trip_date', '>=', $from->toDateString())
+            // Also a trip that left earlier and is still out in this period.
+            ->where(fn ($w) => $w->where('trip_date', '>=', $from->toDateString())->orWhere('planned_return_at', '>', $from->utc()))
             ->where('trip_date', '<=', $to->toDateString())
             ->where(fn ($w) => $w->whereIn('vehicle_id', $vehicleIds)
                 ->orWhereHas('crew', fn ($c) => $c->whereIn('crew_member_id', $crewIds)))
@@ -112,8 +114,8 @@ class ScheduleBoard
             }
             $expired = collect(VehicleResource::DOCUMENTS)
                 ->map(fn (array $doc) => $vehicle->{$doc[1]})
-                ->filter(fn ($date) => $date !== null && CarbonImmutable::parse($date)->lt($to))
-                ->map(fn ($date) => CarbonImmutable::parse($date));
+                ->filter(fn ($date) => $date !== null && $this->day($date)->lt($to))
+                ->map(fn ($date) => $this->day($date));
             if ($expired->isNotEmpty()) {
                 $start = $expired->min()->addDay()->max($from);
                 $entries[] = $this->blockEntry('not_ready', $start, $end, 'Dokumen kendaraan kedaluwarsa: '.strtoupper($expired->keys()->implode(', ')));
@@ -127,10 +129,10 @@ class ScheduleBoard
             $entries = $own->map(fn (Trip $t) => $this->tripEntry($t, $shifts, $redact))->all();
             foreach ($leaves->get($member->id, collect()) as $leave) {
                 // The leave reason is restricted (DATABASE-SCHEMA 5.4): the board shows the period only.
-                $entries[] = $this->blockEntry('leave', CarbonImmutable::parse($leave->from_date), CarbonImmutable::parse($leave->to_date)->addDay(), null);
+                $entries[] = $this->blockEntry('leave', $this->day($leave->from_date), $this->day($leave->to_date)->addDay(), null);
             }
-            if ($member->license_expires_on !== null && CarbonImmutable::parse($member->license_expires_on)->lt($to)) {
-                $start = CarbonImmutable::parse($member->license_expires_on)->addDay()->max($from);
+            if ($member->license_expires_on !== null && $this->day($member->license_expires_on)->lt($to)) {
+                $start = $this->day($member->license_expires_on)->addDay()->max($from);
                 $entries[] = $this->blockEntry('not_ready', $start, $end, 'SIM kedaluwarsa');
             }
             $rows[] = $this->row('crew', $member->id, $member->name, $entries, ['crewRole' => $member->role?->value]);
@@ -177,7 +179,7 @@ class ScheduleBoard
     /** @return array<string, mixed> */
     private function blockEntry(string $type, CarbonImmutable $start, CarbonImmutable $finish, ?string $reason): array
     {
-        return ['kind' => 'block', 'blockType' => $type, 'from' => $start->toIso8601String(), 'to' => $finish->toIso8601String(), 'reason' => $reason];
+        return ['kind' => 'block', 'blockType' => $type, 'from' => $start->setTimezone(BusinessDay::ZONE)->toIso8601String(), 'to' => $finish->setTimezone(BusinessDay::ZONE)->toIso8601String(), 'reason' => $reason];
     }
 
     /**
@@ -188,7 +190,7 @@ class ScheduleBoard
      */
     private function interval(Trip $trip, Collection $shifts): array
     {
-        $date = CarbonImmutable::parse($trip->trip_date->toDateString());
+        $date = $this->day($trip->trip_date);
         $shift = $trip->shift === null ? null : $shifts->get($trip->shift);
         if ($shift === null) {
             $start = $date;
@@ -201,10 +203,16 @@ class ScheduleBoard
             }
         }
         if ($trip->planned_return_at !== null) {
-            $finish = CarbonImmutable::parse($trip->planned_return_at);
+            $finish = CarbonImmutable::parse($trip->planned_return_at)->setTimezone(BusinessDay::ZONE);
         }
 
         return [$start, $finish->max($start)];
+    }
+
+    /** Midnight WIB of a date column. */
+    private function day(\DateTimeInterface $date): CarbonImmutable
+    {
+        return CarbonImmutable::parse($date->format('Y-m-d'), BusinessDay::ZONE);
     }
 
     /** @return array{CarbonImmutable, CarbonImmutable} */

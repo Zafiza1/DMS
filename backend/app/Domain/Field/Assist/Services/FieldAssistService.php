@@ -16,6 +16,7 @@ use App\Domain\Planning\Enums\TripStatus;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Trip;
 use App\Models\User;
+use App\Support\BusinessDay;
 use App\Support\Errors\ApiProblem;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -70,7 +71,7 @@ class FieldAssistService
             if (FieldDevice::query()->where('device_id', $deviceId)->whereNotNull('revoked_at')->exists()) {
                 throw ApiProblem::of('DEVICE_REVOKED');
             }
-            $today = Carbon::now()->startOfDay();
+            $today = BusinessDay::start(BusinessDay::today());
             $count = FieldAssistSession::query()->where('device_id', $deviceId)->where('issued_at', '>=', $today)->count();
             if ($count >= self::MAX_SESSIONS_PER_DEVICE_PER_DAY) {
                 AuditLogger::record('field.assist_refused', $driver, null, ['reason' => 'ASSIST_LIMIT_REACHED', 'deviceId' => $deviceId], $supervisor->id);

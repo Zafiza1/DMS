@@ -9,11 +9,11 @@ use App\Domain\Requests\Enums\RequestPriority;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
+use App\Support\BusinessDay;
 use Closure;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -161,10 +161,10 @@ class RequestListQuery
             })
             ->when(isset($filters['source']), fn ($q) => $q->where('source', $filters['source']))
             ->when(isset($filters['department']), fn ($q) => $this->filterDepartments($q, $filters['department']))
-            ->when(isset($filters['neededFrom']), fn ($q) => $q->where('needed_by', '>=', $this->bound($filters['neededFrom'], false)))
-            ->when(isset($filters['neededTo']), fn ($q) => $q->where('needed_by', '<=', $this->bound($filters['neededTo'], true)))
-            ->when(isset($filters['createdFrom']), fn ($q) => $q->where('created_at', '>=', $this->bound($filters['createdFrom'], false)))
-            ->when(isset($filters['createdTo']), fn ($q) => $q->where('created_at', '<=', $this->bound($filters['createdTo'], true)))
+            ->when(isset($filters['neededFrom']), fn ($q) => $q->where('needed_by', '>=', BusinessDay::bound($filters['neededFrom'], false)))
+            ->when(isset($filters['neededTo']), fn ($q) => $q->where('needed_by', '<=', BusinessDay::bound($filters['neededTo'], true)))
+            ->when(isset($filters['createdFrom']), fn ($q) => $q->where('created_at', '>=', BusinessDay::bound($filters['createdFrom'], false)))
+            ->when(isset($filters['createdTo']), fn ($q) => $q->where('created_at', '<=', BusinessDay::bound($filters['createdTo'], true)))
             ->when(isset($filters['locationId']), fn ($q) => $q->whereHas('locations', fn ($l) => $l->where('location_id', $filters['locationId'])))
             ->when(isset($filters['cargoClass']), fn ($q) => $q->whereHas('items', fn ($i) => $i->whereIn('cargo_class', explode(',', $filters['cargoClass']))))
             ->when(isset($filters['enteredBy']), fn ($q) => $q->where('entered_by', $filters['enteredBy']))
@@ -196,14 +196,6 @@ class RequestListQuery
             ->orWhereRaw("LOWER(distribution_requests.business_ref_no) LIKE ? ESCAPE '!'", [$needle])
             ->orWhereRaw("LOWER(distribution_requests.requester_name) LIKE ? ESCAPE '!'", [$needle])
             ->orWhereHas('locations', fn ($l) => $l->whereRaw("LOWER(location_name) LIKE ? ESCAPE '!'", [$needle])));
-    }
-
-    /** A date-only upper bound means the whole day; a lower bound or a full timestamp is taken as given. */
-    private function bound(string $value, bool $upper): Carbon
-    {
-        $date = Carbon::parse($value);
-
-        return $upper && strlen($value) <= 10 ? $date->endOfDay() : $date;
     }
 
     /** Correlated sub-query: a non-cancelled shipment of this request in a draft, pending or active plan. */

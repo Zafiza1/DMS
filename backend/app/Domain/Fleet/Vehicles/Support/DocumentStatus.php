@@ -3,6 +3,7 @@
 namespace App\Domain\Fleet\Vehicles\Support;
 
 use App\Domain\Fleet\Models\AppSetting;
+use App\Support\BusinessDay;
 use Illuminate\Support\Carbon;
 
 /** valid / expiring / expired for a vehicle document (SYSTEM-FLOW 7.2: valid through the expiry date inclusive). */
@@ -30,7 +31,7 @@ final class DocumentStatus
         if ($expiresOn === null) {
             return ['status' => null, 'daysLeft' => null];
         }
-        $today = ($today ?? now())->copy()->startOfDay();
+        $today = ($today ?? BusinessDay::today())->copy()->startOfDay();
         $left = (int) $today->diffInDays($expiresOn->copy()->startOfDay(), false);
         $window ??= self::windowDays();
         $status = $left < 0 ? self::EXPIRED : ($left <= $window ? self::EXPIRING : self::VALID);

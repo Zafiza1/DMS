@@ -4,6 +4,7 @@ namespace App\Domain\Planning\Monitoring;
 
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Http\Controllers\Controller;
+use App\Support\BusinessDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -21,7 +22,7 @@ class TripMonitorController extends Controller
         $this->authorize('viewAny', DistributionPlan::class);
 
         $filters = $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
-        $day = isset($filters['date']) ? CarbonImmutable::parse($filters['date']) : CarbonImmutable::today();
+        $day = isset($filters['date']) ? CarbonImmutable::parse($filters['date']) : BusinessDay::today();
 
         $result = $this->monitor->forDay($day);
 

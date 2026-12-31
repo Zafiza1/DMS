@@ -195,7 +195,7 @@ class ScheduleBoardTest extends VehicleTestCase
         $this->assertStringStartsWith('2026-12-15T22:00:00', $entries['TRIP-NIGHT']['from']);
         $this->assertStringStartsWith('2026-12-16T06:00:00', $entries['TRIP-NIGHT']['to'], 'crosses midnight');
         $this->assertStringStartsWith('2026-12-17T00:00:00', $entries['TRIP-LONG']['from']);
-        $this->assertStringStartsWith('2026-12-18T10:00:00', $entries['TRIP-LONG']['to'], 'planned_return_at wins');
+        $this->assertStringStartsWith('2026-12-18T17:00:00+07:00', $entries['TRIP-LONG']['to'], 'planned_return_at wins');
     }
 
     public function test_row_cap_sets_truncated(): void

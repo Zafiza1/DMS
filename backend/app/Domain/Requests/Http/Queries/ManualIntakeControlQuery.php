@@ -7,10 +7,10 @@ use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestWarning;
 use App\Models\User;
+use App\Support\BusinessDay;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 
 /**
  * GET /requests/control-view — control on manual intake (FR-003a, API-SPEC 5.1).
@@ -95,7 +95,7 @@ class ManualIntakeControlQuery
         return DistributionRequest::query()
             ->where('source', 'manual')
             ->where('status', '!=', RequestStatus::Cancelled->value)
-            ->when(isset($filters['from']), fn ($q) => $q->where('created_at', '>=', Carbon::parse($filters['from'])))
-            ->when(isset($filters['to']), fn ($q) => $q->where('created_at', '<=', strlen($filters['to']) <= 10 ? Carbon::parse($filters['to'])->endOfDay() : Carbon::parse($filters['to'])));
+            ->when(isset($filters['from']), fn ($q) => $q->where('created_at', '>=', BusinessDay::bound($filters['from'], false)))
+            ->when(isset($filters['to']), fn ($q) => $q->where('created_at', '<=', BusinessDay::bound($filters['to'], true)));
     }
 }

@@ -14,6 +14,7 @@ use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripCrew;
 use App\Domain\Planning\Models\TripJob;
 use App\Domain\Shared\Services\CodeSequence;
+use App\Support\BusinessDay;
 use App\Support\Language\Language;
 use Illuminate\Support\Collection;
 
@@ -405,7 +406,7 @@ class PlanChangeApplier
         $trips = Trip::query()->whereIn('id', $tripIds)->whereIn('status', self::CHANGEABLE_TRIP_STATUSES)->get();
 
         foreach ($trips as $trip) {
-            if ($trip->scheduled_depart_at && $trip->scheduled_depart_at->toDateString() !== $trip->trip_date->toDateString()) {
+            if ($trip->scheduled_depart_at && BusinessDay::dateOf($trip->scheduled_depart_at) !== $trip->trip_date->toDateString()) {
                 $this->problem('trips', Language::pick("Perjalanan {$trip->code}: keberangkatan harus pada tanggal perjalanan {$trip->trip_date->format('d-m-Y')}.", "Trip {$trip->code}: departure must be on the trip date {$trip->trip_date->format('d-m-Y')}."));
             }
 

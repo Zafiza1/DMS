@@ -2,6 +2,7 @@
 
 use App\Domain\Fleet\Models\AppSetting;
 use App\Domain\Readiness\Jobs\RecheckTripReadiness;
+use App\Support\BusinessDay;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -19,7 +20,7 @@ Schedule::command('dms:erp-sync')->everyMinute()->withoutOverlapping(15);
 Schedule::command('dms:erp-delivery-updates')->everyMinute()->withoutOverlapping(15);
 // ERP master data (warehouses, sites, customers, employees) once a day at 02:10 WIB (the app runs in UTC).
 Schedule::command('dms:erp-master-sync')->dailyAt('19:10')->withoutOverlapping(30);
-// Daily readiness re-check of approved plans (T-066, FR-025b); time from app_settings.daily_recheck_time (default 01:00).
+// Daily readiness re-check of approved plans (T-066, FR-025b); time from app_settings.daily_recheck_time (WIB, default 01:00).
 Schedule::call(fn () => app()->call([new RecheckTripReadiness, 'handle']))
     ->name('dms:recheck-readiness')
     ->dailyAt((static function (): string {
@@ -31,6 +32,7 @@ Schedule::call(fn () => app()->call([new RecheckTripReadiness, 'handle']))
 
         return is_string($time) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time) ? $time : '01:00';
     })())
+    ->timezone(BusinessDay::ZONE)
     ->withoutOverlapping();
 
 // Retention (T-085, PC-05): expired Sanctum tokens 7 days after expires_at; the rest only deletes once its
