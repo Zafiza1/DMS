@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import TableColumns from '../components/TableColumns'
 import Icon from '../components/Icon'
 import { ViolationList } from '../components/plan/ConstraintPanel'
 import LoadingDocuments from '../components/plan/LoadingDocuments'
@@ -302,7 +303,7 @@ function PlanContent({ plan }) {
               </header>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
                 <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="calendar" className="size-3.5" />{tr('Waktu', 'When')}</dt>
-                <dd>{formatWib(t.scheduledDepartAt)}{t.shift ? ` · shift ${t.shift}` : ''}{t.plannedReturnAt && <span className="text-slate-500"> · {tr('kembali', 'back')} {formatWib(t.plannedReturnAt)}</span>}</dd>
+                <dd>{formatWib(t.scheduledDepartAt)}{t.plannedReturnAt && <span className="text-slate-500"> · {tr('kembali', 'back')} {formatWib(t.plannedReturnAt)}</span>}</dd>
                 <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="mapPin" className="size-3.5" />{tr('Pemuatan', 'Loading')}</dt>
                 <dd>{[t.loadingLocation?.name, t.loadingPoint, t.loadingAt && formatWib(t.loadingAt)].filter(Boolean).join(' · ') || <span className="text-amber-700">{tr('Titik pemuatan belum diisi', 'Loading point not filled in')}</span>}</dd>
                 {t.loadingNotes && <><dt className="text-slate-500">{tr('Deskripsi pemuatan', 'Loading description')}</dt><dd className="whitespace-pre-line">{t.loadingNotes}</dd></>}
@@ -324,7 +325,7 @@ function PlanContent({ plan }) {
       </section>
 
       <Card title={tr('Kiriman', 'Shipments')} description={tr('Apa yang dikirim setiap permintaan, dan berapa banyak.', 'What each request sends, and how much.')} bodyClassName="">
-        <div className="relative overflow-x-auto">
+        <TableColumns id="plan-shipments">
           <table className="table">
             <caption className="sr-only">{tr('Kiriman', 'Shipments')}</caption>
             <thead>
@@ -341,7 +342,7 @@ function PlanContent({ plan }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableColumns>
       </Card>
     </div>
   )
@@ -514,7 +515,7 @@ function VersionHistory({ versions, loading, error, crewNames }) {
               <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-700">
                 {trips.map((t) => (
                   <p key={t.code}>
-                    <span className="font-mono font-medium">{t.code}</span> · {t.vehicle || tr('tanpa kendaraan', 'no vehicle')} · {t.trip_date}{t.shift ? ` ${t.shift}` : ''} · {tr('berangkat', 'depart')} {formatWib(t.scheduled_depart_at)}
+                    <span className="font-mono font-medium">{t.code}</span> · {t.vehicle || tr('tanpa kendaraan', 'no vehicle')} · {t.trip_date} · {tr('berangkat', 'depart')} {formatWib(t.scheduled_depart_at)}
                     {' · '}{tr('kru', 'crew')}: {(t.crew || []).map((c) => `${crewName(c.crew_member_id)} (${c.role})`).join(', ') || '—'}
                     {' · '}{tr('membawa', 'carries')}: {(t.jobs || []).map((j) => j.shipment).join(', ') || '—'}
                   </p>

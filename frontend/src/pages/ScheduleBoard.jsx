@@ -150,7 +150,7 @@ function Legend() {
       <Badge tone="amber" dot>{tr('Peringatan (melibatkan draf)', 'Warning (involves a draft)')}</Badge>
       <span className="rounded border border-dashed border-slate-400 px-1.5 py-0.5">{tr('Draf', 'Draft')}</span>
       <Badge tone="slate">{tr('Blokir', 'Block')}</Badge>
-      <span>{tr('“?” = jam kembali belum diisi, kendaraan dianggap terpakai sepanjang shift.', '“?” = no return time yet, the vehicle counts as used for the whole shift.')}</span>
+      <span>{tr('“?” = jam kembali belum diisi, kendaraan dianggap terpakai sepanjang hari.', '“?” = no return time yet, the vehicle counts as used for the whole day.')}</span>
     </p>
   )
 }

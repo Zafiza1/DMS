@@ -192,10 +192,6 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
               <span className="field-label">{tr('Titik pemuatan / dok', 'Loading point / dock')}</span>
               <input value={trip.loadingPoint || ''} onChange={field('loadingPoint')} maxLength={60} placeholder={tr('mis. DOK-03', 'e.g. DOCK-03')} className="input" />
             </label>
-            <label className="block">
-              <span className="field-label">{tr('Shift', 'Shift')}</span>
-              <input value={trip.shift} onChange={field('shift')} maxLength={20} placeholder={tr('mis. pagi', 'e.g. pagi')} className="input" />
-            </label>
           </div>
           <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
             <Icon name="info" className="size-3.5 shrink-0" />

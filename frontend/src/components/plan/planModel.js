@@ -8,7 +8,7 @@ import { TIME_KEYS } from './scheduleModel'
  * State:
  *   notes
  *   shipments[] { key, requestId, qty: { [requestItemId]: string } }
- *   trips[]     { key, vehicleId, tripDate, shift, depart, arrive, ret,      (times: datetime-local strings)
+ *   trips[]     { key, vehicleId, tripDate, depart, arrive, ret,      (times: datetime-local strings)
  *                 fixed[] (times that do not follow the route, scheduleModel),
  *                 loadingLocationId, loadingPoint, loadingAt, loadingNotes, (warehouse, WMS dock code, time, description)
  *                 crew[] { crewMemberId, role }, shipmentKeys[] (job order),
@@ -126,7 +126,7 @@ export function followWarehouse(trip, own, before = []) {
 
 export function emptyTrip(date) {
   return {
-    key: newKey('t'), vehicleId: '', tripDate: date || todayLocal(), shift: '',
+    key: newKey('t'), vehicleId: '', tripDate: date || todayLocal(),
     depart: '', arrive: '', ret: '', loadingLocationId: '', loadingPoint: '', loadingAt: '', loadingNotes: '', crew: [], shipmentKeys: [], stops: [], fixed: [],
   }
 }
@@ -156,7 +156,6 @@ export function planToState(plan) {
       key: t.key,
       vehicleId: t.vehicle?.id || '',
       tripDate: t.tripDate,
-      shift: t.shift || '',
       depart: toLocalInput(t.scheduledDepartAt),
       arrive: toLocalInput(t.plannedArrivalAt),
       ret: toLocalInput(t.plannedReturnAt),
@@ -189,7 +188,6 @@ export function toDocument(state) {
       key: t.key,
       vehicle_id: t.vehicleId || null,
       trip_date: t.tripDate,
-      shift: t.shift.trim() || null,
       scheduled_depart_at: toIso(t.depart),
       planned_arrival_at: toIso(t.arrive),
       planned_return_at: toIso(t.ret),
