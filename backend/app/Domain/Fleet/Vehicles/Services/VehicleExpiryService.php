@@ -7,6 +7,7 @@ use App\Domain\Fleet\Models\Vehicle;
 use App\Domain\Planning\Enums\PlanStatus;
 use App\Domain\Planning\Enums\TripStatus;
 use App\Domain\Planning\Models\Trip;
+use App\Support\BusinessDay;
 
 /**
  * Document expiry edits (SOD-16): audited with old and new value, and the Manager is told when the vehicle has a live
@@ -62,8 +63,8 @@ class VehicleExpiryService
     {
         return Trip::query()
             ->where('vehicle_id', $vehicle->id)
-            ->whereDate('trip_date', '>=', now()->toDateString())
-            ->whereDate('trip_date', '<=', now()->addDays(self::NEAR_TRIP_DAYS)->toDateString())
+            ->whereDate('trip_date', '>=', BusinessDay::today()->toDateString())
+            ->whereDate('trip_date', '<=', BusinessDay::today()->addDays(self::NEAR_TRIP_DAYS)->toDateString())
             ->whereNotIn('status', [TripStatus::Cancelled->value, TripStatus::Closed->value])
             ->whereHas('plan', fn ($q) => $q->whereIn('status', [PlanStatus::Draft->value, PlanStatus::PendingApproval->value, PlanStatus::Active->value]))
             ->exists();

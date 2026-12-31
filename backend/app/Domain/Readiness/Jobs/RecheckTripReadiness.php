@@ -10,6 +10,7 @@ use App\Domain\Planning\Enums\PlanStatus;
 use App\Domain\Planning\Enums\TripStatus;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Readiness\Services\StartGate;
+use App\Support\BusinessDay;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +40,7 @@ class RecheckTripReadiness implements ShouldQueue
             ->with(['vehicle', 'crew.member'])
             ->whereHas('plan', fn ($q) => $q->where('status', PlanStatus::Active->value))
             ->whereIn('status', array_map(fn (TripStatus $s) => $s->value, self::RECHECKED_TRIP_STATUSES))
-            ->whereDate('trip_date', '>=', now()->toDateString())
+            ->whereDate('trip_date', '>=', BusinessDay::today()->toDateString())
             ->orderBy('trip_date')->orderBy('code')
             ->get();
 

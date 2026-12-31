@@ -6,7 +6,7 @@ import { useAuth } from '../auth/AuthContext'
 import TableColumns from '../components/TableColumns'
 import { Alert, Badge, Card, Loading, PageHeader } from '../components/ui'
 import { formatDateTime } from '../format'
-import { violationTitle } from '../labels'
+import { roleLabel, violationTitle } from '../labels'
 import { BLOCK_LABELS, loadErrorMessage, retryNetworkOnly } from './FleetModel'
 import { tr } from '../i18n'
 import TripLoading from './TripLoading'
@@ -37,7 +37,7 @@ export default function ReadinessTrip() {
   return (
     <div className="space-y-3">
       <PageHeader
-        back={{ to: '/schedule', label: tr('Jadwal armada', 'Fleet schedule') }}
+        back={{ to: '/readiness', label: tr('Kesiapan perjalanan', 'Trip readiness') }}
         title={tr(`Kesiapan ${r.tripCode || 'perjalanan'}`, `Readiness ${r.tripCode || 'trip'}`)}
         meta={r.startable ? <Badge tone="emerald" dot>{tr('Siap berangkat', 'Ready to depart')}</Badge> : <Badge tone="red" dot>{tr('Belum siap', 'Not ready')}</Badge>}
       />
@@ -100,7 +100,7 @@ function CheckInRow({ c, tripId, canRecord }) {
   return (
     <li className="flex flex-wrap items-center gap-3 px-4 py-3">
       <span className="font-medium text-slate-800">{c.name}</span>
-      <span className="text-xs text-slate-500">{c.role}</span>
+      <span className="text-xs text-slate-500">{roleLabel(c.role)}</span>
       {c.checkedIn
         ? <Badge tone="emerald" dot>{tr('Hadir', 'Checked in')} {formatDateTime(c.receivedAt)}{c.onBehalf ? tr(' (diwakilkan)', ' (by proxy)') : ''}</Badge>
         : <Badge tone="amber" dot>{tr('Belum lapor hadir', 'Not checked in')}</Badge>}

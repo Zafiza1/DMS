@@ -7,14 +7,14 @@ import { useAuth } from '../auth/AuthContext'
 import TableColumns from '../components/TableColumns'
 import { EmptyView, ErrorState, LoadingState } from '../components/feedback'
 import Icon from '../components/Icon'
-import SourceBadge from '../components/SourceBadge'
+import { originInfo } from './RequestModel'
 import { Badge, Card, PageHeader, Pagination, PriorityBadge, StatusBadge } from '../components/ui'
 import { formatDate } from '../format'
 import { tr } from '../i18n'
 import { CARGO_CLASSES } from '../constants'
 import { planStatus, typeName } from '../labels'
 import { ENTRY_ROLES, cargoGap } from './RequestModel'
-import { KPI_LEAD, STATUS_TABS, defaultSort, destinationOf, filterQuery, isOverdue, isPlannable, summaryCards, tabCount } from './RequestListModel'
+import { STATUS_TABS, defaultSort, destinationOf, filterQuery, isOverdue, isPlannable, tabCount } from './RequestListModel'
 
 const priorityOptions = () => [['', tr('Semua prioritas', 'All priorities')], ['urgent', tr('Mendesak', 'Urgent')], ['high', tr('Tinggi', 'High')], ['normal', 'Normal'], ['low', tr('Rendah', 'Low')]]
 const sourceOptions = () => [['', tr('Semua asal', 'All sources')], ['erp', tr('Dari ERP', 'From ERP')], ['manual', 'Manual']]
@@ -95,7 +95,7 @@ export default function Requests() {
   /** The next step for this viewer: review, plan, or just open the request. */
   const action = (r) => {
     if (r.status === 'in_review' && canReview) return <Link to={`/requests/${r.id}`} aria-label={tr(`Validasi ${r.code}`, `Validate ${r.code}`)} className="btn btn-secondary btn-sm">{tr('Validasi', 'Validate')}</Link>
-    if (canPlan && isPlannable(r)) return <button type="button" onClick={() => plan([r.id])} aria-label={tr(`Rencanakan ${r.code}`, `Plan ${r.code}`)} className="btn btn-primary btn-sm">{tr('Rencanakan', 'Plan')}</button>
+    if (canPlan && isPlannable(r)) return <button type="button" onClick={() => plan([r.id])} aria-label={tr(`Rencanakan ${r.code}`, `Plan ${r.code}`)} className="btn btn-secondary btn-sm">{tr('Rencanakan', 'Plan')}</button>
     return null
   }
   const reset = () => { setSelected({}); setSearch(''); setParams(new URLSearchParams()) }
@@ -106,25 +106,14 @@ export default function Requests() {
     <div className={selectedIds.length ? 'pb-20' : ''}>
       <PageHeader title={tr('Semua permintaan', 'All requests')} actions={newButton} />
 
-      <section aria-label={tr('Ringkasan', 'Summary')} className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {summaryCards(counts).map((c, i) => (
-          <button key={c.key} type="button" onClick={() => setFilter('tab', c.tab)} aria-pressed={tab === c.tab}
-            className={`kpi flex flex-col items-stretch justify-start text-left transition-colors hover:border-blue-200 ${i === 0 ? KPI_LEAD : ''} ${tab === c.tab ? 'border-blue-300 ring-1 ring-blue-200' : ''}`}>
-            <span className="flex items-center justify-between text-xs font-medium text-slate-500">
-              {c.label}<span className={`size-2 rounded-full ${c.dot}`} aria-hidden="true" />
-            </span>
-            <span className="mt-0.5 block text-xl font-semibold tracking-tight text-slate-900 tabular-nums">{c.value ?? '–'}</span>
-            {c.hint && <span className={`block text-xs ${c.hintTone || 'text-slate-500'}`}>{c.hint}</span>}
-          </button>
-        ))}
-      </section>
-
       <Card bodyClassName="">
         <div className="flex flex-col gap-3 border-b border-line px-4 py-4 sm:px-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-slate-900">{STATUS_TABS.find((t) => t.key === tab)?.title}</h2>
-              <p className="text-xs text-slate-500">{counts ? tr(`${tabCount(counts, tab)} data`, `${tabCount(counts, tab)} records`) : ' '}</p>
+              <p className="text-xs text-slate-500">{counts ? tr(`${tabCount(counts, tab)} data`, `${tabCount(counts, tab)} records`) : ' '}
+                {counts?.overdue > 0 && <span className="text-red-600"> · {tr(`${counts.overdue} terlambat`, `${counts.overdue} overdue`)}</span>}
+                {counts?.urgent > 0 && <span className="text-amber-700"> · {tr(`${counts.urgent} mendesak`, `${counts.urgent} urgent`)}</span>}</p>
             </div>
             <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
               <div role="group" aria-label={tr('Asal permintaan', 'Request source')} className="flex rounded-lg border border-line p-0.5">
@@ -158,7 +147,7 @@ export default function Requests() {
               <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setFilter('tab', t.key)}
                 className={`border-b-2 px-3 pt-1 pb-3 text-sm font-medium whitespace-nowrap transition-colors ${tab === t.key ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
                 {t.label}
-                {counts && <span className={`ml-1.5 rounded-full px-1.5 text-[11px] tabular-nums ${tab === t.key ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-500'}`}>{tabCount(counts, t.key)}</span>}
+                {counts && <span className={`ml-1.5 rounded-full px-1.5 text-xs tabular-nums ${tab === t.key ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-500'}`}>{tabCount(counts, t.key)}</span>}
               </button>
             ))}
           </div>
@@ -202,11 +191,11 @@ export default function Requests() {
                     <div className="min-w-0 flex-1">
                     <Link to={`/requests/${r.id}`} className="block px-4 py-3.5 hover:bg-canvas">
                       <div className="flex items-start justify-between gap-3">
-                        <span className="flex items-center gap-2"><span className="font-mono text-sm font-semibold text-slate-900">{r.code}</span><SourceBadge source={r.source} /></span>
+                        <span className="flex items-center gap-2"><span className="text-sm font-semibold whitespace-nowrap text-slate-900">{r.code}</span><span className="text-xs text-slate-500">{originInfo(r.source).label}</span></span>
                         <StatusBadge status={r.status} />
                       </div>
                       <p className="mt-1 truncate text-sm text-slate-700">
-                        {r.type?.code && <span className="mr-1.5 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600">{r.type.code}</span>}
+                        {r.type?.code && <span className="mr-1.5 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-slate-600">{r.type.code}</span>}
                         {typeName(r.type)}{dest ? ` · ${dest}` : ''}
                       </p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
@@ -232,7 +221,7 @@ export default function Requests() {
                         <input type="checkbox" aria-label={tr('Pilih semua permintaan yang bisa direncanakan di halaman ini', 'Select all plannable requests on this page')} checked={allOnPage} onChange={(e) => toggle(pageSelectable, e.target.checked)} />
                       </th>
                     )}
-                    <th scope="col">{tr('Kode permintaan', 'Request ID')}</th><th scope="col">{tr('Pemohon', 'Requester')}</th><th scope="col">{tr('Jenis', 'Type')}</th><th scope="col">{tr('Tujuan', 'Destination')}</th>
+                    <th scope="col">{tr('Kode', 'Request ID')}</th><th scope="col">{tr('Pemohon', 'Requester')}</th><th scope="col">{tr('Jenis', 'Type')}</th><th scope="col">{tr('Tujuan', 'Destination')}</th>
                     <th scope="col">{tr('Dibutuhkan', 'Needed by')}</th><th scope="col">{tr('Prioritas', 'Priority')}</th><th scope="col">Status</th><th scope="col"><span className="sr-only">{tr('Aksi', 'Action')}</span></th>
                   </tr>
                 </thead>
@@ -244,21 +233,18 @@ export default function Requests() {
                       <tr key={r.id} data-testid="request-row" className={selected[r.id] ? 'bg-blue-50/60' : ''}>
                         {showTicks && <td>{tick(r)}</td>}
                         <td>
-                          <div className="flex items-center gap-2">
-                            <Link to={`/requests/${r.id}`} className="font-mono text-sm font-semibold whitespace-nowrap text-slate-900 hover:text-blue-700">{r.code}</Link>
-                            <SourceBadge source={r.source} />
-                          </div>
+                          <Link to={`/requests/${r.id}`} className="font-semibold whitespace-nowrap text-slate-900 hover:text-blue-700">{r.code}</Link>
+                          <p className="text-xs text-slate-500">{originInfo(r.source).label}</p>
                           {gaps.length > 0 && <p className="text-xs text-amber-700">{tr('Belum lengkap', 'Incomplete')}: {gaps.join(', ')}</p>}
                         </td>
                         <td>
-                          <p className="whitespace-nowrap text-slate-800">{r.requesterName || r.requester?.name || '—'}</p>
+                          <p className="max-w-36 truncate text-slate-800" title={r.requesterName || r.requester?.name}>{r.requesterName || r.requester?.name || '—'}</p>
                           {r.department && <p className="text-xs text-slate-500">{r.department}</p>}
                         </td>
                         <td>
-                          {r.type?.code && <span className="mr-1.5 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600">{r.type.code}</span>}
-                          <span className="text-slate-700">{typeName(r.type)}</span>
+                          <span className="text-slate-700" title={r.type?.code}>{typeName(r.type)}</span>
                         </td>
-                        <td className="max-w-48">
+                        <td className="max-w-32">
                           {dest ? <p className="truncate text-slate-700" title={dest}>{dest}</p> : <span className="text-slate-500">—</span>}
                         </td>
                         <td className={`whitespace-nowrap ${isOverdue(r) ? 'font-medium text-red-700' : 'text-slate-700'}`}>
@@ -271,15 +257,10 @@ export default function Requests() {
                         </td>
                         <td>
                           <StatusBadge status={r.status} />
-                          {r.linkedPlan && <p className="mt-0.5 text-xs text-slate-500"><span className="font-mono">{r.linkedPlan.code}</span> · {planStatus(r.linkedPlan.status).label}</p>}
+                          {r.linkedPlan && <p className="mt-0.5 text-xs text-slate-500" title={planStatus(r.linkedPlan.status).label}>{r.linkedPlan.code}</p>}
                         </td>
                         <td className="text-right whitespace-nowrap">
-                          <span className="inline-flex items-center gap-3">
                           {action(r)}
-                          <Link to={`/requests/${r.id}`} className="inline-flex items-center gap-1 text-sm font-medium whitespace-nowrap text-blue-600 hover:text-blue-800" aria-label={tr(`Lihat detail ${r.code}`, `View details ${r.code}`)}>
-                            Detail<Icon name="arrowRight" className="size-3.5" />
-                          </Link>
-                          </span>
                         </td>
                       </tr>
                     )

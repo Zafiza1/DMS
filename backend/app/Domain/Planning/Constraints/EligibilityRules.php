@@ -9,6 +9,7 @@ use App\Domain\Fleet\Models\VehicleBlock;
 use App\Domain\Fleet\Vehicles\Support\DocumentStatus;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripCrew;
+use App\Support\BusinessDay;
 use App\Support\Language\Language;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -76,8 +77,8 @@ class EligibilityRules
         $first = $trip->trip_date->copy()->startOfDay();
         $last = $first->copy();
         foreach ([$trip->planned_arrival_at, $trip->planned_return_at] as $at) {
-            if ($at !== null && $at->copy()->startOfDay()->greaterThan($last)) {
-                $last = $at->copy()->startOfDay();
+            if ($at !== null && BusinessDay::dateOf($at) > $last->toDateString()) {
+                $last = Carbon::parse(BusinessDay::dateOf($at));
             }
         }
 

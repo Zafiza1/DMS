@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,6 +15,9 @@ vi.mock('../api/fleet', () => ({
 const api = await import('../api/fleet')
 const { default: FleetCrewDetail } = await import('./FleetCrewDetail')
 const { default: FleetVehicleDetail } = await import('./FleetVehicleDetail')
+const orders = vi.hoisted(() => ({ listWorkOrders: vi.fn() }))
+vi.mock('../api/workOrders', () => orders)
+const { hoursLabel } = await import('./scheduleHours')
 const { default: ScheduleBoard } = await import('./ScheduleBoard')
 const { default: Readiness } = await import('./Readiness')
 const { default: ReadinessTrip } = await import('./ReadinessTrip')
@@ -38,6 +41,7 @@ const crew = (over = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks()
   api.listCrewLeaves.mockResolvedValue({ data: [] })
+  orders.listWorkOrders.mockResolvedValue({ data: [] })
 })
 afterEach(cleanup)
 
@@ -144,6 +148,25 @@ describe('Schedule board SCR-14', () => {
     expect(api.getScheduleBoard).toHaveBeenCalledWith(expect.objectContaining({ from: '2026-12-16', to: '2026-12-16', view: 'day' }))
   })
 
+  it('hides crew without a schedule until asked and names their role', async () => {
+    as(['supervisor'])
+    api.getScheduleBoard.mockResolvedValue({ data: { rows: [
+      { resourceType: 'crew', resourceId: 'c1', label: 'Bagus', crewRole: 'driver', entries: [entry()] },
+      { resourceType: 'crew', resourceId: 'c2', label: 'Aan', crewRole: 'helper', entries: [] },
+    ], clashes: [] }, meta: {} })
+    renderAt('/schedule?from=2026-12-16&days=1', <ScheduleBoard />, '/schedule')
+    expect(await screen.findByText('Sopir')).toBeTruthy()
+    expect(screen.queryByText('Aan')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Tampilkan 1 kru tanpa jadwal' }))
+    expect(screen.getByText('Aan')).toBeTruthy()
+  })
+
+  it('splits the hours of a trip over several days', () => {
+    const e = { departAt: '2027-01-01T01:00:00Z', returnAt: '2027-01-03T14:50:00Z' }
+    expect(['2027-01-01', '2027-01-02', '2027-01-03'].map((d) => hoursLabel(e, d))).toEqual(['08.00 →', '→', '→ 21.50'])
+    expect(hoursLabel({ ...e, returnAt: '2027-01-01T14:50:00Z' }, '2027-01-01')).toBe('08.00–21.50')
+  })
+
   it('model helpers: range, clash severity and day overlap', () => {
     expect(dayRange('2026-12-30', '2027-01-02')).toEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'])
     expect(addDays('2026-12-16', 6)).toBe('2026-12-22')
@@ -166,6 +189,19 @@ describe('Readiness SCR-16', () => {
     await userEvent.type(screen.getByRole('textbox'), 'Lampu sudah diganti')
     await userEvent.click(submit)
     await waitFor(() => expect(api.clearReadinessWarning).toHaveBeenCalledWith('w1', 'Lampu sudah diganti'))
+  })
+
+  it('shows what each trip still misses before it can depart', async () => {
+    as(['supervisor'])
+    api.listReadinessWarnings.mockResolvedValue({ data: [], meta: {} })
+    const order = (over) => ({ id: 't1', spkNo: 'SPK-000001', tripCode: 'TRIP-1', tripDate: '2027-01-01', departAt: '2027-01-01T01:00:00Z', vehicle: { plateNo: 'L 1 AB' }, plan: { id: 'p1' }, crew: [], blockers: ['CHECKLIST_INCOMPLETE', 'CREW_NOT_CHECKED_IN'], ...over })
+    orders.listWorkOrders.mockResolvedValue({ data: [order(), order({ id: 't2', crew: [{ role: 'driver', name: 'Bagus' }], blockers: [] })] })
+    renderAt('/readiness', <Readiness />)
+    const [first, second] = await screen.findAllByTestId('departure-row')
+    expect(within(first).getByText('Belum punya sopir')).toBeTruthy()
+    expect(within(first).queryByText('Belum semua kru lapor hadir')).toBeNull()
+    expect(within(first).getByRole('link', { name: 'Pilih sopir' }).getAttribute('href')).toBe('/work-orders/t1')
+    expect(within(second).getByText('Siap berangkat')).toBeTruthy()
   })
 
   it('shows warnings read-only to a Manager and blocks other roles', async () => {

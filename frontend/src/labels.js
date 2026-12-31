@@ -75,6 +75,13 @@ export const VEHICLE_STATUS = {
   retired: entry('slate', ['Dipensiunkan', 'Retired']),
 }
 
+export const SHIPMENT_STATUS = wording({
+  pending: ['Belum dimuat', 'Not loaded yet'], ready: ['Siap dimuat', 'Ready to load'], loaded: ['Sudah dimuat', 'Loaded'],
+  in_transit: ['Di perjalanan', 'On the road'], delivered: ['Terkirim', 'Delivered'], picked_up: ['Sudah diambil', 'Picked up'],
+  reconciled: ['Direkonsiliasi', 'Reconciled'], closed: ['Ditutup', 'Closed'], cancelled: ['Dibatalkan', 'Cancelled'],
+})
+export const shipmentStatus = (s) => SHIPMENT_STATUS[s] || titleCase(s)
+
 export const TRIP_STATUS = {
   draft: entry('slate', ['Draf', 'Draft']),
   planned: entry('slate', ['Direncanakan', 'Planned']),

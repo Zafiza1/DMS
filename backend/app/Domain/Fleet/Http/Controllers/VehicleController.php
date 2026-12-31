@@ -17,6 +17,7 @@ use App\Domain\Fleet\Vehicles\Services\VehicleExpiryService;
 use App\Domain\Fleet\Vehicles\Support\DocumentStatus;
 use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Trip;
+use App\Support\BusinessDay;
 use App\Support\Language\Language;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -59,7 +60,7 @@ class VehicleController extends Controller
         $statuses = isset($filters['status']) ? explode(',', $filters['status']) : [];
         validator(['status_list' => $statuses], ['status_list.*' => [Rule::enum(VehicleStatus::class)]])->validate();
 
-        $today = now()->toDateString();
+        $today = BusinessDay::today()->toDateString();
         $expiryColumns = array_column(array_values(VehicleResource::DOCUMENTS), 1);
         $hasExpired = fn ($q) => $q->where(fn ($w) => collect($expiryColumns)->each(fn ($c) => $w->orWhere($c, '<', $today)));
 
@@ -70,7 +71,7 @@ class VehicleController extends Controller
             ->when(isset($filters['depotId']), fn ($q) => $q->where('home_depot_id', $filters['depotId']))
             ->when(($filters['documentStatus'] ?? null) === DocumentStatus::EXPIRED, $hasExpired)
             ->when(($filters['documentStatus'] ?? null) === DocumentStatus::EXPIRING, function ($q) use ($expiryColumns, $today) {
-                $to = now()->addDays(DocumentStatus::windowDays())->toDateString();
+                $to = BusinessDay::today()->addDays(DocumentStatus::windowDays())->toDateString();
                 $q->where(fn ($w) => collect($expiryColumns)->each(fn ($c) => $w->orWhere(fn ($x) => $x->where($c, '>=', $today)->where($c, '<=', $to))));
             })
             ->when(isset($filters['readiness']), fn ($q) => $q->readiness($filters['readiness'], $today))

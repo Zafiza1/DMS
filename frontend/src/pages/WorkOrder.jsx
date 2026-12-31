@@ -6,7 +6,7 @@ import { useAuth } from '../auth/AuthContext'
 import { ApiError, ErrorState, LoadingState } from '../components/feedback'
 import Icon from '../components/Icon'
 import { Alert, Card, PageHeader, StatusBadge } from '../components/ui'
-import { formatDate, formatQty } from '../format'
+import { formatDate, formatDateTime, formatQty } from '../format'
 import { tr } from '../i18n'
 import { vehicleType } from '../labels'
 import { crewNames, timeOf } from './WorkOrderModel'
@@ -103,7 +103,7 @@ function Sheet({ w }) {
   const facts = [
     [tr('Tanggal', 'Date'), formatDate(w.tripDate)],
     [tr('Berangkat', 'Departure'), `${timeOf(w.departAt)} WIB`],
-    [tr('Rencana kembali', 'Planned return'), w.returnAt ? `${timeOf(w.returnAt)} WIB` : '—'],
+    [tr('Rencana kembali', 'Planned return'), w.returnAt ? `${formatDateTime(w.returnAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })} WIB` : '—'],
     [tr('Kendaraan', 'Vehicle'), w.vehicle ? `${w.vehicle.plateNo} · ${vehicleType(w.vehicle.type)}` : '—'],
     [tr('Sopir', 'Driver'), crewNames(w.crew, true) || '—'],
     [tr('Kernet', 'Helpers'), crewNames(w.crew, false) || '—'],

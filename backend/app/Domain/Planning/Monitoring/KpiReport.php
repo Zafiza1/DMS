@@ -12,6 +12,7 @@ use App\Domain\Planning\Models\TripStop;
 use App\Domain\Requests\Enums\RequestPriority;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
+use App\Support\BusinessDay;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonPeriod;
 
@@ -31,7 +32,7 @@ class KpiReport
         $toDay = $to->endOfDay();
         $days = (int) $fromDay->diffInDays($to->startOfDay()) + 1;
 
-        $requests = DistributionRequest::query()->whereBetween('distribution_requests.created_at', [$fromDay, $toDay]);
+        $requests = DistributionRequest::query()->whereBetween('distribution_requests.created_at', [BusinessDay::start($fromDay), BusinessDay::end($toDay)]);
         $byStatus = array_fill_keys(array_map(fn (RequestStatus $s) => $s->value, RequestStatus::cases()), 0);
         foreach ((clone $requests)->toBase()->select('status')->selectRaw('COUNT(*) AS n')->groupBy('status')->get() as $row) {
             $byStatus[$row->status] = (int) $row->n;
@@ -139,9 +140,9 @@ class KpiReport
             $series[$date->toDateString()] = ['date' => $date->toDateString(), 'requests' => 0, 'trips' => 0, 'jobsDone' => 0];
         }
 
-        DistributionRequest::query()->whereBetween('created_at', [$fromDay, $toDay])->toBase()->pluck('created_at')
+        DistributionRequest::query()->whereBetween('created_at', [BusinessDay::start($fromDay), BusinessDay::end($toDay)])->toBase()->pluck('created_at')
             ->each(function ($at) use (&$series): void {
-                $key = CarbonImmutable::parse($at)->toDateString();
+                $key = BusinessDay::dateOf($at);
                 if (isset($series[$key])) {
                     $series[$key]['requests']++;
                 }
@@ -153,9 +154,9 @@ class KpiReport
             }
         });
         TripJob::query()->whereIn('status', array_map(fn ($s) => $s->value, TripMonitor::JOB_DONE))
-            ->whereBetween('completed_at', [$fromDay, $toDay])->toBase()->pluck('completed_at')
+            ->whereBetween('completed_at', [BusinessDay::start($fromDay), BusinessDay::end($toDay)])->toBase()->pluck('completed_at')
             ->each(function ($at) use (&$series): void {
-                $key = CarbonImmutable::parse($at)->toDateString();
+                $key = BusinessDay::dateOf($at);
                 if (isset($series[$key])) {
                     $series[$key]['jobsDone']++;
                 }

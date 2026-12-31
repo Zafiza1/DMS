@@ -114,63 +114,53 @@ export function Layout() {
   const counts = summary.data?.data
   const pendingReview = counts ? (counts.byStatus.in_review || 0) + (counts.byStatus.submitted || 0) : null
 
+  // The order follows the work: a request comes in, is planned, leaves with its crew and is followed on the road.
   const groups = [
     {
-      title: tr('Ringkasan', 'Overview'),
+      title: null,
       links: [
         { to: '/dashboard', label: tr('Dasbor', 'Dashboard'), icon: 'dashboard', show: can('request:view', 'plan:view', 'fleet:view') },
       ],
     },
     {
-      title: tr('Manajemen permintaan', 'Request management'),
+      title: tr('Permintaan', 'Requests'),
       links: [
-        { to: '/requests/new', label: tr('Permintaan baru', 'New request'), icon: 'filePlus', show: can('request:enter') },
         { to: '/requests', label: tr('Semua permintaan', 'All requests'), icon: 'inbox', end: true, show: can('request:view'),
-          // Validators see what waits for them, everyone else the total.
-          ...(can('request:validate') ? { count: pendingReview, alert: true } : { count: counts?.total }) },
+          // Only what waits for this person carries a number.
+          ...(can('request:validate') && { count: pendingReview }) },
         { to: '/requests/history', label: tr('Riwayat permintaan', 'Request history'), icon: 'history', show: can('request:view') },
       ],
     },
     {
-      title: tr('Operasi distribusi', 'Distribution operations'),
+      title: tr('Pengiriman', 'Delivery'),
       links: [
         { to: '/plans', label: tr('Rencana distribusi', 'Distribution plans'), icon: 'route', show: can('plan:view') },
         { to: '/work-orders', label: tr('Surat perintah kerja', 'Work orders'), icon: 'clipboard', show: can('trip:view') },
         { to: '/attendance', label: tr('Kehadiran kru', 'Crew attendance'), icon: 'users', show: can('fleet:view') },
-        { to: '/schedule', label: tr('Perjalanan & jadwal', 'Trips & schedule'), icon: 'calendar', show: can('request:view') },
         { to: '/readiness', label: tr('Kesiapan perjalanan', 'Trip readiness'), icon: 'clipboardCheck', show: can('readiness:view') },
+        { to: '/monitoring', label: tr('Pemantauan perjalanan', 'Trip monitoring'), icon: 'activity', show: can('plan:view') },
+        { to: '/schedule', label: tr('Perjalanan & jadwal', 'Trips & schedule'), icon: 'calendar', show: can('request:view') },
       ],
     },
     {
-      title: tr('Manajemen armada', 'Fleet management'),
+      title: tr('Data', 'Data'),
       links: [
         { to: '/fleet/vehicles', label: tr('Kendaraan', 'Vehicles'), icon: 'truck', show: can('fleet:view') },
         { to: '/fleet/crew', label: tr('Sopir & kru', 'Drivers & crew'), icon: 'steering', show: can('fleet:view') && !can('employee:view') },
-      ],
-    },
-    {
-      title: tr('Pemantauan & laporan', 'Monitoring & reports'),
-      links: [
-        { to: '/monitoring', label: tr('Pemantauan perjalanan', 'Trip monitoring'), icon: 'activity', show: can('plan:view') },
-        { to: '/reports', label: tr('Laporan & analitik', 'Reports & analytics'), icon: 'chart', show: can('kpi:view') },
-      ],
-    },
-    {
-      title: tr('Data induk', 'Master data'),
-      links: [
         { to: '/customers', label: tr('Pelanggan', 'Customers'), icon: 'building', show: can('customer:view') },
         { to: '/employees', label: tr('Karyawan', 'Employees'), icon: 'idCard', show: can('employee:view') },
         { to: '/locations', label: tr('Lokasi', 'Locations'), icon: 'mapPin', show: can('location:view') },
       ],
     },
     {
-      title: tr('Administrasi', 'Administration'),
+      title: tr('Lainnya', 'More'),
       links: [
+        { to: '/reports', label: tr('Laporan & analitik', 'Reports & analytics'), icon: 'chart', show: can('kpi:view') },
         { to: '/admin/users', label: tr('Pengguna & peran', 'Users & roles'), icon: 'shield', show: can('admin:users-view') },
         { to: '/integrations/erp', label: tr('Integrasi ERP', 'ERP integration'), icon: 'plug', show: can('erp:log-view') },
+        { to: '/guide', label: tr('Buku panduan', 'Guide book'), icon: 'book' },
       ],
     },
-    { title: tr('Bantuan', 'Help'), links: [{ to: '/guide', label: tr('Buku panduan', 'Guide book'), icon: 'book' }] },
   ].map((g) => ({ ...g, links: g.links.filter((l) => l.show !== false) })).filter((g) => g.links.length)
 
   const handleLogout = async () => {
@@ -200,16 +190,16 @@ export function Layout() {
 
         <nav aria-label={tr('Menu utama', 'Main')} className={`flex-1 space-y-3 overflow-x-hidden overflow-y-auto px-2 pt-3 ${mini ? '[scrollbar-width:none]' : '[scrollbar-width:thin]'} pb-4`}>
           {groups.map((group) => (
-            <div key={group.title}>
-              <div className="relative">
+            <div key={group.links[0].to}>
+              {group.title && <div className="relative">
                 <p className={`nav-section ${fade}`}>{group.title}</p>
                 <span aria-hidden="true" className={`absolute inset-x-2 top-1/2 border-t border-line transition-opacity duration-200 motion-reduce:transition-none ${mini ? 'opacity-100' : 'opacity-0'}`} />
-              </div>
+              </div>}
               <ul className="space-y-px">
                 {group.links.map((l) => (
                   <li key={l.to}>
                     <NavLink to={l.to} end={l.end} title={mini ? l.label : undefined}
-                      className={({ isActive }) => `relative flex items-center gap-2.5 overflow-hidden rounded-lg px-[13px] py-1.5 text-[13px] font-medium transition-colors ${
+                      className={({ isActive }) => `relative flex items-center gap-2.5 overflow-hidden rounded-lg px-[13px] py-[7px] text-sm font-medium transition-colors ${
                         isActive ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}>
                       {({ isActive }) => (
                         <>
@@ -217,12 +207,11 @@ export function Layout() {
                           <span className={`flex-1 ${fade}`}>{l.label}</span>
                           {l.count != null && l.count > 0 && (
                             <>
-                              <span className={`min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums ${fade} ${
-                                l.alert ? 'bg-amber-100 text-amber-800' : isActive ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
-                                {l.count}<span className="sr-only">{l.alert ? tr(' menunggu tinjauan', ' awaiting review') : tr(' permintaan', ' requests')}</span>
+                              <span className={`min-w-6 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums bg-amber-100 text-amber-800 ${fade}`}>
+                                {l.count}<span className="sr-only">{tr(' menunggu tinjauan', ' awaiting review')}</span>
                               </span>
                               {/* On the narrow rail a dot says "something is waiting"; the number is in the label. */}
-                              {l.alert && <span aria-hidden="true" className={`absolute top-1 left-6 size-2 rounded-full bg-amber-500 ring-2 ring-white transition-opacity duration-200 motion-reduce:transition-none ${mini ? 'opacity-100' : 'opacity-0'}`} />}
+                              <span aria-hidden="true" className={`absolute top-1 left-6 size-2 rounded-full bg-amber-500 ring-2 ring-white transition-opacity duration-200 motion-reduce:transition-none ${mini ? 'opacity-100' : 'opacity-0'}`} />
                             </>
                           )}
                         </>
@@ -239,7 +228,7 @@ export function Layout() {
   }
 
   return (
-    <div className="min-h-screen" style={{ '--sidebar-width': collapsed ? '3.75rem' : '14.5rem' }}>
+    <div className="min-h-screen" style={{ '--sidebar-width': collapsed ? '3.75rem' : '15.5rem' }}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:shadow">{tr('Langsung ke konten', 'Skip to content')}</a>
 
       <aside className="print:hidden fixed inset-y-0 left-0 z-30 hidden w-[var(--sidebar-width)] border-r border-line bg-white transition-[width] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none lg:block">{sidebar(collapsed)}</aside>

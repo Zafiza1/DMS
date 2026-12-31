@@ -29,7 +29,7 @@ export default function TripTimes({ trip, estimate, readOnly, onEdit, onAutomati
               <span className="mb-1 flex items-center gap-1 text-xs font-medium text-slate-600">
                 <span className="truncate">{label}</span>
                 <Icon name={icon} className="order-first size-3.5 shrink-0 text-slate-400" />
-                {auto && <span className="ml-auto text-[11px] font-semibold text-emerald-700">{tr('Otomatis', 'Auto')}</span>}
+                {auto && <span className="ml-auto text-xs font-semibold text-emerald-700">{tr('Otomatis', 'Auto')}</span>}
               </span>
               <input type="datetime-local" value={trip[key] || ''} onChange={(e) => onEdit(key, e.target.value)} className="input" {...extra} />
             </label>

@@ -49,24 +49,23 @@ export default function WorkOrders() {
           : isLoading ? <div className="px-4"><Loading /></div>
             : rows.length === 0 ? <EmptyState icon="clipboard" title={tr('Tidak ada surat perintah kerja', 'No work orders')}>{tr('SPK terbit saat rencana distribusi disetujui.', 'They are issued when a distribution plan is approved.')}</EmptyState>
               : (
-                <TableColumns id="work-orders">
+                <TableColumns id="work-order-list">
                   <table className="table">
                     <caption className="sr-only">{tr('Surat perintah kerja', 'Work orders')}</caption>
                     <thead><tr>
                       <th scope="col">{tr('Nomor SPK', 'Work order')}</th><th scope="col">{tr('Tanggal', 'Date')}</th><th scope="col">{tr('Berangkat', 'Departure')}</th><th scope="col">{tr('Kendaraan', 'Vehicle')}</th>
-                      <th scope="col">{tr('Sopir', 'Driver')}</th><th scope="col">{tr('Kernet', 'Helpers')}</th><th scope="col">{tr('Rute', 'Route')}</th><th scope="col">{tr('Perjalanan', 'Trip')}</th><th scope="col">{tr('Rencana', 'Plan')}</th><th scope="col">Status</th>
+                      <th scope="col">{tr('Sopir', 'Driver')}</th><th scope="col">{tr('Kernet', 'Helpers')}</th><th scope="col">{tr('Rute', 'Route')}</th><th scope="col">{tr('Rencana', 'Plan')}</th><th scope="col">Status</th>
                     </tr></thead>
                     <tbody>
                       {rows.map((w) => (
                         <tr key={w.id}>
-                          <td><Link to={`/work-orders/${w.id}`} className="link font-mono whitespace-nowrap">{w.spkNo}</Link></td>
+                          <td><Link to={`/work-orders/${w.id}`} className="link font-mono whitespace-nowrap">{w.spkNo}</Link><p className="text-xs whitespace-nowrap text-slate-500">{w.tripCode}</p></td>
                           <td className="whitespace-nowrap">{formatDate(w.tripDate)}</td>
                           <td>{timeOf(w.departAt)}</td>
                           <td className="whitespace-nowrap">{w.vehicle?.plateNo || '—'}</td>
                           <td>{crewNames(w.crew, true) || (w.status === 'cancelled' ? '—' : <Badge tone="amber">{tr('Belum dipilih', 'Not chosen')}</Badge>)}</td>
                           <td>{crewNames(w.crew, false) || '—'}</td>
-                          <td className="max-w-72 truncate" title={w.route.join(' → ')}>{w.route.join(' → ') || '—'}</td>
-                          <td className="font-mono whitespace-nowrap">{w.tripCode}</td>
+                          <td className="max-w-56 truncate" title={w.route.join(' → ')}>{w.route.join(' → ') || '—'}</td>
                           <td><Link to={`/plans/${w.plan.id}`} className="link font-mono whitespace-nowrap">{w.plan.code}</Link></td>
                           <td><StatusBadge kind="trip" status={w.status} /></td>
                         </tr>

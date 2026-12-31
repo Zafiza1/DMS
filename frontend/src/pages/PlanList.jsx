@@ -18,13 +18,13 @@ function tripDates(summary) {
   return summary.firstDate === summary.lastDate ? show(summary.firstDate) : `${show(summary.firstDate)} – ${show(summary.lastDate)}`
 }
 
-/** Daftar rencana (SCR-09; T-033, T-080): filters in the URL, newest first, cursor pages; managers start on "menunggu persetujuan". */
+/** Daftar rencana (SCR-09; T-033, T-080): filters in the URL, newest first, cursor pages; people who only approve start on "menunggu persetujuan". */
 export default function PlanList() {
   const [params, setParams] = useSearchParams()
   const { can } = useAuth()
   const allowed = can(...VIEWERS)
   const effective = new URLSearchParams(params)
-  if (!params.has('status') && can('plan:approve')) effective.set('status', 'pending_approval') // default is a visible, removable chip
+  if (!params.has('status') && can('plan:approve') && !can('plan:build')) effective.set('status', 'pending_approval') // default is a visible, removable chip
   const query = planQuery(effective)
 
   const { data, isLoading, isFetching, error } = useQuery({

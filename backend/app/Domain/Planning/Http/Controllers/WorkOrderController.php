@@ -10,6 +10,7 @@ use App\Domain\Planning\Models\TripCrew;
 use App\Domain\Planning\Models\TripJob;
 use App\Domain\Planning\Models\TripStop;
 use App\Domain\Planning\Services\WorkOrderService;
+use App\Domain\Readiness\Services\StartGate;
 use App\Http\Controllers\Controller;
 use App\Support\Language\Language;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +21,7 @@ use Illuminate\Validation\ValidationException;
 /** Work orders (SPK): one per trip of an approved plan. */
 class WorkOrderController extends Controller
 {
-    public function __construct(private readonly WorkOrderService $orders) {}
+    public function __construct(private readonly WorkOrderService $orders, private readonly StartGate $gate) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -30,7 +31,10 @@ class WorkOrderController extends Controller
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'crew' => ['nullable', Rule::in(['missing', 'chosen'])],
+            'open' => ['nullable', 'boolean'], // trips still to depart, the next one first, with what blocks each
         ]);
+
+        $open = $request->boolean('open');
 
         $page = Trip::query()->with(['plan:id,code,status', 'vehicle:id,plate_no,type', 'crew.member:id,name', 'stops'])->whereNotNull('spk_no')
             ->when($filters['from'] ?? null, fn ($q, $day) => $q->whereDate('trip_date', '>=', $day))
@@ -43,10 +47,11 @@ class WorkOrderController extends Controller
                     ->orWhereRaw("LOWER(code) LIKE ? ESCAPE '!'", [$needle])
                     ->orWhereHas('vehicle', fn ($v) => $v->whereRaw("LOWER(plate_no) LIKE ? ESCAPE '!'", [$needle])));
             })
-            ->orderByDesc('spk_no')->cursorPaginate(50);
+            ->when($open, fn ($q) => $q->whereIn('status', [TripStatus::Planned, TripStatus::Assigned, TripStatus::Ready])->orderBy('trip_date')->orderBy('spk_no'), fn ($q) => $q->orderByDesc('spk_no'))
+            ->cursorPaginate($open ? 25 : 50);
 
         return response()->json([
-            'data' => collect($page->items())->map(fn (Trip $trip) => $this->head($trip))->all(),
+            'data' => collect($page->items())->map(fn (Trip $trip) => $this->head($trip) + ($open ? ['blockers' => $this->gate->evaluate($trip)->reasons] : []))->all(),
             'meta' => ['next_cursor' => $page->nextCursor()?->encode(), 'prev_cursor' => $page->previousCursor()?->encode()],
         ]);
     }
@@ -105,7 +110,7 @@ class WorkOrderController extends Controller
             'loadingAt' => $trip->loading_at?->toIso8601String(),
             'loadingNotes' => $trip->loading_notes,
             'notes' => $trip->plan->notes,
-            'stopList' => $trip->stops->map(fn (TripStop $s) => ['seq' => $s->seq, 'role' => $s->role->value, 'label' => $s->label, 'address' => $s->location?->address])->values(),
+            'stopList' => $trip->stops->map(fn (TripStop $s) => ['seq' => $s->seq, 'role' => $s->role->value, 'label' => $s->label, 'address' => $s->location?->address === 'Belum diisi' ? null : $s->location?->address])->values(),
             'goods' => $trip->jobs->filter(fn (TripJob $j) => $j->shipment !== null && $j->shipment->status !== ShipmentStatus::Cancelled)->flatMap(fn (TripJob $j) => $this->lines($j))->values(),
         ]]);
     }

@@ -22,7 +22,7 @@ export const GUIDE = [
     points: [
       ['Tombol Kolom di atas tabel menentukan kolom yang tampil. Pilihan disimpan untuk akun Anda di perangkat ini. Kolom pertama selalu tampil.', 'The Columns button above a table chooses the columns shown. The choice is kept for your account on this device. The first column always stays.'],
       ['Saringan tetap terpasang saat Anda pindah menu dan kembali lagi.', 'Filters stay in place when you leave a menu and come back.'],
-      ['Bahasa diganti lewat menu akun di kanan atas. Menu yang tampil mengikuti izin akun Anda.', 'Change the language in the account menu at the top right. The menus you see follow your permissions.'],
+      ['Bahasa diganti di kanan atas. Menu yang tampil mengikuti izin akun Anda.', 'Change the language at the top right. The menus you see follow your permissions.'],
       ['Tombol tanda tanya di kanan atas membuka bagian panduan untuk menu yang sedang dibuka.', 'The question mark at the top right opens the guide at the menu you are in.'],
     ],
   },
@@ -30,11 +30,9 @@ export const GUIDE = [
     id: 'dasbor', title: ['Dasbor', 'Dashboard'], path: '/dashboard',
     text: ['Ringkasan hari ini dan hal yang menunggu tindakan Anda.', 'Today at a glance and what waits for you.'],
     points: [
-      ['Alur permintaan: sebaran permintaan menurut tahap proses.', 'Request flow: requests by stage.'],
-      ['Peringatan prioritas: permintaan terlambat atau mendesak yang belum selesai.', 'Priority alerts: late or urgent requests that are not finished.'],
-      ['Perjalanan aktif dan pengiriman mendatang: perjalanan hari ini sampai lusa.', 'Active trips and upcoming deliveries: trips from today to the day after tomorrow.'],
-      ['Perlu dilengkapi: draf dan permintaan yang dikembalikan untuk revisi.', 'To complete: drafts and requests returned for revision.'],
-      ['Ketersediaan armada: status kendaraan saat ini. Kinerja pengiriman: 30 hari terakhir.', 'Fleet availability: vehicle status now. Delivery performance: the last 30 days.'],
+      ['Perlu dikerjakan: semua yang menunggu Anda, dari yang paling mendesak. Ketuk barisnya untuk membuka daftarnya.', 'To do: everything that waits for you, the most urgent first. Open a line to see its list.'],
+      ['Perjalanan hari ini sampai lusa: yang terlambat atau sedang di jalan tampil lebih dulu.', 'Trips today and the next two days: late trips and trips on the road come first.'],
+      ['Ketersediaan armada: status kendaraan saat ini. Kinerja: 30 hari terakhir.', 'Fleet availability: vehicle status now. Performance: the last 30 days.'],
     ],
   },
   {
@@ -105,12 +103,14 @@ export const GUIDE = [
     points: [
       ['Kendaraan yang sudah kembali dapat dipakai lagi pada hari yang sama.', 'A vehicle that is back can be used again on the same day.'],
       ['Tanda “?” berarti jam kembali belum diisi, sehingga kendaraan dianggap terpakai sepanjang hari.', 'A “?” means the return time is missing, so the vehicle counts as used all day.'],
+      ['Perjalanan lebih dari satu hari ditandai panah: “08.00 →” di hari berangkat dan “→ 21.50” di hari kembali.', 'A trip over more than one day has an arrow: “08.00 →” on the day it leaves and “→ 21.50” on the day it returns.'],
+      ['Kru tanpa jadwal disembunyikan; tombol di bawah tabel menampilkannya.', 'Crew without a schedule are hidden; the button below the table shows them.'],
       ['Perawatan, kerusakan, dan cuti ikut ditampilkan.', 'Maintenance, breakdowns and leave are shown too.'],
     ],
   },
   {
     id: 'kesiapan', title: ['Kesiapan perjalanan', 'Trip readiness'], path: '/readiness', match: ['readiness'],
-    text: ['Peringatan dari pengecekan harian untuk perjalanan yang sudah disetujui dan belum berangkat, dan hal yang menghalangi keberangkatan.', 'Warnings of the daily check for approved trips that have not departed, and what keeps a trip from departing.'],
+    text: ['Perjalanan yang menunggu berangkat beserta yang masih kurang, dan peringatan dokumen dari pengecekan harian.', 'Trips waiting to depart with what is still missing, and document warnings of the daily check.'],
     points: [
       ['Kehadiran kru pada perjalanan: sopir absen dari aplikasi lapangan. Supervisor dapat mencatatnya untuk kru tanpa HP.', 'Crew check-in on the trip: done by the driver in the field app. A Supervisor can record it for crew without a phone.'],
       ['Daftar periksa kendaraan: diisi sopir di aplikasi lapangan. Butir penting yang gagal menghalangi keberangkatan.', 'Vehicle checklist: filled in by the driver in the field app. A failed critical item stops the departure.'],
@@ -143,6 +143,7 @@ export const GUIDE = [
     id: 'pemantauan', title: ['Pemantauan perjalanan', 'Trip monitoring'], path: '/monitoring', match: ['monitoring'],
     text: ['Perjalanan hari ini, diperbarui otomatis setiap menit.', 'Today’s trips, refreshed every minute.'],
     points: [
+      ['Perjalanan hari sebelumnya yang belum berangkat atau belum kembali tetap tampil di hari ini beserta tanggalnya.', 'Trips of earlier days that never departed or never came back stay in today’s list with their date.'],
       ['Lihat progres titik dan tugas, laporan terakhir dari kru, dan perjalanan yang perlu perhatian.', 'See the progress of stops and jobs, the last report of the crew and trips that need attention.'],
     ],
   },

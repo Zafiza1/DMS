@@ -3,6 +3,7 @@
 namespace App\Domain\Planning\Monitoring;
 
 use App\Http\Controllers\Controller;
+use App\Support\BusinessDay;
 use App\Support\Language\Language;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +24,7 @@ class KpiReportController extends Controller
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
         ]);
 
-        $to = isset($filters['to']) ? CarbonImmutable::parse($filters['to']) : CarbonImmutable::today();
+        $to = isset($filters['to']) ? CarbonImmutable::parse($filters['to']) : BusinessDay::today();
         $from = isset($filters['from']) ? CarbonImmutable::parse($filters['from']) : $to->subDays(29);
         if ($from->gt($to)) {
             throw ValidationException::withMessages(['from' => Language::pick('Tanggal awal harus sebelum tanggal akhir.', 'The start date must be before the end date.')]);

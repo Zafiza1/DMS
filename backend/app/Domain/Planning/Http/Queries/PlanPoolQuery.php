@@ -12,10 +12,10 @@ use App\Domain\Requests\Enums\CargoClass;
 use App\Domain\Requests\Enums\RequestPriority;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Models\DistributionRequest;
+use App\Support\BusinessDay;
 use App\Support\Language\Language;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -105,8 +105,8 @@ class PlanPoolQuery
             ->when(isset($f['type']), fn ($q) => $q->whereHas('requestType', fn ($t) => $t->whereIn('code', $this->list($f['type']))))
             ->when(isset($f['department']), fn ($q) => $this->departments($q, $f['department']))
             ->when($priorities !== null, fn ($q) => $q->whereIn('priority', $priorities))
-            ->when(isset($f['neededFrom']), fn ($q) => $q->where('needed_by', '>=', Carbon::parse($f['neededFrom'])))
-            ->when(isset($f['neededTo']), fn ($q) => $q->where('needed_by', '<=', $this->upper($f['neededTo'])))
+            ->when(isset($f['neededFrom']), fn ($q) => $q->where('needed_by', '>=', BusinessDay::bound($f['neededFrom'], false)))
+            ->when(isset($f['neededTo']), fn ($q) => $q->where('needed_by', '<=', BusinessDay::bound($f['neededTo'], true)))
             ->when(isset($f['region']), fn ($q) => $q->whereHas('locations', fn ($l) => $l->whereIn(
                 'location_id', Location::query()->whereRaw('lower(region) = ?', [LocationKey::normalise($f['region'])])->select('id'))))
             ->when(isset($f['locationId']), fn ($q) => $q->whereHas('locations', fn ($l) => $l->where('location_id', $f['locationId'])))
@@ -142,13 +142,6 @@ class PlanPoolQuery
             ->orWhereRaw("LOWER(distribution_requests.business_ref_no) LIKE ? ESCAPE '!'", [$needle])
             ->orWhereRaw("LOWER(distribution_requests.requester_name) LIKE ? ESCAPE '!'", [$needle])
             ->orWhereHas('locations', fn ($l) => $l->whereRaw("LOWER(location_name) LIKE ? ESCAPE '!'", [$needle])));
-    }
-
-    private function upper(string $value): Carbon
-    {
-        $date = Carbon::parse($value);
-
-        return strlen($value) <= 10 ? $date->endOfDay() : $date;
     }
 
     /**

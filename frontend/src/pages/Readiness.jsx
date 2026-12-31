@@ -3,11 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { clearReadinessWarning, listReadinessWarnings } from '../api/fleet'
+import { listWorkOrders } from '../api/workOrders'
 import { useAuth } from '../auth/AuthContext'
 import TableColumns from '../components/TableColumns'
 import { Alert, Badge, Card, EmptyState, Loading, PageHeader, Segmented } from '../components/ui'
 import { formatDate, formatDateTime } from '../format'
+import { violationTitle } from '../labels'
 import { SUPERVISOR_ONLY, retryNetworkOnly } from './FleetModel'
+import { crewNames, timeOf } from './WorkOrderModel'
 
 export const WARNING_LABELS = {
   get VEHICLE_DOCUMENT_EXPIRED() { return tr('Dokumen kendaraan kedaluwarsa', 'Vehicle document expired') },
@@ -46,12 +49,13 @@ export default function Readiness() {
   return (
     <div className="space-y-3">
       <PageHeader title={tr('Kesiapan perjalanan', 'Trip readiness')} />
-      <Segmented label="Status" value={status} onChange={setStatus}
-        options={[['open', tr('Terbuka', 'Open')], ['resolved', tr('Selesai', 'Resolved')], ['all', tr('Semua', 'All')]]} />
+      {can('trip:view') && <Departures />}
       {error && <Alert tone="error">{tr('Peringatan tidak dapat dimuat', 'Warnings could not be loaded')}: {error.message}</Alert>}
-      <Card bodyClassName="">
+      <Card bodyClassName="" title={tr('Peringatan dokumen dan pemeriksaan', 'Document and check warnings')}
+        actions={<Segmented label="Status" value={status} onChange={setStatus}
+          options={[['open', tr('Terbuka', 'Open')], ['resolved', tr('Selesai', 'Resolved')], ['all', tr('Semua', 'All')]]} />}>
         {isLoading ? <div className="px-4"><Loading label={tr('Memuat peringatan…', 'Loading warnings…')} /></div> : rows.length === 0 ? (
-          <EmptyState icon="checkCircle" title={tr('Tidak ada peringatan', 'No warnings')}>{tr('Semua perjalanan yang akan datang memenuhi syarat kesiapan.', 'All upcoming trips meet the readiness rules.')}</EmptyState>
+          <EmptyState icon="checkCircle" title={tr('Tidak ada peringatan', 'No warnings')}>{tr('Tidak ada dokumen kedaluwarsa atau butir pemeriksaan yang gagal.', 'No expired documents or failed checklist items.')}</EmptyState>
         ) : (
           <TableColumns id="readiness">
             <table className="table">
@@ -73,6 +77,50 @@ export default function Readiness() {
         )}
       </Card>
     </div>
+  )
+}
+
+/** Approved trips that still have to depart, the next one first, with what is missing on each. */
+function Departures() {
+  const { data, isLoading, error } = useQuery({ queryKey: ['work-orders', 'open'], queryFn: () => listWorkOrders('open=1'), retry: retryNetworkOnly })
+  const rows = data?.data || []
+  return (
+    <Card title={tr('Menunggu berangkat', 'Waiting to depart')} bodyClassName="">
+      {error ? <div className="p-4"><Alert tone="error">{tr('Perjalanan tidak dapat dimuat', 'Trips could not be loaded')}: {error.message}</Alert></div>
+        : isLoading ? <div className="px-4"><Loading /></div>
+          : rows.length === 0 ? <EmptyState icon="truck" title={tr('Tidak ada perjalanan yang menunggu berangkat', 'No trips waiting to depart')} />
+            : (
+              <ul className="divide-y divide-line">
+                {rows.map((w) => <Departure key={w.id} w={w} />)}
+              </ul>
+            )}
+      {data?.meta?.next_cursor && <p className="border-t border-line px-5 py-3 text-sm text-slate-500">{tr(`Menampilkan ${rows.length} perjalanan terdekat. `, `Showing the next ${rows.length} trips. `)}<Link to="/work-orders" className="link">{tr('Semua surat perintah kerja', 'All work orders')}</Link></p>}
+    </Card>
+  )
+}
+
+function Departure({ w }) {
+  const driver = crewNames(w.crew, true)
+  // Without a driver nobody can check in, so choosing the crew is the one thing to do first.
+  const missing = driver ? w.blockers : w.blockers.filter((code) => code !== 'CREW_NOT_CHECKED_IN')
+  return (
+    <li className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3.5" data-testid="departure-row">
+      <div className="w-32 shrink-0">
+        <p className="text-sm font-semibold text-slate-900">{formatDate(w.tripDate)}</p>
+        <p className="text-xs text-slate-500">{timeOf(w.departAt)}</p>
+      </div>
+      <div className="min-w-48 flex-1">
+        <p className="text-sm font-medium text-slate-900">{w.vehicle?.plateNo || '—'} · {driver || tr('Sopir belum dipilih', 'No driver chosen')}</p>
+        <p className="text-xs text-slate-500">{w.spkNo} · {w.tripCode}</p>
+      </div>
+      <div className="flex flex-1 basis-72 flex-wrap gap-1.5">
+        {!driver && <Badge tone="red">{tr('Belum punya sopir', 'No driver')}</Badge>}
+        {missing.map((code) => <Badge key={code} tone="amber">{violationTitle(code)}</Badge>)}
+        {w.blockers.length === 0 && <Badge tone="emerald">{tr('Siap berangkat', 'Ready to depart')}</Badge>}
+      </div>
+      {driver ? <Link to={`/readiness/trips/${w.id}?plan=${w.plan.id}`} className="btn btn-secondary">{tr('Lengkapi', 'Complete')}</Link>
+        : <Link to={`/work-orders/${w.id}`} className="btn btn-secondary">{tr('Pilih sopir', 'Choose driver')}</Link>}
+    </li>
   )
 }
 

@@ -18,13 +18,14 @@ use App\Domain\Planning\Enums\TripStatus;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Services\TripLogins;
 use App\Models\User;
+use App\Support\BusinessDay;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Routing\Controller;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
@@ -56,7 +57,7 @@ class CrewMemberController extends Controller
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $today = now()->startOfDay();
+        $today = BusinessDay::today();
         $crew = CrewMember::query()
             ->when(isset($filters['role']), fn ($q) => $q->where('role', $filters['role']))
             ->when(isset($filters['active']), fn ($q) => $q->where('is_active', $request->boolean('active')))
@@ -77,7 +78,7 @@ class CrewMemberController extends Controller
      * Readiness today (FR-025): `ready` = active, not on leave today and, for a driver, SIM not expired (a driver
      * without a recorded expiry is not tracked, as in the planning engine); `not_ready` is the complement.
      */
-    private function readiness(Builder $query, string $readiness, Carbon $today): void
+    private function readiness(Builder $query, string $readiness, CarbonInterface $today): void
     {
         $ready = fn (Builder $q) => $q->where('is_active', true)
             ->whereNotExists(fn ($l) => $l->selectRaw('1')->from('crew_leaves')
@@ -179,8 +180,8 @@ class CrewMemberController extends Controller
         return Trip::query()
             ->where(fn ($q) => $q->whereIn('id', DB::table('trip_crew')->where('crew_member_id', $crew->id)->select('trip_id'))
                 ->when($crew->user_id !== null, fn ($q) => $q->orWhere('driver_id', $crew->user_id)))
-            ->whereDate('trip_date', '>=', now()->toDateString())
-            ->whereDate('trip_date', '<=', now()->addDays(VehicleExpiryService::NEAR_TRIP_DAYS)->toDateString())
+            ->whereDate('trip_date', '>=', BusinessDay::today()->toDateString())
+            ->whereDate('trip_date', '<=', BusinessDay::today()->addDays(VehicleExpiryService::NEAR_TRIP_DAYS)->toDateString())
             ->whereNotIn('status', [TripStatus::Cancelled->value, TripStatus::Closed->value])
             ->whereHas('plan', fn ($q) => $q->whereIn('status', [PlanStatus::Draft->value, PlanStatus::PendingApproval->value, PlanStatus::Active->value]))
             ->exists();
