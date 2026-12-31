@@ -470,9 +470,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/Requests.jsx": {
-    "mtime": 1798705603.872976,
-    "seen": 1798705885.185913,
-    "ast_hash": "21d92852ca13ff9c32891dc43424d078",
+    "mtime": 1798707232.110969,
+    "seen": 1798707478.3699398,
+    "ast_hash": "3b39b736ccb525c9392bb711896572e9",
     "semantic_hash": ""
   },
   "frontend/vite.config.js": {
@@ -5312,15 +5312,15 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/Dashboard.jsx": {
-    "mtime": 1798705453.6953447,
-    "seen": 1798705885.1786058,
-    "ast_hash": "4c2c0c2bc39267c87beea99dd2812b5d",
+    "mtime": 1798707232.1099696,
+    "seen": 1798707478.3606794,
+    "ast_hash": "339d6347ff1b472f2e0d3cb87e2f7fc3",
     "semantic_hash": ""
   },
   "frontend/src/pages/DashboardModel.js": {
-    "mtime": 1798705210.8608258,
-    "seen": 1798705885.1786091,
-    "ast_hash": "1e5dadf433bbf417a06392f29e3ddf69",
+    "mtime": 1798707232.1099696,
+    "seen": 1798707478.3606822,
+    "ast_hash": "32bde7a1ace28c215974d21f7f191cbe",
     "semantic_hash": ""
   },
   "frontend/src/pages/FleetCrewDetail.jsx": {
@@ -5426,9 +5426,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/Reports.jsx": {
-    "mtime": 1798705210.821472,
-    "seen": 1798705885.1847825,
-    "ast_hash": "16def16b4638d939ef360a04e4d89644",
+    "mtime": 1798707232.1089673,
+    "seen": 1798707478.3685148,
+    "ast_hash": "bb7776322e35adc367c19d1621de0f6f",
     "semantic_hash": ""
   },
   "frontend/src/pages/ReportsModel.js": {
@@ -5444,9 +5444,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/RequestListModel.test.js": {
-    "mtime": 1798705526.6604304,
-    "seen": 1798705885.1855893,
-    "ast_hash": "7fe803bec7afa804e70b3985e27cc787",
+    "mtime": 1798707232.111976,
+    "seen": 1798707478.3694623,
+    "ast_hash": "c07eba41ed9569178d6eee7656ff2f66",
     "semantic_hash": ""
   },
   "frontend/src/pages/RequestModel.js": {
@@ -7328,9 +7328,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/guideContent.js": {
-    "mtime": 1798705453.6953447,
-    "seen": 1798705885.1870577,
-    "ast_hash": "799c452e948503acc12547016da837df",
+    "mtime": 1798707232.111976,
+    "seen": 1798707478.371517,
+    "ast_hash": "de23483b4f1f17e132000c0d2ad6cd81",
     "semantic_hash": ""
   },
   "backend/app/Support/BusinessDay.php": {
@@ -7343,6 +7343,12 @@
     "mtime": 1798705022.4257824,
     "seen": 1798705885.1127024,
     "ast_hash": "9f1f3e0b786c178b8dde30f58b5a076b",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/DailyChart.jsx": {
+    "mtime": 1798707232.1089673,
+    "seen": 1798707478.341235,
+    "ast_hash": "ef3a49029d1690452177c32324b3c5ce",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
