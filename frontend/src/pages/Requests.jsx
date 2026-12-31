@@ -253,7 +253,7 @@ export default function Requests() {
                         </td>
                         <td>
                           <PriorityBadge priority={r.priority} />
-                          {r.urgentReason && <p className="mt-0.5 max-w-40 truncate text-xs text-red-700" title={r.urgentReason}>{r.urgentReason}</p>}
+                          {r.urgentReason && <p className="mt-0.5 max-w-24 truncate text-xs text-red-700" title={r.urgentReason}>{r.urgentReason}</p>}
                         </td>
                         <td>
                           <StatusBadge status={r.status} />

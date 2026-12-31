@@ -30,6 +30,8 @@ export const GUIDE = [
     id: 'dasbor', title: ['Dasbor', 'Dashboard'], path: '/dashboard',
     text: ['Ringkasan hari ini dan hal yang menunggu tindakan Anda.', 'Today at a glance and what waits for you.'],
     points: [
+      ['Kotak angka di atas: jumlah permintaan menurut tahap dan yang terlambat. Ketuk untuk membuka daftarnya.', 'Numbers at the top: requests by stage and the late ones. Open one to see its list.'],
+      ['30 hari terakhir: permintaan atau perjalanan per hari. Arahkan ke batang untuk melihat angkanya.', 'The last 30 days: requests or trips per day. Point at a bar to read its number.'],
       ['Perlu dikerjakan: semua yang menunggu Anda, dari yang paling mendesak. Ketuk barisnya untuk membuka daftarnya.', 'To do: everything that waits for you, the most urgent first. Open a line to see its list.'],
       ['Perjalanan hari ini sampai lusa: yang terlambat atau sedang di jalan tampil lebih dulu.', 'Trips today and the next two days: late trips and trips on the road come first.'],
       ['Ketersediaan armada: status kendaraan saat ini. Kinerja: 30 hari terakhir.', 'Fleet availability: vehicle status now. Performance: the last 30 days.'],

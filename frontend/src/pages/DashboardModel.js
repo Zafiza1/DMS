@@ -14,10 +14,21 @@ export function todoOf({ can, counts, plans = [], orders = [], trips = [] }) {
     can('trip:assign') && { key: 'crew', to: '/work-orders?crew=missing', icon: 'users', urgent: true, count: orders.filter((o) => !o.crew.some((c) => c.role === 'driver')).length, label: tr('Surat perintah kerja belum punya sopir', 'Work orders without a driver') },
     can('request:validate') && { key: 'review', to: '/requests?tab=pending', icon: 'inbox', count: n('pending'), label: tr('Permintaan menunggu tinjauan', 'Requests waiting for review') },
     can('plan:approve') && { key: 'approve', to: '/plans?status=pending_approval', icon: 'clipboardCheck', count: status('pending_approval'), label: tr('Rencana menunggu persetujuan', 'Plans waiting for approval') },
-    can('plan:build') && { key: 'ready', to: '/requests?tab=ready', icon: 'route', count: n('ready'), label: tr('Permintaan siap direncanakan', 'Requests ready to plan') },
     can('plan:build') && { key: 'drafts', to: '/plans?status=draft', icon: 'route', count: status('draft'), label: tr('Draf rencana belum diajukan', 'Draft plans not submitted yet') },
     can('request:enter') && { key: 'complete', to: '/requests?tab=draft', icon: 'filePlus', count: n('draft'), label: tr('Permintaan perlu dilengkapi', 'Requests to complete') },
   ].filter((t) => t && t.count > 0)
+}
+
+/** The headline numbers of the requests; each opens its list. What waits for a person is in the to-do list, not here. */
+export function requestTiles(counts) {
+  const value = (n) => (counts?.byStatus ? n() : null)
+  return [
+    { key: 'total', to: '/requests', icon: 'inbox', tone: 'bg-slate-100 text-slate-600', label: tr('Total permintaan', 'Total requests'), value: value(() => tabCount(counts, 'all')) },
+    { key: 'ready', to: '/requests?tab=ready', icon: 'route', tone: 'bg-blue-50 text-blue-600', label: tr('Siap direncanakan', 'Ready to plan'), value: value(() => tabCount(counts, 'ready')) },
+    { key: 'progress', to: '/requests?tab=progress', icon: 'truck', tone: 'bg-indigo-50 text-indigo-600', label: tr('Dalam proses', 'In progress'), value: value(() => tabCount(counts, 'progress')) },
+    { key: 'completed', to: '/requests?tab=completed', icon: 'checkCircle', tone: 'bg-emerald-50 text-emerald-600', label: tr('Selesai', 'Completed'), value: value(() => tabCount(counts, 'completed')) },
+    { key: 'overdue', to: '/requests?overdue=1', icon: 'clock', tone: 'bg-red-50 text-red-600', label: tr('Terlambat', 'Overdue'), value: value(() => counts.overdue || 0) },
+  ]
 }
 
 const FLEET = [
