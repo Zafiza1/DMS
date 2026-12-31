@@ -5,7 +5,7 @@ import { POOL_FILTER_KEYS } from './components/plan/cylinderModel'
  * Filters stay when someone leaves a list and comes back (owner request 2026-12-30). They live in the tab's session
  * storage, per user, so they end with the tab and never reach the next person on the same computer.
  */
-const LISTS = ['/requests', '/plans', '/plans/new', '/schedule', '/readiness', '/fleet/vehicles', '/fleet/crew', '/monitoring', '/reports', '/customers', '/employees', '/locations']
+const LISTS = ['/requests', '/requests/history', '/plans', '/plans/new', '/schedule', '/readiness', '/fleet/vehicles', '/fleet/crew', '/monitoring', '/reports', '/customers', '/employees', '/locations']
 const keyOf = (userId, name) => `dms.filters.${userId}.${name}`
 
 function read(key) {

@@ -5,6 +5,7 @@ namespace App\Domain\Requests\Http\Controllers;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Exceptions\RequestProblem;
 use App\Domain\Requests\Http\Queries\ManualIntakeControlQuery;
+use App\Domain\Requests\Http\Queries\RequestHistoryQuery;
 use App\Domain\Requests\Http\Queries\RequestListQuery;
 use App\Domain\Requests\Http\Requests\CancelDistributionRequest;
 use App\Domain\Requests\Http\Requests\StoreDistributionRequest;
@@ -56,6 +57,14 @@ class DistributionRequestController extends Controller
         $this->authorize('viewAny', DistributionRequest::class);
 
         return response()->json(['data' => $list->summary($request, $request->user())]);
+    }
+
+    /** Log of every step of every request, or of one request with `?request=`. */
+    public function history(Request $request, RequestHistoryQuery $history): JsonResponse
+    {
+        $this->authorize('viewAny', DistributionRequest::class);
+
+        return response()->json($history->page($request));
     }
 
     /** Manual requests without evidence and the urgent share per enterer (FR-003a). */

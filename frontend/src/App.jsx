@@ -27,6 +27,7 @@ const PlanDetail = lazy(() => import('./pages/PlanDetail'))
 const PlanList = lazy(() => import('./pages/PlanList'))
 const RequestDetail = lazy(() => import('./pages/RequestDetail'))
 const RequestForm = lazy(() => import('./pages/RequestForm'))
+const RequestHistory = lazy(() => import('./pages/RequestHistory'))
 const Requests = lazy(() => import('./pages/Requests'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const MasterList = lazy(() => import('./pages/MasterList'))
@@ -114,6 +115,7 @@ export default function App() {
               <Route path=":id" element={<MasterRecord key={kind} kind={kind} />} />
             </Route>
           ))}
+          <Route path="/requests/history" element={<RequestHistory />} />
           <Route path="/requests/new" element={<RequestForm />} />
           <Route path="/requests/:id" element={<RequestDetail />} />
           <Route path="/requests/:id/edit" element={<RequestForm />} />

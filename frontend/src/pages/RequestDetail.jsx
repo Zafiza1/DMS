@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { cancelRequest, dismissWarning, getRequest, openAttachment, submitRequest, validateRequest } from '../api/requests'
+import { cancelRequest, dismissWarning, getRequest, listRequestHistory, openAttachment, submitRequest, validateRequest } from '../api/requests'
 import { useAuth } from '../auth/AuthContext'
+import TableColumns from '../components/TableColumns'
 import { ApiError, Banner, ErrorState, Field, LoadingState } from '../components/feedback'
 import Icon from '../components/Icon'
 import SourceBadge from '../components/SourceBadge'
@@ -10,10 +11,11 @@ import ErpPickups from '../components/ErpPickups'
 import { Badge, Card, Details, PageHeader, PriorityBadge, ProgressTracker, StatusBadge } from '../components/ui'
 import { CARGO_CLASSES } from '../constants'
 import { formatDateTime, formatQty } from '../format'
+import { historyAction, historyActor, historyDetail } from './RequestHistoryModel'
 import { tr } from '../i18n'
-import { APPROVAL_ACTIONS, LOCATION_ROLES, REQUEST_NEXT, pick, priority as priorityInfo, typeName } from '../labels'
+import { REQUEST_NEXT, priority as priorityInfo, typeName } from '../labels'
 import {
-  CARGO_FIELDS, CARGO_RESOURCE_KEYS, EDITABLE_STATUSES, ENTRY_ROLES, SENT_BACK_STATUSES, URGENT_REASON_MAX, URGENT_REASON_MIN, VALIDATE_ROLES, apiFieldErrors, cargoGap, missingCargo, noteOf,
+  CARGO_FIELDS, CARGO_RESOURCE_KEYS, EDITABLE_STATUSES, ENTRY_ROLES, SENT_BACK_STATUSES, URGENT_REASON_MAX, URGENT_REASON_MIN, VALIDATE_ROLES, apiFieldErrors, cargoGap, customerStopLabel, customerStops, missingCargo, noteOf,
 } from './RequestModel'
 
 const STEPS = [
@@ -173,6 +175,7 @@ export default function RequestDetail() {
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['request', id] })
     qc.invalidateQueries({ queryKey: ['requests'] })
+    qc.invalidateQueries({ queryKey: ['request-history'] })
   }
   const submit = useMutation({ mutationFn: () => submitRequest(id), onSuccess: refresh })
   const cancel = useMutation({ mutationFn: () => cancelRequest(id, cancelNote.trim()), onSuccess: () => { setAskCancel(false); refresh() } })
@@ -267,7 +270,7 @@ export default function RequestDetail() {
                 )
               })}
             </dl>
-            <div className="relative overflow-x-auto">
+            <TableColumns id="request-items">
               <table className="table">
                 <caption className="sr-only">{tr('Barang muatan', 'Cargo items')}</caption>
                 <thead><tr><th scope="col">#</th><th scope="col">{tr('Barang', 'Item')}</th><th scope="col" className="text-right">{tr('Jumlah', 'Qty')}</th><th scope="col" className="text-right">{tr('Berat', 'Weight')}</th><th scope="col">{tr('Kelas', 'Class')}</th></tr></thead>
@@ -283,15 +286,14 @@ export default function RequestDetail() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableColumns>
           </Card>
 
-          <Card title={tr('Rute', 'Route')}>
+          <Card title={customerStopLabel(r.type?.code)}>
             <ol className="relative space-y-3 border-l-2 border-dashed border-slate-200 pl-6">
-              {(r.locations || []).map((l, i) => (
+              {customerStops(r.locations, r.type?.code).map((l, i) => (
                 <li key={l.id} className="relative">
                   <span aria-hidden="true" className="absolute top-0 -left-[33px] flex size-6 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold text-white">{i + 1}</span>
-                  <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{pick(LOCATION_ROLES, l.role)}</p>
                   <p className="font-medium text-slate-900">{l.locationName}</p>
                   {l.address && <p className="text-sm text-slate-600">{l.address}</p>}
                   <p className="mt-0.5 flex flex-wrap gap-x-4 text-xs text-slate-500">
@@ -359,23 +361,33 @@ export default function RequestDetail() {
           </Card>
 
           <Card title={tr('Riwayat', 'History')}>
-            {(r.approvals || []).length === 0 ? <p className="text-sm text-slate-500">{tr('Belum ada keputusan.', 'No decisions yet.')}</p> : (
-              <ol className="space-y-3">
-                {r.approvals.map((a) => (
-                  <li key={a.id} className="flex gap-3">
-                    <span className="mt-1.5 size-2 shrink-0 rounded-full bg-blue-500" aria-hidden="true" />
-                    <div className="text-sm">
-                      <p><span className="font-medium text-slate-900">{APPROVAL_ACTIONS[a.action] || a.action}</span> <span className="text-slate-500">{tr('oleh', 'by')} {a.approver?.name}</span></p>
-                      <p className="text-xs text-slate-500">{formatDateTime(a.decidedAt)}</p>
-                      {a.note && <p className="mt-1 rounded-md bg-slate-50 px-2 py-1 text-slate-600">“{a.note}”</p>}
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
+            <HistoryCard id={r.id} />
           </Card>
         </div>
       </div>
     </div>
+  )
+}
+
+/** The last steps of this request; the full log has its own menu. */
+function HistoryCard({ id }) {
+  const { data, isLoading, error } = useQuery({ queryKey: ['request-history', 'request', id], queryFn: () => listRequestHistory(new URLSearchParams({ request: id, limit: 50 })) })
+  const rows = data?.data || []
+  if (isLoading) return <LoadingState />
+  if (error) return <ApiError error={error} />
+  if (rows.length === 0) return <p className="text-sm text-slate-500">{tr('Belum ada riwayat.', 'No history yet.')}</p>
+  return (
+    <ol className="max-h-96 space-y-3 overflow-y-auto">
+      {rows.map((h) => (
+        <li key={h.id} className="flex gap-3 text-sm">
+          <span className="mt-1.5 size-2 shrink-0 rounded-full bg-blue-500" aria-hidden="true" />
+          <div className="min-w-0">
+            <p><span className="font-medium text-slate-900">{historyAction(h)}</span> <span className="text-slate-500">{tr('oleh', 'by')} {historyActor(h)}</span></p>
+            <p className="text-xs text-slate-500">{formatDateTime(h.at)}</p>
+            {historyDetail(h) && <p className="text-xs text-slate-600">{historyDetail(h)}</p>}
+          </div>
+        </li>
+      ))}
+    </ol>
   )
 }

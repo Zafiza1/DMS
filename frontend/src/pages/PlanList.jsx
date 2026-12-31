@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { fetchPlans } from '../api/plans'
 import { useAuth } from '../auth/AuthContext'
+import TableColumns from '../components/TableColumns'
 import Icon from '../components/Icon'
 import { Alert, Card, EmptyState, Loading, PageHeader, Pagination, StatusBadge } from '../components/ui'
 import { planStatus } from '../labels'
@@ -65,8 +66,7 @@ export default function PlanList() {
   return (
     <div>
       <PageHeader
-        title={tr('Daftar rencana', 'Plan list')}
-        description={tr('Pantau status, setujui, atau buka rencana yang sudah disimpan.', 'Follow, approve or open the plans that were saved.')}
+        title={tr('Rencana distribusi', 'Distribution plans')}
         actions={builder && <Link to="/plans/new" className="btn btn-primary"><Icon name="plus" />{tr('Rencana baru', 'New plan')}</Link>}
       />
 
@@ -127,7 +127,7 @@ export default function PlanList() {
             {chips.length ? tr('Ubah atau hapus filter.', 'Change or clear the filters.') : tr('Rencana muncul di sini setelah disimpan.', 'Plans appear here once saved.')}
           </EmptyState>
         ) : (
-          <div className="relative overflow-x-auto">
+          <TableColumns id="plans">
             <table className="table">
               <caption className="sr-only">{tr('Rencana distribusi', 'Distribution plans')}</caption>
               <thead>
@@ -155,7 +155,7 @@ export default function PlanList() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableColumns>
         )}
         <Pagination meta={data?.meta} onGo={goTo} />
       </Card>

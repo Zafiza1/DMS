@@ -123,6 +123,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/requests/control-view', [DistributionRequestController::class, 'controlView']);
         Route::get('/requests/erp-items', [ItemController::class, 'index'])->middleware('throttle:60,1,erp-items');
         Route::get('/requests/summary', [DistributionRequestController::class, 'summary']);
+        Route::get('/requests/history', [DistributionRequestController::class, 'history']);
         // Status-based trip monitoring and KPI report (UI redesign P2/P3; SECURITY-PLAN ST-01, API-SPEC §5.7).
         Route::get('/trips', [TripMonitorController::class, 'index'])->middleware('throttle:60,1');
         Route::get('/reports/kpis', [KpiReportController::class, 'index'])->middleware('throttle:30,1');

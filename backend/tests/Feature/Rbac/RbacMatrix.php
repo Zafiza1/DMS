@@ -186,6 +186,7 @@ final class RbacMatrix
             ]),
             'GET /requests/erp-items' => self::row('office', 'request:enter', 'office', [['roles' => [self::DA], 'ok' => 422]]),
             'GET /requests/summary' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'GET /requests/history' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),
             'GET /trips' => self::row('office', 'plan:view', 'office', [['roles' => $W4, 'ok' => 200]]),
             'GET /reports/kpis' => self::row('office', 'kpi:view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),
             'GET /requests/control-view' => self::row('office', 'request:control-view', 'office', [['roles' => [self::SA, self::MG], 'ok' => 200]]),

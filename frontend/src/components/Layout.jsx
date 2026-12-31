@@ -16,7 +16,7 @@ import { Loading } from './ui'
 const SECTIONS = {
   dashboard: [['Dasbor', 'Dashboard'], '/dashboard'],
   requests: [['Semua permintaan', 'All requests'], '/requests'],
-  plans: [['Daftar rencana', 'Plan list'], '/plans'],
+  plans: [['Rencana distribusi', 'Distribution plans'], '/plans'],
   schedule: [['Perjalanan & jadwal', 'Trips & schedule'], '/schedule'],
   readiness: [['Kesiapan perjalanan', 'Trip readiness'], '/readiness'],
   fleet: [['Armada', 'Fleet'], '/fleet/vehicles'],
@@ -34,7 +34,7 @@ const SECTIONS = {
   erp: [['ERP', 'ERP'], '/integrations/erp'],
   connection: [['Koneksi', 'Connection'], null],
 }
-const ACTIONS = { new: ['Baru', 'New'], edit: ['Ubah', 'Edit'] }
+const ACTIONS = { new: ['Baru', 'New'], edit: ['Ubah', 'Edit'], history: ['Riwayat', 'History'] }
 
 const SIDEBAR_KEY = 'dms.sidebar.collapsed'
 
@@ -43,11 +43,9 @@ export function breadcrumbOf(pathname) {
   const parts = pathname.split('/').filter(Boolean)
   const crumbs = []
   let path = ''
-  parts.forEach((part, i) => {
+  parts.forEach((part) => {
     path += `/${part}`
-    // Building a new plan is a menu of its own, not a page under the plan list.
-    if (pathname.startsWith('/plans/new')) { if (i === 0) crumbs.push({ label: tr('Rencana distribusi', 'Distribution planning'), to: null }) }
-    else if (SECTIONS[part]) crumbs.push({ label: tr(...SECTIONS[part][0]), to: SECTIONS[part][1] })
+    if (SECTIONS[part]) crumbs.push({ label: tr(...SECTIONS[part][0]), to: SECTIONS[part][1] })
     else if (ACTIONS[part]) crumbs.push({ label: tr(...ACTIONS[part]), to: null })
     else crumbs.push({ label: tr('Detail', 'Detail'), to: path })
   })
@@ -126,13 +124,13 @@ export function Layout() {
         { to: '/requests', label: tr('Semua permintaan', 'All requests'), icon: 'inbox', end: true, show: can('request:view'),
           // Validators see what waits for them, everyone else the total.
           ...(can('request:validate') ? { count: pendingReview, alert: true } : { count: counts?.total }) },
+        { to: '/requests/history', label: tr('Riwayat permintaan', 'Request history'), icon: 'history', show: can('request:view') },
       ],
     },
     {
       title: tr('Operasi distribusi', 'Distribution operations'),
       links: [
-        { to: '/plans', label: tr('Daftar rencana', 'Plan list'), icon: 'clipboard', end: true, show: can('plan:view') },
-        { to: '/plans/new', label: tr('Rencana distribusi', 'Distribution planning'), icon: 'route', show: can('plan:build') },
+        { to: '/plans', label: tr('Rencana distribusi', 'Distribution plans'), icon: 'route', show: can('plan:view') },
         { to: '/schedule', label: tr('Perjalanan & jadwal', 'Trips & schedule'), icon: 'calendar', show: can('request:view') },
         { to: '/readiness', label: tr('Kesiapan perjalanan', 'Trip readiness'), icon: 'clipboardCheck', show: can('readiness:view') },
       ],
