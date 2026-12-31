@@ -14,6 +14,7 @@ const sectionName = (key) => ({
   sites: tr('Lokasi perusahaan', 'Company sites'),
   customers: tr('Pelanggan & alamat kirim', 'Customers & delivery addresses'),
   employees: tr('Karyawan', 'Employees'),
+  requesters: tr('Nama pemohon', 'Requester names'),
 }[key] ?? key)
 
 /** Takes all master data of the ERP at once; the panels below it are for picking by hand. */

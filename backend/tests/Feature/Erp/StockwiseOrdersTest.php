@@ -4,6 +4,7 @@ namespace Tests\Feature\Erp;
 
 use App\Domain\Integrations\Erp\ErpAdapterResolver;
 use App\Domain\Integrations\Erp\Security\HostResolver;
+use App\Domain\Integrations\Erp\Sync\ErpMasterSync;
 use App\Domain\Integrations\Models\ErpConnection;
 use App\Domain\Integrations\Models\ErpSyncRunItem;
 use App\Domain\Locations\Models\Location;
@@ -142,10 +143,25 @@ class StockwiseOrdersTest extends TestCase
         $this->assertSame('delivery', $stops('SO/1')->last()->role);
         $this->assertCount(3, $stops('SO/1'));
 
-        // Not linked: an open stop, never the configured warehouse in its place.
+        // Not linked: an open stop, never the configured warehouse in its place. The request itself is complete.
         $this->assertSame(['Gudang Satu', 'GUDANG 5'], $stops('SO/2')->take(2)->pluck('location_name')->all());
         $this->assertNull($stops('SO/2')[1]->location_id);
-        $this->assertSame('draft', DistributionRequest::query()->where('business_ref_no', 'SO/2')->sole()->status->value);
+        $this->assertSame('in_review', DistributionRequest::query()->where('business_ref_no', 'SO/2')->sole()->status->value);
+    }
+
+    public function test_the_requester_is_the_erp_account_that_made_the_order(): void
+    {
+        $old = $this->order('SO/1', 'CONFIRMED', '2026-12-12T08:00:00+00:00');
+        $this->serve([$old, $this->order('SO/2', 'CONFIRMED', '2026-12-12T09:00:00+00:00', ['created_by' => ' Rina Sales '])]);
+        $this->syncNow();
+        $requester = fn (string $number): string => DistributionRequest::query()->where('business_ref_no', $number)->sole()->requester_name;
+        $this->assertSame(['ERP', 'Rina Sales'], [$requester('SO/1'), $requester('SO/2')]);
+
+        // A request made before the name was read gets it with the next pull of master data; a name somebody typed stays.
+        DistributionRequest::query()->where('business_ref_no', 'SO/2')->update(['requester_name' => 'Pak Budi']);
+        $this->serve([['created_by' => 'Rina Sales'] + $old, $this->order('SO/2', 'CONFIRMED', '2026-12-12T09:00:00+00:00', ['created_by' => 'Rina Sales'])]);
+        app(ErpMasterSync::class)->run(null);
+        $this->assertSame(['Rina Sales', 'Pak Budi'], [$requester('SO/1'), $requester('SO/2')]);
     }
 
     public function test_only_orders_the_company_delivers_itself_are_taken(): void
@@ -502,7 +518,7 @@ class StockwiseOrdersTest extends TestCase
         $this->assertSame(['GUDANG 1', 'GUDANG 2'], $from('SO/1'));
         $this->assertSame(['GUDANG 3', 'GUDANG 2'], $from('SO/2'));
         $this->assertSame(['GUDANG 3'], $from('SO/3'));
-        $this->assertSame('draft', DistributionRequest::query()->where('business_ref_no', 'SO/4')->sole()->status->value, 'no warehouse from the ERP: a person picks');
+        $this->assertSame('in_review', DistributionRequest::query()->where('business_ref_no', 'SO/4')->sole()->status->value, 'no warehouse from the ERP: the planner picks one on the plan');
     }
 
     public function test_a_wrong_warehouse_is_corrected_although_the_order_did_not_change_in_the_erp(): void

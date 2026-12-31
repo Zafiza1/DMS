@@ -82,6 +82,7 @@ class ErpDocumentProcessor
         }
 
         $this->keepPickups($doc, $existing->id);
+        $this->nameRequester($doc, $existing);
         if (! $doc->isCancelled && $doc->isHandedOver()) {
             return ErpOutcome::skipped('GOODS_HANDED_OVER', $existing->id);
         }
@@ -94,6 +95,17 @@ class ErpDocumentProcessor
     {
         if ($doc->pickups !== null && $requestId !== null) {
             DB::table('distribution_requests')->where('id', $requestId)->update(['erp_pickups' => json_encode($doc->pickups, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+        }
+    }
+
+    /** A request made before the ERP account name was read still says "ERP"; a name a person typed is kept. */
+    private function nameRequester(ErpDocument $doc, DistributionRequest $request): void
+    {
+        $placeholder = (string) config('erp.requester_name', 'ERP');
+        if ($doc->createdBy !== null && $request->requester_name === $placeholder) {
+            DB::table('distribution_requests')->where('id', $request->id)->where('requester_name', $placeholder)->update(['requester_name' => $doc->createdBy]);
+            $request->requester_name = $doc->createdBy;
+            $request->syncOriginalAttribute('requester_name');
         }
     }
 

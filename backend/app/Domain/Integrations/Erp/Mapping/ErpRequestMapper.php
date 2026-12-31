@@ -48,7 +48,7 @@ class ErpRequestMapper
             'department_id' => $department?->id,
             'business_ref_type' => $document->docType,
             'business_ref_no' => $document->docNo,
-            'requester_name' => (string) config('erp.requester_name', 'ERP'),
+            'requester_name' => $document->createdBy ?? (string) config('erp.requester_name', 'ERP'),
             'channel' => 'other',
             'channel_ref' => mb_substr($document->system.' '.$document->docType.' '.$document->docNo, 0, 120),
             'needed_by' => $document->neededBy,
@@ -69,7 +69,7 @@ class ErpRequestMapper
         $other = [$this->stop($isPickup ? 'pickup' : 'delivery', $partner, $document->partner->name ?? $document->partner->code)];
         $stops = $isPickup ? [...$other, ...$own] : [...$own, ...$other];
 
-        $missing = $this->missing($attributes, $items, $stops);
+        $missing = $this->missing($attributes, $items, $stops, $type);
 
         return new ErpRequestDraft($attributes, $items, $stops, $missing);
     }
@@ -101,9 +101,10 @@ class ErpRequestMapper
      * @param  list<array<string, mixed>>  $stops
      * @return list<string>
      */
-    private function missing(array $attributes, array $items, array $stops): array
+    private function missing(array $attributes, array $items, array $stops, ?RequestType $type): array
     {
         $request = new DistributionRequest(['department_id' => $attributes['department_id'], 'requester_name' => $attributes['requester_name'], 'channel' => $attributes['channel']]);
+        $request->setRelation('requestType', $type);
         $request->setRelation('items', (new RequestItem)->newCollection(array_map(fn (array $i) => new RequestItem($i), $items)));
         $request->setRelation('locations', (new RequestLocation)->newCollection(array_map(fn (array $s) => new RequestLocation($s), $stops)));
         $missing = $this->intake->missingFields($request);

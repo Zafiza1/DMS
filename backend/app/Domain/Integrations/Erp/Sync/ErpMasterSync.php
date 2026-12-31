@@ -4,15 +4,18 @@ namespace App\Domain\Integrations\Erp\Sync;
 
 use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Fleet\Models\CrewMember;
+use App\Domain\Integrations\Erp\Dto\ErpDocument;
 use App\Domain\Integrations\Erp\Dto\ErpEmployee;
 use App\Domain\Integrations\Erp\Dto\ErpWarehouse;
 use App\Domain\Integrations\Erp\ErpAdapterResolver;
+use App\Domain\Integrations\Erp\ErpOrderAuthorSource;
 use App\Domain\Integrations\Erp\ErpOrganizationSource;
 use App\Domain\Integrations\Erp\ErpWarehouseSource;
 use App\Domain\Integrations\Erp\Exceptions\ErpAdapterException;
 use App\Domain\Integrations\Models\ErpConnection;
 use App\Domain\Locations\Enums\LocationType;
 use App\Domain\Locations\Models\Location;
+use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
 use Closure;
 use Illuminate\Support\Facades\Cache;
@@ -87,6 +90,7 @@ class ErpMasterSync
                     return $status !== 'inactive' && $this->customers->fillBlanks($place) && $status === 'linked' ? 'updated' : $status;
                 }),
                 'employees' => $this->employeeSection($actor, $seen),
+                'requesters' => $this->section(fn () => $this->orderAuthors(), fn (array $order) => $this->nameRequester(...$order)),
             ];
             $failed = array_filter($sections, fn (array $s) => $s['error'] !== null);
             $state = ['status' => match (true) {
@@ -126,6 +130,28 @@ class ErpMasterSync
         }
 
         return $counts;
+    }
+
+    /** @return list<array{string, string}> number and author of the orders whose request still says "ERP" as its requester */
+    private function orderAuthors(): array
+    {
+        $open = DistributionRequest::query()->where('source', 'erp')->where('erp_doc_type', 'SO')->where('requester_name', (string) config('erp.requester_name', 'ERP'))->pluck('erp_doc_no');
+        if ($open->isEmpty()) {
+            return [];
+        }
+
+        return collect($this->source(ErpOrderAuthorSource::class)->orderAuthors())
+            ->map(fn (string $author, string $number) => [ErpDocument::normaliseDocNo($number), $author])
+            ->filter(fn (array $order) => $open->contains($order[0]))->values()->all();
+    }
+
+    /** Past the model on purpose: a name is no edit of the request, so nobody's open form goes stale. */
+    private function nameRequester(string $number, string $author): string
+    {
+        DB::table('distribution_requests')->where('source', 'erp')->where('erp_doc_type', 'SO')->where('erp_doc_no', $number)
+            ->where('requester_name', (string) config('erp.requester_name', 'ERP'))->update(['requester_name' => $author]);
+
+        return 'updated';
     }
 
     /** @param  array{newDepartments: list<string>, employeePhones: ?int, newCrew: int}  $seen  receives what the screen tells beside the counts */
