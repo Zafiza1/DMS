@@ -356,6 +356,8 @@ trailer<<>>
 '), 'purpose' => 'evidence'],
             'request_cancel' => ['note' => 'Pembatalan uji matriks RBAC'],
             'trip_assign' => ['expected_updated_at' => $b['plan']->updated_at->toIso8601String()],
+            'work_order_crew' => ['expected_updated_at' => $b['plan']->trips()->firstOrFail()->updated_at->toIso8601String(), 'crew' => $b['plan']->trips()->firstOrFail()->crew()->get(['crew_member_id', 'role'])->toArray()],
+            'attendance' => ['present' => true],
             'plan_allocate' => ['expected_updated_at' => $b['plan']->updated_at->toIso8601String()],
             'trip_cancel' => ['note' => 'Pembatalan uji matriks RBAC'],
             'vehicle_create' => ['plate_no' => 'B 9999 RBAC', 'type' => 'box_truck', 'ownership' => 'own', 'capacity_weight_kg' => 2000, 'eligible_cargo' => ['general']],

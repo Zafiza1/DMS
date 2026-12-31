@@ -91,6 +91,7 @@ return [
     'PLAN_CHANGE_LIMIT_REACHED' => 'Rencana ini sudah punya :n permintaan perubahan yang menunggu. Putuskan atau tarik sebagian dulu',
     'PLAN_CHANGE_ALREADY_DECIDED' => 'Permintaan perubahan ini sudah diputuskan (:status)',
     'TRIP_STARTED' => 'Perjalanan :trip sudah berangkat dan tidak dapat dibatalkan',
+    'CREW_NOT_PRESENT' => 'Belum hadir hari ini: :names. Tandai hadir dulu, atau pilih orang lain',
     'TRIP_STATE_INVALID' => 'Status perjalanan tidak mengizinkan aksi ini (:status)',
     'PLAN_TRIPS_UNDER_WAY' => 'Rencana ini punya perjalanan yang sudah berjalan (:trips). Gunakan perubahan terkontrol',
     'REQUESTS_CHANGED' => 'Permintaan berubah sejak perencanaan. Periksa ulang rencana ini',

@@ -87,6 +87,7 @@ return [
     'PLAN_CHANGE_LIMIT_REACHED' => 'This plan already has :n change requests waiting. Decide or withdraw some of them first',
     'PLAN_CHANGE_ALREADY_DECIDED' => 'This change request is already decided (:status)',
     'TRIP_STARTED' => 'Trip :trip has departed and cannot be cancelled',
+    'CREW_NOT_PRESENT' => 'Not present today: :names. Mark them as present first, or choose somebody else',
     'TRIP_STATE_INVALID' => 'The trip status does not allow this action (:status)',
     'PLAN_TRIPS_UNDER_WAY' => 'This plan has trips under way (:trips). Use a controlled change',
     'REQUESTS_CHANGED' => 'Requests changed after planning. Check this plan again',

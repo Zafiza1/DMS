@@ -232,7 +232,6 @@ class PlanGherkinGapsTest extends TestCase
     public static function unassignedJobs(): array
     {
         return [
-            'no driver' => [['crew' => []], 'TRIP_NO_DRIVER'],
             'no vehicle' => [['vehicle_id' => null], 'TRIP_NO_VEHICLE'],
             'no schedule' => [['scheduled_depart_at' => null], 'TRIP_NO_SCHEDULE'],
         ];
@@ -240,7 +239,7 @@ class PlanGherkinGapsTest extends TestCase
 
     /** @param  array<string, mixed>  $overrides */
     #[DataProvider('unassignedJobs')]
-    public function test_a_trip_without_driver_vehicle_or_schedule_cannot_be_submitted(array $overrides, string $code): void
+    public function test_a_trip_without_vehicle_or_schedule_cannot_be_submitted(array $overrides, string $code): void
     {
         $request = $this->dr();
         $vehicle = ($overrides['vehicle_id'] ?? 1) === null ? null : Vehicle::factory()->create();

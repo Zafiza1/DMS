@@ -309,7 +309,7 @@ class ConstraintEngineTest extends TestCase
         $request = $this->request();
         $this->shipment($request, 50, 1); // not on any trip
         $trip = $this->trip(null, [$this->shipment($request, 50, 2)], ['scheduled_depart_at' => null]);
-        $trip->crew()->delete();
+        $trip->crew()->update(['role' => 'helper']); // a crew without a driver; no crew at all is chosen later, on the work order
         $this->trip(Vehicle::factory()->create(), []);
 
         $errors = $this->errors();

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Planning\Constraints;
 
+use App\Domain\Fleet\Enums\CrewRole;
 use App\Domain\Fleet\Models\CrewMember;
 use App\Domain\Fleet\Services\VehicleAvailability;
 use App\Domain\Planning\Enums\RuleSeverity;
@@ -89,6 +90,21 @@ class PlanConstraintChecker
             'warnings' => $violations->reject->isError()->count(),
             'violations' => $violations->map->toArray()->all(),
         ];
+    }
+
+    /**
+     * What stands against this person working on the trip in this role: inactive, busy elsewhere, on leave, licence.
+     *
+     * @return Collection<int, ConstraintViolation>
+     */
+    public function crewIssues(Trip $trip, CrewMember $member, CrewRole $role): Collection
+    {
+        $assignment = (new TripCrew(['trip_id' => $trip->id, 'crew_member_id' => $member->id, 'role' => $role->value]))->setRelation('member', $member);
+        $probe = (clone $trip)->setRelation('crew', collect([$assignment]));
+        $violations = collect();
+        $this->checkCrew($probe, [], $violations);
+
+        return $violations->merge($this->eligibility->check($probe)->filter(fn (ConstraintViolation $v) => ($v->context['resource_type'] ?? null) === 'crew'))->values();
     }
 
     /** Split integrity and "no unassigned job" for shipments (FR-011, FR-016). */
@@ -186,8 +202,9 @@ class PlanConstraintChecker
             $violations->push($this->tripError($trip, ViolationCode::TRIP_NO_SCHEDULE, Language::pick('belum punya jam berangkat', 'has no departure time')));
         }
 
+        // The crew is chosen on the work order, after the approval; a crew that is named must have one driver.
         $drivers = $trip->crew->filter(fn (TripCrew $c) => $c->role->value === 'driver')->count();
-        if ($drivers === 0) {
+        if ($drivers === 0 && $trip->crew->isNotEmpty()) {
             $violations->push($this->tripError($trip, ViolationCode::TRIP_NO_DRIVER, Language::pick('belum punya sopir', 'has no driver')));
         } elseif ($drivers > 1) {
             $violations->push($this->tripError($trip, ViolationCode::TRIP_MULTIPLE_DRIVERS, Language::pick("punya {$drivers} sopir", "has {$drivers} drivers")));

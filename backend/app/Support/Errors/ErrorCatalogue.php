@@ -193,6 +193,7 @@ final class ErrorCatalogue
         $add('PLAN_CHANGE_ALREADY_DECIDED', self::HTTP, 409);
         $add('PLAN_TRIPS_UNDER_WAY', self::HTTP, 409);
         $add('TRIP_STARTED', self::HTTP, 409); // T-063: cancel of a trip that already departed
+        $add('CREW_NOT_PRESENT', self::HTTP, 422); // work order: only people present today can be chosen
         $add('TRIP_STATE_INVALID', self::HTTP, 409); // T-063: assign or cancel of a trip that is already cancelled
         $add('REQUESTS_CHANGED', self::HTTP, 409);
         $add('PLAN_CHANGE_ONLY_REQUESTER', self::HTTP, 403);

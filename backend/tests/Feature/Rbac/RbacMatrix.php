@@ -231,6 +231,12 @@ final class RbacMatrix
                 ['label' => 'downtime (supervisor only, §5.1a)', 'roles' => [self::SV], 'ok' => 200, 'payload' => 'vehicle_downtime'],
             ]),
             // ----- trips (T-063; TripPolicy: trip:assign / trip:cancel, a trip of an ACTIVE plan is Manager only, R-2) -----
+            'GET /work-orders' => self::row('office', 'trip:view', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'GET /work-orders/{trip}' => self::row('office', 'trip:view', 'office', [['roles' => $W4, 'ok' => 200, 'with' => ['plan' => 'active']]]),
+            'GET /work-orders/{trip}/crew-options' => self::row('office', 'trip:assign', 'office', [['roles' => $MS, 'ok' => 200, 'with' => ['plan' => 'active']]]),
+            'PUT /work-orders/{trip}/crew' => self::row('office', 'trip:assign', 'office', [['roles' => $MS, 'ok' => 200, 'payload' => 'work_order_crew', 'with' => ['plan' => 'active']]]),
+            'GET /attendance' => self::row('office', 'fleet:view', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'PUT /attendance/{crewMember}' => self::row('office', 'trip:assign', 'office', [['roles' => $MS, 'ok' => 200, 'payload' => 'attendance']]),
             'POST /trips/{trip}/assign' => self::row('office', 'trip:assign', 'office', [['roles' => $MS, 'ok' => 200, 'payload' => 'trip_assign', 'with' => ['plan' => 'draft']]]),
             'POST /trips/{trip}/cancel' => self::row('office', 'trip:cancel (+ plan:approve when the plan is active)', 'office', [
                 ['label' => 'trip of a pending plan', 'roles' => $MS, 'ok' => 200, 'payload' => 'trip_cancel', 'with' => ['plan' => 'pending', 'trips' => 2]],
