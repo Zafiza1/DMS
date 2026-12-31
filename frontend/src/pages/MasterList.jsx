@@ -4,6 +4,7 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { buildQuery } from '../api/admin'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import TableColumns from '../components/TableColumns'
 import { EmptyView, ErrorState, LoadingState } from '../components/feedback'
 import Icon from '../components/Icon'
 import { Badge, Card, PageHeader, Pagination } from '../components/ui'
@@ -90,7 +91,7 @@ export default function MasterList({ kind }) {
               {filtered ? tr('Ubah kata kunci atau filter.', 'Change the keyword or the filters.') : tr('Data yang ditambahkan akan muncul di sini.', 'Records you add appear here.')}
             </EmptyView>
           ) : (
-            <div className="relative overflow-x-auto">
+            <TableColumns id={`master-${kind}`}>
               <table className="table">
                 <caption className="sr-only">{master.title}</caption>
                 <thead><tr>{master.columns.map((c) => <th key={c} scope="col">{columnLabel(master, c)}</th>)}<th scope="col">Status</th></tr></thead>
@@ -108,7 +109,7 @@ export default function MasterList({ kind }) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableColumns>
           )}
         <Pagination meta={result.data?.meta} onGo={(c) => setFilter('cursor', c)} />
       </Card>

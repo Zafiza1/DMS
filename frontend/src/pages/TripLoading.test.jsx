@@ -106,6 +106,6 @@ describe('TripLoading', () => {
     codes = []
     show([line({ availableQty: 18, status: 'short' })])
     expect(await screen.findByText('Kurang 7')).toBeTruthy()
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Kolom'])
   })
 })

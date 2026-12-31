@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { createUser, listRoleChanges, listRoles, listUsers } from '../api/admin'
 import { useAuth } from '../auth/AuthContext'
+import TableColumns from '../components/TableColumns'
 import EmployeeInput from '../components/EmployeeInput'
 import { ApiError, Banner, Dialog, EmptyView, Field, firstError, QueryState } from '../components/feedback'
 import { Badge, Card, PageHeader, Pagination } from '../components/ui'
@@ -67,7 +68,7 @@ export default function AdminUsers() {
 
         <QueryState query={users} isEmpty={rows.length === 0}
           empty={<EmptyView icon="users" title={tr('Tidak ada pengguna yang cocok', 'No matching users')}>{tr('Ubah kata kunci atau saringan, atau tambahkan pengguna baru.', 'Change the keyword or filters, or add a new user.')}</EmptyView>}>
-          <div className="overflow-x-auto">
+          <TableColumns id="users">
             <table className="table">
               <caption className="sr-only">{tr('Daftar pengguna dan perannya', 'Users and their roles')}</caption>
               <thead><tr><th scope="col">{tr('Nama', 'Name')}</th><th scope="col">{tr('Nama pengguna', 'Username')}</th><th scope="col">{tr('Peran', 'Role')}</th><th scope="col">Status</th></tr></thead>
@@ -92,7 +93,7 @@ export default function AdminUsers() {
                 })}
               </tbody>
             </table>
-          </div>
+          </TableColumns>
           <Pagination meta={users.data?.meta} onGo={setCursor} summary={tr(`${rows.length} pengguna di halaman ini`, `${rows.length} users on this page`)} />
         </QueryState>
       </Card>

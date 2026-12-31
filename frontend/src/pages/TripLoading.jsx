@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { buyShortage, getErpStock, getTripLoading, recordTripLoading } from '../api/fleet'
 import { listLocations } from '../api/locations'
 import { useAuth } from '../auth/AuthContext'
+import TableColumns from '../components/TableColumns'
 import { Alert, Badge, Card, StatusBadge } from '../components/ui'
 import { formatDateTime } from '../format'
 import { tr, locale } from '../i18n'
@@ -99,7 +100,7 @@ export default function TripLoading({ tripId }) {
     <Card id="loading" title={tr('Pemuatan barang', 'Goods loading')} description={where || undefined} bodyClassName="">
       <div className="p-4"><Alert tone={tone}>{message}</Alert></div>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} aria-label={tr('Pemuatan barang', 'Goods loading')}>
-        <div className="overflow-x-auto">
+        <TableColumns id="trip-loading">
           <table className="table">
             <thead>
               <tr>
@@ -154,7 +155,7 @@ export default function TripLoading({ tripId }) {
               })}
             </tbody>
           </table>
-        </div>
+        </TableColumns>
         {canEdit && (
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line px-4 py-3">
             {save.error && <span role="alert" className="mr-auto text-sm font-medium text-red-600">{save.error.message}</span>}

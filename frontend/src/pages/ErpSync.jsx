@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import TableColumns from '../components/TableColumns'
 import Icon from '../components/Icon'
 import { Alert, Badge, Card, EmptyState, Loading, PageHeader, Pagination, Segmented } from '../components/ui'
 import { formatDateTime } from '../format'
@@ -200,7 +201,7 @@ function RunItems({ id, polling }) {
   if (!items.length) return <p className="px-12 pb-4 text-sm text-slate-500">{tr('Tidak ada dokumen di sinkronisasi ini.', 'No documents in this run.')}</p>
   return (
     <div className="overflow-x-auto px-4 pb-4 sm:px-12">
-      <table className="table w-full text-sm">
+      <TableColumns id="erp-run-items"><table className="table w-full text-sm">
         <caption className="sr-only">{tr('Dokumen dalam sinkronisasi', 'Documents in the run')}</caption>
         <thead><tr>
           <th scope="col">{tr('Dokumen', 'Document')}</th><th scope="col">{tr('Revisi', 'Revision')}</th>
@@ -220,7 +221,7 @@ function RunItems({ id, polling }) {
             )
           })}
         </tbody>
-      </table>
+      </table></TableColumns>
       {run.data?.itemsTruncated && <p className="mt-2 text-xs text-slate-500">{tr('Hanya sebagian dokumen ditampilkan.', 'Only part of the documents is shown.')}</p>}
     </div>
   )
@@ -247,7 +248,7 @@ function Quarantine({ canRetry }) {
       {list.isLoading ? <Loading /> : rows.length === 0 ? (
         <EmptyState icon="checkCircle" title={tr('Tidak ada dokumen dikarantina', 'No quarantined documents')} />
       ) : (
-        <div className="overflow-x-auto">
+        <TableColumns id="erp-quarantine">
           <table className="table w-full text-sm">
             <caption className="sr-only">{tr('Dokumen dikarantina', 'Quarantined documents')}</caption>
             <thead><tr>
@@ -272,7 +273,7 @@ function Quarantine({ canRetry }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableColumns>
       )}
       <Pagination meta={list.data?.meta} onGo={setCursor} />
     </Card>

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import TableColumns from '../components/TableColumns'
 import Icon from '../components/Icon'
 import { Alert, Badge, Card, EmptyState, Loading, Pagination, StatusBadge } from '../components/ui'
 import { cargoClassLabel } from '../constants'
@@ -87,7 +88,7 @@ export default function FleetVehicles() {
             {filtered ? tr('Coba status atau jenis lain.', 'Try another status or type.') : tr('Tambahkan truk dan van yang dapat dipakai untuk pengiriman.', 'Add the trucks and vans that can be used for deliveries.')}
           </EmptyState>
         ) : (
-          <div className="relative overflow-x-auto">
+          <TableColumns id="vehicles">
             <table className="table">
               <caption className="sr-only">{tr('Kendaraan', 'Vehicles')}</caption>
               <thead>
@@ -120,7 +121,7 @@ export default function FleetVehicles() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableColumns>
         )}
         <Pagination meta={data?.meta} onGo={goTo} />
       </Card>

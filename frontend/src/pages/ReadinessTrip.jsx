@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { checkInOnBehalf, getTripReadiness, recordLoadingCheck } from '../api/fleet'
 import { useAuth } from '../auth/AuthContext'
+import TableColumns from '../components/TableColumns'
 import { Alert, Badge, Card, Loading, PageHeader } from '../components/ui'
 import { formatDateTime } from '../format'
 import { violationTitle } from '../labels'
@@ -67,7 +68,7 @@ export default function ReadinessTrip() {
 
       <Card title={tr('Daftar periksa kendaraan', 'Vehicle checklist')} bodyClassName="">
         {!r.checklist ? <p className="p-4 text-sm text-slate-500">{tr('Daftar periksa belum dikirim oleh sopir.', 'The driver has not sent the checklist yet.')}</p> : (
-          <table className="table">
+          <TableColumns id="trip-checklist"><table className="table">
             <caption className="sr-only">{tr('Hasil daftar periksa', 'Checklist results')}</caption>
             <thead><tr><th scope="col">{tr('Barang', 'Item')}</th><th scope="col">{tr('Hasil', 'Result')}</th><th scope="col">{tr('Catatan', 'Note')}</th></tr></thead>
             <tbody>
@@ -79,7 +80,7 @@ export default function ReadinessTrip() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></TableColumns>
         )}
       </Card>
 
