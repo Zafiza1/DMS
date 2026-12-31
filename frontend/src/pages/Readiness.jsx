@@ -45,7 +45,7 @@ export default function Readiness() {
 
   return (
     <div className="space-y-3">
-      <PageHeader title={tr('Kesiapan perjalanan', 'Trip readiness')} description={tr('Peringatan dari pengecekan harian untuk perjalanan yang sudah disetujui dan belum berangkat.', 'Warnings from the daily check for approved trips that have not left yet.')} />
+      <PageHeader title={tr('Kesiapan perjalanan', 'Trip readiness')} />
       <Segmented label="Status" value={status} onChange={setStatus}
         options={[['open', tr('Terbuka', 'Open')], ['resolved', tr('Selesai', 'Resolved')], ['all', tr('Semua', 'All')]]} />
       {error && <Alert tone="error">{tr('Peringatan tidak dapat dimuat', 'Warnings could not be loaded')}: {error.message}</Alert>}

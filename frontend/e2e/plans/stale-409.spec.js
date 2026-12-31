@@ -10,7 +10,7 @@ test('stale submit: the builder reloads the latest draft and the second submit s
 
   // Someone else saves the draft while this screen is open.
   const edited = await api('manager').patch(`/plans/${plan.id}`, {
-    ...planDoc({ requests: reqs, vehicle: data.vehicles.v, driver: data.crew.d, date, qty: 10, notes: 'changed elsewhere' }),
+    ...planDoc({ requests: reqs, vehicle: data.vehicles.v, date, qty: 10, notes: 'changed elsewhere' }),
     expected_updated_at: plan.updatedAt,
   })
   expect(edited.status, JSON.stringify(edited.body)).toBe(200)
@@ -35,7 +35,7 @@ test('stale save: the builder offers to reload the latest version', async ({ see
   await notes.fill('my edit')
 
   const edited = await api('manager').patch(`/plans/${plan.id}`, {
-    ...planDoc({ requests: reqs, vehicle: data.vehicles.v, driver: data.crew.d, date, qty: 10, notes: 'their edit' }),
+    ...planDoc({ requests: reqs, vehicle: data.vehicles.v, date, qty: 10, notes: 'their edit' }),
     expected_updated_at: plan.updatedAt,
   })
   expect(edited.status).toBe(200)

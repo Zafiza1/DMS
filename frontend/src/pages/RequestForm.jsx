@@ -152,7 +152,7 @@ export default function RequestForm() {
       </div>
 
       <div className="space-y-3">
-        <Section step={1} title={tr('Permintaan', 'Request')} description={tr('Siapa yang meminta, apa jenisnya, dan kapan dibutuhkan.', 'Who asked, what type, and when it is needed.')}>
+        <Section step={1} title={tr('Permintaan', 'Request')}>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field label={tr('Jenis permintaan', 'Request type')} required error={err('request_type_id')} id="request_type_id">
               {(p) => (
@@ -162,7 +162,7 @@ export default function RequestForm() {
                 </select>
               )}
             </Field>
-            <Field label={tr('Departemen pemohon', 'Requester department')} required error={err('department_id')} id="department_id" hint={tr('Departemen yang meminta pengiriman, bukan departemen Anda.', 'The department asking for the delivery, not your own.')}>
+            <Field label={tr('Departemen pemohon', 'Requester department')} required error={err('department_id')} id="department_id">
               {(p) => (
                 <select {...p} className="input" value={form.department_id} onChange={(e) => set('department_id', e.target.value)}>
                   <option value="">{tr('Pilih departemen…', 'Choose a department…')}</option>
@@ -173,7 +173,7 @@ export default function RequestForm() {
                 </select>
               )}
             </Field>
-            <Field label={tr('Nama pemohon', 'Requester name')} required error={err('requester_name')} id="requester_name" hint={tr('Orang yang meminta pengiriman, bukan Anda.', 'The person asking for the delivery, not you.')}>
+            <Field label={tr('Nama pemohon', 'Requester name')} required error={err('requester_name')} id="requester_name">
               {(p) => <input {...p} className="input" maxLength={120} value={form.requester_name} onChange={(e) => set('requester_name', e.target.value)} />}
             </Field>
             <Field label={tr('Kontak pemohon', 'Requester contact')} error={err('requester_contact')} id="requester_contact">
@@ -239,7 +239,7 @@ export default function RequestForm() {
           <button type="button" className="btn btn-secondary btn-sm mt-3" onClick={addStop}><Icon name="plus" className="size-3.5" />{tr('Tambah titik', 'Add point')}</button>
         </Section>
 
-        <Section step={3} title={tr('Prioritas', 'Priority')} description={tr('Prioritas yang diminta pemohon. Supervisor menetapkan prioritas operasional saat validasi.', 'Priority asked by the requester. The Supervisor sets the operational priority at validation.')}>
+        <Section step={3} title={tr('Prioritas', 'Priority')}>
           <fieldset>
             <legend className="field-label">{tr('Prioritas', 'Priority')} <span aria-hidden="true" className="text-red-600">*</span></legend>
             <div className="grid gap-2 sm:grid-cols-4">
@@ -264,7 +264,7 @@ export default function RequestForm() {
           )}
         </Section>
 
-        <Section step={4} title={tr('Muatan', 'Cargo')} description={tr('Ukuran total muatan dipakai untuk memilih kendaraan. Draf boleh disimpan tanpa ketiganya, tetapi Supervisor tidak dapat memvalidasi bila ada yang kosong.', 'Total cargo size is used to choose a vehicle. A draft can be saved without them, but the Supervisor cannot validate while any is empty.')}>
+        <Section step={4} title={tr('Muatan', 'Cargo')}>
           <fieldset>
             <legend className="field-label">{tr('Dimensi muatan total', 'Total cargo dimensions')}</legend>
             <div className="grid gap-3 sm:grid-cols-3">

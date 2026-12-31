@@ -10,8 +10,7 @@ import PanelHeader from './PanelHeader'
 const rupiah = (n) => (n === null ? '—' : `Rp ${formatQty(Math.round(n))}`)
 
 /** Crew allowance per region and fuel cost per trip, with the rates behind them. */
-export default function CostAnalytics({ items, rates, ratesError, canManage, regionNames }) {
-  const [editing, setEditing] = useState(false)
+export default function CostAnalytics({ items, ratesError }) {
   const byRegion = new Map()
   for (const { estimate } of items) {
     for (const r of estimate.regions) {
@@ -25,13 +24,9 @@ export default function CostAnalytics({ items, rates, ratesError, canManage, reg
   const incomplete = items.some((i) => !i.estimate.complete)
 
   return (
-    <section aria-labelledby="cost-heading" className="card space-y-2 p-3 text-[13px]">
-      <PanelHeader id="cost-heading" icon="wallet" tone="violet" title={tr('Analitik keuangan', 'Cost analytics')} aside={
-        canManage && !editing && <button type="button" onClick={() => setEditing(true)} disabled={Boolean(ratesError)} className="btn btn-secondary btn-sm"><Icon name="pencil" className="size-3.5" />{tr('Atur tarif', 'Edit rates')}</button>}>
-        {tr('Uang tambahan kru dan biaya BBM.', 'Crew allowance and fuel cost.')}
-      </PanelHeader>
+    <section aria-labelledby="cost-heading" className="space-y-2 border-t border-line pt-3 text-[13px]">
+      <PanelHeader id="cost-heading" icon="wallet" tone="violet" title={tr('Analitik keuangan', 'Cost analytics')} />
       {ratesError && <Alert tone="error">{tr('Tarif tidak dapat dimuat', 'The rates could not be loaded')}: {ratesError.message}</Alert>}
-      {editing && <RatesForm rates={rates} regionNames={regionNames} onClose={() => setEditing(false)} />}
 
       {items.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 px-4 py-4 text-center text-slate-500">{tr('Muat permintaan ke armada untuk melihat biayanya.', 'Load a request onto a vehicle to see its cost.')}</p> : (
         <>
@@ -67,14 +62,14 @@ export default function CostAnalytics({ items, rates, ratesError, canManage, reg
             </table>
           </div>
           </div>
-          <p className="text-xs text-slate-500">{tr('Perkiraan. Uang tambahan dihitung sekali per wilayah tujuan dalam satu perjalanan: satu sopir dan setiap kernet yang dipilih.', 'Estimate. The allowance counts once per destination region in a trip: one driver and every helper chosen.')}</p>
         </>
       )}
     </section>
   )
 }
 
-function RatesForm({ rates, regionNames, onClose }) {
+/** Allowance per region and fuel prices, for the whole company. */
+export function RatesForm({ rates, regionNames, onClose }) {
   const qc = useQueryClient()
   const [regions, setRegions] = useState(() => {
     const known = new Set(rates.regions.map((r) => r.region.trim().toLowerCase()))
@@ -97,7 +92,7 @@ function RatesForm({ rates, regionNames, onClose }) {
   const remove = (set, i, label) => <button type="button" onClick={() => set((list) => list.filter((_, j) => j !== i))} aria-label={label} className="btn btn-ghost btn-sm"><Icon name="trash" className="size-4" /></button>
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} aria-label={tr('Tarif biaya', 'Cost rates')} className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/40 p-4">
+    <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} aria-label={tr('Tarif biaya', 'Cost rates')} className="space-y-3">
       <fieldset className="space-y-2">
         <legend className="field-label">{tr('Uang tambahan per wilayah (Rp per orang, per perjalanan)', 'Allowance per region (Rp per person, per trip)')}</legend>
         {regions.map((r, i) => (

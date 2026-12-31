@@ -104,7 +104,7 @@ export default function Requests() {
 
   return (
     <div className={selectedIds.length ? 'pb-20' : ''}>
-      <PageHeader title={tr('Semua permintaan', 'All requests')} description={tr('Pantau, tinjau dan rencanakan semua permintaan distribusi di satu tempat.', 'Monitor, review and plan all distribution requests in one place.')} actions={newButton} />
+      <PageHeader title={tr('Semua permintaan', 'All requests')} actions={newButton} />
 
       <section aria-label={tr('Ringkasan', 'Summary')} className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {summaryCards(counts).map((c, i) => (

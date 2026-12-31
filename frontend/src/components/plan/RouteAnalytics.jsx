@@ -3,7 +3,6 @@ import { tr } from '../../i18n'
 import Icon from '../Icon'
 import { Badge } from '../ui'
 import PanelHeader from './PanelHeader'
-import { AVG_SPEED_KMH, ROAD_FACTOR } from './routeModel'
 
 const one = (n) => formatQty(Math.round(n * 10) / 10)
 const duration = (hours) => {
@@ -48,10 +47,8 @@ function Compare({ km, bestKm }) {
 /** Distance, time and fuel of each trip, and the most efficient stop order with one click to use it. */
 export default function RouteAnalytics({ items, readOnly, onApply }) {
   return (
-    <section aria-labelledby="route-heading" className="card space-y-2 p-3 text-[13px]">
-      <PanelHeader id="route-heading" icon="route" tone="emerald" title={tr('Analitik rute', 'Route analytics')}>
-        {tr('Jarak, waktu, dan BBM per perjalanan.', 'Distance, time and fuel per trip.')}
-      </PanelHeader>
+    <section aria-labelledby="route-heading" className="space-y-2 border-t border-line pt-3 text-[13px]">
+      <PanelHeader id="route-heading" icon="route" tone="emerald" title={tr('Analitik rute', 'Route analytics')} />
       {items.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 px-4 py-4 text-center text-slate-500">{tr('Muat permintaan ke armada untuk melihat rutenya.', 'Load a request onto a vehicle to see its route.')}</p>}
       {items.map(({ trip, label, estimate: e }) => (
         <article key={trip.key} aria-label={tr(`Rute ${label}`, `Route ${label}`)} className="space-y-2 border-t border-line pt-2">
@@ -89,9 +86,6 @@ export default function RouteAnalytics({ items, readOnly, onApply }) {
           )}
         </article>
       ))}
-      {items.length > 0 && items.every((x) => x.estimate.measured)
-        ? <p className="text-xs text-slate-500">{tr('Jarak dan waktu jalan dari openrouteservice (profil truk), belum termasuk macet.', 'Road distance and time from openrouteservice (truck profile), traffic not included.')}</p>
-        : <p className="text-xs text-slate-500">{tr(`Perkiraan: jarak garis lurus × ${formatQty(ROAD_FACTOR)}, kecepatan rata-rata ${AVG_SPEED_KMH} km/jam, belum termasuk macet.`, `Estimate: straight line × ${ROAD_FACTOR}, average ${AVG_SPEED_KMH} km/h, traffic not included.`)}</p>}
     </section>
   )
 }

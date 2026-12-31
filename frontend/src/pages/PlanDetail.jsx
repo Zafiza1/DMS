@@ -280,7 +280,7 @@ function PlanContent({ plan }) {
   return (
     <div className="space-y-3 text-sm">
       {validation && (
-        <Card title={tr('Pemeriksaan batasan', 'Constraint check')} description={tr('Pemeriksaan otomatis kapasitas, muatan, kru, jadwal, dan jumlah.', 'Automatic checks of capacity, cargo, crew, schedule and quantities.')}
+        <Card title={tr('Pemeriksaan batasan', 'Constraint check')}
           actions={clean ? <Badge tone="emerald"><Icon name="check" className="size-3" />{tr('Semua aman', 'All clear')}</Badge>
             : <span className="flex gap-1.5">{validation.errors > 0 && <Badge tone="red">{validation.errors} {tr('kesalahan', 'error(s)')}</Badge>}{validation.warnings > 0 && <Badge tone="amber">{validation.warnings} {tr('peringatan', 'warning(s)')}</Badge>}</span>}>
           {clean ? <p className="text-slate-600">{tr('Tidak ditemukan masalah.', 'No problems found.')}</p> : <ViolationList violations={validation.violations} />}
@@ -325,7 +325,7 @@ function PlanContent({ plan }) {
         </div>
       </section>
 
-      <Card title={tr('Kiriman', 'Shipments')} description={tr('Apa yang dikirim setiap permintaan, dan berapa banyak.', 'What each request sends, and how much.')} bodyClassName="">
+      <Card title={tr('Kiriman', 'Shipments')} bodyClassName="">
         <TableColumns id="plan-shipments">
           <table className="table">
             <caption className="sr-only">{tr('Kiriman', 'Shipments')}</caption>

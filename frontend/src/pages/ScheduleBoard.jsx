@@ -52,7 +52,7 @@ export default function ScheduleBoard() {
 
   return (
     <div className="space-y-3">
-      <PageHeader title={tr('Perjalanan & jadwal', 'Trips & schedule')} description={tr('Kendaraan dan kru per hari beserta jam pakainya (WIB). Kendaraan yang sudah kembali bisa dipakai lagi di hari yang sama.', 'Vehicles and crew per day with their hours (WIB). A vehicle that is back can be used again the same day.')} />
+      <PageHeader title={tr('Perjalanan & jadwal', 'Trips & schedule')} />
 
       <section aria-label={tr('Filter', 'Filters')} className="flex flex-wrap items-end gap-3 text-sm">
         <Segmented label={tr('Rentang', 'Range')} value={String(days)} onChange={(v) => set('days', v === '7' ? '' : v)} options={RANGES} />

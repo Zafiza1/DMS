@@ -28,6 +28,7 @@ const PlanList = lazy(() => import('./pages/PlanList'))
 const RequestDetail = lazy(() => import('./pages/RequestDetail'))
 const RequestForm = lazy(() => import('./pages/RequestForm'))
 const RequestHistory = lazy(() => import('./pages/RequestHistory'))
+const Guide = lazy(() => import('./pages/Guide'))
 const WorkOrders = lazy(() => import('./pages/WorkOrders'))
 const WorkOrder = lazy(() => import('./pages/WorkOrder'))
 const Attendance = lazy(() => import('./pages/Attendance'))
@@ -101,6 +102,7 @@ export default function App() {
           <Route path="/fleet/crew/new" element={<FleetCrewForm />} />
           <Route path="/fleet/crew/:id" element={<FleetCrewDetail />} />
           <Route path="/fleet/crew/:id/edit" element={<FleetCrewForm />} />
+          <Route path="/guide" element={<Guide />} />
           <Route path="/work-orders" element={<WorkOrders />} />
           <Route path="/work-orders/:id" element={<WorkOrder />} />
           <Route path="/attendance" element={<Attendance />} />

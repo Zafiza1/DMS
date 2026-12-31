@@ -5,7 +5,7 @@ import RequestStock from './RequestStock'
 import TripTimes from './TripTimes'
 import { moveToDate, releaseTimes } from './scheduleModel'
 import { ViolationList } from './ConstraintPanel'
-import { PLAN_TIME_ZONE_LABEL, STOP_ROLES, generateStops, moveItem, requestWarehouses, tripLoad, violationsFor } from './planModel'
+import { STOP_ROLES, generateStops, moveItem, requestWarehouses, tripLoad, violationsFor } from './planModel'
 import { formatQty } from '../../format'
 import { vehicleType } from '../../labels'
 import { tr } from '../../i18n'
@@ -155,17 +155,13 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, w
               <input value={trip.loadingPoint || ''} onChange={field('loadingPoint')} maxLength={60} placeholder={tr('mis. DOK-03', 'e.g. DOCK-03')} className="input" />
             </label>
           </div>
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
-            <Icon name="info" className="size-3.5 shrink-0" />
-            {tr('Stok dari ERP di sini hanya peringatan. Jumlah pastinya dicatat di Pemuatan & kesiapan sebelum berangkat.', 'The ERP stock shown here is only a warning. The final quantities are recorded under Loading & readiness before departure.')}
-          </p>
         </Block>
 
-        <Block icon="clock" title={tr('Jadwal', 'Schedule')} hint={tr(`Jam ${PLAN_TIME_ZONE_LABEL}, terisi otomatis dari rute; ubah bila perlu.`, `Times in ${PLAN_TIME_ZONE_LABEL}, filled in from the route; change them if needed.`)}>
+        <Block icon="clock" title={tr('Jadwal', 'Schedule')}>
           <TripTimes trip={trip} estimate={estimate} readOnly={readOnly} onEdit={editTime} onAutomatic={() => set({ fixed: [] })} />
         </Block>
 
-        <Block icon="route" title={tr('Rute', 'Route')} hint={tr('Urutan titik yang dilewati.', 'The stops in driving order.')}
+        <Block icon="route" title={tr('Rute', 'Route')}
           aside={!readOnly && (
             <>
               <button type="button" onClick={() => reroute({ stops: generateStops(trip, state.shipments, requestsById) })} className="btn btn-ghost btn-sm" title={tr('Bentuk titik dari lokasi ambil dan antar setiap kiriman', 'Build the stops from the pickup and delivery locations of the shipments')}><Icon name="refresh" className="size-3.5" />{tr('Isi dari kiriman', 'Fill from shipments')}</button>
@@ -198,7 +194,7 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, w
         </Block>
 
         <div className="grid divide-y divide-line lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-        <Block icon="package" title={tr('Urutan muat', 'Loading order')} hint={tr('Barang yang dibawa perjalanan ini.', 'The goods on this trip.')}>
+        <Block icon="package" title={tr('Urutan muat', 'Loading order')}>
           {trip.shipmentKeys.length === 0 && <p className="rounded-lg bg-canvas px-3 py-2 text-slate-500">{tr('Perjalanan ini masih kosong. Kembali ke langkah 1 untuk memuat permintaan.', 'Nothing on this trip yet. Go back to step 1 to load a request.')}</p>}
           <ol className="space-y-1.5">
             {trip.shipmentKeys.map((key, i) => (
@@ -219,7 +215,7 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, w
           </ol>
         </Block>
 
-        <Block icon="clipboard" title={tr('Catatan & dokumen pemuatan', 'Loading notes & documents')} hint={tr('Opsional', 'Optional')}>
+        <Block icon="clipboard" title={tr('Catatan & dokumen pemuatan', 'Loading notes & documents')}>
           <div className="space-y-2.5">
             <label className="block">
               <span className="field-label">{tr('Deskripsi pemuatan', 'Loading description')}</span>

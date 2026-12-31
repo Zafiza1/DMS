@@ -12,12 +12,14 @@ import NotificationBell from './NotificationBell'
 import UserMenu from './UserMenu'
 import ErpBanner from './ErpBanner'
 import { Loading } from './ui'
+import { guideFor } from '../pages/guideContent'
 
 const SECTIONS = {
   dashboard: [['Dasbor', 'Dashboard'], '/dashboard'],
   requests: [['Semua permintaan', 'All requests'], '/requests'],
   plans: [['Rencana distribusi', 'Distribution plans'], '/plans'],
   'work-orders': [['Surat perintah kerja', 'Work orders'], '/work-orders'],
+  guide: [['Buku panduan', 'Guide book'], '/guide'],
   attendance: [['Kehadiran kru', 'Crew attendance'], '/attendance'],
   schedule: [['Perjalanan & jadwal', 'Trips & schedule'], '/schedule'],
   readiness: [['Kesiapan perjalanan', 'Trip readiness'], '/readiness'],
@@ -168,6 +170,7 @@ export function Layout() {
         { to: '/integrations/erp', label: tr('Integrasi ERP', 'ERP integration'), icon: 'plug', show: can('erp:log-view') },
       ],
     },
+    { title: tr('Bantuan', 'Help'), links: [{ to: '/guide', label: tr('Buku panduan', 'Guide book'), icon: 'book' }] },
   ].map((g) => ({ ...g, links: g.links.filter((l) => l.show !== false) })).filter((g) => g.links.length)
 
   const handleLogout = async () => {
@@ -239,9 +242,9 @@ export function Layout() {
     <div className="min-h-screen" style={{ '--sidebar-width': collapsed ? '3.75rem' : '14.5rem' }}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:shadow">{tr('Langsung ke konten', 'Skip to content')}</a>
 
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--sidebar-width)] border-r border-line bg-white transition-[width] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none lg:block">{sidebar(collapsed)}</aside>
+      <aside className="print:hidden fixed inset-y-0 left-0 z-30 hidden w-[var(--sidebar-width)] border-r border-line bg-white transition-[width] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none lg:block">{sidebar(collapsed)}</aside>
 
-      <header inert={menuOpen || undefined} className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-white/95 px-4 backdrop-blur transition-[margin] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none lg:ml-[var(--sidebar-width)] lg:px-5">
+      <header inert={menuOpen || undefined} className="print:hidden sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-white/95 px-4 backdrop-blur transition-[margin] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none lg:ml-[var(--sidebar-width)] lg:px-5">
         <button type="button" onClick={toggleSidebar} className="btn btn-ghost btn-sm -ml-2 hidden lg:inline-flex" aria-expanded={!collapsed}
           aria-label={collapsed ? tr('Perluas bilah samping', 'Expand sidebar') : tr('Ciutkan bilah samping', 'Collapse sidebar')} title={collapsed ? tr('Perluas bilah samping', 'Expand sidebar') : tr('Ciutkan bilah samping', 'Collapse sidebar')}>
           <Icon name="chevronLeft" className={`size-5 transition-transform duration-300 motion-reduce:transition-none ${collapsed ? 'rotate-180' : ''}`} />
@@ -263,6 +266,7 @@ export function Layout() {
             ))}
           </ol>
         </nav>
+        <Link to={`/guide#${guideFor(location.pathname)}`} className="btn btn-ghost btn-sm font-semibold" aria-label={tr('Panduan menu ini', 'Guide for this menu')} title={tr('Panduan menu ini', 'Guide for this menu')}>?</Link>
         <LanguageSwitch />
         <NotificationBell />
         <UserMenu name={user?.name} roles={roles} department={user?.department?.name} onLogout={handleLogout} />
@@ -280,7 +284,7 @@ export function Layout() {
         </div>
       )}
 
-      <main id="main" inert={menuOpen || undefined} className="transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none lg:pl-[var(--sidebar-width)]">
+      <main id="main" inert={menuOpen || undefined} className="transition-[padding] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none lg:pl-[var(--sidebar-width)] print:pl-0">
         <div className="mx-auto max-w-[110rem] px-4 py-4 lg:px-5">
           {can('erp:sync') && !location.pathname.startsWith('/integrations/erp') && <ErpBanner />}
           <Suspense fallback={<Loading />}><KeptFilters userId={user?.id}><Outlet /></KeptFilters></Suspense>

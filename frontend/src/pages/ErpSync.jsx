@@ -44,7 +44,6 @@ export default function ErpSync() {
     <div>
       <PageHeader
         title={tr('Integrasi ERP', 'ERP integration')}
-        description={tr('Permintaan dari ERP ditarik otomatis secara terjadwal. Pantau hasil setiap sinkronisasi dan dokumen yang dikarantina.', 'Requests are pulled from the ERP on a schedule. Follow each run and the quarantined documents.')}
         meta={s?.mock && <Badge tone="amber" title={tr('Data contoh ERP aktif: data bukan dari ERP sungguhan', 'Mock ERP driver: data is not from the real ERP')}>{tr('Data contoh', 'Sample data')}</Badge>}
         actions={(
           <>
@@ -240,8 +239,7 @@ function Quarantine({ canRetry }) {
   })
   const rows = list.data?.data || []
   return (
-    <Card title={tr('Dokumen dikarantina', 'Quarantined documents')} bodyClassName=""
-      description={tr('Dokumen yang gagal berulang kali tidak dibaca lagi sampai dicoba ulang. Perbaiki data di ERP dulu, lalu coba lagi.', 'Documents that failed repeatedly are skipped until retried. Fix the data in the ERP first, then retry.')}>
+    <Card title={tr('Dokumen dikarantina', 'Quarantined documents')} bodyClassName="">
       {retry.error && <Alert tone="error" role="alert" className="m-4">{retry.error.message}</Alert>}
       {retry.isSuccess && <Alert tone="info" className="m-4">{tr('Dokumen akan dibaca ulang pada sinkronisasi berikutnya.', 'The document will be read again on the next run.')}</Alert>}
       {list.error && <Alert tone="error" className="m-4">{list.error.message}</Alert>}

@@ -28,6 +28,7 @@ export function apiAs(role) {
     get: (url) => call('GET', url),
     post: (url, body = {}) => call('POST', url, body),
     patch: (url, body) => call('PATCH', url, body),
+    put: (url, body) => call('PUT', url, body),
   }
 }
 
@@ -75,7 +76,7 @@ export function planDoc({ requests, vehicle, driver, date, qty = 100, shift = nu
       scheduled_depart_at: `${date}T08:00:00+07:00`,
       planned_arrival_at: `${date}T11:00:00+07:00`,
       planned_return_at: `${date}T14:00:00+07:00`,
-      crew: [{ crew_member_id: driver.id, role: 'driver' }],
+      crew: driver ? [{ crew_member_id: driver.id, role: 'driver' }] : [],
       shipment_keys: requests.map((_, i) => `s${i}`),
       stops: [
         { role: 'depot', label: 'Gudang' },
@@ -127,7 +128,7 @@ export async function draftPlan(seedFn, api, { role = 'supervisor', requests = 1
     requests: Array.from({ length: requests }, (_, i) => ({ key: `r${i}`, qty: 10, weight_kg: 100 })),
   })
   const reqs = Object.values(data.requests)
-  const plan = await createPlan(api, role, planDoc({ requests: reqs, vehicle: data.vehicles.v, driver: data.crew.d, date, qty: 10 }))
+  const plan = await createPlan(api, role, planDoc({ requests: reqs, vehicle: data.vehicles.v, date, qty: 10 }))
   expect(plan.validation.errors, JSON.stringify(plan.validation)).toBe(0)
   return { plan, data, reqs, date }
 }

@@ -25,8 +25,14 @@ test('request list → free vehicle → analytics → loading document', async (
   await dragToVehicle(page, order, truck)
   await expect(statusLine(page)).toContainText(`Loaded 10 units of ${A.code}`)
   await expect(truck).toContainText('20%')
-  await expect(canvas.getByRole('article', { name: /^Route Trip 1/ })).toBeVisible()
-  await expect(canvas.getByRole('region', { name: 'Cost analytics' })).toContainText('Allowance per region')
+  // Load, route and cost of one vehicle open with that vehicle.
+  await expect(page.getByRole('region', { name: 'Cost analytics' })).toHaveCount(0)
+  await truck.getByRole('button', { name: vehicle.plateNo }).click()
+  const details = page.getByRole('dialog', { name: new RegExp(vehicle.plateNo) })
+  await expect(details.getByRole('article', { name: /^Route Trip 1/ })).toBeVisible()
+  await expect(details.getByRole('region', { name: 'Cost analytics' })).toContainText('Allowance per region')
+  await page.screenshot({ path: 'test-results/vehicle-dialog.png' })
+  await details.getByRole('button', { name: 'Close' }).click()
 
   await openStep(page, 'Trip details')
   await expect(canvas).toBeHidden()

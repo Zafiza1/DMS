@@ -136,8 +136,8 @@ export function tripEstimate({ trip, requestsById, vehicle, warehouses, rates, m
   const fuel = vehicle?.fuelType ? rates.fuels.find((f) => same(f.type, vehicle.fuelType)) : null
   const fuelCost = liters !== null && fuel ? liters * fuel.price : null
 
-  // Allowance: once per region the trip delivers to; one driver, plus every helper on the trip.
-  const helpers = trip.crew.filter((c) => c.role !== 'driver').length
+  // Allowance: once per region the trip delivers to. The crew is chosen on the work order, so a plan counts one driver and one helper.
+  const helpers = trip.crew.length ? trip.crew.filter((c) => c.role !== 'driver').length : 1
   const visited = stops.filter((s) => s.role !== 'pickup')
   const names = [...new Map(visited.map((s) => [String(s.region || '').trim().toLowerCase(), s.region])).values()]
   const regions = names.map((region) => {

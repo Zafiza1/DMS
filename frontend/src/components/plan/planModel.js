@@ -164,7 +164,7 @@ export function planToState(plan) {
       loadingAt: toLocalInput(t.loadingAt),
       loadingNotes: t.loadingNotes || '',
       fixed: TIME_KEYS, // a saved plan shows what was saved, until its route changes
-      crew: (t.crew || []).map((c) => ({ crewMemberId: c.crewMemberId, role: c.role })),
+      crew: [], // chosen on the work order after approval; saving an older draft drops the crew it still names
       shipmentKeys: (t.jobs || []).map((j) => j.shipmentKey),
       stops: (t.stops || []).map((s) => ({
         role: s.role, label: s.label, requestLocationId: s.requestLocationId || '', plannedArrivalAt: toLocalInput(s.plannedArrivalAt),
@@ -228,8 +228,6 @@ export function structuralProblems(state, requestsById) {
     if (t.depart && t.arrive && t.arrive < t.depart) problems.push(tr(`Perjalanan ${i + 1}: waktu tiba sebelum keberangkatan.`, `Trip ${i + 1}: arrival is before departure.`))
     if (t.ret && ((t.arrive && t.ret < t.arrive) || (t.depart && t.ret < t.depart))) problems.push(tr(`Perjalanan ${i + 1}: waktu kembali sebelum keberangkatan/tiba.`, `Trip ${i + 1}: return is before departure/arrival.`))
     if (t.loadingAt && t.depart && t.loadingAt > t.depart) problems.push(tr(`Perjalanan ${i + 1}: waktu pemuatan setelah keberangkatan.`, `Trip ${i + 1}: loading is after departure.`))
-    const ids = t.crew.map((c) => c.crewMemberId).filter(Boolean)
-    if (new Set(ids).size !== ids.length) problems.push(tr(`Perjalanan ${i + 1} mencantumkan anggota kru dua kali.`, `Trip ${i + 1} lists a crew member twice.`))
   })
   return problems
 }

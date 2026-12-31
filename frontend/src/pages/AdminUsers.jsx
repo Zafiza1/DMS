@@ -44,7 +44,7 @@ export default function AdminUsers() {
 
   return (
     <div>
-      <PageHeader title={tr('Pengguna & peran', 'Users & roles')} description={tr('Kelola akun, peran dan izin. Perubahan langsung berlaku dan tercatat di catatan audit.', 'Manage accounts, roles and permissions. Changes apply at once and are recorded in the audit log.')}
+      <PageHeader title={tr('Pengguna & peran', 'Users & roles')}
         actions={can('admin:users') && <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>{tr('+ Tambah pengguna', '+ Add user')}</button>} />
 
       {notice && <Banner tone={notice.tone} onDismiss={() => setNotice(null)} className="mb-3">{notice.text}</Banner>}

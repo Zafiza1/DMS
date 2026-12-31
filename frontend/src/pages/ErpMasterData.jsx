@@ -31,8 +31,7 @@ export default function ErpMasterData() {
   const status = state ? runStatus(state.status) : null
 
   return (
-    <Card title={tr('Data induk dari ERP', 'Master data from the ERP')} className="mt-4"
-      description={tr('Menarik semua gudang, lokasi, pelanggan beserta alamatnya, dan karyawan yang aktif di ERP. Berjalan sendiri setiap malam. Isian yang sudah ada di DMS tidak ditimpa, kecuali nama, jabatan, departemen, nomor HP, lokasi dan status karyawan yang mengikuti ERP.', 'Takes all warehouses, sites, customers with their addresses, and employees that are active in the ERP. Runs by itself every night. What DMS already holds is kept, except the name, position, department, mobile number, site and status of employees, which follow the ERP.')}>
+    <Card title={tr('Data induk dari ERP', 'Master data from the ERP')} className="mt-4">
       <button type="button" className="btn btn-primary" disabled={pull.isPending || running} onClick={() => pull.mutate()}>
         <Icon name="refresh" className={running ? 'animate-spin' : undefined} />
         {running ? tr('Sedang menarik data…', 'Taking the data…') : tr('Tarik semua data induk', 'Take all master data')}

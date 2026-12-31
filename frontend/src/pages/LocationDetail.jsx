@@ -89,7 +89,7 @@ export default function LocationDetail() {
       {!location.isActive && <Banner tone="warning" className="mb-3">{tr('Lokasi nonaktif tidak bisa dipilih di permintaan baru. Aktifkan kembali dengan mencentang "Lokasi aktif" lalu simpan.', 'An inactive location cannot be picked in new requests. Reactivate it by ticking "Active location" and saving.')}</Banner>}
 
       <div className="space-y-3">
-        <Card title={tr('Pemakaian', 'Usage')} description={tr('Jumlah permintaan yang memakai lokasi ini.', 'Number of requests using this location.')}>
+        <Card title={tr('Pemakaian', 'Usage')}>
           <p className="text-sm text-slate-800"><span className="text-2xl font-semibold" data-testid="used-by">{location.usedByRequests ?? 0}</span> {tr('permintaan', 'request(s)')}</p>
           {map && <p className="mt-2 text-sm"><a href={map} target="_blank" rel="noopener noreferrer" className="link">{tr('Buka di peta', 'Open in map')}<span className="sr-only"> {tr('(tab baru)', '(new tab)')}</span></a></p>}
         </Card>

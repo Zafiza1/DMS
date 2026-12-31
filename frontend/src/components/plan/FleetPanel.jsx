@@ -17,7 +17,7 @@ const STATUS = {
 }
 
 /** Right side of the planning canvas: vehicles with filters; drop a request on a free one to load it. */
-export default function FleetPanel({ vehicles, state, requestsById, tripLabels, day, onDay, rows, scheduleError, planId, readOnly, dragging, onDropRequest }) {
+export default function FleetPanel({ vehicles, state, requestsById, tripLabels, day, onDay, rows, scheduleError, planId, readOnly, dragging, onDropRequest, onOpen, onRates }) {
   const [q, setQ] = useState('')
   const [type, setType] = useState('')
   const [status, setStatus] = useState('free')
@@ -38,9 +38,10 @@ export default function FleetPanel({ vehicles, state, requestsById, tripLabels, 
   return (
     <section aria-labelledby="fleet-heading" className="card space-y-2 p-3 text-[13px]">
       <PanelHeader id="fleet-heading" icon="truck" title={tr('Armada', 'Fleet')}
-        aside={<p className="text-xs text-slate-500" data-testid="fleet-count">{tr(`Menampilkan ${shown.length} dari ${vehicles.length} armada`, `Showing ${shown.length} of ${vehicles.length} vehicles`)}</p>}>
-        {tr('Lepas permintaan di kendaraan untuk memuatnya.', 'Drop a request on a vehicle to load it.')}
-      </PanelHeader>
+        aside={<>
+          <p className="text-xs text-slate-500" data-testid="fleet-count">{tr(`Menampilkan ${shown.length} dari ${vehicles.length} armada`, `Showing ${shown.length} of ${vehicles.length} vehicles`)}</p>
+          {onRates && <button type="button" onClick={onRates} className="btn btn-ghost btn-sm"><Icon name="wallet" className="size-3.5" />{tr('Atur tarif', 'Edit rates')}</button>}
+        </>} />
       <div role="search" aria-label={tr('Filter armada', 'Fleet filters')} className="grid grid-cols-2 gap-2 xl:grid-cols-4">
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr('Cari armada', 'Search fleet')} className="input" placeholder={tr('Cari armada…', 'Search fleet…')} />
         <input type="date" value={day} onChange={(e) => e.target.value && onDay(e.target.value)} aria-label={tr('Tanggal pakai', 'Day of use')} title={tr('Tanggal pakai', 'Day of use')} className="input" />
@@ -80,7 +81,8 @@ export default function FleetPanel({ vehicles, state, requestsById, tripLabels, 
                 <span aria-hidden="true" className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${trips.length ? 'bg-blue-600 text-white' : droppable ? 'bg-blue-50 text-blue-600' : 'bg-slate-100 text-slate-400'}`}><Icon name="truck" className="size-5" /></span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                    <span className="font-semibold text-slate-900">{vehicle.plateNo}</span>
+                    {/* The button covers the whole card; the card stays the drop target. */}
+                    <button type="button" onClick={() => onOpen(vehicle.id)} aria-haspopup="dialog" className="font-semibold text-slate-900 before:absolute before:inset-0 before:cursor-pointer before:rounded-lg hover:text-blue-700">{vehicle.plateNo}</button>
                     {trips.length > 0 && kind === 'free' ? <Badge tone="blue">{tr('Terisi', 'Loaded')}</Badge> : <Badge tone={STATUS[kind].tone}>{STATUS[kind].label}</Badge>}
                   </div>
                   <p className="text-xs text-slate-500">{vehicleType(vehicle.type)} · {formatQty(vehicle.capacityWeightKg)} kg{vehicle.capacityVolumeM3 ? ` · ${formatQty(vehicle.capacityVolumeM3)} m³` : ''}</p>

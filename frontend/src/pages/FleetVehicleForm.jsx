@@ -184,7 +184,7 @@ function VehicleEditor({ vehicle }) {
               {err('eligible_cargo')}
             </fieldset>
 
-            <Section title={tr('Identitas', 'Identity')} description={tr('Data sesuai STNK, untuk pencocokan di lapangan dan audit.', 'As on the registration, for field checks and audit.')} />
+            <Section title={tr('Identitas', 'Identity')} />
             {field('brand', 'brand', tr('Merek', 'Brand'), { maxLength: 60, placeholder: tr('mis. Hino', 'e.g. Hino') })}
             {field('model', 'model', tr('Model', 'Model'), { maxLength: 60, placeholder: tr('mis. Dutro 130 HD', 'e.g. Dutro 130 HD') })}
             {field('year', 'year', tr('Tahun pembuatan', 'Year built'), { type: 'number', min: 1980, max: 2100, step: 1 })}
@@ -316,7 +316,6 @@ function AvailabilityPanel({ vehicle }) {
   return (
     <section aria-labelledby="availability-heading" className="card p-4 text-sm">
       <h3 id="availability-heading" className="font-semibold text-slate-900">{tr('Cek ketersediaan', 'Check availability')}</h3>
-      <p className="mb-3 text-xs text-slate-500">{tr('Apakah kendaraan ini bebas pada hari tertentu? Pemesanan di rencana yang disetujui memblokirnya; draf bersifat sementara.', 'Is this vehicle free on a given day? Bookings in approved plans block it; drafts are tentative.')}</p>
       <form onSubmit={(e) => { e.preventDefault(); setAsked({ date, at: Date.now() }) }} className="mb-3 flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-slate-600">{tr('Tanggal', 'Date')}</span>

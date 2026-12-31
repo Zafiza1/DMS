@@ -74,7 +74,7 @@ export default function Locations() {
 
   return (
     <div>
-      <PageHeader title={tr('Lokasi', 'Locations')} description={tr('Data induk lokasi pelanggan, pemasok, gudang dan lokasi proyek yang dipilih di permintaan.', 'Master of customer, supplier, warehouse and project locations picked in requests.')} actions={addButton} />
+      <PageHeader title={tr('Lokasi', 'Locations')} actions={addButton} />
       {!canManage ? <LocationForbidden /> : (
         <>
           <section aria-label={tr('Filter lokasi', 'Location filters')} className="mb-3 flex flex-wrap items-end gap-3 text-sm">

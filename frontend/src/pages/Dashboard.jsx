@@ -96,7 +96,7 @@ export default function Dashboard() {
       <div className="grid gap-3 lg:grid-cols-3">
         <div className="min-w-0 space-y-3 lg:col-span-2">
           {seeRequests && (
-            <Card title={tr('Alur permintaan', 'Request pipeline')} description={tr('Sebaran permintaan menurut tahap proses.', 'Requests by process stage.')}
+            <Card title={tr('Alur permintaan', 'Request pipeline')}
               actions={<Link to="/requests" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Semua permintaan', 'All requests')}</Link>}>
               {pipeline.total === 0 ? <PanelNote queries={[summary]} empty={tr('Belum ada permintaan.', 'No requests yet.')} /> : (
                 <>
@@ -119,7 +119,7 @@ export default function Dashboard() {
           )}
 
           {seeRequests && (
-            <Card title={tr('Peringatan prioritas', 'Priority alerts')} description={tr('Permintaan terlambat atau mendesak yang belum selesai.', 'Overdue or urgent requests that are still open.')} bodyClassName="">
+            <Card title={tr('Peringatan prioritas', 'Priority alerts')} bodyClassName="">
               {alerts.length === 0 ? (
                 <PanelNote queries={[overdue, urgent]} inset empty={<span className="flex items-center gap-2"><Icon name="checkCircle" className="size-4 text-emerald-500" />{tr('Tidak ada permintaan terlambat atau mendesak.', 'No overdue or urgent requests.')}</span>} />
               ) : (
@@ -172,7 +172,7 @@ export default function Dashboard() {
           )}
 
           {seePlans && (
-            <Card title={tr('Pengiriman mendatang', 'Upcoming deliveries')} description={tr('Perjalanan yang belum berangkat, hari ini sampai lusa.', 'Trips yet to leave, today to the day after tomorrow.')} bodyClassName=""
+            <Card title={tr('Pengiriman mendatang', 'Upcoming deliveries')} bodyClassName=""
               actions={<Link to="/schedule" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Perjalanan & jadwal', 'Trips & schedule')}</Link>}>
               {upcoming.length === 0 ? <PanelNote queries={[trips, ...later]} inset empty={tr('Tidak ada perjalanan terjadwal dalam 3 hari ke depan.', 'No trips scheduled in the next 3 days.')} /> : (
                 <ul className="divide-y divide-line">
@@ -218,7 +218,7 @@ export default function Dashboard() {
 
         <div className="space-y-3">
           {can('request:enter') && (
-            <Card title={tr('Perlu dilengkapi', 'To complete')} description={tr('Draf dan permintaan yang dikembalikan untuk revisi.', 'Drafts and requests returned for revision.')} bodyClassName="">
+            <Card title={tr('Perlu dilengkapi', 'To complete')} bodyClassName="">
               {(mine.data || []).length === 0 ? <PanelNote queries={[mine]} inset empty={tr('Tidak ada draf atau revisi.', 'No drafts or revisions.')} /> : (
                 <ul className="divide-y divide-line">
                   {mine.data.map((r) => (
@@ -255,7 +255,7 @@ export default function Dashboard() {
           )}
 
           {seeKpi && (
-            <Card title={tr('Kinerja pengiriman', 'Delivery performance')} description={tr('30 hari terakhir.', 'Last 30 days.')}
+            <Card title={tr('Kinerja pengiriman', 'Delivery performance')}
               actions={<Link to="/reports" className="text-sm font-medium text-blue-600 hover:text-blue-800">{tr('Laporan', 'Reports')}</Link>}>
               {!kpis.data ? <PanelNote queries={[kpis]} empty={tr('Data KPI tidak tersedia.', 'KPI data not available.')} /> : (
                 <dl className="grid grid-cols-2 gap-3">

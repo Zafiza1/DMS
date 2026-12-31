@@ -77,7 +77,6 @@ describe('Request form (SCR-01)', () => {
     expect(screen.getByLabelText(/^Departemen pemohon/).value).toBe('dep1')
     expect(screen.queryByText(/emergency|darurat/i)).toBeNull()
     expect(screen.queryByText(/persetujuan departemen|department head/i)).toBeNull()
-    expect(screen.getByText(/Draf boleh disimpan tanpa ketiganya/)).toBeTruthy()
   })
 
   it('orders the cards and drops the retired fields; types other than DLV and PUP are "soon"', async () => {

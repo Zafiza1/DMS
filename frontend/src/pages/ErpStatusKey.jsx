@@ -21,8 +21,7 @@ export default function ErpStatusKey({ current }) {
   const copy = () => navigator.clipboard?.writeText(issue.data).then(() => setCopied(true), () => {})
 
   return (
-    <Card title={tr('Status pengiriman untuk ERP', 'Delivery status for the ERP')} className="mt-4"
-      description={tr('ERP membaca tahap pengiriman SO dari DMS dengan kunci ini. Kunci hanya bisa membaca status, tidak bisa mengubah apa pun.', 'The ERP reads the delivery stage of its sales orders from the DMS with this key. It can only read statuses, never change anything.')}>
+    <Card title={tr('Status pengiriman untuk ERP', 'Delivery status for the ERP')} className="mt-4">
       <p className="text-sm text-slate-700">{tr('Alamat', 'Address')}: <code className="break-all">{`${window.location.origin}/api/v1/erp/delivery-status`}</code></p>
       <p className="mt-1 text-sm text-slate-700">
         {current
