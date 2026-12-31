@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import TableColumns from '../components/TableColumns'
 import Icon from '../components/Icon'
 import { Alert, Badge, Card, EmptyState, Loading, Pagination, Segmented } from '../components/ui'
 import FleetTabs from './FleetTabs'
@@ -74,7 +75,7 @@ export default function FleetCrew() {
             {tr('Tidak ada sopir atau kru yang cocok dengan filter ini.', 'No drivers or crew match these filters.')}
           </EmptyState>
         ) : (
-          <div className="relative overflow-x-auto">
+          <TableColumns id="crew">
             <table className="table">
               <caption className="sr-only">{tr('Sopir dan kru', 'Drivers and crew')}</caption>
               <thead>
@@ -107,7 +108,7 @@ export default function FleetCrew() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableColumns>
         )}
         <Pagination meta={data?.meta} onGo={goTo} />
       </Card>

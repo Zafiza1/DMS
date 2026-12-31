@@ -29,9 +29,7 @@ export default function LoadBoard({ state, requestsById, tripLabels, readOnly, o
     <section aria-labelledby="waiting-heading" className="p-3">
       <div className="mb-2">
         <PanelHeader id="waiting-heading" icon="package" tone={waiting.length ? 'amber' : 'emerald'} title={tr('Menunggu dimuat', 'Waiting to be loaded')}
-          aside={!readOnly && <RequestPicker exclude={requestIds} onPick={onAddRequest} />}>
-            {readOnly ? tr('Barang yang belum ada di perjalanan.', 'Goods not on a trip.') : tr('Seret ke armada.', 'Drag onto a vehicle.')}
-        </PanelHeader>
+          aside={!readOnly && <RequestPicker exclude={requestIds} onPick={onAddRequest} />} />
       </div>
 
       {waiting.length === 0 ? (

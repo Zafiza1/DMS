@@ -27,6 +27,11 @@ const PlanDetail = lazy(() => import('./pages/PlanDetail'))
 const PlanList = lazy(() => import('./pages/PlanList'))
 const RequestDetail = lazy(() => import('./pages/RequestDetail'))
 const RequestForm = lazy(() => import('./pages/RequestForm'))
+const RequestHistory = lazy(() => import('./pages/RequestHistory'))
+const Guide = lazy(() => import('./pages/Guide'))
+const WorkOrders = lazy(() => import('./pages/WorkOrders'))
+const WorkOrder = lazy(() => import('./pages/WorkOrder'))
+const Attendance = lazy(() => import('./pages/Attendance'))
 const Requests = lazy(() => import('./pages/Requests'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const MasterList = lazy(() => import('./pages/MasterList'))
@@ -97,6 +102,10 @@ export default function App() {
           <Route path="/fleet/crew/new" element={<FleetCrewForm />} />
           <Route path="/fleet/crew/:id" element={<FleetCrewDetail />} />
           <Route path="/fleet/crew/:id/edit" element={<FleetCrewForm />} />
+          <Route path="/guide" element={<Guide />} />
+          <Route path="/work-orders" element={<WorkOrders />} />
+          <Route path="/work-orders/:id" element={<WorkOrder />} />
+          <Route path="/attendance" element={<Attendance />} />
           <Route path="/schedule" element={<ScheduleBoard />} />
           <Route path="/readiness" element={<Readiness />} />
           <Route path="/readiness/trips/:tripId" element={<ReadinessTrip />} />
@@ -114,6 +123,7 @@ export default function App() {
               <Route path=":id" element={<MasterRecord key={kind} kind={kind} />} />
             </Route>
           ))}
+          <Route path="/requests/history" element={<RequestHistory />} />
           <Route path="/requests/new" element={<RequestForm />} />
           <Route path="/requests/:id" element={<RequestDetail />} />
           <Route path="/requests/:id/edit" element={<RequestForm />} />

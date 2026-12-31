@@ -8,7 +8,7 @@ import { tr } from '../../i18n'
  * SCR-03 constraint check (FR-013/014, D-02). Shows the server's findings for the saved draft —
  * the authority — and says plainly when the screen has changes the check has not seen yet.
  */
-export default function ConstraintPanel({ validation, dirty, saved, checking, onRecheck, previews }) {
+export default function ConstraintPanel({ validation, dirty, saved, checking, onRecheck }) {
   const errors = validation?.errors ?? 0
   const warnings = validation?.warnings ?? 0
 
@@ -23,7 +23,7 @@ export default function ConstraintPanel({ validation, dirty, saved, checking, on
         )}
       </div>
       <div aria-live="polite" className="mb-2 last:mb-0">
-        {!saved && <p className="rounded-lg bg-slate-50 px-3 py-2 text-slate-600">{tr('Kapasitas, kru, dan jadwal dicek saat Anda menyimpan draf.', 'Capacity, crew and schedule are checked when you save the draft.')}</p>}
+        {!saved && <p className="rounded-lg bg-slate-50 px-3 py-2 text-slate-600">{tr('Kapasitas dan jadwal dicek saat Anda menyimpan draf.', 'Capacity and schedule are checked when you save the draft.')}</p>}
         {saved && dirty && <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800">{tr('Ada perubahan belum disimpan — simpan draf untuk mengeceknya.', 'You have unsaved changes — save the draft to check them.')}</p>}
         {saved && !dirty && validation && (
           errors === 0 && warnings === 0
@@ -34,34 +34,6 @@ export default function ConstraintPanel({ validation, dirty, saved, checking, on
 
       {validation && <ViolationList violations={validation.violations} />}
 
-      {previews?.length > 1 && (
-        <div className="mt-3 border-t border-slate-100 pt-3">
-          <h3 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{tr('Perkiraan muatan (berat)', 'Estimated load (weight)')}</h3>
-          <ul className="space-y-2.5">
-            {previews.map((p) => {
-              const pct = p.capacityKg ? Math.round((p.kg / p.capacityKg) * 100) : null
-              const over = pct != null && pct > 100
-              return (
-                <li key={p.key} className="text-xs">
-                  <div className="mb-1 flex justify-between gap-2">
-                    <span className="font-medium text-slate-700">{p.label}</span>
-                    <span className={over ? 'font-semibold text-red-700' : 'text-slate-500'}>
-                      {p.capacityKg ? `${p.kg} / ${p.capacityKg} kg` : tr(`${p.kg} kg · belum ada kendaraan`, `${p.kg} kg · no vehicle yet`)}
-                    </span>
-                  </div>
-                  {pct != null && (
-                    <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={tr(`${pct}% dari kapasitas`, `${pct}% of capacity`)}>
-                      <div className={`h-full rounded-full ${over ? 'bg-red-500' : pct > 85 ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${Math.min(pct, 100)}%` }} />
-                    </div>
-                  )}
-                  {p.weightUnknown && <p className="mt-0.5 text-amber-700">{tr('Sebagian berat tidak diketahui', 'Some weights are unknown')}</p>}
-                </li>
-              )
-            })}
-          </ul>
-          <p className="mt-2 text-xs text-slate-500">{tr('Perkiraan dari baris permintaan. Berat, volume, dan luas dek dicek server; hasil pengecekan tersimpan yang berlaku.', 'Estimated from the request lines. Weight, volume and deck area are checked by the server; the saved check result is what counts.')}</p>
-        </div>
-      )}
     </section>
   )
 }

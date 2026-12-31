@@ -53,6 +53,7 @@ class PlanLifecycle
         private readonly PlanSnapshot $snapshots,
         private readonly WorkflowNotifier $notifier,
         private readonly TripLoadingService $loading,
+        private readonly WorkOrderService $workOrders,
     ) {}
 
     /**
@@ -111,7 +112,10 @@ class PlanLifecycle
             $this->loading->assertNoKnownShortage($locked);
 
             $locked->update(['status' => PlanStatus::Active, 'approved_by' => $actor->id, 'approved_at' => now()]);
-            $this->activeTrips($locked)->each(fn (Trip $trip) => $trip->update(['status' => TripStatus::Planned]));
+            $this->activeTrips($locked)->each(function (Trip $trip): void {
+                $trip->update(['status' => TripStatus::Assigned, 'driver_id' => TripLogins::driverOf($trip)]);
+                $this->workOrders->issue($trip);
+            });
 
             foreach ($requests as $request) {
                 $this->requests->transition($request, RequestStatus::Planned, $actor, "Planned in {$locked->code}");

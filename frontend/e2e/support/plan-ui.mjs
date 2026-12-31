@@ -9,10 +9,9 @@ export const submitButton = (page) => page.getByRole('button', { name: /Submit f
 
 const field = (trip, label) => trip.locator('label').filter({ hasText: new RegExp(`^${label}`) })
 
-/** Pick vehicle and driver and set the departure on one trip card of the builder. */
-export async function setupTrip(trip, { vehicleId, driverId, depart }) {
+/** Pick the vehicle and set the departure on one trip card of the builder. */
+export async function setupTrip(trip, { vehicleId, depart }) {
   if (vehicleId) await field(trip, 'Vehicle').locator('select').selectOption(vehicleId)
-  if (driverId) await field(trip, 'Driver').locator('select').selectOption(driverId)
   if (depart) await field(trip, 'Depart').locator('input').fill(depart)
 }
 

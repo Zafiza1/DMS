@@ -40,7 +40,7 @@ export default function Monitoring() {
 
   return (
     <div>
-      <PageHeader title={tr('Pemantauan perjalanan', 'Trip monitoring')} description={tr('Pantau perjalanan hari ini: progres titik dan tugas, laporan terakhir dari kru, dan perjalanan yang perlu ditindaklanjuti.', 'Follow today\'s trips: stop and job progress, the crew\'s latest report, and trips that need follow-up.')}
+      <PageHeader title={tr('Pemantauan perjalanan', 'Trip monitoring')}
         actions={
           <div className="flex items-center gap-2">
             <label className="sr-only" htmlFor="monitor-date">{tr('Tanggal perjalanan', 'Trip date')}</label>

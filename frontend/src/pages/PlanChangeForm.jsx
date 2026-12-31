@@ -54,7 +54,6 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
       const before = scheduleOf(trip)
       const entry = { trip_id: tripId }
       if (schedule.tripDate !== before.tripDate) entry.trip_date = schedule.tripDate
-      if (schedule.shift !== before.shift) entry.shift = schedule.shift.trim() || null
       for (const [field, key] of [['depart', 'scheduled_depart_at'], ['arrive', 'planned_arrival_at'], ['ret', 'planned_return_at']]) {
         if (schedule[field] !== before[field]) entry[key] = toIso(schedule[field])
       }
@@ -147,11 +146,9 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
       )}
 
       {kind === 'schedule' && trip && (
-        <div className="grid gap-2 md:grid-cols-3">
+        <div className="grid gap-2 md:grid-cols-2">
           <label className="flex flex-col gap-1"><span className="text-xs font-medium text-slate-600">{tr('Tanggal perjalanan', 'Trip date')}</span>
             <input type="date" value={schedule.tripDate} onChange={(e) => setSchedule((s) => ({ ...s, tripDate: e.target.value }))} className={input} /></label>
-          <label className="flex flex-col gap-1"><span className="text-xs font-medium text-slate-600">{tr('Shift', 'Shift')}</span>
-            <input value={schedule.shift} maxLength={20} onChange={(e) => setSchedule((s) => ({ ...s, shift: e.target.value }))} className={input} /></label>
           <label className="flex flex-col gap-1"><span className="text-xs font-medium text-slate-600">{tr('Berangkat', 'Depart')} ({PLAN_TIME_ZONE_LABEL})</span>
             <input type="datetime-local" value={schedule.depart} className={input}
               onChange={(e) => setSchedule((s) => ({ ...s, depart: e.target.value, ...(e.target.value ? { tripDate: e.target.value.slice(0, 10) } : {}) }))} /></label>
@@ -212,7 +209,6 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
 function scheduleOf(trip) {
   return {
     tripDate: trip?.tripDate || '',
-    shift: trip?.shift || '',
     depart: toLocalInput(trip?.scheduledDepartAt),
     arrive: toLocalInput(trip?.plannedArrivalAt),
     ret: toLocalInput(trip?.plannedReturnAt),

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { listLocations } from '../api/locations'
 import { useAuth } from '../auth/AuthContext'
+import TableColumns from '../components/TableColumns'
 import { EmptyView, ErrorState, LoadingState } from '../components/feedback'
 import Icon from '../components/Icon'
 import { Badge, Card, PageHeader, Pagination } from '../components/ui'
@@ -73,7 +74,7 @@ export default function Locations() {
 
   return (
     <div>
-      <PageHeader title={tr('Lokasi', 'Locations')} description={tr('Data induk lokasi pelanggan, pemasok, gudang dan lokasi proyek yang dipilih di permintaan.', 'Master of customer, supplier, warehouse and project locations picked in requests.')} actions={addButton} />
+      <PageHeader title={tr('Lokasi', 'Locations')} actions={addButton} />
       {!canManage ? <LocationForbidden /> : (
         <>
           <section aria-label={tr('Filter lokasi', 'Location filters')} className="mb-3 flex flex-wrap items-end gap-3 text-sm">
@@ -114,7 +115,7 @@ export default function Locations() {
                     {filtered ? tr('Ubah kata kunci atau hapus filter.', 'Change the keyword or clear the filters.') : tr('Tambahkan lokasi pertama agar bisa dipilih di permintaan.', 'Add the first location so it can be picked in requests.')}
                   </EmptyView>
                 ) : (
-                  <div className="relative overflow-x-auto">
+                  <TableColumns id="locations">
                     <table className="table">
                       <caption className="sr-only">{tr('Daftar lokasi', 'Location list')}</caption>
                       <thead>
@@ -137,7 +138,7 @@ export default function Locations() {
                         ))}
                       </tbody>
                     </table>
-                  </div>
+                  </TableColumns>
                 )}
             {rows.length > 0 && <Pagination meta={result.data?.meta} onGo={goTo} summary={tr(`Menampilkan ${rows.length} lokasi`, `Showing ${rows.length} locations`)} />}
           </Card>

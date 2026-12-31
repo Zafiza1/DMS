@@ -74,7 +74,7 @@ function TripCard({ trip, view, stops, finished }) {
           </div>
           <dl className="mt-3 space-y-1.5 text-sm text-slate-700">
             <Fact icon="truck" label="Kendaraan">{trip.vehicle?.plate || 'Kendaraan belum ditentukan'}</Fact>
-            <Fact icon="mapPin" label="Titik singgah">{total} titik singgah{trip.shift ? ` · shift ${trip.shift}` : ''}</Fact>
+            <Fact icon="mapPin" label="Titik singgah">{total} titik singgah</Fact>
             <Fact icon="clipboard" label="Kode"><span className="font-mono">{trip.code}</span></Fact>
           </dl>
           {view.started && total > 0 && (

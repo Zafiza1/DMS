@@ -16,6 +16,7 @@ use App\Domain\Integrations\Erp\Dto\ErpStock;
 use App\Domain\Integrations\Erp\Dto\ErpWarehouse;
 use App\Domain\Integrations\Erp\ErpCustomerSource;
 use App\Domain\Integrations\Erp\ErpItemSource;
+use App\Domain\Integrations\Erp\ErpOrderAuthorSource;
 use App\Domain\Integrations\Erp\ErpOrganizationSource;
 use App\Domain\Integrations\Erp\ErpSourceAdapter;
 use App\Domain\Integrations\Erp\ErpStockSource;
@@ -35,7 +36,7 @@ use Throwable;
  * `sales_orders.read`, `purchase_orders.read`, `stock.read`, `partners.read`, `items.read`, `organization.read` (sites and employees) and `masters.read` (unit conversion); also `transfers.read` once
  * warehouse transfers are switched on (`erp.transfer_statuses`).
  */
-class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpOrganizationSource, ErpSourceAdapter, ErpStockSource, ErpWarehouseSource
+class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpOrderAuthorSource, ErpOrganizationSource, ErpSourceAdapter, ErpStockSource, ErpWarehouseSource
 {
     private const PER_PAGE = 100;
 
@@ -122,6 +123,18 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpOrganizat
         $last = $page->last(fn (array $e) => $e['at'] !== null);
 
         return new ErpPage($page->pluck('entry')->all(), $last === null ? $since : new ErpCursor($last['at'], $last['entry']->key()), $entries->count() > $page->count());
+    }
+
+    public function orderAuthors(): array
+    {
+        $from = config('erp.orders_from_date');
+        if (! is_string($from) || ! CarbonImmutable::hasFormat($from, 'Y-m-d')) {
+            return [];
+        }
+
+        return $this->orders('SO', '/sales-orders', ['CONFIRMED'], ['date_from' => $from])
+            ->filter(fn (array $row) => $row['broken'] === [] && is_string($row['created_by'] ?? null) && trim($row['created_by']) !== '')
+            ->mapWithKeys(fn (array $row) => [$row['number'] => mb_substr(trim($row['created_by']), 0, 120)])->all();
     }
 
     public function warehouses(): array
@@ -413,6 +426,7 @@ class StockwiseAdapter implements ErpCustomerSource, ErpItemSource, ErpOrganizat
             ], array_values($row['items'])),
             'warehouses' => $warehouses->all(),
             'pickups' => $row['doc_type'] === 'SO' ? $this->pickups($row) : null,
+            'created_by' => $text('created_by'),
             'remarks' => $remarks === [] ? null : mb_substr(implode("\n", $remarks), 0, 2000),
         ];
     }

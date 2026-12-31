@@ -126,7 +126,7 @@ describe('Trip hours and loading point', () => {
   it('labels an entry with its WIB hours', () => {
     expect(hoursLabel({ departAt: '2026-12-22T07:00:00+00:00', returnAt: '2026-12-22T08:00:00+00:00' })).toBe('14.00–15.00')
     expect(hoursLabel({ departAt: '2026-12-22T07:00:00+00:00', returnAt: null })).toBe('14.00–?')
-    expect(hoursLabel({ shift: 'pagi' })).toBe('Shift pagi')
+    expect(hoursLabel({})).toBe('Jam belum diisi')
   })
 
   it('keeps the loading point through save and load, and refuses loading after departure', () => {

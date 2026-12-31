@@ -144,7 +144,7 @@ class PlanChangeTest extends TestCase
             ->assertJsonPath('data.decidedBy.id', $this->manager->id);
 
         $this->assertSame($replacement->id, $active['trip']->fresh()->vehicle_id);
-        $this->assertSame('planned', $active['trip']->fresh()->status->value);
+        $this->assertSame('assigned', $active['trip']->fresh()->status->value);
         $this->assertSame(2, $active['plan']->fresh()->version);
 
         $v2 = PlanVersion::where('plan_id', $active['plan']->id)->where('version', 2)->firstOrFail();
@@ -351,7 +351,7 @@ class PlanChangeTest extends TestCase
         $this->assertSame(60.0, (float) $shipments[0]->planned_qty[0]['qty']);
         $this->assertSame(40.0, (float) $shipments[1]->planned_qty[0]['qty']);
         $newTrip = Trip::where('plan_id', $active['plan']->id)->whereKeyNot($active['trip']->id)->firstOrFail();
-        $this->assertSame('planned', $newTrip->status->value);
+        $this->assertSame('assigned', $newTrip->status->value);
         $this->assertSame($shipments[1]->id, $newTrip->jobs()->value('shipment_id'));
         $this->assertSame($active['trip']->id, $shipments[0]->tripJobs()->value('trip_id'), 'existing job kept');
         $this->assertSame('planned', $active['request']->fresh()->status->value);

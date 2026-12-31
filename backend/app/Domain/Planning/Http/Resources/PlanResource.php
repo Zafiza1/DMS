@@ -56,6 +56,7 @@ class PlanResource extends JsonResource
                 'id' => $t->id,
                 'key' => $t->code,
                 'code' => $t->code,
+                'spkNo' => $t->spk_no,
                 'status' => $t->status->value,
                 'tripDate' => $t->trip_date->toDateString(),
                 'shift' => $t->shift,

@@ -129,10 +129,8 @@ class PlanChangeQaTest extends TestCase
         $this->assertSame($u->id, $a['trip']->fresh()->driver_id);
         $this->assertSame(1, $a['trip']->crew()->count());
 
-        $this->change($a['plan'], 'crew', ['trips' => [['trip_id' => $a['trip']->id, 'crew' => []]]])
-            ->assertUnprocessable()->assertJsonPath('validation.violations.0.code', 'TRIP_NO_DRIVER');
         $this->change($a['plan'], 'crew', ['trips' => [['trip_id' => $a['trip']->id, 'crew' => [['crew_member_id' => $d->id, 'role' => 'helper']]]]])
-            ->assertUnprocessable();
+            ->assertUnprocessable()->assertJsonPath('validation.violations.0.code', 'TRIP_NO_DRIVER');
     }
 
     public function test_schedule_clearing_departure_is_blocked(): void

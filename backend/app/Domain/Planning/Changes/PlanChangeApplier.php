@@ -132,8 +132,9 @@ class PlanChangeApplier
             $trip = Trip::create([
                 'code' => $this->codes->next('TRIP'),
                 'plan_id' => $plan->id,
-                'status' => TripStatus::Planned,
+                'status' => TripStatus::Assigned,
                 'trip_date' => $entry['trip_date'],
+                'spk_no' => $this->codes->next('SPK'),
             ]);
             $this->applyToTrip($trip, $entry, $newShipmentIds);
             $touched[] = $trip->id;

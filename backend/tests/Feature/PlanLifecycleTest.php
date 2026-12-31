@@ -167,7 +167,7 @@ class PlanLifecycleTest extends TestCase
         $this->actingAs($this->manager)->postJson("/api/v1/plans/{$id}/approve", ['note' => 'OK, berangkat pagi'] + $this->reviewed($id))
             ->assertOk()
             ->assertJsonPath('data.status', 'active')
-            ->assertJsonPath('data.trips.0.status', 'planned');
+            ->assertJsonPath('data.trips.0.status', 'assigned');
 
         $plan = DistributionPlan::find($id);
         $this->assertSame($this->manager->id, $plan->approved_by);
@@ -438,7 +438,7 @@ class PlanLifecycleTest extends TestCase
         $id = $draft['plan']['id'];
 
         $this->actingAs($this->planner)->postJson("/api/v1/plans/{$id}/submit", ['acknowledge_warnings' => true])
-            ->assertOk()->assertJsonPath('data.status', 'active')->assertJsonPath('data.trips.0.status', 'planned');
+            ->assertOk()->assertJsonPath('data.status', 'active')->assertJsonPath('data.trips.0.status', 'assigned');
 
         $plan = DistributionPlan::find($id);
         $this->assertSame([$superAdmin->id, $superAdmin->id], [$plan->submitted_by, $plan->approved_by]);

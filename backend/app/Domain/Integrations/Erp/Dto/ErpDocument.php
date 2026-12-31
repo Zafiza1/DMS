@@ -30,6 +30,8 @@ final class ErpDocument
         public readonly ?ErpReceipt $receipt = null,
         /** @var list<array{warehouse: ?string, status: string, preparedAt: ?string, readyAt: ?string, handedOverAt: ?string}>|null sales orders only; not part of the content either */
         public readonly ?array $pickups = null,
+        /** Name of the ERP account that made the document. Not part of the content: it never changes an order. */
+        public readonly ?string $createdBy = null,
     ) {}
 
     /** Everything has left the warehouses: a new request would have nothing left to deliver. */

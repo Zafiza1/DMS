@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getCrewMember, listCrewLeaves, revealCrewPii } from '../api/fleet'
 import { useAuth } from '../auth/AuthContext'
+import TableColumns from '../components/TableColumns'
 import Icon from '../components/Icon'
 import { Alert, Badge, Card, Details, Loading, PageHeader } from '../components/ui'
 import { formatDate } from '../format'
@@ -75,7 +76,7 @@ export default function FleetCrewDetail() {
         ) : (leaves.data?.data || []).length === 0 ? (
           <p className="p-4 text-sm text-slate-500">{tr('Tidak ada cuti tercatat.', 'No leave recorded.')}</p>
         ) : (
-          <table className="table">
+          <TableColumns id="crew-leave"><table className="table">
             <caption className="sr-only">{tr('Daftar cuti', 'Leave list')}</caption>
             <thead><tr><th scope="col">{tr('Dari', 'From')}</th><th scope="col">{tr('Sampai', 'To')}</th><th scope="col">{tr('Keterangan', 'Notes')}</th></tr></thead>
             <tbody>
@@ -83,7 +84,7 @@ export default function FleetCrewDetail() {
                 <tr key={l.id}><td>{formatDate(l.from)}</td><td>{formatDate(l.to)}</td><td>{canSeePii && l.reason ? l.reason : l.label}</td></tr>
               ))}
             </tbody>
-          </table>
+          </table></TableColumns>
         )}
       </Card>
     </div>

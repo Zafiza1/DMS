@@ -134,7 +134,7 @@ const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:
  * `initialFocus` may be a ref to the element that should receive focus first.
  * `dirty` (typed input) makes a backdrop click inert so input is only discarded through Escape or the cancel button.
  */
-export function Dialog({ title, onClose, busy = false, dirty = false, initialFocus, footer, children }) {
+export function Dialog({ title, onClose, busy = false, dirty = false, initialFocus, footer, wide = false, children }) {
   const titleId = useId()
   const panel = useRef(null)
   useEffect(() => {
@@ -164,7 +164,7 @@ export function Dialog({ title, onClose, busy = false, dirty = false, initialFoc
       {/* Never taller than the screen: the header and footer stay put, the body scrolls (a long permission list in
           "Tambah pengguna" used to push the buttons off screen with no way to close). */}
       <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-        className="relative flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col rounded-t-xl bg-white shadow-xl sm:max-h-[calc(100dvh-4rem)] sm:rounded-xl">
+        className={`relative flex max-h-[calc(100dvh-1rem)] w-full ${wide ? 'max-w-3xl' : 'max-w-lg'} flex-col rounded-t-xl bg-white shadow-xl sm:max-h-[calc(100dvh-4rem)] sm:rounded-xl`}>
         <div className="flex items-start justify-between gap-3 px-4 pt-6 pb-3">
           <h2 id={titleId} className="text-lg font-semibold text-slate-900">{title}</h2>
           <button type="button" data-dialog-close onClick={() => { if (!busy) onClose() }} disabled={busy}

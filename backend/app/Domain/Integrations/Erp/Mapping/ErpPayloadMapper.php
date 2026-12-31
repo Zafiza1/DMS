@@ -107,6 +107,7 @@ class ErpPayloadMapper
             warehouseCodes: $canonical['warehouses'],
             receipt: isset($validated['receipt']) ? new ErpReceipt($validated['receipt']['state'], array_values($validated['receipt']['outstanding'] ?? [])) : null,
             pickups: $payload['pickups'] ?? null, // made by the adapter, already checked
+            createdBy: is_string($payload['created_by'] ?? null) && trim($payload['created_by']) !== '' ? mb_substr(trim($payload['created_by']), 0, 120) : null,
         );
     }
 

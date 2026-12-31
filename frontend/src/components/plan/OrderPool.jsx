@@ -59,9 +59,7 @@ export default function OrderPool({ trips, canMove, blockedReason, onMove, onAdd
 
   return (
     <section aria-labelledby="pool-heading" className="flex min-h-0 flex-1 flex-col gap-2 p-3 text-[13px]">
-      <PanelHeader id="pool-heading" icon="inbox" title={tr('Daftar permintaan', 'Request list')}>
-        {tr('Seret ke armada, atau tekan +.', 'Drag onto a vehicle, or press +.')}
-      </PanelHeader>
+      <PanelHeader id="pool-heading" icon="inbox" title={tr('Daftar permintaan', 'Request list')} />
 
       <form role="search" aria-label={tr('Filter pesanan', 'Order filters')} onSubmit={(e) => e.preventDefault()} className="grid grid-cols-[minmax(0,1fr)_10rem] gap-2">
         <input type="search" value={params.get('q') || ''} onChange={(e) => setFilter('q', e.target.value)} className="input"

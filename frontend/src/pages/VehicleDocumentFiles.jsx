@@ -53,7 +53,7 @@ export default function VehicleDocumentFiles({ vehicle, canEdit }) {
   const filesOf = (type) => docs.find((d) => d.type === type)?.attachments || []
 
   return (
-    <Card title={tr('Berkas dokumen', 'Document files')} description={tr('Pindaian atau foto STNK, KIR, dan polis asuransi.', 'Scans or photos of the registration, KIR and insurance policy.')}>
+    <Card title={tr('Berkas dokumen', 'Document files')}>
       <ul className="space-y-3 text-sm">
         {DOCUMENT_FIELDS.map(({ type }) => (
           <li key={type}>

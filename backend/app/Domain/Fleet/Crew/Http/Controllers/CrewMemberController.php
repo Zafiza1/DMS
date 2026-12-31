@@ -16,6 +16,7 @@ use App\Domain\MasterData\Models\Employee;
 use App\Domain\Planning\Enums\PlanStatus;
 use App\Domain\Planning\Enums\TripStatus;
 use App\Domain\Planning\Models\Trip;
+use App\Domain\Planning\Services\TripLogins;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -159,6 +160,9 @@ class CrewMemberController extends Controller
             $crewMember->update($data);
             if ($crewMember->wasChanged('name')) {
                 $crewMember->employee?->update(['name' => $crewMember->name]);
+            }
+            if ($crewMember->wasChanged('user_id')) {
+                TripLogins::follow($crewMember);
             }
             $expiryChanged = array_key_exists('license_expires_on', $data) && $oldExpiry !== $crewMember->fresh()->license_expires_on?->toDateString();
             // T-084 AL-05 (review T084-03): a SIM expiry edit close to one of the crew member's trips is a security signal.

@@ -26,8 +26,7 @@ async function fillRequest(page, { priority = 'Normal', urgentReason = null } = 
   await page.getByRole('spinbutton', { name: 'Item 1 quantity' }).fill('20')
   await page.getByRole('textbox', { name: 'Item 1 unit' }).fill('tabung')
   await page.getByRole('spinbutton', { name: 'Item 1 total weight in kg' }).fill('300')
-  await pickLocation(page, 1, 'Tangerang')
-  await pickLocation(page, 2, 'Bekasi')
+  await pickLocation(page, 1, 'Bekasi')
   return ref
 }
 

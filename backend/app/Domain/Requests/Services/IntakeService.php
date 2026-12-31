@@ -7,6 +7,7 @@ use App\Domain\Locations\Models\Location;
 use App\Domain\Requests\Enums\RequestStatus;
 use App\Domain\Requests\Exceptions\RequestProblem;
 use App\Domain\Requests\Models\DistributionRequest;
+use App\Domain\Requests\Models\RequestType;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Arr;
@@ -170,11 +171,12 @@ class IntakeService
                 $missing[] = "items.{$i}.uom";
             }
         }
-        if ($request->locations->count() < 2) {
+        $warehouse = RequestType::warehouseRole($request->requestType?->code);
+        if ($request->locations->every(fn ($stop) => $stop->role === $warehouse)) {
             $missing[] = 'locations';
         }
         foreach ($request->locations->values() as $i => $stop) {
-            if ($stop->location_id === null) {
+            if ($stop->location_id === null && $stop->role !== $warehouse) {
                 $missing[] = "locations.{$i}.location_id";
             }
         }

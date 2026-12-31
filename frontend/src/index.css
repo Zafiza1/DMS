@@ -159,3 +159,22 @@
     @apply mb-1 px-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase;
   }
 }
+
+/* Columns switched off in TableColumns.jsx (position in the row; the first column always stays). */
+.hide-col-2 tr > :nth-child(2),
+.hide-col-3 tr > :nth-child(3),
+.hide-col-4 tr > :nth-child(4),
+.hide-col-5 tr > :nth-child(5),
+.hide-col-6 tr > :nth-child(6),
+.hide-col-7 tr > :nth-child(7),
+.hide-col-8 tr > :nth-child(8),
+.hide-col-9 tr > :nth-child(9),
+.hide-col-10 tr > :nth-child(10),
+.hide-col-11 tr > :nth-child(11),
+.hide-col-12 tr > :nth-child(12),
+.hide-col-13 tr > :nth-child(13),
+.hide-col-14 tr > :nth-child(14),
+.hide-col-15 tr > :nth-child(15),
+.hide-col-16 tr > :nth-child(16) {
+  display: none;
+}

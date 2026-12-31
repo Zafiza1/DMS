@@ -100,7 +100,7 @@ function ConnectionEditor({ saved }) {
           </div>
         </form>
 
-        <Card title={tr('Uji koneksi', 'Test connection')} description={tr('Mencoba menghubungi ERP dengan pengaturan yang tersimpan (simpan dulu bila ada perubahan).', 'Pings the ERP with the saved settings (save your changes first).')}>
+        <Card title={tr('Uji koneksi', 'Test connection')}>
           <button type="button" className="btn btn-secondary w-full" disabled={test.isPending} onClick={() => test.mutate()}>
             <Icon name="zap" />{test.isPending ? tr('Menguji…', 'Testing…') : tr('Uji koneksi', 'Test connection')}
           </button>

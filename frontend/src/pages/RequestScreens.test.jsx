@@ -77,7 +77,6 @@ describe('Request form (SCR-01)', () => {
     expect(screen.getByLabelText(/^Departemen pemohon/).value).toBe('dep1')
     expect(screen.queryByText(/emergency|darurat/i)).toBeNull()
     expect(screen.queryByText(/persetujuan departemen|department head/i)).toBeNull()
-    expect(screen.getByText(/Draf boleh disimpan tanpa ketiganya/)).toBeTruthy()
   })
 
   it('orders the cards and drops the retired fields; types other than DLV and PUP are "soon"', async () => {
@@ -87,7 +86,7 @@ describe('Request form (SCR-01)', () => {
     const soon = await screen.findByRole('option', { name: 'Mutasi (MOV) — segera hadir' })
     expect(soon.disabled).toBe(true)
     expect(screen.getByRole('option', { name: 'Penjemputan (PUP)' }).disabled).toBe(false)
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Permintaan', 'Rute', 'Prioritas', 'Muatan'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Permintaan', 'Titik antar', 'Prioritas', 'Muatan'])
     expect(screen.getByLabelText(/^Catatan/)).toBeTruthy()
     for (const gone of [/Saluran/, /Bukti/, /Jenis dokumen/, /Persyaratan khusus/, /^Deskripsi/]) expect(screen.queryByLabelText(gone)).toBeNull()
   })
@@ -197,7 +196,7 @@ describe('Request form (SCR-01)', () => {
     await fillBasics(user)
     await user.click(screen.getByRole('button', { name: 'Simpan dan ajukan' }))
     const alert = await screen.findByRole('alert')
-    expect(within(alert).getByText(/Pilih minimal dua lokasi/)).toBeTruthy()
+    expect(within(alert).getByText(/Pilih minimal satu titik antar/)).toBeTruthy()
     expect(requests.createRequest).not.toHaveBeenCalled()
   })
 
@@ -213,12 +212,11 @@ describe('Request form (SCR-01)', () => {
     await user.type(screen.getByLabelText(/^Luas permukaan total/), '4')
     await user.type(screen.getByLabelText('Barang 1 nama'), 'Tabung oksigen')
     await user.click(screen.getByRole('button', { name: 'Pilih Lokasi titik 1' }))
-    await user.click(screen.getByRole('button', { name: 'Pilih Lokasi titik 2' }))
     await user.click(screen.getByRole('button', { name: 'Simpan dan ajukan' }))
     await waitFor(() => expect(requests.submitRequest).toHaveBeenCalledWith('r9'))
     const body = requests.createRequest.mock.calls[0][0]
     expect(body).toMatchObject({ cargo_weight_kg: 1000, cargo_volume_m3: 6, cargo_area_m2: 4 })
-    expect(body.locations.map((l) => [l.location_id, l.role])).toEqual([['loc-Lokasi titik 1', 'pickup'], ['loc-Lokasi titik 2', 'delivery']])
+    expect(body.locations.map((l) => [l.location_id, l.role])).toEqual([['loc-Lokasi titik 1', 'delivery']])
   }, 20000)
 
   it('shows the server refusal as a list naming the field', async () => {

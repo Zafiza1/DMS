@@ -1,24 +1,24 @@
-// T-036 (APR-0008 rewrite): cylinder moves from the order pool onto saved trips, and a readiness block
-// (driver on leave) that stops the plan until the crew is changed.
-import { createPlan, evidence, expect, planDate, planDoc, test } from '../support/fixtures.mjs'
+// T-036 (APR-0008 rewrite): cylinder moves from the order pool onto saved trips, choosing the crew on the
+// work order, and a readiness block.
+import { approvePlan, createPlan, evidence, expect, planDate, planDoc, submitPlan, test } from '../support/fixtures.mjs'
 import { openStep, saveDraft, setupTrip, statusLine, submitButton, tripCards } from '../support/plan-ui.mjs'
 
 /**
- * A saved draft with one trip per vehicle/driver pair; a draft needs at least one shipment, so `filler` (a small
+ * A saved draft with one trip per vehicle; a draft needs at least one shipment, so `filler` (a small
  * gas request: general cargo may not share a trip with gas) rides on the first trip. The order pool then moves cylinders onto these trips.
  */
-function tripsDoc({ pairs, date, filler }) {
+function tripsDoc({ vehicles, date, filler }) {
   return {
     notes: 'E2E cylinders',
     shipments: [{ key: 'f', distribution_request_id: filler.id, planned_qty: [{ request_item_id: filler.itemId, qty: 1 }] }],
-    trips: pairs.map(([vehicle, driver], i) => ({
+    trips: vehicles.map((vehicle, i) => ({
       key: `t${i}`,
       vehicle_id: vehicle.id,
       trip_date: date,
       scheduled_depart_at: `${date}T08:00:00+07:00`,
       planned_arrival_at: `${date}T11:00:00+07:00`,
       planned_return_at: `${date}T14:00:00+07:00`,
-      crew: [{ crew_member_id: driver.id, role: 'driver' }],
+      crew: [],
       shipment_keys: i === 0 ? ['f'] : [],
       stops: [
         { role: 'depot', label: 'Gudang' },
@@ -34,11 +34,10 @@ test('cylinders move from the order pool onto two trips: 8 + 4 of 12, then the p
   const gas = ['general', 'pressurized_gas']
   const data = seed({
     vehicles: [{ key: 'v1', eligible_cargo: gas }, { key: 'v2', eligible_cargo: gas }],
-    crew: [{ key: 'd1' }, { key: 'd2' }],
     requests: [{ key: 'gas', qty: 12, cargo_class: 'pressurized_gas', weight_kg: 240 }, { key: 'filler', qty: 1, cargo_class: 'pressurized_gas', weight_kg: 10 }],
   })
   const { gas: request, filler } = data.requests
-  const plan = await createPlan(api, 'supervisor', tripsDoc({ pairs: [[data.vehicles.v1, data.crew.d1], [data.vehicles.v2, data.crew.d2]], date, filler }))
+  const plan = await createPlan(api, 'supervisor', tripsDoc({ vehicles: [data.vehicles.v1, data.vehicles.v2], date, filler }))
 
   const page = await open('supervisor')
   await page.goto(`/plans/${plan.id}/edit`)
@@ -72,31 +71,32 @@ test('cylinders move from the order pool onto two trips: 8 + 4 of 12, then the p
   await expect(submitButton(page)).toBeEnabled()
 })
 
-test('readiness: a driver on leave blocks the plan until another driver is assigned', async ({ seed, open, api }) => {
+test('work order: only people present today can be chosen, and a driver on leave cannot', async ({ seed, open, api }) => {
   const date = planDate()
   const data = seed({
     vehicles: [{ key: 'v' }],
-    crew: [{ key: 'away', leave_on: date }, { key: 'here' }],
+    crew: [{ key: 'away', leave_on: date }, { key: 'here' }, { key: 'absent' }],
     requests: [{ key: 'r', qty: 10, weight_kg: 100 }],
   })
-  const plan = await createPlan(api, 'supervisor', planDoc({ requests: [data.requests.r], vehicle: data.vehicles.v, driver: data.crew.away, date, qty: 10 }))
-  expect(plan.validation.violations.map((v) => v.code)).toContain('CREW_ON_LEAVE')
-
-  const refused = await api('supervisor').post(`/plans/${plan.id}/submit`, { expected_updated_at: plan.updatedAt, acknowledge_warnings: true })
-  expect(refused.status).toBe(422)
+  // The plan itself has no crew: that is no error any more.
+  const plan = await createPlan(api, 'supervisor', planDoc({ requests: [data.requests.r], vehicle: data.vehicles.v, date, qty: 10 }))
+  const active = await approvePlan(await submitPlan(plan))
+  const tripId = active.trips[0].id
+  for (const key of ['away', 'here']) {
+    const res = await api('supervisor').put(`/attendance/${data.crew[key].id}`, { present: true })
+    expect(res.status, JSON.stringify(res.body)).toBe(200)
+  }
 
   const page = await open('supervisor')
-  await page.goto(`/plans/${plan.id}/edit`)
-  await expect(page.getByText('Crew member on leave').first()).toBeVisible()
-  await expect(submitButton(page)).toBeDisabled()
-
-  await setupTrip(tripCards(page).first(), { driverId: data.crew.here.id })
-  await saveDraft(page)
-  await expect(page.getByText('Crew member on leave')).toHaveCount(0)
-  await expect(submitButton(page)).toBeEnabled()
-  await submitButton(page).click()
-  await expect(page.getByText('Submitted for approval')).toBeVisible()
-  expect((await api('supervisor').get(`/plans/${plan.id}`)).data.status).toBe('pending_approval')
+  await page.goto(`/work-orders/${tripId}`)
+  await expect(page.getByRole('main').getByText(active.trips[0].spkNo).first()).toBeVisible()
+  const names = Object.fromEntries((await api('supervisor').get('/attendance')).data.map((c) => [c.crewMemberId, c.name]))
+  await expect(page.getByRole('radio', { name: new RegExp(names[data.crew.away.id]) })).toBeDisabled()
+  await expect(page.getByRole('radio', { name: new RegExp(names[data.crew.absent.id]) })).toHaveCount(0)
+  await page.getByRole('radio', { name: new RegExp(names[data.crew.here.id]) }).check()
+  await page.getByRole('button', { name: 'Save crew' }).click()
+  await expect(page.getByRole('article', { name: 'Work order' })).toContainText(names[data.crew.here.id])
+  await evidence(page, 'work-order-crew')
 })
 
 test('readiness: a vehicle whose KIR expired before the trip blocks the plan; times show in WIB', async ({ seed, open, api }) => {

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import TableColumns from '../components/TableColumns'
 import Icon from '../components/Icon'
 import { ViolationList } from '../components/plan/ConstraintPanel'
 import LoadingDocuments from '../components/plan/LoadingDocuments'
@@ -279,7 +280,7 @@ function PlanContent({ plan }) {
   return (
     <div className="space-y-3 text-sm">
       {validation && (
-        <Card title={tr('Pemeriksaan batasan', 'Constraint check')} description={tr('Pemeriksaan otomatis kapasitas, muatan, kru, jadwal, dan jumlah.', 'Automatic checks of capacity, cargo, crew, schedule and quantities.')}
+        <Card title={tr('Pemeriksaan batasan', 'Constraint check')}
           actions={clean ? <Badge tone="emerald"><Icon name="check" className="size-3" />{tr('Semua aman', 'All clear')}</Badge>
             : <span className="flex gap-1.5">{validation.errors > 0 && <Badge tone="red">{validation.errors} {tr('kesalahan', 'error(s)')}</Badge>}{validation.warnings > 0 && <Badge tone="amber">{validation.warnings} {tr('peringatan', 'warning(s)')}</Badge>}</span>}>
           {clean ? <p className="text-slate-600">{tr('Tidak ditemukan masalah.', 'No problems found.')}</p> : <ViolationList violations={validation.violations} />}
@@ -298,16 +299,17 @@ function PlanContent({ plan }) {
                   <p className="text-xs text-slate-500">{t.vehicle ? `${t.vehicle.plateNo} · ${t.vehicle.type}` : tr('Belum ada kendaraan', 'No vehicle assigned')}</p>
                 </div>
                 <StatusBadge kind="trip" status={t.status} />
+                {t.spkNo && <Link to={`/work-orders/${t.id}`} className="btn btn-secondary btn-sm font-mono">{t.spkNo}</Link>}
                 <Link to={`/readiness/trips/${t.id}?plan=${plan.id}`} className="btn btn-secondary btn-sm">{tr('Pemuatan & kesiapan', 'Loading & readiness')}</Link>
               </header>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
                 <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="calendar" className="size-3.5" />{tr('Waktu', 'When')}</dt>
-                <dd>{formatWib(t.scheduledDepartAt)}{t.shift ? ` · shift ${t.shift}` : ''}{t.plannedReturnAt && <span className="text-slate-500"> · {tr('kembali', 'back')} {formatWib(t.plannedReturnAt)}</span>}</dd>
+                <dd>{formatWib(t.scheduledDepartAt)}{t.plannedReturnAt && <span className="text-slate-500"> · {tr('kembali', 'back')} {formatWib(t.plannedReturnAt)}</span>}</dd>
                 <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="mapPin" className="size-3.5" />{tr('Pemuatan', 'Loading')}</dt>
                 <dd>{[t.loadingLocation?.name, t.loadingPoint, t.loadingAt && formatWib(t.loadingAt)].filter(Boolean).join(' · ') || <span className="text-amber-700">{tr('Titik pemuatan belum diisi', 'Loading point not filled in')}</span>}</dd>
                 {t.loadingNotes && <><dt className="text-slate-500">{tr('Deskripsi pemuatan', 'Loading description')}</dt><dd className="whitespace-pre-line">{t.loadingNotes}</dd></>}
                 <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="users" className="size-3.5" />{tr('Kru', 'Crew')}</dt>
-                <dd>{t.crew.length ? t.crew.map((c) => `${c.name} (${c.role})`).join(', ') : '—'}</dd>
+                <dd>{t.crew.length ? t.crew.map((c) => c.name).join(', ') : t.spkNo && t.status !== 'cancelled' ? <Link to={`/work-orders/${t.id}`} className="link">{tr('Pilih kru di SPK', 'Choose the crew on the work order')}</Link> : tr('Dipilih setelah SPK terbit', 'Chosen once the work order exists')}</dd>
                 <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="package" className="size-3.5" />{tr('Membawa', 'Carries')}</dt>
                 <dd>{t.jobs.map((j) => `${j.requestCode} · ${j.shipmentCode}`).join(', ') || '—'}</dd>
                 <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="route" className="size-3.5" />{tr('Rute', 'Route')}</dt>
@@ -323,8 +325,8 @@ function PlanContent({ plan }) {
         </div>
       </section>
 
-      <Card title={tr('Kiriman', 'Shipments')} description={tr('Apa yang dikirim setiap permintaan, dan berapa banyak.', 'What each request sends, and how much.')} bodyClassName="">
-        <div className="relative overflow-x-auto">
+      <Card title={tr('Kiriman', 'Shipments')} bodyClassName="">
+        <TableColumns id="plan-shipments">
           <table className="table">
             <caption className="sr-only">{tr('Kiriman', 'Shipments')}</caption>
             <thead>
@@ -341,7 +343,7 @@ function PlanContent({ plan }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableColumns>
       </Card>
     </div>
   )
@@ -514,7 +516,7 @@ function VersionHistory({ versions, loading, error, crewNames }) {
               <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-700">
                 {trips.map((t) => (
                   <p key={t.code}>
-                    <span className="font-mono font-medium">{t.code}</span> · {t.vehicle || tr('tanpa kendaraan', 'no vehicle')} · {t.trip_date}{t.shift ? ` ${t.shift}` : ''} · {tr('berangkat', 'depart')} {formatWib(t.scheduled_depart_at)}
+                    <span className="font-mono font-medium">{t.code}</span> · {t.vehicle || tr('tanpa kendaraan', 'no vehicle')} · {t.trip_date} · {tr('berangkat', 'depart')} {formatWib(t.scheduled_depart_at)}
                     {' · '}{tr('kru', 'crew')}: {(t.crew || []).map((c) => `${crewName(c.crew_member_id)} (${c.role})`).join(', ') || '—'}
                     {' · '}{tr('membawa', 'carries')}: {(t.jobs || []).map((j) => j.shipment).join(', ') || '—'}
                   </p>

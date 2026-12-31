@@ -311,6 +311,44 @@ paths:
           $ref: '#/components/responses/NotFound'
         422:
           $ref: '#/components/responses/ValidationFailed'
+  /attendance:
+    get:
+      tags:
+        - Attendance
+      operationId: attendanceIndex
+      summary: 'Attendance: index'
+      security: []
+      responses:
+        200:
+          description: Success
+  '/attendance/{crewMember}':
+    put:
+      tags:
+        - Attendance
+      operationId: attendanceUpdatePut
+      summary: 'Attendance: update'
+      parameters:
+        -
+          name: crewMember
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
   /auth/change-password:
     post:
       tags:
@@ -2481,6 +2519,16 @@ paths:
       responses:
         200:
           description: Success
+  /requests/history:
+    get:
+      tags:
+        - DistributionRequest
+      operationId: distributionRequestHistory
+      summary: 'DistributionRequest: history'
+      security: []
+      responses:
+        200:
+          description: Success
   /requests/summary:
     get:
       tags:
@@ -3193,6 +3241,82 @@ paths:
           $ref: '#/components/responses/NotFound'
         422:
           $ref: '#/components/responses/ValidationFailed'
+  /work-orders:
+    get:
+      tags:
+        - WorkOrder
+      operationId: workOrderIndex
+      summary: 'WorkOrder: index'
+      security: []
+      responses:
+        200:
+          description: Success
+  '/work-orders/{trip}':
+    get:
+      tags:
+        - WorkOrder
+      operationId: workOrderShow
+      summary: 'WorkOrder: show'
+      parameters:
+        -
+          name: trip
+          in: path
+          required: true
+          schema:
+            type: string
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+  '/work-orders/{trip}/crew':
+    put:
+      tags:
+        - WorkOrder
+      operationId: workOrderAssignCrewPut
+      summary: 'WorkOrder: assign Crew'
+      parameters:
+        -
+          name: trip
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
+  '/work-orders/{trip}/crew-options':
+    get:
+      tags:
+        - WorkOrder
+      operationId: workOrderCrewOptions
+      summary: 'WorkOrder: crew Options'
+      parameters:
+        -
+          name: trip
+          in: path
+          required: true
+          schema:
+            type: string
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
 components:
   securitySchemes:
     bearerAuth:

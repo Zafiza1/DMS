@@ -29,7 +29,7 @@ const FUEL_SUGGESTIONS = ['Solar', 'Bensin', 'CNG', 'Listrik']
 
 /**
  * Vehicle detail, create and edit (T-031, FR-020/022). Fleet maintainers edit master data and set the
- * status with a note; every reader can check availability for a date and shift (APR-0007 rules).
+ * status with a note; every reader can check availability for a date (APR-0007 rules).
  */
 export default function FleetVehicleForm() {
   const { id } = useParams()
@@ -184,7 +184,7 @@ function VehicleEditor({ vehicle }) {
               {err('eligible_cargo')}
             </fieldset>
 
-            <Section title={tr('Identitas', 'Identity')} description={tr('Data sesuai STNK, untuk pencocokan di lapangan dan audit.', 'As on the registration, for field checks and audit.')} />
+            <Section title={tr('Identitas', 'Identity')} />
             {field('brand', 'brand', tr('Merek', 'Brand'), { maxLength: 60, placeholder: tr('mis. Hino', 'e.g. Hino') })}
             {field('model', 'model', tr('Model', 'Model'), { maxLength: 60, placeholder: tr('mis. Dutro 130 HD', 'e.g. Dutro 130 HD') })}
             {field('year', 'year', tr('Tahun pembuatan', 'Year built'), { type: 'number', min: 1980, max: 2100, step: 1 })}
@@ -303,12 +303,11 @@ function StatusPanel({ vehicle, onChanged }) {
 /** GET /vehicles/{id}/availability: committed bookings block; draft-plan bookings are tentative (APR-0007). */
 function AvailabilityPanel({ vehicle }) {
   const [date, setDate] = useState(() => new Date().toLocaleDateString('en-CA'))
-  const [shift, setShift] = useState('')
   const [asked, setAsked] = useState(null)
   const { data, isFetching, error } = useQuery({
     // `asked.at` makes every Check a fresh question instead of a cached answer.
-    queryKey: ['vehicle-availability', vehicle.id, asked?.date, asked?.shift, asked?.at],
-    queryFn: () => api(`/vehicles/${vehicle.id}/availability?${new URLSearchParams({ date: asked.date, ...(asked.shift ? { shift: asked.shift } : {}) })}`),
+    queryKey: ['vehicle-availability', vehicle.id, asked?.date, asked?.at],
+    queryFn: () => api(`/vehicles/${vehicle.id}/availability?${new URLSearchParams({ date: asked.date })}`),
     enabled: Boolean(asked),
     retry: false,
   })
@@ -317,15 +316,10 @@ function AvailabilityPanel({ vehicle }) {
   return (
     <section aria-labelledby="availability-heading" className="card p-4 text-sm">
       <h3 id="availability-heading" className="font-semibold text-slate-900">{tr('Cek ketersediaan', 'Check availability')}</h3>
-      <p className="mb-3 text-xs text-slate-500">{tr('Apakah kendaraan ini bebas pada hari tertentu? Pemesanan di rencana yang disetujui memblokirnya; draf bersifat sementara.', 'Is this vehicle free on a given day? Bookings in approved plans block it; drafts are tentative.')}</p>
-      <form onSubmit={(e) => { e.preventDefault(); setAsked({ date, shift: shift.trim(), at: Date.now() }) }} className="mb-3 flex flex-wrap items-end gap-2">
+      <form onSubmit={(e) => { e.preventDefault(); setAsked({ date, at: Date.now() }) }} className="mb-3 flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-slate-600">{tr('Tanggal', 'Date')}</span>
           <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className="border px-3 py-2" />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-slate-600">{tr('Shift (opsional)', 'Shift (optional)')}</span>
-          <input value={shift} onChange={(e) => setShift(e.target.value)} placeholder={tr('mis. pagi', 'e.g. pagi')} maxLength={20} className="w-28 border px-3 py-2" />
         </label>
         <button type="submit" className="btn btn-secondary">{tr('Cek', 'Check')}</button>
       </form>
@@ -335,7 +329,7 @@ function AvailabilityPanel({ vehicle }) {
       {result && !isFetching && (
         <div>
           <p className={`mb-2 font-medium ${result.available ? 'text-green-700' : 'text-red-700'}`}>
-            {result.available ? tr('Tersedia', 'Available') : tr('Tidak tersedia', 'Not available')} {tr('pada', 'on')} {result.date}{result.shift ? ` (${result.shift})` : ''}
+            {result.available ? tr('Tersedia', 'Available') : tr('Tidak tersedia', 'Not available')} {tr('pada', 'on')} {result.date}
             {!['available', 'assigned'].includes(result.vehicleStatus) && tr(` — kendaraan berstatus ${result.vehicleStatus}`, ` — vehicle is ${result.vehicleStatus}`)}
           </p>
           {result.conflicts.length > 0 && (
@@ -343,7 +337,6 @@ function AvailabilityPanel({ vehicle }) {
               {result.conflicts.map((c) => (
                 <li key={c.tripId} className="rounded bg-gray-50 px-2 py-1 text-xs">
                   <span className="font-mono">{c.tripCode}</span> {tr('di', 'in')} <span className="font-mono">{c.planCode}</span> ({(c.planStatus || tr('tanpa rencana', 'no plan')).replace('_', ' ')})
-                  {c.shift && `, shift ${c.shift}`}
                   <span className={`ml-1 rounded px-1 ${c.committed ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}`}>{c.committed ? 'booked' : tr('sementara (draf)', 'tentative (draft)')}</span>
                 </li>
               ))}

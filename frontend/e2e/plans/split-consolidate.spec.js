@@ -7,7 +7,6 @@ test('split A over two trucks, consolidate B and C, save and submit', async ({ s
   const place = `Depok ${uniqueTag()}`
   const data = seed({
     vehicles: [{ key: 'v1', capacity_weight_kg: 900 }, { key: 'v2', capacity_weight_kg: 1500 }],
-    crew: [{ key: 'd1' }, { key: 'd2' }],
     requests: [
       { key: 'A', qty: 100, weight_kg: 1500, location: place }, // 15 kg a unit
       { key: 'B', qty: 20, weight_kg: 400, location: place },
@@ -33,12 +32,12 @@ test('split A over two trucks, consolidate B and C, save and submit', async ({ s
   const trips = tripCards(page)
   const truck1 = page.getByTestId('fleet-vehicle').filter({ hasText: 'Trip 1 (new)' })
   const truck2 = page.getByTestId('fleet-vehicle').filter({ hasText: 'Trip 2 (new)' })
-  await test.step('two trips with a truck, a driver and a departure time each', async () => {
+  await test.step('two trips with a truck and a departure time each', async () => {
     await openStep(page, 'Trip details')
     await page.getByRole('button', { name: 'Add trip' }).click()
     await expect(trips).toHaveCount(2)
-    await setupTrip(trips.nth(0), { vehicleId: data.vehicles.v1.id, driverId: data.crew.d1.id, depart: '2027-04-05T08:00' })
-    await setupTrip(trips.nth(1), { vehicleId: data.vehicles.v2.id, driverId: data.crew.d2.id, depart: '2027-04-05T09:00' })
+    await setupTrip(trips.nth(0), { vehicleId: data.vehicles.v1.id, depart: '2027-04-05T08:00' })
+    await setupTrip(trips.nth(1), { vehicleId: data.vehicles.v2.id, depart: '2027-04-05T09:00' })
     await expect(trips.nth(0).getByTestId('trip-capacity')).toContainText('0 / 900 kg (0%)')
     await openStep(page, 'Load vehicles')
   })

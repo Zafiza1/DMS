@@ -52,7 +52,19 @@ export const EDITABLE_STATUSES = ['draft', 'revision', 'rejected']
 export const SENT_BACK_STATUSES = ['revision', 'rejected']
 
 export const emptyItem = () => ({ description: '', item_code: '', qty: '', uom: '', weight_kg: '', cargo_class: 'general' })
-export const emptyStop = (role) => ({ role, location: null, contact_name: '', contact_phone: '', time_window_start: '', time_window_end: '' })
+/**
+ * A request names only the customer's end of the route: where to deliver, or where to fetch from for a pickup. The other
+ * end is the company's own warehouse; it comes from the ERP order or is chosen on the distribution plan.
+ */
+const isPickupType = (typeCode) => ['PUP', 'RET'].includes(typeCode)
+export const customerRole = (typeCode) => (isPickupType(typeCode) ? 'pickup' : 'delivery')
+const warehouseRole = (typeCode) => (isPickupType(typeCode) ? 'delivery' : 'pickup')
+export const customerStops = (stops, typeCode) => (stops || []).filter((s) => s.role !== warehouseRole(typeCode))
+/** Position of the first shown stop in the list the server gets (its errors are numbered by that list). */
+export const firstStopIndex = (form, typeCode) => (isPickupType(typeCode) ? 0 : form.warehouseStops.filter((s) => s.location).length)
+export const customerStopLabel = (typeCode) => (isPickupType(typeCode) ? tr('Titik jemput', 'Pickup point') : tr('Titik antar', 'Delivery point'))
+
+export const emptyStop = () => ({ location: null, contact_name: '', contact_phone: '', time_window_start: '', time_window_end: '' })
 
 export const EMPTY_FORM = {
   request_type_id: '', department_id: '', requester_name: '', requester_contact: '',
@@ -65,7 +77,8 @@ export const newForm = (departmentId = '') => ({
   ...EMPTY_FORM,
   department_id: departmentId,
   items: [emptyItem()],
-  stops: [emptyStop('pickup'), emptyStop('delivery')],
+  stops: [emptyStop()],
+  warehouseStops: [],
   stopsTouched: false,
 })
 
@@ -78,7 +91,17 @@ const toLocalInput = (iso) => {
 }
 
 /** API resource (camelCase) to form state. Stops without `locationId` keep their name and must be re-picked to change. */
+const toFormStop = (l) => ({
+  location: l.locationId
+    ? { id: l.locationId, name: l.locationName, address: l.address, city: null, timeWindowStart: l.timeWindowStart, timeWindowEnd: l.timeWindowEnd }
+    : null,
+  keptName: l.locationId ? '' : (l.locationName || ''),
+  contact_name: l.contactName || '', contact_phone: l.contactPhone || '',
+  time_window_start: l.timeWindowStart || '', time_window_end: l.timeWindowEnd || '',
+})
+
 export function toForm(r) {
+  const stops = customerStops(r.locations, r.type?.code)
   return {
     request_type_id: r.type?.id || '',
     department_id: r.departmentId || '',
@@ -96,15 +119,8 @@ export function toForm(r) {
       description: i.description || '', qty: num(i.qty), uom: i.uom || '',
       item_code: i.itemCode || '', weight_kg: num(i.weightKg), cargo_class: i.cargoClass || 'general',
     })),
-    stops: (r.locations?.length ? r.locations : [{ role: 'pickup' }, { role: 'delivery' }]).map((l) => ({
-      role: l.role,
-      location: l.locationId
-        ? { id: l.locationId, name: l.locationName, address: l.address, city: null, timeWindowStart: l.timeWindowStart, timeWindowEnd: l.timeWindowEnd }
-        : null,
-      keptName: l.locationId ? '' : (l.locationName || ''),
-      contact_name: l.contactName || '', contact_phone: l.contactPhone || '',
-      time_window_start: l.timeWindowStart || '', time_window_end: l.timeWindowEnd || '',
-    })),
+    stops: stops.length ? stops.map(toFormStop) : [emptyStop()],
+    warehouseStops: (r.locations || []).filter((l) => !stops.includes(l)).map(toFormStop), // not shown, sent back as they are
     stopsTouched: false,
   }
 }
@@ -117,7 +133,7 @@ const textOrNull = (v) => (v === '' || v == null ? null : v)
  * `stops` are omitted on an edit that did not touch them, because the server replaces the whole list and a stop
  * loaded without its location id cannot be sent back.
  */
-export function toPayload(form, { isEdit = false, updatedAt } = {}) {
+export function toPayload(form, { isEdit = false, updatedAt, typeCode } = {}) {
   const body = {
     request_type_id: form.request_type_id,
     department_id: form.department_id,
@@ -139,14 +155,18 @@ export function toPayload(form, { isEdit = false, updatedAt } = {}) {
     })),
   }
   if (!isEdit || form.stopsTouched) {
-    body.locations = form.stops.filter((s) => s.location).map((s) => ({
+    const send = (role) => (s) => ({
       location_id: s.location.id,
-      role: s.role,
+      role,
       contact_name: textOrNull(s.contact_name.trim()),
       contact_phone: textOrNull(s.contact_phone.trim()),
       time_window_start: textOrNull(s.time_window_start),
       time_window_end: textOrNull(s.time_window_end),
-    }))
+    })
+    const picked = (stops) => stops.filter((s) => s.location)
+    const own = picked(form.warehouseStops).map(send(warehouseRole(typeCode)))
+    const customer = picked(form.stops).map(send(customerRole(typeCode)))
+    body.locations = isPickupType(typeCode) ? [...customer, ...own] : [...own, ...customer] // in driving order
   }
   if (isEdit) body.expected_updated_at = updatedAt
   return body
@@ -178,7 +198,7 @@ export function checkForm(form, { submit, needsApproval = true }) {
   }
   if (submit) {
     if (!e.items && !form.items.some((i) => i.description.trim())) e.items = tr('Tambahkan minimal satu barang muatan.', 'Add at least one cargo item.')
-    if (form.stops.filter((s) => s.location).length < 2) e.stops = tr('Pilih minimal dua lokasi: titik ambil dan titik tujuan.', 'Choose at least two locations: a pickup point and a destination.')
+    if (!form.stops.some((s) => s.location)) e.stops = tr('Pilih minimal satu titik antar.', 'Choose at least one delivery point.')
     if (!needsApproval) for (const f of missingCargo(form)) e[f.key] ||= tr(`${f.label} wajib diisi, lebih dari 0.`, `${f.label} is required and must be above 0.`)
   }
   return e

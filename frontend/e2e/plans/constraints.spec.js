@@ -18,13 +18,12 @@ async function startBuilder(page, request, { vehicleId, driverId, depart }) {
 }
 
 test('an overloaded truck is an error: Submit stays disabled until the vehicle is fixed', async ({ seed, open, api }) => {
-  const { vehicles, crew, requests } = seed({
+  const { vehicles, requests } = seed({
     vehicles: [{ key: 'small', capacity_weight_kg: 1000 }, { key: 'big', capacity_weight_kg: 3000 }],
-    crew: [{ key: 'd' }],
     requests: [{ key: 'R', qty: 100, weight_kg: 1500 }],
   })
   const page = await open('supervisor')
-  const trip = await startBuilder(page, requests.R, { vehicleId: vehicles.small.id, driverId: crew.d.id, depart: '2027-05-03T08:00' })
+  const trip = await startBuilder(page, requests.R, { vehicleId: vehicles.small.id, depart: '2027-05-03T08:00' })
 
   await expect(trip.getByTestId('trip-capacity')).toContainText('1,500 / 1,000 kg (150%)')
   await expect(submitButton(page)).toBeDisabled()
@@ -53,16 +52,15 @@ test('an overloaded truck is an error: Submit stays disabled until the vehicle i
 })
 
 test('cargo the vehicle may not carry is an error', async ({ seed, open }) => {
-  const { vehicles, crew, requests } = seed({
+  const { vehicles, requests } = seed({
     vehicles: [
       { key: 'plain', capacity_weight_kg: 3000, eligible_cargo: ['general'] },
       { key: 'gas', type: 'cylinder_truck', capacity_weight_kg: 3000, eligible_cargo: ['general', 'pressurized_gas'] },
     ],
-    crew: [{ key: 'd' }],
     requests: [{ key: 'GAS', qty: 50, cargo_class: 'pressurized_gas', weight_kg: 1000 }],
   })
   const page = await open('supervisor')
-  const trip = await startBuilder(page, requests.GAS, { vehicleId: vehicles.plain.id, driverId: crew.d.id, depart: '2027-05-04T08:00' })
+  const trip = await startBuilder(page, requests.GAS, { vehicleId: vehicles.plain.id, depart: '2027-05-04T08:00' })
 
   await saveDraft(page)
   await expect(page.getByText('1 error(s) — must fix')).toBeVisible()
@@ -79,14 +77,14 @@ test('a warning needs the acknowledgement before the plan can be submitted', asy
   const date = planDate()
   const { vehicles, crew, requests } = seed({
     vehicles: [{ key: 'v', capacity_weight_kg: 3000 }],
-    crew: [{ key: 'd1' }, { key: 'd2' }],
+    crew: [{ key: 'd1' }],
     requests: [{ key: 'other', qty: 10, weight_kg: 100 }, { key: 'mine', qty: 10, weight_kg: 100 }],
   })
   // Another Supervisor's draft already holds the truck that day: a tentative booking is a warning, not a block.
   await createPlan(api, 'supervisor', planDoc({ requests: [requests.other], vehicle: vehicles.v, driver: crew.d1, date, qty: 10 }))
 
   const page = await open('supervisor')
-  const trip = await startBuilder(page, requests.mine, { vehicleId: vehicles.v.id, driverId: crew.d2.id, depart: `${date}T08:00` })
+  const trip = await startBuilder(page, requests.mine, { vehicleId: vehicles.v.id, depart: `${date}T08:00` })
   await saveDraft(page)
   await expect(page.getByText('1 warning(s) — review')).toBeVisible()
   await expect(page.getByText('Vehicle in another draft plan').first()).toBeVisible()

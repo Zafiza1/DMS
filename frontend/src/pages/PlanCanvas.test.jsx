@@ -120,12 +120,18 @@ describe('planning canvas', () => {
     await waitFor(() => expect(screen.getAllByTestId('fleet-vehicle')).toHaveLength(2))
     drag(order.firstChild, card('B 1 FREE'))
 
+    // Route and cost belong to the vehicle: they open with it.
+    expect(screen.queryByRole('region', { name: 'Analitik keuangan' })).toBeNull()
+    await waitFor(() => expect(card('B 1 FREE').textContent).toContain('10%'))
+    await userEvent.click(within(card('B 1 FREE')).getByRole('button', { name: 'B 1 FREE' }))
     const route = await screen.findByRole('article', { name: /^Rute Perjalanan 1/ })
     expect(route.textContent).toContain('Gudang Utama → Karawang Jaya → Bekasi Medika → Gudang Utama')
     expect(card('B 1 FREE').textContent).toContain('10%')
     expect(screen.getByRole('region', { name: 'Analitik keuangan' }).textContent).toContain('Total belum lengkap')
-    expect(screen.getByRole('row', { name: /^Bekasi 1 Rp 100\.000 Rp 0/ })).toBeTruthy()
+    expect(screen.getByRole('row', { name: /^Bekasi 1 Rp 100\.000 Rp 50\.000/ })).toBeTruthy()
     expect(screen.getByRole('row', { name: /^Karawang 1 — —/ })).toBeTruthy()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tutup' }))
 
     // Trip details are a screen of their own; the canvas is not on it.
     expect(screen.queryByRole('button', { name: 'Simpan draf' })).toBeNull()

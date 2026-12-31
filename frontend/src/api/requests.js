@@ -9,6 +9,8 @@ export const listRequestTypes = () => api('/request-types')
 /** Items of the ERP by code or name: `{ok, items[{code, name, uom}]}` or `{ok: false, error}`. */
 export const searchErpItems = (words) => api(`/requests/erp-items?search=${encodeURIComponent(words)}`).then((r) => r.data)
 export const listDepartments = () => api('/departments').then((r) => r.data)
+/** Log of request steps, newest first; `params` = query string (request, q, action, from, to, cursor). */
+export const listRequestHistory = (params) => api(`/requests/history?${params}`)
 export const getRequest = (id) => api(`/requests/${id}`)
 export const createRequest = (body) => api('/requests', { method: 'POST', body })
 export const updateRequest = (id, body) => api(`/requests/${id}`, { method: 'PATCH', body })

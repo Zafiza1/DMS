@@ -5,7 +5,7 @@ import RequestStock from './RequestStock'
 import TripTimes from './TripTimes'
 import { moveToDate, releaseTimes } from './scheduleModel'
 import { ViolationList } from './ConstraintPanel'
-import { PLAN_TIME_ZONE_LABEL, STOP_ROLES, generateStops, moveItem, requestWarehouses, tripLoad, violationsFor } from './planModel'
+import { STOP_ROLES, generateStops, moveItem, requestWarehouses, tripLoad, violationsFor } from './planModel'
 import { formatQty } from '../../format'
 import { vehicleType } from '../../labels'
 import { tr } from '../../i18n'
@@ -38,10 +38,10 @@ function byCompany(warehouses) {
 }
 
 /**
- * One trip of the plan (FR-012/015, SCR-03 "Trips"), most important first: vehicle and crew, loading warehouse, times
+ * One trip of the plan (FR-012/015, SCR-03 "Trips"), most important first: vehicle, loading warehouse, times
  * (worked out from the route), route, load, then notes and files.
  */
-export default function TripCard({ trip, label, state, requestsById, vehicles, crew, warehouses = [], validation, readOnly, onChange, onRemove, onUnload, planId, documents, onDocuments, estimate }) {
+export default function TripCard({ trip, label, state, requestsById, vehicles, warehouses = [], validation, readOnly, onChange, onRemove, onUnload, planId, documents, onDocuments, estimate }) {
   const set = (patch) => onChange({ ...trip, ...patch })
   const field = (key) => (e) => set({ [key]: e.target.value })
   const vehicle = vehicles.find((v) => v.id === trip.vehicleId)
@@ -49,20 +49,8 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
   const issues = violationsFor(validation, trip.key)
   const errorCount = issues.filter((v) => v.severity === 'error').length
 
-  const drivers = crew.filter((c) => c.role === 'driver')
-  const driver = trip.crew.find((c) => c.role === 'driver')
-  const others = trip.crew.filter((c) => c.role !== 'driver')
-  const crewName = (id) => crew.find((c) => c.id === id)?.name || tr('Anggota kru tidak dikenal', 'Unknown crew member')
-  const setDriver = (id) => set({ crew: [...(id ? [{ crewMemberId: id, role: 'driver' }] : []), ...others.filter((c) => c.crewMemberId !== id)] })
-  const addHelper = (id) => {
-    if (!id) return
-    const member = crew.find((c) => c.id === id)
-    set({ crew: [...trip.crew, { crewMemberId: id, role: member?.role === 'crew' ? 'crew' : 'helper' }] })
-  }
-  const removeCrew = (id) => set({ crew: trip.crew.filter((c) => c.crewMemberId !== id) })
   const own = requestWarehouses(trip, state.shipments, requestsById, warehouses)
   const fromRequests = own.some((w) => w.id === trip.loadingLocationId)
-  const usedIds = trip.crew.map((c) => c.crewMemberId)
 
   const setStop = (i, patch) => set({ stops: trip.stops.map((s, j) => (j === i ? { ...s, ...patch } : s)), ...('plannedArrivalAt' in patch ? { fixed: [...new Set([...(trip.fixed || []), 'stops'])] } : {}) })
   /** Another route (stops or start): the times after departure are worked out again. */
@@ -140,32 +128,6 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
                 ))}
               </select>
             </label>
-            <label className="block min-w-0">
-              <span className="field-label">{tr('Sopir', 'Driver')}</span>
-              <select value={driver?.crewMemberId || ''} onChange={(e) => setDriver(e.target.value)} className="input">
-                <option value="">{tr('— pilih —', '— choose —')}</option>
-                {drivers.filter((d) => d.id === driver?.crewMemberId || !usedIds.includes(d.id)).map((d) => <option key={d.id} value={d.id} disabled={d.licenseMissing && d.id !== driver?.crewMemberId}>{d.name}{d.licenseMissing ? tr(' (SIM belum diisi)', ' (licence not entered)') : ''}</option>)}
-              </select>
-            </label>
-            <div className="min-w-0">
-              <span className="field-label">{tr('Kernet / kru', 'Helpers / crew')}</span>
-              {!readOnly && (
-                <select value="" onChange={(e) => addHelper(e.target.value)} aria-label={tr(`Tambah kernet ke ${label}`, `Add helper to ${label}`)} className="input">
-                  <option value="">{tr('+ Tambah kernet…', '+ Add helper…')}</option>
-                  {crew.filter((c) => !usedIds.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name} ({c.role})</option>)}
-                </select>
-              )}
-              {others.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {others.map((c) => (
-                    <span key={c.crewMemberId} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs">
-                      {crewName(c.crewMemberId)} ({c.role})
-                      {!readOnly && <button type="button" onClick={() => removeCrew(c.crewMemberId)} aria-label={tr(`Hapus ${crewName(c.crewMemberId)}`, `Remove ${crewName(c.crewMemberId)}`)} className="text-slate-500 hover:text-red-700"><Icon name="x" className="size-3" /></button>}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
             <label className="block">
               <span className="field-label">{tr('Tanggal perjalanan *', 'Trip date *')}</span>
               <input type="date" required value={trip.tripDate} onChange={(e) => onChange(moveToDate(trip, e.target.value))} className="input" />
@@ -192,22 +154,14 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
               <span className="field-label">{tr('Titik pemuatan / dok', 'Loading point / dock')}</span>
               <input value={trip.loadingPoint || ''} onChange={field('loadingPoint')} maxLength={60} placeholder={tr('mis. DOK-03', 'e.g. DOCK-03')} className="input" />
             </label>
-            <label className="block">
-              <span className="field-label">{tr('Shift', 'Shift')}</span>
-              <input value={trip.shift} onChange={field('shift')} maxLength={20} placeholder={tr('mis. pagi', 'e.g. pagi')} className="input" />
-            </label>
           </div>
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
-            <Icon name="info" className="size-3.5 shrink-0" />
-            {tr('Stok dari ERP di sini hanya peringatan. Jumlah pastinya dicatat di Pemuatan & kesiapan sebelum berangkat.', 'The ERP stock shown here is only a warning. The final quantities are recorded under Loading & readiness before departure.')}
-          </p>
         </Block>
 
-        <Block icon="clock" title={tr('Jadwal', 'Schedule')} hint={tr(`Jam ${PLAN_TIME_ZONE_LABEL}, terisi otomatis dari rute; ubah bila perlu.`, `Times in ${PLAN_TIME_ZONE_LABEL}, filled in from the route; change them if needed.`)}>
+        <Block icon="clock" title={tr('Jadwal', 'Schedule')}>
           <TripTimes trip={trip} estimate={estimate} readOnly={readOnly} onEdit={editTime} onAutomatic={() => set({ fixed: [] })} />
         </Block>
 
-        <Block icon="route" title={tr('Rute', 'Route')} hint={tr('Urutan titik yang dilewati.', 'The stops in driving order.')}
+        <Block icon="route" title={tr('Rute', 'Route')}
           aside={!readOnly && (
             <>
               <button type="button" onClick={() => reroute({ stops: generateStops(trip, state.shipments, requestsById) })} className="btn btn-ghost btn-sm" title={tr('Bentuk titik dari lokasi ambil dan antar setiap kiriman', 'Build the stops from the pickup and delivery locations of the shipments')}><Icon name="refresh" className="size-3.5" />{tr('Isi dari kiriman', 'Fill from shipments')}</button>
@@ -240,7 +194,7 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
         </Block>
 
         <div className="grid divide-y divide-line lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-        <Block icon="package" title={tr('Urutan muat', 'Loading order')} hint={tr('Barang yang dibawa perjalanan ini.', 'The goods on this trip.')}>
+        <Block icon="package" title={tr('Urutan muat', 'Loading order')}>
           {trip.shipmentKeys.length === 0 && <p className="rounded-lg bg-canvas px-3 py-2 text-slate-500">{tr('Perjalanan ini masih kosong. Kembali ke langkah 1 untuk memuat permintaan.', 'Nothing on this trip yet. Go back to step 1 to load a request.')}</p>}
           <ol className="space-y-1.5">
             {trip.shipmentKeys.map((key, i) => (
@@ -261,7 +215,7 @@ export default function TripCard({ trip, label, state, requestsById, vehicles, c
           </ol>
         </Block>
 
-        <Block icon="clipboard" title={tr('Catatan & dokumen pemuatan', 'Loading notes & documents')} hint={tr('Opsional', 'Optional')}>
+        <Block icon="clipboard" title={tr('Catatan & dokumen pemuatan', 'Loading notes & documents')}>
           <div className="space-y-2.5">
             <label className="block">
               <span className="field-label">{tr('Deskripsi pemuatan', 'Loading description')}</span>

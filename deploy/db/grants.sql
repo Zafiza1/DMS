@@ -49,7 +49,7 @@ DECLARE
         'trip_loading_documents=SIUD', 'trip_loading_lines=SIUD',
         'plan_change_requests=SIU', 'cargo_compatibility_rules=SIU',
         -- fleet and readiness (vehicle_attachments: T-064 document removal, RC-1; crew_leaves: T-065 leave removal; both DELETE the row)
-        'vehicles=SIU', 'vehicle_attachments=SIUD', 'vehicle_blocks=SIU', 'crew_members=SIU', 'crew_leaves=SIUD', 'shifts=SIU',
+        'vehicles=SIU', 'vehicle_attachments=SIUD', 'vehicle_blocks=SIU', 'crew_members=SIU', 'crew_leaves=SIUD', 'crew_attendance=SIU', 'shifts=SIU',
         'app_settings=SIU', 'trip_readiness_warnings=SIU', 'checklist_items=SIU', 'trip_loading_checks=SIU',
         -- ERP (no DELETE on runs or failures: history; items are append-only)
         'erp_connections=SIU', 'erp_sync_cursors=SIU', 'erp_sync_runs=SIU', 'erp_sync_failures=SIU', 'erp_delivery_updates=SIU',

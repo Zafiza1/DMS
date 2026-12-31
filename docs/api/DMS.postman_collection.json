@@ -6,6 +6,82 @@
     },
     "item": [
         {
+            "name": "Attendance",
+            "item": [
+                {
+                    "name": "GET /attendance",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/attendance",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "attendance"
+                            ],
+                            "variable": []
+                        },
+                        "description": "Attendance: index",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "PUT /attendance/{crewMember}",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/attendance/:crewMember",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "attendance",
+                                ":crewMember"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "crewMember",
+                                    "value": ""
+                                }
+                            ]
+                        },
+                        "description": "Attendance: update",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        {
             "name": "Auth",
             "item": [
                 {
@@ -1154,6 +1230,33 @@
                             "variable": []
                         },
                         "description": "DistributionRequest: control View",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "GET /requests/history",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/requests/history",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "requests",
+                                "history"
+                            ],
+                            "variable": []
+                        },
+                        "description": "DistributionRequest: history",
                         "auth": {
                             "type": "noauth"
                         }
@@ -6183,6 +6286,148 @@
                                     "language": "json"
                                 }
                             }
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "WorkOrder",
+            "item": [
+                {
+                    "name": "GET /work-orders",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/work-orders",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "work-orders"
+                            ],
+                            "variable": []
+                        },
+                        "description": "WorkOrder: index",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "GET /work-orders/{trip}",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/work-orders/:trip",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "work-orders",
+                                ":trip"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "trip",
+                                    "value": ""
+                                }
+                            ]
+                        },
+                        "description": "WorkOrder: show",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    }
+                },
+                {
+                    "name": "PUT /work-orders/{trip}/crew",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/work-orders/:trip/crew",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "work-orders",
+                                ":trip",
+                                "crew"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "trip",
+                                    "value": ""
+                                }
+                            ]
+                        },
+                        "description": "WorkOrder: assign Crew",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GET /work-orders/{trip}/crew-options",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/work-orders/:trip/crew-options",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "work-orders",
+                                ":trip",
+                                "crew-options"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "trip",
+                                    "value": ""
+                                }
+                            ]
+                        },
+                        "description": "WorkOrder: crew Options",
+                        "auth": {
+                            "type": "noauth"
                         }
                     }
                 }

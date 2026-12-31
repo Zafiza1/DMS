@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apiFieldErrors, cargoGap, checkForm, missingCargo, newForm, originInfo, toForm, toPayload, typeAvailable } from './RequestModel'
+import { apiFieldErrors, cargoGap, checkForm, firstStopIndex, missingCargo, newForm, originInfo, toForm, toPayload, typeAvailable } from './RequestModel'
 
 const filled = (over = {}) => ({
   ...newForm('dep-1'),
@@ -27,8 +27,12 @@ describe('toPayload', () => {
   })
 
   it('sends stops as location ids and skips unpicked stops', () => {
-    const form = filled({ stops: [stop('a', 'pickup'), { ...stop('', 'delivery'), location: null }, stop('b', 'delivery')] })
-    expect(toPayload(form).locations.map((l) => [l.location_id, l.role])).toEqual([['a', 'pickup'], ['b', 'delivery']])
+    const form = filled({ stops: [stop('a'), { ...stop(''), location: null }, stop('b')], warehouseStops: [stop('g')] })
+    const sent = (typeCode) => toPayload(form, { typeCode }).locations.map((l) => [l.location_id, l.role])
+    expect(sent('DLV')).toEqual([['g', 'pickup'], ['a', 'delivery'], ['b', 'delivery']])
+    expect(sent('PUP')).toEqual([['a', 'pickup'], ['b', 'pickup'], ['g', 'delivery']])
+    expect(firstStopIndex(form, 'DLV')).toBe(1)
+    expect(firstStopIndex(form, 'PUP')).toBe(0)
   })
 
   it('omits stops on an edit that did not touch them, and carries expected_updated_at', () => {
@@ -52,10 +56,11 @@ describe('toForm', () => {
     expect(f).toMatchObject({ cargo_weight_kg: '1000', cargo_volume_m3: '', cargo_area_m2: '4', priority: 'urgent', urgent_reason: 'Kehabisan stok' })
   })
 
-  it('keeps a stop without a location id as a name that must be re-picked', () => {
+  it('shows the delivery points only, and keeps one without a location id as a name that must be re-picked', () => {
     const f = toForm(resource)
-    expect(f.stops[0].location.id).toBe('l1')
-    expect(f.stops[1]).toMatchObject({ location: null, keptName: 'Pabrik' })
+    expect(f.warehouseStops[0].location.id).toBe('l1')
+    expect(f.stops).toHaveLength(1)
+    expect(f.stops[0]).toMatchObject({ location: null, keptName: 'Pabrik' })
   })
 })
 

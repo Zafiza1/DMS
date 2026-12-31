@@ -8,7 +8,7 @@ import { TIME_KEYS } from './scheduleModel'
  * State:
  *   notes
  *   shipments[] { key, requestId, qty: { [requestItemId]: string } }
- *   trips[]     { key, vehicleId, tripDate, shift, depart, arrive, ret,      (times: datetime-local strings)
+ *   trips[]     { key, vehicleId, tripDate, depart, arrive, ret,      (times: datetime-local strings)
  *                 fixed[] (times that do not follow the route, scheduleModel),
  *                 loadingLocationId, loadingPoint, loadingAt, loadingNotes, (warehouse, WMS dock code, time, description)
  *                 crew[] { crewMemberId, role }, shipmentKeys[] (job order),
@@ -126,7 +126,7 @@ export function followWarehouse(trip, own, before = []) {
 
 export function emptyTrip(date) {
   return {
-    key: newKey('t'), vehicleId: '', tripDate: date || todayLocal(), shift: '',
+    key: newKey('t'), vehicleId: '', tripDate: date || todayLocal(),
     depart: '', arrive: '', ret: '', loadingLocationId: '', loadingPoint: '', loadingAt: '', loadingNotes: '', crew: [], shipmentKeys: [], stops: [], fixed: [],
   }
 }
@@ -156,7 +156,6 @@ export function planToState(plan) {
       key: t.key,
       vehicleId: t.vehicle?.id || '',
       tripDate: t.tripDate,
-      shift: t.shift || '',
       depart: toLocalInput(t.scheduledDepartAt),
       arrive: toLocalInput(t.plannedArrivalAt),
       ret: toLocalInput(t.plannedReturnAt),
@@ -165,7 +164,7 @@ export function planToState(plan) {
       loadingAt: toLocalInput(t.loadingAt),
       loadingNotes: t.loadingNotes || '',
       fixed: TIME_KEYS, // a saved plan shows what was saved, until its route changes
-      crew: (t.crew || []).map((c) => ({ crewMemberId: c.crewMemberId, role: c.role })),
+      crew: [], // chosen on the work order after approval; saving an older draft drops the crew it still names
       shipmentKeys: (t.jobs || []).map((j) => j.shipmentKey),
       stops: (t.stops || []).map((s) => ({
         role: s.role, label: s.label, requestLocationId: s.requestLocationId || '', plannedArrivalAt: toLocalInput(s.plannedArrivalAt),
@@ -189,7 +188,6 @@ export function toDocument(state) {
       key: t.key,
       vehicle_id: t.vehicleId || null,
       trip_date: t.tripDate,
-      shift: t.shift.trim() || null,
       scheduled_depart_at: toIso(t.depart),
       planned_arrival_at: toIso(t.arrive),
       planned_return_at: toIso(t.ret),
@@ -230,8 +228,6 @@ export function structuralProblems(state, requestsById) {
     if (t.depart && t.arrive && t.arrive < t.depart) problems.push(tr(`Perjalanan ${i + 1}: waktu tiba sebelum keberangkatan.`, `Trip ${i + 1}: arrival is before departure.`))
     if (t.ret && ((t.arrive && t.ret < t.arrive) || (t.depart && t.ret < t.depart))) problems.push(tr(`Perjalanan ${i + 1}: waktu kembali sebelum keberangkatan/tiba.`, `Trip ${i + 1}: return is before departure/arrival.`))
     if (t.loadingAt && t.depart && t.loadingAt > t.depart) problems.push(tr(`Perjalanan ${i + 1}: waktu pemuatan setelah keberangkatan.`, `Trip ${i + 1}: loading is after departure.`))
-    const ids = t.crew.map((c) => c.crewMemberId).filter(Boolean)
-    if (new Set(ids).size !== ids.length) problems.push(tr(`Perjalanan ${i + 1} mencantumkan anggota kru dua kali.`, `Trip ${i + 1} lists a crew member twice.`))
   })
   return problems
 }

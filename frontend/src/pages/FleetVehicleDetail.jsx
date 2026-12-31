@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import { getVehicle } from '../api/fleet'
 import { useAuth } from '../auth/AuthContext'
+import TableColumns from '../components/TableColumns'
 import { Alert, Badge, Card, Details, Loading, PageHeader, StatusBadge } from '../components/ui'
 import { formatDate, formatDateTime } from '../format'
 import { BLOCK_LABELS, DOCUMENT_LABELS, FLEET_MAINTAINERS, OWNERSHIP, documentStatus, formatNumber, loadErrorMessage, retryNetworkOnly } from './FleetModel'
@@ -53,7 +54,7 @@ export default function FleetVehicleDetail() {
       </Card>
 
       <Card title={tr('Dokumen', 'Documents')} description={tr(`Peringatan ${v.warningWindowDays ?? 30} hari sebelum kedaluwarsa.`, `Warning ${v.warningWindowDays ?? 30} days before expiry.`)} bodyClassName="">
-        <div className="overflow-x-auto">
+        <TableColumns id="vehicle-documents">
         <table className="table">
           <caption className="sr-only">{tr('Dokumen kendaraan', 'Vehicle documents')}</caption>
           <thead><tr><th scope="col">{tr('Dokumen', 'Documents')}</th><th scope="col">{tr('Nomor', 'Number')}</th><th scope="col">{tr('Berlaku sampai', 'Valid until')}</th><th scope="col">Status</th><th scope="col">{tr('Lampiran', 'Attachment')}</th></tr></thead>
@@ -75,7 +76,7 @@ export default function FleetVehicleDetail() {
             })}
           </tbody>
         </table>
-        </div>
+        </TableColumns>
       </Card>
 
       <Card title={tr('Kapasitas', 'Capacity')}>
@@ -90,7 +91,7 @@ export default function FleetVehicleDetail() {
       <div className="grid gap-3 lg:grid-cols-2">
         <Card title={tr('Perjalanan terakhir', 'Recent trips')} bodyClassName="">
           {(v.history?.trips || []).length === 0 ? <p className="p-4 text-sm text-slate-500">{tr('Belum ada perjalanan.', 'No trips yet.')}</p> : (
-            <table className="table">
+            <TableColumns id="vehicle-trips"><table className="table">
               <caption className="sr-only">{tr('Perjalanan terakhir', 'Recent trips')}</caption>
               <thead><tr><th scope="col">{tr('Tanggal', 'Date')}</th><th scope="col">{tr('Kode', 'Code')}</th><th scope="col">Status</th></tr></thead>
               <tbody>
@@ -98,7 +99,7 @@ export default function FleetVehicleDetail() {
                   <tr key={t.id || i}><td>{formatDate(t.tripDate)}</td><td>{t.code || '—'}</td><td><StatusBadge kind="trip" status={t.status} /></td></tr>
                 ))}
               </tbody>
-            </table>
+            </table></TableColumns>
           )}
         </Card>
         <Card title={tr('Riwayat status', 'Status history')} bodyClassName="">

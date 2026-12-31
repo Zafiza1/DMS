@@ -13,6 +13,7 @@ use App\Domain\Field\Reviews\Http\Controllers\TripEventController;
 use App\Domain\Field\Trips\Http\Controllers\FieldTripController;
 use App\Domain\Field\Uploads\Http\Controllers\FieldUploadController;
 use App\Domain\Field\Uploads\Http\Controllers\TripEvidenceController;
+use App\Domain\Fleet\Crew\Http\Controllers\AttendanceController;
 use App\Domain\Fleet\Crew\Http\Controllers\CrewLeaveController;
 use App\Domain\Fleet\Crew\Http\Controllers\CrewMemberController;
 use App\Domain\Fleet\Crew\Http\Controllers\CrewPiiController;
@@ -47,6 +48,7 @@ use App\Domain\Planning\Http\Controllers\PlanController;
 use App\Domain\Planning\Http\Controllers\RouteMatrixController;
 use App\Domain\Planning\Http\Controllers\TripController;
 use App\Domain\Planning\Http\Controllers\TripCostRateController;
+use App\Domain\Planning\Http\Controllers\WorkOrderController;
 use App\Domain\Planning\Monitoring\KpiReportController;
 use App\Domain\Planning\Monitoring\TripMonitorController;
 use App\Domain\Readiness\Http\Controllers\LoadingCheckController;
@@ -123,6 +125,7 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/requests/control-view', [DistributionRequestController::class, 'controlView']);
         Route::get('/requests/erp-items', [ItemController::class, 'index'])->middleware('throttle:60,1,erp-items');
         Route::get('/requests/summary', [DistributionRequestController::class, 'summary']);
+        Route::get('/requests/history', [DistributionRequestController::class, 'history']);
         // Status-based trip monitoring and KPI report (UI redesign P2/P3; SECURITY-PLAN ST-01, API-SPEC §5.7).
         Route::get('/trips', [TripMonitorController::class, 'index'])->middleware('throttle:60,1');
         Route::get('/reports/kpis', [KpiReportController::class, 'index'])->middleware('throttle:30,1');
@@ -225,6 +228,13 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::get('/plan-changes/{planChange}', [PlanChangeController::class, 'show']);
         Route::post('/plan-changes/{planChange}/approve', [PlanChangeController::class, 'approve'])->middleware('throttle:30,1');
         Route::post('/plan-changes/{planChange}/reject', [PlanChangeController::class, 'reject'])->middleware('throttle:30,1');
+        // Work orders (SPK) and the crew chosen on them from the people present today.
+        Route::get('/work-orders', [WorkOrderController::class, 'index'])->middleware('throttle:120,1');
+        Route::get('/work-orders/{trip}', [WorkOrderController::class, 'show'])->whereUuid('trip');
+        Route::get('/work-orders/{trip}/crew-options', [WorkOrderController::class, 'crewOptions'])->whereUuid('trip')->middleware('throttle:60,1');
+        Route::put('/work-orders/{trip}/crew', [WorkOrderController::class, 'assignCrew'])->whereUuid('trip')->middleware('throttle:60,1');
+        Route::get('/attendance', [AttendanceController::class, 'index']);
+        Route::put('/attendance/{crewMember}', [AttendanceController::class, 'update'])->whereUuid('crewMember')->middleware('throttle:120,1');
         // Trip assign and cancel (T-063, R-2); both audit as plan.trip_* on the plan.
         Route::post('/trips/{trip}/assign', [TripController::class, 'assign'])->middleware('throttle:60,1');
         // Evidence photos (T-075, SR-47): policy check on every request, `nosniff`, fixed content type.

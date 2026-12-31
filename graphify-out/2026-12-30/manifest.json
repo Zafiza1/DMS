@@ -776,9 +776,9 @@
     "semantic_hash": ""
   },
   "docs/api/API-SPEC.md": {
-    "mtime": 1798602902.7470226,
-    "seen": 1798602975.5335958,
-    "ast_hash": "f8348cc5147f5cda8ccd8cf59c862aa7",
+    "mtime": 1798606200.4395285,
+    "seen": 1798606709.7097192,
+    "ast_hash": "befbb9bbb194e064654a1412c03ad1ef",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0001.md": {
@@ -926,9 +926,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Models/CrewMember.php": {
-    "mtime": 1798526223.1108336,
-    "seen": 1798526535.3443115,
-    "ast_hash": "9420c5e45f8ea65e6c0c61a6a77cfa01",
+    "mtime": 1798606190.7970886,
+    "seen": 1798606709.5461378,
+    "ast_hash": "7fe7ad02f25822406b429466d845c960",
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Models/Vehicle.php": {
@@ -1424,9 +1424,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/plan/TripCard.jsx": {
-    "mtime": 1798597557.5298648,
-    "seen": 1798597855.2240791,
-    "ast_hash": "f1c0493a0f77828680cf5a5d2fd4d445",
+    "mtime": 1798606190.7970886,
+    "seen": 1798606709.6809533,
+    "ast_hash": "b2f143cf359214e2ef98baee942d2679",
     "semantic_hash": ""
   },
   "frontend/src/components/plan/planModel.js": {
@@ -2522,9 +2522,9 @@
     "semantic_hash": ""
   },
   "backend/app/Support/Errors/ErrorCatalogue.php": {
-    "mtime": 1798530443.2474058,
-    "seen": 1798533088.5640361,
-    "ast_hash": "32fbc297b96cf4834aab44dc1e4d766e",
+    "mtime": 1798606402.154791,
+    "seen": 1798606709.6000965,
+    "ast_hash": "ee77351d0118efce71395d53e904e431",
     "semantic_hash": ""
   },
   "backend/app/Support/Errors/ErrorRenderer.php": {
@@ -2540,9 +2540,9 @@
     "semantic_hash": ""
   },
   "backend/lang/id/errors.php": {
-    "mtime": 1798530465.7220998,
-    "seen": 1798533088.5795603,
-    "ast_hash": "5d1dd15b707ac6e580450b77ff8dbcd4",
+    "mtime": 1798606200.4395285,
+    "seen": 1798606709.6170175,
+    "ast_hash": "398cc146b4369dfac48e76b7ce3a06af",
     "semantic_hash": ""
   },
   "backend/tests/Feature/ErrorCatalogueTest.php": {
@@ -3344,9 +3344,9 @@
     "semantic_hash": ""
   },
   "backend/config/erp.php": {
-    "mtime": 1798511243.964341,
-    "seen": 1798513905.6062598,
-    "ast_hash": "d76268b43e42d484ac5c493a98274fba",
+    "mtime": 1798606190.7970886,
+    "seen": 1798606709.6030705,
+    "ast_hash": "5e6de1cfed82bd38cb5764be7a32b3a4",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Erp/ErpConnectionSecretTest.php": {
@@ -4106,9 +4106,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Crew/Http/Resources/CrewMemberResource.php": {
-    "mtime": 1798526223.1108336,
-    "seen": 1798526535.340718,
-    "ast_hash": "cfed3ce538fb2366555e3aadafe88e78",
+    "mtime": 1798606190.7970886,
+    "seen": 1798606709.543189,
+    "ast_hash": "dd5367ef3e96803037a7ed2301fa6886",
     "semantic_hash": ""
   },
   "backend/app/Domain/Fleet/Crew/Services/CoCrewView.php": {
@@ -4376,9 +4376,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Planning/Constraints/EligibilityRules.php": {
-    "mtime": 1798530446.6340623,
-    "seen": 1798533088.5477395,
-    "ast_hash": "5561d32068b610da1d38703cfd10c77a",
+    "mtime": 1798606190.7970886,
+    "seen": 1798606709.5788224,
+    "ast_hash": "ae66d6c28cc24dd48ed2de871bfdda78",
     "semantic_hash": ""
   },
   "backend/app/Domain/Planning/Http/Queries/PlanListFilters.php": {
@@ -4808,9 +4808,9 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Fleet/EligibilityRulesTest.php": {
-    "mtime": 1798530835.308835,
-    "seen": 1798533088.5956707,
-    "ast_hash": "a62a255ee0126f5baa5dbaf79c66c2b0",
+    "mtime": 1798606209.6560857,
+    "seen": 1798606709.6351461,
+    "ast_hash": "9e4c77e35515b6597d81213e9edde942",
     "semantic_hash": ""
   },
   "backend/tests/Feature/Fleet/PiiRevealTest.php": {
@@ -6170,9 +6170,9 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/MasterData/Http/Resources/EmployeeResource.php": {
-    "mtime": 1798602250.7835171,
-    "seen": 1798602278.1042786,
-    "ast_hash": "73e66aa967ab37592252e0c18faa9f2f",
+    "mtime": 1798606190.7970886,
+    "seen": 1798606709.5740604,
+    "ast_hash": "4cdca1e41c542fc2a31651200fad6d69",
     "semantic_hash": ""
   },
   "backend/app/Domain/MasterData/Models/Customer.php": {
@@ -6368,9 +6368,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/MasterList.jsx": {
-    "mtime": 1798602902.663207,
-    "seen": 1798602975.51747,
-    "ast_hash": "d3b7e3045100acd37aa7a509ec158889",
+    "mtime": 1798606190.7970886,
+    "seen": 1798606709.6962817,
+    "ast_hash": "a342b004eb2c0887899226236a37da1f",
     "semantic_hash": ""
   },
   "frontend/src/pages/MasterModel.js": {
@@ -6386,9 +6386,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/MasterScreens.test.jsx": {
-    "mtime": 1798602902.7450325,
-    "seen": 1798602975.51764,
-    "ast_hash": "491487865d16387516132ecd711dd952",
+    "mtime": 1798606209.6560857,
+    "seen": 1798606709.6965842,
+    "ast_hash": "ff5a27f765345e5b3f6a5f58f55cbda3",
     "semantic_hash": ""
   },
   "frontend/src/pages/PlanCanvas.test.jsx": {
@@ -6860,15 +6860,15 @@
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Sync/ErpEmployeeImport.php": {
-    "mtime": 1798600766.5525944,
-    "seen": 1798600860.5559528,
-    "ast_hash": "e8b5fac7899ff167cbbb1e82a80b1d74",
+    "mtime": 1798606190.7970886,
+    "seen": 1798606709.567644,
+    "ast_hash": "e4c0adf3adf7499512abd84023c65ffc",
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Sync/ErpMasterSync.php": {
-    "mtime": 1798602250.7835171,
-    "seen": 1798602278.0739384,
-    "ast_hash": "1b113e1ea7ab78f42ac7c74da6bb3d22",
+    "mtime": 1798606190.7970886,
+    "seen": 1798606709.5678043,
+    "ast_hash": "a75a89dd6cd1dc55c56fea07e02b510d",
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Sync/ErpMasterSyncJob.php": {
@@ -6884,15 +6884,15 @@
     "semantic_hash": ""
   },
   "backend/tests/Feature/Erp/ErpMasterSyncTest.php": {
-    "mtime": 1798602259.8110816,
-    "seen": 1798602278.1599374,
-    "ast_hash": "91e864fe8bf91107ae1e61a678dc6aa4",
+    "mtime": 1798606200.4395285,
+    "seen": 1798606709.625931,
+    "ast_hash": "bb6ca5d262bc8c52475ce0700dff0926",
     "semantic_hash": ""
   },
   "frontend/src/pages/ErpMasterData.jsx": {
-    "mtime": 1798600783.888348,
-    "seen": 1798600860.6758246,
-    "ast_hash": "472c9fa2dc9d1a705e0c7e117c3d39d6",
+    "mtime": 1798606190.7970886,
+    "seen": 1798606709.6929667,
+    "ast_hash": "9bdce0f734a995568e8febec0c9e56f7",
     "semantic_hash": ""
   },
   "backend/app/Domain/Integrations/Erp/Console/ReportErpDeliveries.php": {
@@ -6986,9 +6986,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/EmployeeCrewCard.jsx": {
-    "mtime": 1798529834.3323104,
-    "seen": 1798533088.6365495,
-    "ast_hash": "5a45e54a748d366a9e3ba7aae683e216",
+    "mtime": 1798606190.7970886,
+    "seen": 1798606709.6928139,
+    "ast_hash": "b82bdb329fa84801697d40369bab54f3",
     "semantic_hash": ""
   },
   "backend/app/Support/Language/Language.php": {
@@ -7010,9 +7010,9 @@
     "semantic_hash": ""
   },
   "backend/lang/en/errors.php": {
-    "mtime": 1798530465.737723,
-    "seen": 1798533088.5795522,
-    "ast_hash": "db65875bd1abd670149c4ad670150232",
+    "mtime": 1798606200.4395285,
+    "seen": 1798606709.6166997,
+    "ast_hash": "be90878b0df2a2229057a294b5cb941b",
     "semantic_hash": ""
   },
   "backend/lang/en/notifications.php": {

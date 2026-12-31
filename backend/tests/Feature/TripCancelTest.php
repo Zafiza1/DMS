@@ -62,7 +62,7 @@ class TripCancelTest extends TestCase
         $trip = $this->tripOf($this->activePlanId());
 
         $this->cancel($trip, 'supervisor@dms.local')->assertForbidden();
-        $this->assertSame(TripStatus::Planned, $trip->fresh()->status);
+        $this->assertSame(TripStatus::Assigned, $trip->fresh()->status);
     }
 
     public function test_manager_active_ok(): void
@@ -134,7 +134,7 @@ class TripCancelTest extends TestCase
         $trip = $this->tripOf($planId);
 
         $this->cancel($trip, 'manager@dms.local')->assertConflict()->assertJsonPath('error.code', 'TRIP_STATE_INVALID');
-        $this->assertSame(TripStatus::Planned, $trip->fresh()->status);
+        $this->assertSame(TripStatus::Assigned, $trip->fresh()->status);
         $this->assertSame(1, DistributionPlan::find($planId)->version);
     }
 

@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { listDepartments, listRequestTypes } from '../api/requests'
 import { useAuth } from '../auth/AuthContext'
+import TableColumns from '../components/TableColumns'
 import { EmptyView, ErrorState, LoadingState } from '../components/feedback'
 import Icon from '../components/Icon'
 import SourceBadge from '../components/SourceBadge'
@@ -103,7 +104,7 @@ export default function Requests() {
 
   return (
     <div className={selectedIds.length ? 'pb-20' : ''}>
-      <PageHeader title={tr('Semua permintaan', 'All requests')} description={tr('Pantau, tinjau dan rencanakan semua permintaan distribusi di satu tempat.', 'Monitor, review and plan all distribution requests in one place.')} actions={newButton} />
+      <PageHeader title={tr('Semua permintaan', 'All requests')} actions={newButton} />
 
       <section aria-label={tr('Ringkasan', 'Summary')} className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {summaryCards(counts).map((c, i) => (
@@ -221,7 +222,7 @@ export default function Requests() {
                 )
               })}
             </ul>
-            <div className="relative hidden overflow-x-auto md:block">
+            <TableColumns id="requests" className="hidden md:block">
               <table className="table">
                 <caption className="sr-only">{tr('Permintaan distribusi', 'Distribution requests')}</caption>
                 <thead>
@@ -285,7 +286,7 @@ export default function Requests() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </TableColumns>
             </>
           )}
         <Pagination meta={list.data?.meta} onGo={(c) => setParams((prev) => { const p = new URLSearchParams(prev); if (c) p.set('cursor', c); else p.delete('cursor'); return p })} />

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { clearReadinessWarning, listReadinessWarnings } from '../api/fleet'
 import { useAuth } from '../auth/AuthContext'
+import TableColumns from '../components/TableColumns'
 import { Alert, Badge, Card, EmptyState, Loading, PageHeader, Segmented } from '../components/ui'
 import { formatDate, formatDateTime } from '../format'
 import { SUPERVISOR_ONLY, retryNetworkOnly } from './FleetModel'
@@ -44,7 +45,7 @@ export default function Readiness() {
 
   return (
     <div className="space-y-3">
-      <PageHeader title={tr('Kesiapan perjalanan', 'Trip readiness')} description={tr('Peringatan dari pengecekan harian untuk perjalanan yang sudah disetujui dan belum berangkat.', 'Warnings from the daily check for approved trips that have not left yet.')} />
+      <PageHeader title={tr('Kesiapan perjalanan', 'Trip readiness')} />
       <Segmented label="Status" value={status} onChange={setStatus}
         options={[['open', tr('Terbuka', 'Open')], ['resolved', tr('Selesai', 'Resolved')], ['all', tr('Semua', 'All')]]} />
       {error && <Alert tone="error">{tr('Peringatan tidak dapat dimuat', 'Warnings could not be loaded')}: {error.message}</Alert>}
@@ -52,7 +53,7 @@ export default function Readiness() {
         {isLoading ? <div className="px-4"><Loading label={tr('Memuat peringatan…', 'Loading warnings…')} /></div> : rows.length === 0 ? (
           <EmptyState icon="checkCircle" title={tr('Tidak ada peringatan', 'No warnings')}>{tr('Semua perjalanan yang akan datang memenuhi syarat kesiapan.', 'All upcoming trips meet the readiness rules.')}</EmptyState>
         ) : (
-          <div className="overflow-x-auto">
+          <TableColumns id="readiness">
             <table className="table">
               <caption className="sr-only">{tr('Peringatan kesiapan', 'Readiness warnings')}</caption>
               <thead>
@@ -62,7 +63,7 @@ export default function Readiness() {
                 {rows.map((w) => <WarningRow key={w.id} w={w} canClear={canClear} />)}
               </tbody>
             </table>
-          </div>
+          </TableColumns>
         )}
         {(next || cursor) && (
           <div className="flex justify-between border-t border-slate-100 px-4 py-3">
