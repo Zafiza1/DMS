@@ -9,10 +9,10 @@ import Icon from '../components/Icon'
 import LocationPicker from '../components/LocationPicker'
 import { Card, PageHeader } from '../components/ui'
 import { CARGO_CLASSES } from '../constants'
-import { LOCATION_ROLES, typeName } from '../labels'
+import { typeName } from '../labels'
 import {
   CARGO_FIELDS, EDITABLE_STATUSES, ENTRY_ROLES, PRIORITY_OPTIONS, SENT_BACK_STATUSES, URGENT_REASON_MAX, URGENT_REASON_MIN,
-  apiFieldErrors, checkForm, emptyItem, emptyStop, fieldLabel, newForm, toForm, toPayload, typeAvailable,
+  apiFieldErrors, checkForm, emptyItem, customerStopLabel, emptyStop, firstStopIndex, fieldLabel, newForm, toForm, toPayload, typeAvailable,
 } from './RequestModel'
 import { tr } from '../i18n'
 
@@ -60,15 +60,16 @@ export default function RequestForm() {
     if (Object.keys(errors).length || failure) summary.current?.focus()
   }, [errors, failure])
 
+  const typeCodeOf = (typeId) => (types.data || []).find((t) => t.id === typeId)?.code
   const save = useMutation({
     mutationFn: async ({ submit }) => {
       let rid = id
       let step = 'create'
       try {
         if (isEdit) {
-          await updateRequest(id, toPayload(form, { isEdit: true, updatedAt: r.updatedAt }))
+          await updateRequest(id, toPayload(form, { isEdit: true, updatedAt: r.updatedAt, typeCode: r.type?.code }))
         } else {
-          rid = (await createRequest(toPayload(form))).data.id
+          rid = (await createRequest(toPayload(form, { typeCode: typeCodeOf(form.request_type_id) }))).data.id
         }
         step = 'submit'
         if (submit) await submitRequest(rid)
@@ -99,7 +100,7 @@ export default function RequestForm() {
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }))
   const setItem = (i, key, value) => setForm((f) => ({ ...f, items: f.items.map((it, idx) => (idx === i ? { ...it, [key]: value } : it)) }))
   const setStop = (i, patch) => setForm((f) => ({ ...f, stopsTouched: true, stops: f.stops.map((s, idx) => (idx === i ? { ...s, ...patch } : s)) }))
-  const addStop = () => setForm((f) => ({ ...f, stopsTouched: true, stops: [...f.stops, emptyStop('delivery')] }))
+  const addStop = () => setForm((f) => ({ ...f, stopsTouched: true, stops: [...f.stops, emptyStop()] }))
   const removeStop = (i) => setForm((f) => ({ ...f, stopsTouched: true, stops: f.stops.filter((_, idx) => idx !== i) }))
 
   const needsApproval = can('request:needs-approval')
@@ -121,6 +122,8 @@ export default function RequestForm() {
 
   const err = (key) => errors[key]
   const typeRow = (types.data || []).find((t) => t.id === form.request_type_id)
+  const stopLabel = customerStopLabel(r?.type?.code || typeRow?.code)
+  const firstStop = firstStopIndex(form, r?.type?.code || typeRow?.code)
   const refRequired = Boolean(typeRow?.requires_business_ref)
   const departmentName = r?.department || user?.department?.name
   const errorEntries = Object.entries(errors)
@@ -191,7 +194,7 @@ export default function RequestForm() {
           </div>
         </Section>
 
-        <Section step={2} title={tr('Rute', 'Route')} description={tr('Pilih lokasi dari data induk untuk setiap titik, berurutan. Lokasi yang belum ada dapat ditambahkan dari pemilih setelah draf tersimpan.', 'Pick a master location for each point, in order. Missing locations can be added from the picker once the draft is saved.')}>
+        <Section step={2} title={stopLabel}>
           {err('stops') && <p className="field-error mb-2">{err('stops')}</p>}
           {!isEdit && <p className="field-hint mb-3">{tr('Tombol “Tambah lokasi” di pemilih aktif setelah draf pertama disimpan.', 'The “Add location” button in the picker works once the first draft is saved.')}</p>}
           <ol className="space-y-3">
@@ -199,10 +202,8 @@ export default function RequestForm() {
               <li key={i} className="rounded-lg border border-slate-200 p-3">
                 <div className="mb-2 flex items-center gap-2">
                   <span aria-hidden="true" className="flex size-6 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold text-white">{i + 1}</span>
-                  <select aria-label={tr(`Titik ${i + 1} peran`, `Point ${i + 1} role`)} className="rounded-md border px-2 py-1 text-sm font-medium" value={stop.role} onChange={(e) => setStop(i, { role: e.target.value })}>
-                    {LOCATION_ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                  </select>
-                  {form.stops.length > 2 && (
+                  <span className="text-sm font-medium text-slate-800">{stopLabel}</span>
+                  {form.stops.length > 1 && (
                     <button type="button" className="btn btn-ghost btn-sm ml-auto text-slate-500 hover:text-red-600" onClick={() => removeStop(i)} aria-label={tr(`Hapus titik ${i + 1}`, `Remove point ${i + 1}`)}>
                       <Icon name="trash" className="size-4" />{tr('Hapus', 'Remove')}
                     </button>
@@ -213,7 +214,7 @@ export default function RequestForm() {
                 )}
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_16rem]">
                   <div className="sm:col-span-2 lg:col-span-1">
-                    <LocationPicker id={`stop-${i}`} label={tr(`Lokasi titik ${i + 1}`, `Point ${i + 1} location`)} value={stop.location} requestId={id} error={err(`locations.${i}.location_id`)}
+                    <LocationPicker id={`stop-${i}`} label={tr(`Lokasi titik ${i + 1}`, `Point ${i + 1} location`)} value={stop.location} requestId={id} error={err(`locations.${i + firstStop}.location_id`)}
                       onChange={(loc) => setStop(i, { location: loc, keptName: '' })} />
                   </div>
                   <Field label={tr('Kontak di lokasi', 'Contact at location')} id={`stop-${i}-contact`}>
@@ -229,7 +230,7 @@ export default function RequestForm() {
                       <span className="text-sm text-slate-500">{tr('sampai', 'to')}</span>
                       <input type="time" aria-label={tr(`Titik ${i + 1} tutup`, `Point ${i + 1} closes`)} className="input max-w-36" value={stop.time_window_end} onChange={(e) => setStop(i, { time_window_end: e.target.value })} />
                     </div>
-                    {(err(`locations.${i}.time_window_end`) || err(`locations.${i}.time_window_start`)) && <p className="field-error">{err(`locations.${i}.time_window_end`) || err(`locations.${i}.time_window_start`)}</p>}
+                    {(err(`locations.${i + firstStop}.time_window_end`) || err(`locations.${i + firstStop}.time_window_start`)) && <p className="field-error">{err(`locations.${i + firstStop}.time_window_end`) || err(`locations.${i + firstStop}.time_window_start`)}</p>}
                   </div>
                 </div>
               </li>

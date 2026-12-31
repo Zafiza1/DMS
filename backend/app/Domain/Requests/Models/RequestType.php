@@ -27,4 +27,13 @@ class RequestType extends Model
             default => null,
         };
     }
+
+    /**
+     * The end of the route that is the company's own warehouse. A request only names the other end (where to deliver, or
+     * where to fetch from); the warehouse comes from the ERP order or is chosen on the distribution plan.
+     */
+    public static function warehouseRole(?string $code): string
+    {
+        return in_array($code, ['PUP', 'RET'], true) ? 'delivery' : 'pickup';
+    }
 }

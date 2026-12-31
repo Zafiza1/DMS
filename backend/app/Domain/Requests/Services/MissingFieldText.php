@@ -13,7 +13,7 @@ final class MissingFieldText
         'requester_name' => ['nama pemohon', 'requester name'],
         'request_type_id' => ['jenis permintaan', 'request type'],
         'items' => ['barang muatan', 'cargo items'],
-        'locations' => ['titik rute (minimal 2)', 'route stops (at least 2)'],
+        'locations' => ['titik antar', 'delivery point'],
     ];
 
     private const ROLES = ['pickup' => ['ambil di', 'pick up at'], 'delivery' => ['kirim ke', 'deliver to']];

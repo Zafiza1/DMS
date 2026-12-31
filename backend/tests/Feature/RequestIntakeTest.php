@@ -268,6 +268,13 @@ class RequestIntakeTest extends TestCase
         }
     }
 
+    public function test_a_delivery_needs_only_the_place_to_deliver_to(): void
+    {
+        $draft = $this->createDraft(null, ['locations' => [['location_id' => $this->delivery->id, 'role' => 'delivery']]]);
+
+        $this->actingAs($this->admin)->postJson("/api/v1/requests/{$draft->id}/submit")->assertOk();
+    }
+
     public function test_submit_of_an_incomplete_request_lists_the_missing_fields(): void
     {
         $draft = $this->createDraft(null, ['items' => [['description' => 'Tanpa jumlah']], 'locations' => [['location_id' => $this->pickup->id, 'role' => 'pickup']]]);
@@ -276,7 +283,7 @@ class RequestIntakeTest extends TestCase
             ->assertStatus(422)->assertJsonPath('error.code', 'REQUEST_INCOMPLETE');
         $fields = array_column($response->json('error.details'), 'field');
         $this->assertEqualsCanonicalizing(['items.0.qty', 'items.0.uom', 'locations'], $fields);
-        $this->assertSame('Data permintaan belum lengkap: jumlah barang 1 (Tanpa jumlah), satuan barang 1 (Tanpa jumlah), titik rute (minimal 2)', $response->json('error.message'));
+        $this->assertSame('Data permintaan belum lengkap: jumlah barang 1 (Tanpa jumlah), satuan barang 1 (Tanpa jumlah), titik antar', $response->json('error.message'));
     }
 
     public function test_erp_draft_is_completed_by_any_admin_and_submitted_when_complete(): void
