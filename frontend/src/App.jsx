@@ -28,6 +28,9 @@ const PlanList = lazy(() => import('./pages/PlanList'))
 const RequestDetail = lazy(() => import('./pages/RequestDetail'))
 const RequestForm = lazy(() => import('./pages/RequestForm'))
 const RequestHistory = lazy(() => import('./pages/RequestHistory'))
+const WorkOrders = lazy(() => import('./pages/WorkOrders'))
+const WorkOrder = lazy(() => import('./pages/WorkOrder'))
+const Attendance = lazy(() => import('./pages/Attendance'))
 const Requests = lazy(() => import('./pages/Requests'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const MasterList = lazy(() => import('./pages/MasterList'))
@@ -98,6 +101,9 @@ export default function App() {
           <Route path="/fleet/crew/new" element={<FleetCrewForm />} />
           <Route path="/fleet/crew/:id" element={<FleetCrewDetail />} />
           <Route path="/fleet/crew/:id/edit" element={<FleetCrewForm />} />
+          <Route path="/work-orders" element={<WorkOrders />} />
+          <Route path="/work-orders/:id" element={<WorkOrder />} />
+          <Route path="/attendance" element={<Attendance />} />
           <Route path="/schedule" element={<ScheduleBoard />} />
           <Route path="/readiness" element={<Readiness />} />
           <Route path="/readiness/trips/:tripId" element={<ReadinessTrip />} />

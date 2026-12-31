@@ -74,12 +74,6 @@ export default function PlanBuilder() {
     enabled: allowed,
     retry: networkOnly,
   })
-  const crewQuery = useQuery({
-    queryKey: ['crew', 'active=1&limit=100'],
-    queryFn: () => api('/crew?active=1&limit=100'),
-    enabled: allowed,
-    retry: networkOnly,
-  })
 
   // Loading points; a failed lookup leaves the list empty instead of blocking the plan.
   const warehousesQuery = useQuery({
@@ -92,12 +86,12 @@ export default function PlanBuilder() {
   if (!allowed) {
     return <Notice>{tr('Hanya perencana dan Manajer Distribusi yang menyusun rencana.', 'Only planners and the Distribution Manager build plans.')}</Notice>
   }
-  const failed = planQuery.error || requestQueries.find((q) => q.error)?.error || vehiclesQuery.error || crewQuery.error
+  const failed = planQuery.error || requestQueries.find((q) => q.error)?.error || vehiclesQuery.error
   if (failed) {
     return <Notice tone="error">{failed.status === 404 ? tr('Rencana atau permintaan tidak ditemukan.', 'Plan or request not found.') : failed.message}</Notice>
   }
-  const loading = (id && !plan) || requestQueries.some((q) => !q.data) || !vehiclesQuery.data || !crewQuery.data
-  if (loading) return <Loading label={tr('Memuat permintaan, kendaraan, dan kru…', 'Loading requests, vehicles and crew…')} />
+  const loading = (id && !plan) || requestQueries.some((q) => !q.data) || !vehiclesQuery.data
+  if (loading) return <Loading label={tr('Memuat permintaan, dan kendaraan…', 'Loading requests and vehicles…')} />
 
   const requests = requestQueries.map((q) => q.data.data)
   if (!id) {
@@ -113,7 +107,6 @@ export default function PlanBuilder() {
       initialPlan={plan || null}
       requests={requests}
       vehicles={withPlanVehicles(vehiclesQuery.data.data, plan)}
-      crew={withPlanCrew(crewQuery.data.data, plan)}
       warehouses={withPlanWarehouses(warehousesQuery.data?.data || [], plan)}
       notice={reloadNotice}
       onReload={async (message = null) => { await planQuery.refetch(); setReloadNotice(message); setReloads((n) => n + 1) }}
@@ -126,12 +119,6 @@ function withPlanVehicles(vehicles, plan) {
   const extra = (plan?.trips || []).map((t) => t.vehicle).filter((v) => v && !vehicles.some((x) => x.id === v.id))
     .map((v) => ({ id: v.id, plateNo: v.plateNo, type: v.type, capacityWeightKg: null, eligibleCargo: [], status: tr('tidak dapat dipakai', 'not usable') }))
   return [...vehicles, ...extra]
-}
-
-function withPlanCrew(crew, plan) {
-  const extra = (plan?.trips || []).flatMap((t) => t.crew || []).filter((c) => !crew.some((x) => x.id === c.crewMemberId))
-    .map((c) => ({ id: c.crewMemberId, name: tr(`${c.name} (nonaktif)`, `${c.name} (inactive)`), role: c.role }))
-  return [...crew, ...extra.filter((c, i, all) => all.findIndex((x) => x.id === c.id) === i)]
 }
 
 /** The saved plan's warehouses stay selectable, also when deactivated since. */
@@ -149,7 +136,7 @@ function Notice({ children, tone = 'info' }) {
   )
 }
 
-function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, onReload }) {
+function Builder({ initialPlan, requests, vehicles, warehouses, notice, onReload }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [params, setParams] = useSearchParams()
@@ -428,8 +415,8 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
   return (
     <div>
       <PageHeader
-        back={plan ? { to: `/plans/${plan.id}`, label: tr(`Rencana ${plan.code}`, `Plan ${plan.code}`) } : { to: '/plans', label: tr('Daftar rencana', 'Plan list') }}
-        title={plan ? <>{tr('Penyusun rencana ·', 'Plan builder ·')} <span className="font-mono">{plan.code}</span></> : step === 'trips' ? tr('Detail perjalanan', 'Trip details') : tr('Rencana distribusi', 'Distribution planning')}
+        back={plan ? { to: `/plans/${plan.id}`, label: tr(`Rencana ${plan.code}`, `Plan ${plan.code}`) } : { to: '/plans', label: tr('Rencana distribusi', 'Distribution plans') }}
+        title={plan ? <>{tr('Penyusun rencana ·', 'Plan builder ·')} <span className="font-mono">{plan.code}</span></> : step === 'trips' ? tr('Detail perjalanan', 'Trip details') : tr('Rencana baru', 'New plan')}
         meta={<>
           {plan && <StatusBadge kind="plan" status={plan.status} />}
           {dirty && !submitted && (plan || (state.requestIds || []).length > 0 || analytics.length > 0) && <Badge tone="amber" dot>{tr('Ada perubahan belum disimpan', 'Unsaved changes')}</Badge>}
@@ -494,7 +481,7 @@ function Builder({ initialPlan, requests, vehicles, crew, warehouses, notice, on
             {state.trips.map((trip, i) => (
               <TripCard
                 key={trip.key} trip={trip} label={tripLabels[trip.key]} state={state} requestsById={requestsById}
-                vehicles={vehicles} crew={crew} warehouses={warehouses} validation={dirty ? null : validation} readOnly={readOnly} estimate={estimateByKey.get(trip.key)}
+                vehicles={vehicles} warehouses={warehouses} validation={dirty ? null : validation} readOnly={readOnly} estimate={estimateByKey.get(trip.key)}
                 onChange={(next) => {
                   if (next.tripDate && next.tripDate !== trip.tripDate) setDay(next.tripDate) // the fleet panel shows the day being planned
                   setState((s) => ({ ...s, trips: s.trips.map((t, j) => (j === i ? next : t)) }))

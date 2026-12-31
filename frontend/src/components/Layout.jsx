@@ -17,6 +17,8 @@ const SECTIONS = {
   dashboard: [['Dasbor', 'Dashboard'], '/dashboard'],
   requests: [['Semua permintaan', 'All requests'], '/requests'],
   plans: [['Rencana distribusi', 'Distribution plans'], '/plans'],
+  'work-orders': [['Surat perintah kerja', 'Work orders'], '/work-orders'],
+  attendance: [['Kehadiran kru', 'Crew attendance'], '/attendance'],
   schedule: [['Perjalanan & jadwal', 'Trips & schedule'], '/schedule'],
   readiness: [['Kesiapan perjalanan', 'Trip readiness'], '/readiness'],
   fleet: [['Armada', 'Fleet'], '/fleet/vehicles'],
@@ -131,6 +133,8 @@ export function Layout() {
       title: tr('Operasi distribusi', 'Distribution operations'),
       links: [
         { to: '/plans', label: tr('Rencana distribusi', 'Distribution plans'), icon: 'route', show: can('plan:view') },
+        { to: '/work-orders', label: tr('Surat perintah kerja', 'Work orders'), icon: 'clipboard', show: can('trip:view') },
+        { to: '/attendance', label: tr('Kehadiran kru', 'Crew attendance'), icon: 'users', show: can('fleet:view') },
         { to: '/schedule', label: tr('Perjalanan & jadwal', 'Trips & schedule'), icon: 'calendar', show: can('request:view') },
         { to: '/readiness', label: tr('Kesiapan perjalanan', 'Trip readiness'), icon: 'clipboardCheck', show: can('readiness:view') },
       ],

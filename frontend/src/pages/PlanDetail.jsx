@@ -299,6 +299,7 @@ function PlanContent({ plan }) {
                   <p className="text-xs text-slate-500">{t.vehicle ? `${t.vehicle.plateNo} · ${t.vehicle.type}` : tr('Belum ada kendaraan', 'No vehicle assigned')}</p>
                 </div>
                 <StatusBadge kind="trip" status={t.status} />
+                {t.spkNo && <Link to={`/work-orders/${t.id}`} className="btn btn-secondary btn-sm font-mono">{t.spkNo}</Link>}
                 <Link to={`/readiness/trips/${t.id}?plan=${plan.id}`} className="btn btn-secondary btn-sm">{tr('Pemuatan & kesiapan', 'Loading & readiness')}</Link>
               </header>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
@@ -308,7 +309,7 @@ function PlanContent({ plan }) {
                 <dd>{[t.loadingLocation?.name, t.loadingPoint, t.loadingAt && formatWib(t.loadingAt)].filter(Boolean).join(' · ') || <span className="text-amber-700">{tr('Titik pemuatan belum diisi', 'Loading point not filled in')}</span>}</dd>
                 {t.loadingNotes && <><dt className="text-slate-500">{tr('Deskripsi pemuatan', 'Loading description')}</dt><dd className="whitespace-pre-line">{t.loadingNotes}</dd></>}
                 <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="users" className="size-3.5" />{tr('Kru', 'Crew')}</dt>
-                <dd>{t.crew.length ? t.crew.map((c) => `${c.name} (${c.role})`).join(', ') : '—'}</dd>
+                <dd>{t.crew.length ? t.crew.map((c) => c.name).join(', ') : t.spkNo && t.status !== 'cancelled' ? <Link to={`/work-orders/${t.id}`} className="link">{tr('Pilih kru di SPK', 'Choose the crew on the work order')}</Link> : tr('Dipilih setelah SPK terbit', 'Chosen once the work order exists')}</dd>
                 <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="package" className="size-3.5" />{tr('Membawa', 'Carries')}</dt>
                 <dd>{t.jobs.map((j) => `${j.requestCode} · ${j.shipmentCode}`).join(', ') || '—'}</dd>
                 <dt className="flex items-center gap-1.5 text-slate-500"><Icon name="route" className="size-3.5" />{tr('Rute', 'Route')}</dt>
