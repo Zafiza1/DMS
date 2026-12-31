@@ -1,8 +1,10 @@
 import { tr, locale } from '../i18n'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getScheduleBoard } from '../api/fleet'
 import { Alert, Badge, Card, EmptyState, Loading, PageHeader, Segmented } from '../components/ui'
+import { roleLabel } from '../labels'
 import { BLOCK_LABELS, addDays, clashByResource, clashByTrip, dayRange, entriesOnDay, retryNetworkOnly } from './FleetModel'
 import { hoursLabel } from './scheduleHours'
 
@@ -25,6 +27,7 @@ const dayLabel = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString(locale
  */
 export default function ScheduleBoard() {
   const [params, setParams] = useSearchParams()
+  const [showIdle, setShowIdle] = useState(false)
   const from = params.get('from') || today()
   const days = Number(params.get('days') || '7')
   const resource = params.get('resource') || 'both'
@@ -48,7 +51,10 @@ export default function ScheduleBoard() {
   const columns = dayRange(from, to)
   const tripSeverity = clashByTrip(board?.clashes)
   const rowSeverity = clashByResource(board?.clashes)
-  const rows = board?.rows || []
+  // Crew without a trip or leave would fill the page with empty rows; they show on request.
+  const all = board?.rows || []
+  const idle = resource === 'both' ? all.filter((r) => r.resourceType === 'crew' && r.entries.length === 0) : []
+  const rows = showIdle ? all : all.filter((r) => !idle.includes(r))
 
   return (
     <div className="space-y-3">
@@ -76,7 +82,7 @@ export default function ScheduleBoard() {
         </div>
       </section>
 
-      <Legend />
+      {((board?.clashes || []).length > 0 || rows.some((r) => r.entries.some((e) => e.tentative))) && <Legend />}
       {error && <Alert tone="error">{tr('Jadwal tidak dapat dimuat', 'The schedule could not be loaded')}: {error.message}</Alert>}
       {board && data.meta?.truncated && <Alert tone="warning">{tr(`Daftar dipotong pada ${data.meta.maxRows} baris per jenis. Persempit dengan filter.`, `The list is cut at ${data.meta.maxRows} rows per type. Narrow it with the filters.`)}</Alert>}
       <p aria-live="polite" className="sr-only">{isLoading ? tr('Memuat jadwal', 'Loading schedule') : tr(`${rows.length} baris, ${board?.clashes?.length || 0} bentrok`, `${rows.length} rows, ${board?.clashes?.length || 0} clashes`)}</p>
@@ -99,13 +105,13 @@ export default function ScheduleBoard() {
                   <tr key={`${row.resourceType}:${row.resourceId}`} data-testid="board-row">
                     <th scope="row" className="sticky left-0 bg-white text-left font-medium whitespace-nowrap">
                       <span className="block">{row.label}</span>
-                      <span className="text-xs font-normal text-slate-500">{row.resourceType === 'vehicle' ? tr('Kendaraan', 'Vehicle') : tr('Kru', 'Crew')}{row.crewRole ? ` · ${row.crewRole}` : ''}</span>
+                      <span className="text-xs font-normal text-slate-500">{row.resourceType === 'vehicle' ? tr('Kendaraan', 'Vehicle') : row.crewRole ? roleLabel(row.crewRole) : tr('Kru', 'Crew')}</span>
                       {rowSeverity[`${row.resourceType}:${row.resourceId}`] && <ClashTag severity={rowSeverity[`${row.resourceType}:${row.resourceId}`]} />}
                     </th>
                     {columns.map((d) => (
                       <td key={d} className="align-top">
-                        <div className="flex min-w-28 flex-col gap-1">
-                          {entriesOnDay(row, d).map((e, i) => <Entry key={`${e.tripId || e.blockType}-${i}`} entry={e} severity={tripSeverity[e.tripId]} fallback={rowSeverity[`${row.resourceType}:${row.resourceId}`]} />)}
+                        <div className="flex min-w-26 flex-col gap-1">
+                          {entriesOnDay(row, d).map((e, i) => <Entry key={`${e.tripId || e.blockType}-${i}`} entry={e} day={d} severity={tripSeverity[e.tripId]} fallback={rowSeverity[`${row.resourceType}:${row.resourceId}`]} />)}
                         </div>
                       </td>
                     ))}
@@ -113,6 +119,13 @@ export default function ScheduleBoard() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {idle.length > 0 && (
+          <div className="border-t border-line px-5 py-3">
+            <button type="button" className="link text-sm" aria-expanded={showIdle} onClick={() => setShowIdle(!showIdle)}>
+              {showIdle ? tr('Sembunyikan kru tanpa jadwal', 'Hide crew without a schedule') : tr(`Tampilkan ${idle.length} kru tanpa jadwal`, `Show ${idle.length} crew without a schedule`)}
+            </button>
           </div>
         )}
       </Card>
@@ -149,13 +162,11 @@ function Legend() {
       <Badge tone="red" dot>{tr('Bentrok (kedua rencana terkunci)', 'Clash (both plans locked)')}</Badge>
       <Badge tone="amber" dot>{tr('Peringatan (melibatkan draf)', 'Warning (involves a draft)')}</Badge>
       <span className="rounded border border-dashed border-slate-400 px-1.5 py-0.5">{tr('Draf', 'Draft')}</span>
-      <Badge tone="slate">{tr('Blokir', 'Block')}</Badge>
-      <span>{tr('“?” = jam kembali belum diisi, kendaraan dianggap terpakai sepanjang hari.', '“?” = no return time yet, the vehicle counts as used for the whole day.')}</span>
     </p>
   )
 }
 
-function Entry({ entry: e, severity, fallback }) {
+function Entry({ entry: e, day, severity, fallback }) {
   if (e.kind === 'block') {
     return <span className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-700" title={e.reason || undefined}>{BLOCK_LABELS[e.blockType] || e.blockType}</span>
   }
@@ -164,7 +175,7 @@ function Entry({ entry: e, severity, fallback }) {
   const label = e.tripCode || tr('Perjalanan', 'Trip')
   const body = (
     <>
-      <span className="block text-sm font-semibold tabular-nums">{hoursLabel(e)}</span>
+      <span className="block text-sm font-semibold tabular-nums">{hoursLabel(e, day)}</span>
       <span className="font-mono">{label}</span>
       {e.tentative && <span className="ml-1">{tr('Draf', 'Draft')}</span>}
       {sev && <span className="ml-1 font-semibold">{sev === 'error' ? tr('Bentrok', 'Clash') : tr('Peringatan', 'Warning')}</span>}

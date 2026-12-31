@@ -100,7 +100,7 @@ function DailyChart({ bars, label, loading }) {
           ))}
         </div>
       </div>
-      <div className="mt-1 flex justify-between text-[11px] text-slate-500 tabular-nums">
+      <div className="mt-1 flex justify-between text-xs text-slate-500 tabular-nums">
         <span>{formatDate(bars.rows[0].date)}</span><span>{formatDate(bars.rows[bars.rows.length - 1].date)}</span>
       </div>
       <details className="mt-3 text-sm">

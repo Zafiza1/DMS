@@ -414,7 +414,7 @@ describe('Request list', () => {
     renderAt('/requests?source=erp', <Requests />)
     // Rendered twice: the mobile card list and the desktop table (CSS decides which one shows).
     expect(await screen.findAllByText('DR-001')).toHaveLength(2)
-    expect(screen.getAllByText('ERP', { selector: 'span' })).toHaveLength(2)
+    expect(screen.getAllByText('ERP', { selector: 'span, p' })).toHaveLength(2)
     expect(screen.getByRole('link', { name: /Permintaan baru/ })).toBeTruthy()
     // List and summary both carry the URL filters.
     expect(api.mock.calls.map((c) => c[0]).filter((u) => u.startsWith('/requests')).every((u) => u.includes('source=erp'))).toBe(true)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { alertsOf, fleetOf, focusOf, pipelineOf } from './DashboardModel'
-import { destinationOf, filterQuery, summaryCards, tabCount } from './RequestListModel'
+import { alertsOf, fleetOf, todoOf } from './DashboardModel'
+import { destinationOf, filterQuery, tabCount } from './RequestListModel'
 
 const counts = { total: 10, overdue: 2, urgent: 1, byStatus: { draft: 1, revision: 1, submitted: 0, in_review: 3, validated: 2, planned: 1, in_progress: 1, reconciliation: 0, closed: 1, rejected: 0, cancelled: 0 } }
 
@@ -11,13 +11,6 @@ describe('Requests list model', () => {
     expect(tabCount(counts, 'progress')).toBe(2)
     expect(tabCount(counts, 'draft')).toBe(2)
     expect(tabCount(undefined, 'pending')).toBe(0)
-  })
-
-  it('builds the five summary cards with overdue/urgent as the total hint', () => {
-    const cards = summaryCards(counts)
-    expect(cards.map((c) => c.value)).toEqual([10, 3, 2, 2, 1])
-    expect(cards[0].hint).toBe('2 terlambat · 1 mendesak')
-    expect(summaryCards(null).every((c) => c.value === null)).toBe(true)
   })
 
   it('passes only known filters and drops a one-letter search', () => {
@@ -34,10 +27,14 @@ describe('Requests list model', () => {
 })
 
 describe('Dashboard model', () => {
-  it('splits the pipeline into shares that add up to one', () => {
-    const p = pipelineOf({ ...counts, total: 12, byStatus: { ...counts.byStatus, rejected: 1, cancelled: 1 } })
-    expect(p.total).toBe(10) // rejected/cancelled are not in the pipeline
-    expect(p.stages.reduce((n, s) => n + s.share, 0)).toBeCloseTo(1)
+  it('lists what waits for this person, urgent work first and nothing empty', () => {
+    const can = (...p) => p.some((x) => ['request:validate', 'trip:assign', 'plan:view', 'plan:build'].includes(x))
+    const todo = todoOf({
+      can, counts: { ...counts, byStatus: { in_review: 2 } }, plans: [{ status: 'draft' }],
+      orders: [{ crew: [] }, { crew: [{ role: 'helper' }] }, { crew: [{ role: 'driver' }] }], trips: [{ attention: null }],
+    })
+    expect(todo.map((t) => [t.key, t.count])).toEqual([['crew', 2], ['review', 2], ['drafts', 1]])
+    expect(todoOf({ can: () => true })).toEqual([])
   })
 
   it('counts the fleet without retired vehicles', () => {
@@ -51,10 +48,5 @@ describe('Dashboard model', () => {
     const now = new Date('2026-12-17T10:00:00Z')
     const a = alertsOf([{ id: '1', neededBy: '2026-12-16T00:00:00Z' }], [{ id: '1' }, { id: '2', neededBy: '2026-12-20T00:00:00Z' }], 6, now)
     expect(a.map((r) => [r.id, r.alert])).toEqual([['1', 'overdue'], ['2', 'urgent']])
-  })
-
-  it('picks the focus from permissions', () => {
-    expect(focusOf((...p) => p.includes('plan:approve')).title).toBe('Ringkasan operasional')
-    expect(focusOf((...p) => p.includes('request:enter')).title).toBe('Permintaan saya')
   })
 })

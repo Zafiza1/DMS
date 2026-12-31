@@ -7,17 +7,17 @@ import Icon from './Icon'
 /** Building blocks shared by every screen, so pages look and behave the same way. */
 
 const TONES = {
-  slate: 'bg-slate-100 text-slate-700 ring-slate-500/15',
-  gray: 'bg-gray-50 text-gray-500 ring-gray-500/15',
-  blue: 'bg-blue-50 text-blue-700 ring-blue-600/20',
-  indigo: 'bg-indigo-50 text-indigo-700 ring-indigo-600/20',
-  violet: 'bg-violet-50 text-violet-700 ring-violet-600/20',
-  cyan: 'bg-cyan-50 text-cyan-700 ring-cyan-600/20',
-  emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-  amber: 'bg-amber-50 text-amber-800 ring-amber-600/25',
-  orange: 'bg-orange-50 text-orange-700 ring-orange-600/20',
-  red: 'bg-red-50 text-red-700 ring-red-600/20',
-  solidRed: 'bg-red-600 text-white ring-red-700',
+  slate: 'bg-slate-100 text-slate-700',
+  gray: 'bg-gray-50 text-gray-500',
+  blue: 'bg-blue-50 text-blue-700',
+  indigo: 'bg-indigo-50 text-indigo-700',
+  violet: 'bg-violet-50 text-violet-700',
+  cyan: 'bg-cyan-50 text-cyan-700',
+  emerald: 'bg-emerald-50 text-emerald-700',
+  amber: 'bg-amber-50 text-amber-800',
+  orange: 'bg-orange-50 text-orange-700',
+  red: 'bg-red-50 text-red-700',
+  solidRed: 'bg-red-600 text-white',
 }
 
 const DOTS = {
@@ -27,7 +27,7 @@ const DOTS = {
 
 export function Badge({ tone = 'slate', dot = false, title, className = '', children }) {
   return (
-    <span title={title} className={`badge ring-1 ring-inset ${TONES[tone] || TONES.slate} ${className}`}>
+    <span title={title} className={`badge ${TONES[tone] || TONES.slate} ${className}`}>
       {dot && <span className={`size-1.5 rounded-full ${DOTS[tone] || DOTS.slate}`} aria-hidden="true" />}
       {children}
     </span>
@@ -58,7 +58,7 @@ export function PageHeader({ title, description, back, actions, meta, children }
     if (typeof title === 'string') document.title = `${title} · DMS`
   }, [title])
   return (
-    <div className="mb-3">
+    <div className="mb-5">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-1 basis-72 items-start gap-2.5">
           {back && (
@@ -68,10 +68,10 @@ export function PageHeader({ title, description, back, actions, meta, children }
           )}
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900">{title}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
             {meta}
           </div>
-          {description && <p className="text-[13px] text-slate-500">{description}</p>}
+          {description && <p className="text-sm text-slate-500">{description}</p>}
         </div>
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -82,14 +82,14 @@ export function PageHeader({ title, description, back, actions, meta, children }
 }
 
 /** White panel with an optional header (title, description, actions). */
-export function Card({ title, description, actions, footer, className = '', bodyClassName = 'p-4', id, children, ...rest }) {
+export function Card({ title, description, actions, footer, className = '', bodyClassName = 'px-5 py-4', id, children, ...rest }) {
   const headingId = id ? `${id}-title` : undefined
   return (
     <section aria-labelledby={title ? headingId : undefined} className={`card ${className}`} {...rest}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-2.5">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-3.5">
           <div>
-            {title && <h2 id={headingId} className="text-sm font-semibold text-slate-900">{title}</h2>}
+            {title && <h2 id={headingId} className="text-base font-semibold text-slate-900">{title}</h2>}
             {description && <p className="text-xs text-slate-500">{description}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -111,7 +111,7 @@ const ALERTS = {
 export function Alert({ tone = 'info', title, className = '', role, children }) {
   const style = ALERTS[tone] || ALERTS.info
   return (
-    <div role={role ?? (tone === 'error' ? 'alert' : undefined)} className={`flex gap-3 rounded-lg border px-3 py-2 text-[13px] ${style.box} ${className}`}>
+    <div role={role ?? (tone === 'error' ? 'alert' : undefined)} className={`flex gap-3 rounded-xl border px-4 py-3 text-sm ${style.box} ${className}`}>
       <Icon name={style.icon} className={`mt-0.5 size-4 ${style.iconClass}`} />
       <div className="min-w-0 flex-1 space-y-1">
         {title && <p className="font-semibold">{title}</p>}

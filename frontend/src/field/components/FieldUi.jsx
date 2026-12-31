@@ -42,7 +42,7 @@ export function BottomNav({ unsent = 0 }) {
         <NavLink to="/trips" className={item}><Icon name="truck" className="size-6" />Perjalanan</NavLink>
         <NavLink to="/queue" className={item}>
           <span className="relative"><Icon name="inbox" className="size-6" />
-            {unsent > 0 && <span className="absolute -top-1.5 -right-3 min-w-5 rounded-full bg-amber-500 px-1 text-center text-[11px] leading-5 font-bold text-navy-950">{unsent}</span>}
+            {unsent > 0 && <span className="absolute -top-1.5 -right-3 min-w-5 rounded-full bg-amber-500 px-1 text-center text-xs leading-5 font-bold text-navy-950">{unsent}</span>}
           </span>
           Antrean data
         </NavLink>

@@ -8,7 +8,7 @@ import Icon from '../components/Icon'
 import { ViolationList } from '../components/plan/ConstraintPanel'
 import LoadingDocuments from '../components/plan/LoadingDocuments'
 import { Alert, Badge, Card, Details, EmptyState, Loading, PageHeader, StatusBadge, Steps } from '../components/ui'
-import { changeStatus, titleCase } from '../labels'
+import { changeStatus, roleLabel, shipmentStatus, titleCase, vehicleType } from '../labels'
 import PlanChangeForm from './PlanChangeForm'
 import { BUILDERS, CHANGE_KINDS, CREW_READERS, VIEWERS, formatWib, qtySummary, snapshotDiff } from './PlanModel'
 import { isSuperAdmin } from './FleetModel'
@@ -296,7 +296,7 @@ function PlanContent({ plan }) {
                 <span className="flex size-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icon name="truck" className="size-5" /></span>
                 <div className="mr-auto">
                   <p className="font-mono font-semibold text-slate-900">{t.code}</p>
-                  <p className="text-xs text-slate-500">{t.vehicle ? `${t.vehicle.plateNo} · ${t.vehicle.type}` : tr('Belum ada kendaraan', 'No vehicle assigned')}</p>
+                  <p className="text-xs text-slate-500">{t.vehicle ? `${t.vehicle.plateNo} · ${vehicleType(t.vehicle.type)}` : tr('Belum ada kendaraan', 'No vehicle assigned')}</p>
                 </div>
                 <StatusBadge kind="trip" status={t.status} />
                 {t.spkNo && <Link to={`/work-orders/${t.id}`} className="btn btn-secondary btn-sm font-mono">{t.spkNo}</Link>}
@@ -338,7 +338,7 @@ function PlanContent({ plan }) {
                   <td className="font-mono">{s.code}</td>
                   <td><Link to={`/requests/${s.request.id}`} className="link font-mono">{s.request.code}</Link></td>
                   <td>{qtySummary(s.plannedQty)}</td>
-                  <td className="text-slate-600">{titleCase(s.status)}</td>
+                  <td className="text-slate-600">{shipmentStatus(s.status)}</td>
                 </tr>
               ))}
             </tbody>
@@ -444,7 +444,7 @@ function ChangeSummary({ plan, change, vehicles, vehiclesLoading, crewNames }) {
   const trip = (id) => plan.trips.find((t) => t.id === id)
   const shipment = (id) => plan.shipments.find((s) => s.id === id)
   const plate = (id) => vehicles.find((v) => v.id === id)?.plateNo || plan.trips.find((t) => t.vehicle?.id === id)?.vehicle?.plateNo || (vehiclesLoading ? '…' : tr('kendaraan lain', 'another vehicle'))
-  const crewList = (rows) => rows.map((c) => `${crewNames[c.crew_member_id ?? c.crewMemberId] || tr('anggota kru', 'crew member')} (${c.role})`).join(', ') || tr('tidak ada', 'none')
+  const crewList = (rows) => rows.map((c) => `${crewNames[c.crew_member_id ?? c.crewMemberId] || tr('anggota kru', 'crew member')} (${roleLabel(c.role)})`).join(', ') || tr('tidak ada', 'none')
   const lines = []
   for (const t of p.trips || []) {
     const current = trip(t.trip_id)
@@ -517,12 +517,12 @@ function VersionHistory({ versions, loading, error, crewNames }) {
                 {trips.map((t) => (
                   <p key={t.code}>
                     <span className="font-mono font-medium">{t.code}</span> · {t.vehicle || tr('tanpa kendaraan', 'no vehicle')} · {t.trip_date} · {tr('berangkat', 'depart')} {formatWib(t.scheduled_depart_at)}
-                    {' · '}{tr('kru', 'crew')}: {(t.crew || []).map((c) => `${crewName(c.crew_member_id)} (${c.role})`).join(', ') || '—'}
+                    {' · '}{tr('kru', 'crew')}: {(t.crew || []).map((c) => `${crewName(c.crew_member_id)} (${roleLabel(c.role)})`).join(', ') || '—'}
                     {' · '}{tr('membawa', 'carries')}: {(t.jobs || []).map((j) => j.shipment).join(', ') || '—'}
                   </p>
                 ))}
                 {(v.snapshot.shipments || []).map((s) => (
-                  <p key={s.code} className="text-slate-500"><span className="font-mono">{s.code}</span> · {s.request} · {tr('jumlah', 'quantity')} {qtySummary(s.planned_qty)} · {titleCase(s.status)}</p>
+                  <p key={s.code} className="text-slate-500"><span className="font-mono">{s.code}</span> · {s.request} · {tr('jumlah', 'quantity')} {qtySummary(s.planned_qty)} · {shipmentStatus(s.status)}</p>
                 ))}
                 {v.snapshot.violations_at_approval?.length > 0 && <div className="pt-1"><ViolationList violations={v.snapshot.violations_at_approval} /></div>}
               </div>

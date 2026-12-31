@@ -93,7 +93,7 @@ function StatusTiles({ s }) {
   const last = s.lastRun ? runStatus(s.lastRun.status) : null
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Tile label={tr('Koneksi', 'Connection')} hint={s.mock ? tr('Sumber contoh', 'Mock driver') : s.erpDriver?.toUpperCase()}>
+      <Tile label={tr('Koneksi', 'Connection')} hint={s.mock ? tr('Sumber contoh', 'Mock driver') : null}>
         {s.connected ? <Badge tone="emerald" dot>{tr('Terhubung', 'Configured')}</Badge> : <Badge tone="slate" dot>{tr('Belum diatur', 'Not configured')}</Badge>}
       </Tile>
       <Tile label={tr('Sinkronisasi terakhir', 'Last run')} hint={s.lastRun?.finishedAt ? formatDateTime(s.lastRun.finishedAt) : s.lastRun ? tr('Belum selesai', 'Not finished') : null}>

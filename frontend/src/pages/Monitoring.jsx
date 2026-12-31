@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import Icon from '../components/Icon'
 import { Badge, Card, EmptyState, PageHeader, Segmented, StatusBadge } from '../components/ui'
-import { formatDateTime } from '../format'
+import { formatDate, formatDateTime } from '../format'
 import { tr } from '../i18n'
 import { PHASES, attentionOf, eventLabel, filterTrips, phaseCounts, progressOf } from './MonitoringModel'
 
@@ -77,7 +77,7 @@ export default function Monitoring() {
           </EmptyState>
         ) : (
           <ul className="divide-y divide-line">
-            {rows.map((t) => <TripRow key={t.id} trip={t} />)}
+            {rows.map((t) => <TripRow key={t.id} trip={t} day={meta?.date || date} />)}
           </ul>
         )}
         {meta?.truncated && <p className="border-t border-line px-4 py-3 text-xs text-amber-700">{tr(`Menampilkan ${meta.maxTrips} perjalanan pertama.`, `Showing the first ${meta.maxTrips} trips.`)}</p>}
@@ -86,7 +86,7 @@ export default function Monitoring() {
   )
 }
 
-function TripRow({ trip: t }) {
+function TripRow({ trip: t, day }) {
   const attention = attentionOf(t.attention)
   const progress = Math.round(progressOf(t) * 100)
 
@@ -96,6 +96,7 @@ function TripRow({ trip: t }) {
         <div className="flex flex-wrap items-center gap-2">
           <Link to={`/plans/${t.planId}`} className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700">{t.code}</Link>
           <StatusBadge status={t.status} kind="trip" />
+          {t.date && t.date !== day && <Badge tone="slate">{formatDate(t.date)}</Badge>}
           {attention && <Badge tone={attention.tone}><Icon name={attention.icon} className="size-3" />{attention.label}</Badge>}
         </div>
         <p className="mt-1 truncate text-xs text-slate-500">

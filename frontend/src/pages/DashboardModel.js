@@ -1,18 +1,23 @@
-/** Pure helpers behind the Dashboard: pipeline stages, fleet counts, alert list and the role's focus. */
+/** Pure helpers behind the Dashboard: the to-do list, fleet counts and alert list. */
 import { tr } from '../i18n'
-import { STATUS_TABS, tabCount } from './RequestListModel'
+import { tabCount } from './RequestListModel'
 
-/** Request pipeline, left to right, as stacked-bar segments (each links to the matching Requests tab). */
-export function pipelineOf(counts) {
-  const stages = [
-    { key: 'draft', color: 'bg-slate-400' },
-    { key: 'pending', color: 'bg-amber-500' },
-    { key: 'ready', color: 'bg-blue-500' },
-    { key: 'progress', color: 'bg-indigo-500' },
-    { key: 'completed', color: 'bg-emerald-500' },
-  ].map((s) => ({ ...s, label: STATUS_TABS.find((t) => t.key === s.key).label, value: tabCount(counts, s.key) }))
-  const total = stages.reduce((n, s) => n + s.value, 0)
-  return { stages: stages.map((s) => ({ ...s, share: total ? s.value / total : 0 })), total }
+/**
+ * What waits for this person, most urgent first; only entries with something in them.
+ * `plans` are drafts, waiting and active plans, `orders` the work orders still to depart, `trips` today's monitoring rows.
+ */
+export function todoOf({ can, counts, plans = [], orders = [], trips = [] }) {
+  const n = (key) => (counts?.byStatus ? tabCount(counts, key) : 0)
+  const status = (s) => plans.filter((p) => p.status === s).length
+  return [
+    can('plan:view') && { key: 'late', to: '/monitoring?phase=attention', icon: 'clock', urgent: true, count: trips.filter((t) => t.attention).length, label: tr('Perjalanan terlambat atau bermasalah', 'Trips late or with a problem') },
+    can('trip:assign') && { key: 'crew', to: '/work-orders?crew=missing', icon: 'users', urgent: true, count: orders.filter((o) => !o.crew.some((c) => c.role === 'driver')).length, label: tr('Surat perintah kerja belum punya sopir', 'Work orders without a driver') },
+    can('request:validate') && { key: 'review', to: '/requests?tab=pending', icon: 'inbox', count: n('pending'), label: tr('Permintaan menunggu tinjauan', 'Requests waiting for review') },
+    can('plan:approve') && { key: 'approve', to: '/plans?status=pending_approval', icon: 'clipboardCheck', count: status('pending_approval'), label: tr('Rencana menunggu persetujuan', 'Plans waiting for approval') },
+    can('plan:build') && { key: 'ready', to: '/requests?tab=ready', icon: 'route', count: n('ready'), label: tr('Permintaan siap direncanakan', 'Requests ready to plan') },
+    can('plan:build') && { key: 'drafts', to: '/plans?status=draft', icon: 'route', count: status('draft'), label: tr('Draf rencana belum diajukan', 'Draft plans not submitted yet') },
+    can('request:enter') && { key: 'complete', to: '/requests?tab=draft', icon: 'filePlus', count: n('draft'), label: tr('Permintaan perlu dilengkapi', 'Requests to complete') },
+  ].filter((t) => t && t.count > 0)
 }
 
 const FLEET = [
@@ -43,15 +48,6 @@ export function alertsOf(overdue, urgent, max = 6, now = new Date()) {
     }
   }
   return out
-}
-
-/** What the signed-in user mostly needs to see first (APR-0018: permissions, not role names). */
-export function focusOf(can) {
-  if (can('plan:approve')) return { title: tr('Ringkasan operasional', 'Operations overview'), text: tr('KPI distribusi, rencana yang menunggu persetujuan dan prioritas mendesak.', 'Distribution KPIs, plans awaiting approval and urgent priorities.') }
-  if (can('request:validate', 'plan:build')) return { title: tr('Antrean & perencanaan', 'Queue & planning'), text: tr('Permintaan yang perlu ditinjau, siap direncanakan, dan prioritas mendesak.', 'Requests to review, ready to plan, and urgent priorities.') }
-  if (can('request:enter')) return { title: tr('Permintaan saya', 'My requests'), text: tr('Permintaan yang perlu dilengkapi dan progres permintaan yang sudah diajukan.', 'Requests to complete and the progress of submitted ones.') }
-  if (can('fleet:view')) return { title: tr('Armada', 'Fleet'), text: tr('Ketersediaan kendaraan dan jadwal armada.', 'Vehicle availability and fleet schedule.') }
-  return { title: tr('Dasbor', 'Dashboard'), text: tr('Ringkasan distribusi.', 'Distribution summary.') }
 }
 
 /** Dates (YYYY-MM-DD, local) of today and the next `days - 1` days, for the upcoming-deliveries queries. */

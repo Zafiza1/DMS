@@ -51,25 +51,6 @@ export function tabCount(counts, key) {
   return tab.statuses.reduce((n, s) => n + (counts.byStatus[s] || 0), 0)
 }
 
-/** The five summary cards; values are null until the summary has loaded. */
-/** The first (total) KPI card spans both columns on phones, so five cards leave no lone card in the last row. */
-export const KPI_LEAD = 'col-span-2 md:col-span-1'
-
-export function summaryCards(counts) {
-  const ok = Boolean(counts?.byStatus)
-  const v = (key) => (ok ? tabCount(counts, key) : null)
-  const overdue = ok ? counts.overdue || 0 : 0
-  const urgent = ok ? counts.urgent || 0 : 0
-  const attention = [overdue && tr(`${overdue} terlambat`, `${overdue} overdue`), urgent && tr(`${urgent} mendesak`, `${urgent} urgent`)].filter(Boolean).join(' · ')
-  return [
-    { key: 'total', tab: 'all', label: tr('Total permintaan', 'Total requests'), value: v('all'), dot: 'bg-slate-400', hint: attention || null, hintTone: overdue ? 'text-red-600' : 'text-amber-700' },
-    { key: 'pending', tab: 'pending', label: tr('Menunggu tinjauan', 'Pending review'), value: v('pending'), dot: 'bg-amber-500' },
-    { key: 'ready', tab: 'ready', label: tr('Siap direncanakan', 'Ready to plan'), value: v('ready'), dot: 'bg-blue-500' },
-    { key: 'progress', tab: 'progress', label: tr('Dalam proses', 'In progress'), value: v('progress'), dot: 'bg-indigo-500' },
-    { key: 'completed', tab: 'completed', label: tr('Selesai', 'Completed'), value: v('completed'), dot: 'bg-emerald-500' },
-  ]
-}
-
 /** Where the request goes: the last delivery stop, else the last stop of any kind. */
 export function destinationOf(r) {
   const stops = r.locations || []

@@ -5,7 +5,7 @@ import Icon from '../components/Icon'
 import { ViolationList } from '../components/plan/ConstraintPanel'
 import { PLAN_TIME_ZONE_LABEL, readableErrors, toIso, toLocalInput } from '../components/plan/planModel'
 import { CHANGEABLE_TRIP_STATUSES, CHANGE_KINDS } from './PlanModel'
-import { vehicleType } from '../labels'
+import { roleLabel, vehicleType } from '../labels'
 import { tr } from '../i18n'
 
 /**
@@ -139,7 +139,7 @@ export default function PlanChangeForm({ plan, vehicles, crew, onDone, onCancel 
             <select value="" aria-label={tr('Tambah kernet', 'Add helper')} className={input}
               onChange={(e) => e.target.value && setCrewRows((rows) => [...rows, { crewMemberId: e.target.value, role: crew.find((c) => c.id === e.target.value)?.role === 'crew' ? 'crew' : 'helper' }])}>
               <option value="">{tr('+ tambah kernet…', '+ add helper…')}</option>
-              {crew.filter((c) => c.role !== 'driver' && !crewRows.some((r) => r.crewMemberId === c.id)).map((c) => <option key={c.id} value={c.id}>{c.name} ({c.role})</option>)}
+              {crew.filter((c) => c.role !== 'driver' && !crewRows.some((r) => r.crewMemberId === c.id)).map((c) => <option key={c.id} value={c.id}>{c.name} ({roleLabel(c.role)})</option>)}
             </select>
           </div>
         </fieldset>

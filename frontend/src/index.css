@@ -11,13 +11,17 @@
   --color-navy-900: #0b1f44;
   --color-navy-800: #132c5c;
   --color-navy-700: #1d3b75;
-  --color-canvas: #f3f6fa;
-  --color-line: #dfe5ee;
-  --radius-card: 10px;
+  --color-canvas: #f6f8fb;
+  --color-line: #e6ebf2;
+  --radius-card: 14px;
   --radius-control: 8px;
   --shadow-subtle: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  /* Small text stays readable: 13px instead of 12px. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.5;
   --font-sans: "Inter Variable", "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system, Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  /* Codes use the normal typeface: a second one makes the lists restless. */
+  --font-mono: "Inter Variable", "Inter", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
@@ -85,7 +89,7 @@
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-control)] border px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-control)] border px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-sm {
     @apply gap-1 rounded-md px-2.5 py-1 text-xs;
@@ -114,7 +118,7 @@
   }
 
   .field-label {
-    @apply mb-1 block text-xs font-medium text-slate-600;
+    @apply mb-1.5 block text-xs font-medium text-slate-600;
   }
   .field-hint {
     @apply mt-1 text-xs text-slate-500;
@@ -123,7 +127,7 @@
     @apply mt-1 text-xs font-medium text-red-600;
   }
   .input {
-    @apply w-full border px-2.5 py-1.5 text-sm;
+    @apply w-full border px-3 py-2 text-sm;
   }
 
   .badge {
@@ -134,13 +138,13 @@
     @apply w-full text-sm;
   }
   .table thead {
-    @apply bg-canvas text-left text-[11px] font-semibold tracking-wider text-slate-500 uppercase;
+    @apply border-b border-line text-left text-xs text-slate-500;
   }
   .table th {
-    @apply px-3 py-2 font-semibold first:pl-4 last:pr-4;
+    @apply px-3 py-2.5 font-medium first:pl-5 last:pr-5;
   }
   .table td {
-    @apply px-3 py-2 align-middle first:pl-4 last:pr-4;
+    @apply px-3 py-3 align-middle first:pl-5 last:pr-5;
   }
   .table tbody tr {
     @apply border-t border-line;
@@ -151,12 +155,12 @@
 
   /* KPI tile: label, a large number and an optional hint; used by Requests and Dashboard. */
   .kpi {
-    @apply rounded-[var(--radius-card)] border border-line bg-white px-4 py-2.5 shadow-[var(--shadow-subtle)];
+    @apply rounded-[var(--radius-card)] border border-line bg-white px-4 py-3 shadow-[var(--shadow-subtle)];
   }
 
   /* Group titles of the sidebar. */
   .nav-section {
-    @apply mb-1 px-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase;
+    @apply mb-1 px-3 text-xs font-medium text-slate-500;
   }
 }
 

@@ -7,6 +7,8 @@ import { Alert, Badge, Card, Details, Loading, PageHeader, StatusBadge } from '.
 import { formatDate, formatDateTime } from '../format'
 import { BLOCK_LABELS, DOCUMENT_LABELS, FLEET_MAINTAINERS, OWNERSHIP, documentStatus, formatNumber, loadErrorMessage, retryNetworkOnly } from './FleetModel'
 import { tr } from '../i18n'
+import { titleCase, vehicleType } from '../labels'
+import { cargoClassLabel } from '../constants'
 
 const ownershipLabel = Object.fromEntries(OWNERSHIP)
 
@@ -46,7 +48,7 @@ export default function FleetVehicleDetail() {
 
       <Card title={tr('Identitas', 'Identity')}>
         <Details columns="sm:grid-cols-3" items={[
-          [tr('Plat', 'Plate'), idn.plateNo], [tr('Jenis', 'Type'), idn.type], [tr('Kepemilikan', 'Ownership'), ownershipLabel[v.ownership] || v.ownership],
+          [tr('Plat', 'Plate'), idn.plateNo], [tr('Jenis', 'Type'), vehicleType(idn.type)], [tr('Kepemilikan', 'Ownership'), ownershipLabel[v.ownership] || v.ownership],
           [tr('Merek', 'Brand'), idn.brand], [tr('Model', 'Model'), idn.model], [tr('Tahun', 'Year'), idn.year],
           [tr('Warna', 'Colour'), idn.colour], [tr('No. rangka', 'Chassis no.'), idn.chassisNo], [tr('No. mesin', 'Engine no.'), idn.engineNo],
           [tr('Bahan bakar', 'Fuel'), idn.fuelType], [tr('Konsumsi BBM (km/liter)', 'Fuel consumption (km/litre)'), formatNumber(v.kmPerLiter)], [tr('Odometer (km)', 'Odometer (km)'), formatNumber(v.odometerKm)], [tr('Golongan SIM', 'Licence class'), v.requiredLicenseClass],
@@ -84,7 +86,7 @@ export default function FleetVehicleDetail() {
         <Details columns="sm:grid-cols-3" items={[
           [tr('Berat (kg)', 'Weight (kg)'), formatNumber(cap.weightKg)], [tr('Volume (m³)', 'Volume (m³)'), formatNumber(cap.volumeM3, 2)], [tr('Luas bak (m²)', 'Deck area (m²)'), formatNumber(cap.deckAreaM2, 2)],
           [tr('Dimensi bak (m)', 'Deck dimensions (m)'), dims.length_m || dims.width_m || dims.height_m ? [dims.length_m, dims.width_m, dims.height_m].map((x) => x ?? '—').join(' × ') : '—'],
-          [tr('Perlengkapan', 'Equipment'), (v.equipment || []).join(', ') || '—'], [tr('Muatan diizinkan', 'Allowed cargo'), (v.eligibleCargo || []).join(', ') || '—'],
+          [tr('Perlengkapan', 'Equipment'), (v.equipment || []).map(titleCase).join(', ') || '—'], [tr('Muatan diizinkan', 'Allowed cargo'), (v.eligibleCargo || []).map(cargoClassLabel).join(', ') || '—'],
         ]} />
       </Card>
 
