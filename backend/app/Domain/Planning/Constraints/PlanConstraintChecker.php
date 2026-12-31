@@ -16,6 +16,7 @@ use App\Domain\Planning\Models\TripCrew;
 use App\Domain\Requests\Enums\CargoClass;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestItem;
+use App\Support\BusinessDay;
 use App\Support\Language\Language;
 use Illuminate\Support\Collection;
 
@@ -435,8 +436,9 @@ class PlanConstraintChecker
         }
         foreach ($trip->jobs->map(fn ($job) => $job->shipment->request)->unique('id') as $request) {
             if ($request->needed_by !== null && $arrival->greaterThan($request->needed_by)) {
+                [$needed, $arrives] = array_map(fn ($at) => $at->copy()->timezone(BusinessDay::ZONE)->format('d-m-Y H.i'), [$request->needed_by, $arrival]);
                 $violations->push(ConstraintViolation::warning(ViolationCode::DEADLINE_MISSED,
-                    Language::pick("Permintaan {$request->code} dibutuhkan {$request->needed_by->format('d-m-Y H:i')}; perjalanan {$trip->code} tiba {$arrival->format('d-m-Y H:i')}.", "Request {$request->code} is needed by {$request->needed_by->format('d-m-Y H:i')}; trip {$trip->code} arrives {$arrival->format('d-m-Y H:i')}."),
+                    Language::pick("Permintaan {$request->code} dibutuhkan {$needed}; perjalanan {$trip->code} tiba {$arrives}.", "Request {$request->code} is needed by {$needed}; trip {$trip->code} arrives {$arrives}."),
                     'request', $request->id, $request->code, ['trip' => $trip->code]));
             }
         }

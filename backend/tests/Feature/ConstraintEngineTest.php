@@ -339,6 +339,8 @@ class ConstraintEngineTest extends TestCase
         $all = $this->codes();
         $this->assertContains(ViolationCode::TIME_WINDOW_MISSED, $all);
         $this->assertContains(ViolationCode::DEADLINE_MISSED, $all);
+        $late = app(PlanConstraintChecker::class)->check($this->plan->fresh())->firstWhere('code', ViolationCode::DEADLINE_MISSED);
+        $this->assertStringContainsString('10-12-2026 16.00', $late->message, 'the message shows WIB, not UTC');
         $this->assertSame([], $this->errors()->all(), 'warnings never block');
     }
 
