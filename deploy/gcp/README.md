@@ -89,6 +89,15 @@ gcloud run jobs execute dms-migrate --region asia-southeast2 --wait --update-env
 gcloud run jobs update dms-migrate --region asia-southeast2 --command=/var/www/deploy/gcp/migrate.sh --args=""
 ```
 
+## Remove the sample requests (once)
+Deletes the made-up requests `CONTOH-REF-…`; one that was planned, continued or got an attachment stays. Back up first.
+```bash
+gcloud run jobs update dms-migrate --region asia-southeast2 --command=/var/www/deploy/gcp/remove-sample-requests.sh --args=""
+gcloud run jobs execute dms-migrate --region asia-southeast2 --wait
+gcloud run jobs execute dms-migrate --region asia-southeast2 --wait --update-env-vars=REMOVE_CONFIRM=dms
+gcloud run jobs update dms-migrate --region asia-southeast2 --command=/var/www/deploy/gcp/migrate.sh --args=""
+```
+
 ## Connect STOCKWISE (once)
 ```bash
 gcloud run services update dms --region asia-southeast2 \
