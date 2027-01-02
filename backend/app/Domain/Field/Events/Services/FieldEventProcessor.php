@@ -14,6 +14,7 @@ use App\Domain\Planning\Enums\TripStatus;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripCrew;
 use App\Domain\Planning\Models\TripStop;
+use App\Domain\Planning\Services\DeliveryProgress;
 use App\Domain\Readiness\Services\CheckInService;
 use App\Domain\Readiness\Services\ChecklistSubmitService;
 use App\Domain\Readiness\Services\StartGate;
@@ -64,6 +65,7 @@ class FieldEventProcessor
         private readonly StartGate $gate,
         private readonly CheckInService $checkIns,
         private readonly ChecklistSubmitService $checklists,
+        private readonly DeliveryProgress $progress,
     ) {}
 
     /**
@@ -187,7 +189,7 @@ class FieldEventProcessor
             'trip.finish' => $this->finish($actor, $trip, $at),
             'stop.arrive' => $this->arrive($stop, $trip, $at, $row),
             'stop.depart' => $this->depart($stop, $at),
-            'stop.complete' => $this->complete($stop, $trip, $payload, $row),
+            'stop.complete' => $this->complete($actor, $stop, $trip, $payload, $row, $at),
             'evidence.attach' => $this->attach($actor, $trip, $stop, $payload, $row),
         };
 
@@ -232,6 +234,7 @@ class FieldEventProcessor
         }
         $trip->forceFill(['actual_depart_at' => $at, 'status' => TripStatus::InTransit])->save();
         AuditLogger::record('trip.started', $trip, null, ['trip' => $trip->code, 'actual_depart_at' => $at->toIso8601String()], $actor->id);
+        $this->progress->departed($trip, $actor);
     }
 
     private function finish(User $actor, Trip $trip, Carbon $at): void
@@ -241,6 +244,7 @@ class FieldEventProcessor
         }
         $trip->forceFill(['actual_return_at' => $at->lt($trip->actual_depart_at) ? $trip->actual_depart_at : $at, 'status' => TripStatus::Returned])->save();
         AuditLogger::record('trip.finished', $trip, null, ['trip' => $trip->code], $actor->id);
+        $this->progress->returned($trip, $actor);
     }
 
     private function arrive(TripStop $stop, Trip $trip, Carbon $at, FieldEvent $row): void
@@ -261,7 +265,7 @@ class FieldEventProcessor
         }
     }
 
-    private function complete(TripStop $stop, Trip $trip, array $payload, FieldEvent $row): void
+    private function complete(User $actor, TripStop $stop, Trip $trip, array $payload, FieldEvent $row, Carbon $at): void
     {
         $this->assertNotCompleted($stop, $trip, $row);
         $ids = collect($payload['items'] ?? [])->pluck('request_item_id')->map(fn ($id) => strtolower((string) $id))->unique()->values();
@@ -272,6 +276,7 @@ class FieldEventProcessor
                 throw ApiProblem::of('NOT_FOUND');
             }
         }
+        $this->progress->stopCompleted($trip, $stop, $at, $actor);
     }
 
     private function assertNotCompleted(TripStop $stop, Trip $trip, FieldEvent $current): void

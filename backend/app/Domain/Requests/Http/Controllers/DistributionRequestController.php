@@ -8,6 +8,7 @@ use App\Domain\Requests\Http\Queries\ManualIntakeControlQuery;
 use App\Domain\Requests\Http\Queries\RequestHistoryQuery;
 use App\Domain\Requests\Http\Queries\RequestListQuery;
 use App\Domain\Requests\Http\Requests\CancelDistributionRequest;
+use App\Domain\Requests\Http\Requests\CloseDistributionRequest;
 use App\Domain\Requests\Http\Requests\StoreDistributionRequest;
 use App\Domain\Requests\Http\Requests\UpdateDistributionRequest;
 use App\Domain\Requests\Http\Requests\UploadRequestAttachment;
@@ -19,6 +20,7 @@ use App\Domain\Requests\Models\DistributionRequest;
 use App\Domain\Requests\Models\RequestAttachment;
 use App\Domain\Requests\Services\AttachmentService;
 use App\Domain\Requests\Services\IntakeService;
+use App\Domain\Requests\Services\RequestClosing;
 use App\Domain\Requests\Services\RequestService;
 use App\Domain\Requests\Services\RequestWarnings;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -125,6 +127,21 @@ class DistributionRequestController extends Controller
         $this->authorize('cancel', $distributionRequest);
 
         return new DistributionRequestResource($this->requests->cancel($distributionRequest, $request->user(), $request->validated()['note'])->load(self::DETAIL));
+    }
+
+    /** What was delivered, per line and per trip, and the follow-up requests. */
+    public function delivery(DistributionRequest $distributionRequest, RequestClosing $closing): JsonResponse
+    {
+        $this->authorize('view', $distributionRequest);
+
+        return response()->json(['data' => $closing->summary($distributionRequest->load('items'), request()->user()->hasPermission('trip:evidence-view'))]);
+    }
+
+    public function close(CloseDistributionRequest $request, DistributionRequest $distributionRequest, RequestClosing $closing): DistributionRequestResource
+    {
+        $this->authorize('close', $distributionRequest);
+
+        return new DistributionRequestResource($closing->close($distributionRequest, $request->user(), $request->validated())->load(self::DETAIL));
     }
 
     /** `/decide` and `/emergency-approve`: department approval and the emergency path are gone (CR-0001, APR-0008). */

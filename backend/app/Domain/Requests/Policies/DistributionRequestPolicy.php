@@ -83,6 +83,12 @@ class DistributionRequestPolicy
             && $request->entered_by === $user->id;
     }
 
+    /** Confirm the delivered quantities and close: whoever validates requests. The state is the service's answer. */
+    public function close(User $user, DistributionRequest $request): bool
+    {
+        return $user->is_active && $user->hasPermission('request:validate');
+    }
+
     /** Manual-intake control view (FR-003a): `request:control-view` (Manager, Super Admin). */
     public function viewControl(User $user): bool
     {

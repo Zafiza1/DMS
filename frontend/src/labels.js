@@ -46,7 +46,7 @@ export const REQUEST_NEXT = wording({
   revision: ['Admin Distribusi memperbaiki permintaan dan mengajukannya ulang.', 'Distribution Admin fixes the request and resubmits it.'],
   planned: ['perjalanan berangkat sesuai rencana yang disetujui.', 'the trip departs as the approved plan says.'],
   in_progress: ['sopir menyelesaikan pengiriman.', 'the driver completes the delivery.'],
-  reconciliation: ['Distribusi memeriksa jumlah dan dokumen terkirim, lalu menutup permintaan.', 'Distribution checks delivered quantities and documents, then closes the request.'],
+  reconciliation: ['cocokkan jumlah yang sampai dengan buktinya, lalu tutup permintaan.', 'compare the quantities that arrived with the proof, then close the request.'],
   closed: ['tidak ada, permintaan sudah selesai.', 'nothing, the request is finished.'],
   cancelled: ['tidak ada, permintaan dibatalkan.', 'nothing, the request was cancelled.'],
   rejected: ['Admin Distribusi merevisi permintaan dan mengajukannya lagi.', 'Distribution Admin corrects the request and submits it again.'],

@@ -95,6 +95,7 @@ export default function Requests() {
   /** The next step for this viewer: review, plan, or just open the request. */
   const action = (r) => {
     if (r.status === 'in_review' && canReview) return <Link to={`/requests/${r.id}`} aria-label={tr(`Validasi ${r.code}`, `Validate ${r.code}`)} className="btn btn-secondary btn-sm">{tr('Validasi', 'Validate')}</Link>
+    if (r.status === 'reconciliation' && canReview) return <Link to={`/requests/${r.id}`} aria-label={tr(`Tutup ${r.code}`, `Close ${r.code}`)} className="btn btn-secondary btn-sm">{tr('Tutup', 'Close')}</Link>
     if (canPlan && isPlannable(r)) return <button type="button" onClick={() => plan([r.id])} aria-label={tr(`Rencanakan ${r.code}`, `Plan ${r.code}`)} className="btn btn-secondary btn-sm">{tr('Rencanakan', 'Plan')}</button>
     return null
   }
@@ -142,10 +143,10 @@ export default function Requests() {
             </div>
           </div>
 
-          <div role="tablist" aria-label="Status" className="-mb-4 flex gap-1 overflow-x-auto">
+          <div role="tablist" aria-label="Status" className="-mb-4 flex gap-0.5 overflow-x-auto">
             {STATUS_TABS.map((t) => (
               <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setFilter('tab', t.key)}
-                className={`border-b-2 px-3 pt-1 pb-3 text-sm font-medium whitespace-nowrap transition-colors ${tab === t.key ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
+                className={`border-b-2 px-2 pt-1 pb-3 text-sm font-medium whitespace-nowrap transition-colors ${tab === t.key ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
                 {t.label}
                 {counts && <span className={`ml-1.5 rounded-full px-1.5 text-xs tabular-nums ${tab === t.key ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-500'}`}>{tabCount(counts, t.key)}</span>}
               </button>

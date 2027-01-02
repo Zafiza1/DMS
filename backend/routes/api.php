@@ -138,6 +138,8 @@ Route::middleware(['auth:sanctum', EnforcePasswordChange::class])->group(functio
         Route::post('/requests/{distributionRequest}/validate', [DistributionRequestController::class, 'validateRequest'])->middleware('throttle:60,1,request-validate');
         Route::post('/requests/{distributionRequest}/emergency-approve', [DistributionRequestController::class, 'retired'])->middleware('throttle:30,1,request-emergency');
         Route::post('/requests/{distributionRequest}/cancel', [DistributionRequestController::class, 'cancel'])->middleware('throttle:60,1,request-cancel');
+        Route::get('/requests/{distributionRequest}/delivery', [DistributionRequestController::class, 'delivery'])->whereUuid('distributionRequest');
+        Route::post('/requests/{distributionRequest}/close', [DistributionRequestController::class, 'close'])->whereUuid('distributionRequest')->middleware('throttle:60,1,request-close');
         Route::get('/requests/{distributionRequest}/warnings', [DistributionRequestController::class, 'warnings'])->whereUuid('distributionRequest');
         Route::post('/requests/{distributionRequest}/warnings/{code}/dismiss', [DistributionRequestController::class, 'dismissWarning'])->whereUuid('distributionRequest')->middleware('throttle:60,1,request-warning-dismiss');
         Route::post('/requests/{distributionRequest}/attachments', [DistributionRequestController::class, 'storeAttachment'])->whereUuid('distributionRequest')->middleware('throttle:30,1');

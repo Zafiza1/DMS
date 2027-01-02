@@ -14,6 +14,7 @@ use App\Domain\Planning\Models\TripJob;
 use App\Domain\Readiness\Models\TripLoadingCheck;
 use App\Domain\Readiness\Services\TripCargo;
 use App\Domain\Readiness\Services\TripLoadingService;
+use App\Domain\Requests\Models\DistributionRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -158,7 +159,9 @@ class DeliveryReporter
     /** The trip was cancelled, or this order was taken off it. A plan that is only being changed is not a cancellation. */
     private function isCancelled(string $requestId, string $tripCode): bool
     {
-        return ! TripJob::query()->where('distribution_request_id', $requestId)->where('status', '!=', TripJobStatus::Cancelled->value)
+        $family = DistributionRequest::query()->whereKey($requestId)->orWhere('follow_up_of_id', $requestId)->pluck('id');
+
+        return ! TripJob::query()->whereIn('distribution_request_id', $family)->where('status', '!=', TripJobStatus::Cancelled->value)
             ->whereHas('trip', fn ($q) => $q->where('code', $tripCode)->where('status', '!=', TripStatus::Cancelled->value))
             ->whereHas('shipment', fn ($q) => $q->where('status', '!=', ShipmentStatus::Cancelled->value))->exists();
     }

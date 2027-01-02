@@ -34,7 +34,19 @@ class Shipment extends Model
     /** Planned quantity for one request line, 0 when the line is not in this shipment. */
     public function plannedQtyFor(string $requestItemId): float
     {
-        foreach ($this->planned_qty ?? [] as $line) {
+        return $this->qtyIn($this->planned_qty, $requestItemId);
+    }
+
+    /** Delivered quantity for one request line, as the driver reported or the office confirmed it. */
+    public function actualQtyFor(string $requestItemId): float
+    {
+        return $this->qtyIn($this->actual_qty, $requestItemId);
+    }
+
+    /** @param  list<array{request_item_id?: string, qty?: float}>|null  $lines */
+    private function qtyIn(?array $lines, string $requestItemId): float
+    {
+        foreach ($lines ?? [] as $line) {
             if (($line['request_item_id'] ?? null) === $requestItemId) {
                 return (float) $line['qty'];
             }

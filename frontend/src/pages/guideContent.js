@@ -5,7 +5,7 @@
 export const GUIDE = [
   {
     id: 'alur', title: ['Alur kerja DMS', 'How work flows through DMS'], match: ['dashboard'],
-    text: ['Satu pengiriman melewati tujuh langkah. Setiap langkah punya menunya sendiri.', 'A delivery goes through seven steps. Each step has its own menu.'],
+    text: ['Satu pengiriman melewati delapan langkah. Setiap langkah punya menunya sendiri.', 'A delivery goes through eight steps. Each step has its own menu.'],
     ordered: true,
     points: [
       ['Permintaan masuk. SO dan PO dari ERP ditarik otomatis; permintaan lain dibuat di menu Permintaan baru.', 'A request comes in. Sales and purchase orders are pulled from the ERP; other requests are made under New request.'],
@@ -15,6 +15,7 @@ export const GUIDE = [
       ['Sopir dan kernet dipilih di SPK dari orang yang hadir hari itu. Perjalanan muncul di aplikasi lapangan sopir.', 'Driver and helpers are chosen on the work order from the people present that day. The trip appears in the driver’s field app.'],
       ['Barang dimuat dan kesiapan dilengkapi: kru absen, daftar periksa kendaraan, dan pemuatan. Setelah itu sopir dapat berangkat.', 'Goods are loaded and readiness is completed: crew check-in, vehicle checklist and loading. Then the driver can depart.'],
       ['Kru melaporkan tiba dan selesai di setiap titik beserta buktinya. Status pengiriman SO dikirim kembali ke ERP.', 'The crew reports arrival and completion at every stop with evidence. The delivery status of a sales order is sent back to the ERP.'],
+      ['Kantor memeriksa jumlah yang sampai dan buktinya, lalu menutup permintaan. Sisa yang belum terkirim bisa dikirim ulang.', 'The office checks the quantities that arrived and the proof, then closes the request. What was not delivered can be sent again.'],
     ],
   },
   {
@@ -56,6 +57,7 @@ export const GUIDE = [
       ['Status: draf, menunggu tinjauan, siap direncanakan, masuk rencana, berjalan, rekonsiliasi, selesai. Permintaan juga bisa dikembalikan untuk revisi, ditolak, atau dibatalkan.', 'Status: draft, in review, ready to plan, planned, in progress, reconciliation, closed. A request can also be returned for revision, rejected or cancelled.'],
       ['Buka satu permintaan untuk menyetujui, melihat titik antar, barang, lampiran, pengambilan gudang di ERP, dan riwayatnya.', 'Open a request to approve it and to see its delivery points, goods, attachments, warehouse pickup in the ERP and history.'],
       ['Koreksi berat, volume, atau luas saat meninjau dicatat di riwayat.', 'Corrections of weight, volume or area during review are recorded in the history.'],
+      ['Setelah barang diantar, permintaan pindah ke tab Perlu ditutup. Buka permintaannya, lihat bukti, periksa jumlah yang sampai, lalu tekan Tutup permintaan. Bila ada yang kurang, sisanya bisa dikirim ulang sebagai permintaan baru.', 'After the delivery a request moves to the To close tab. Open it, look at the proof, check the quantities that arrived, then press Close request. Missing goods can be sent again as a new request.'],
       ['Centang beberapa permintaan yang siap untuk direncanakan bersama.', 'Tick several ready requests to plan them together.'],
     ],
   },

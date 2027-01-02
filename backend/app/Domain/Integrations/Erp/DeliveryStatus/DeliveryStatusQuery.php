@@ -66,12 +66,15 @@ class DeliveryStatusQuery
      */
     private function shapes(Collection $orders): array
     {
+        // Goods that go out again in a follow-up request still belong to the order.
+        $originOf = DistributionRequest::query()->whereIn('follow_up_of_id', $orders->pluck('id'))->pluck('follow_up_of_id', 'id');
         $jobs = TripJob::query()->with(['trip.stops.location', 'trip.jobs', 'shipment'])
-            ->whereIn('distribution_request_id', $orders->pluck('id'))->where('status', '!=', TripJobStatus::Cancelled->value)
+            ->whereIn('distribution_request_id', $orders->pluck('id')->merge($originOf->keys()))->where('status', '!=', TripJobStatus::Cancelled->value)
             ->whereHas('shipment', fn ($q) => $q->where('status', '!=', ShipmentStatus::Cancelled->value))
             ->whereHas('trip', fn ($q) => $q->whereNotIn('status', [TripStatus::Draft->value, TripStatus::Cancelled->value])
                 ->whereHas('plan', fn ($q) => $q->where('status', PlanStatus::Active->value)))
-            ->get()->sortBy(fn (TripJob $job) => [$job->trip->trip_date, $job->trip->code])->groupBy('distribution_request_id');
+            ->get()->sortBy(fn (TripJob $job) => [$job->trip->trip_date, $job->trip->code])
+            ->groupBy(fn (TripJob $job) => $originOf[$job->distribution_request_id] ?? $job->distribution_request_id);
         $results = FieldEvent::query()->where('type', 'stop.complete')->where('status', FieldEvent::STATUS_ACCEPTED)
             ->whereIn('trip_id', $jobs->flatten(1)->pluck('trip_id')->unique())->get(['trip_id', 'stop_id', 'payload', 'client_at', 'received_at'])->keyBy('stop_id');
 
@@ -81,7 +84,9 @@ class DeliveryStatusQuery
     private function movedSince(Builder $sub, Carbon $since): Builder
     {
         return $sub->selectRaw('1')->from('trip_jobs')->join('trips', 'trips.id', '=', 'trip_jobs.trip_id')
-            ->whereColumn('trip_jobs.distribution_request_id', 'distribution_requests.id')
+            ->where(fn (Builder $q) => $q->whereColumn('trip_jobs.distribution_request_id', 'distribution_requests.id')
+                ->orWhereIn('trip_jobs.distribution_request_id', fn (Builder $f) => $f->select('follow_up.id')->from('distribution_requests as follow_up')
+                    ->whereColumn('follow_up.follow_up_of_id', 'distribution_requests.id')))
             ->where(fn (Builder $q) => $q->where('trips.updated_at', '>=', $since)
                 ->orWhereExists(fn (Builder $s) => $s->selectRaw('1')->from('trip_stops')->whereColumn('trip_stops.trip_id', 'trips.id')->where('trip_stops.updated_at', '>=', $since))
                 ->orWhereExists(fn (Builder $s) => $s->selectRaw('1')->from('field_events')->whereColumn('field_events.trip_id', 'trips.id')
@@ -100,7 +105,7 @@ class DeliveryStatusQuery
         $deliveries = [];
         foreach ($jobs->unique('trip_id') as $job) {
             $trip = $job->trip;
-            $stops = $this->customerStops($trip, $order);
+            $stops = $this->customerStops($trip, $job->distribution_request_id);
             $done = $stops->map(fn (TripStop $stop) => $results->get($stop->id))->filter()->values();
             $changes->push($trip->updated_at, ...$stops->pluck('updated_at'), ...$done->pluck('received_at'));
             $stages[] = $stage = $this->tripStage($trip, $stops, $done);
@@ -128,10 +133,10 @@ class DeliveryStatusQuery
     }
 
     /** @return Collection<int, TripStop> where this order is handed over; stops without a link count when the trip carries nothing else */
-    private function customerStops(Trip $trip, DistributionRequest $order): Collection
+    private function customerStops(Trip $trip, string $requestId): Collection
     {
         $stops = $trip->stops->filter(fn (TripStop $stop) => $stop->role->value === 'delivery');
-        $own = $stops->filter(fn (TripStop $stop) => $stop->location?->distribution_request_id === $order->id);
+        $own = $stops->filter(fn (TripStop $stop) => $stop->location?->distribution_request_id === $requestId);
         if ($own->isEmpty() && $trip->jobs->pluck('distribution_request_id')->unique()->count() === 1) {
             $own = $stops->whereNull('request_location_id');
         }
@@ -173,6 +178,10 @@ class DeliveryStatusQuery
             return $order->status === RequestStatus::Rejected ? DeliveryStage::Rejected : DeliveryStage::Cancelled;
         }
         if ($stages !== []) {
+            // The goods that were left went out again and arrived.
+            if ($jobs->last()->distribution_request_id !== $order->id && end($stages) === DeliveryStage::Delivered) {
+                return DeliveryStage::Delivered;
+            }
             $shipments = $jobs->pluck('shipment')->unique('id');
 
             return DeliveryStage::ofTrips($stages, $order->items->every(fn ($item) => $shipments->sum(fn ($s) => $s->plannedQtyFor($item->id)) >= (float) $item->qty - 0.0005));

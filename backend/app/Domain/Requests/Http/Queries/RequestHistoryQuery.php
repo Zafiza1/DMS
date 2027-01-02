@@ -72,6 +72,11 @@ class RequestHistoryQuery
     /** The approval row is written with the audit row, by the same person. @param Collection<int, RequestApproval> $approvals */
     private function noteOf(AuditLog $log, Collection $approvals): ?string
     {
+        // The reason at closing, and where a follow-up request comes from, are in the audit row itself.
+        if (in_array($log->action, ['request.delivery_confirmed', 'request.created'], true)) {
+            return is_string($log->after['note'] ?? null) ? $log->after['note'] : null;
+        }
+
         return $approvals->first(fn (RequestApproval $a) => $a->approver_user_id === $log->actor_user_id
             && abs($a->decided_at->getTimestamp() - $log->created_at->getTimestamp()) <= 2)?->note;
     }

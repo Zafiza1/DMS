@@ -12,9 +12,10 @@ const tab = (key, [labelId, labelEn], [titleId, titleEn], statuses) => ({
 export const STATUS_TABS = [
   tab('all', ['Semua', 'All'], ['Daftar permintaan', 'Request list']),
   tab('draft', ['Draf & revisi', 'Draft & revision'], ['Draf & perlu revisi', 'Draft & needs revision'], ['draft', 'revision']),
-  tab('pending', ['Menunggu tinjauan', 'Pending review'], ['Menunggu tinjauan', 'Pending review'], ['submitted', 'in_review']),
+  tab('pending', ['Perlu ditinjau', 'Pending review'], ['Menunggu tinjauan', 'Pending review'], ['submitted', 'in_review']),
   tab('ready', ['Siap direncanakan', 'Ready to plan'], ['Siap direncanakan', 'Ready to plan'], ['validated']),
-  tab('progress', ['Dalam proses', 'In progress'], ['Dalam proses', 'In progress'], ['planned', 'in_progress', 'reconciliation']),
+  tab('progress', ['Dalam proses', 'In progress'], ['Dalam proses', 'In progress'], ['planned', 'in_progress']),
+  tab('closing', ['Perlu ditutup', 'To close'], ['Perlu ditutup', 'To close'], ['reconciliation']),
   tab('completed', ['Selesai', 'Completed'], ['Selesai', 'Completed'], ['closed']),
   tab('stopped', ['Ditolak / batal', 'Rejected / cancelled'], ['Ditolak atau dibatalkan', 'Rejected or cancelled'], ['rejected', 'cancelled']),
 ]
@@ -31,7 +32,7 @@ export function filterQuery(params) {
   return qs
 }
 
-const FINISHED = ['closed', 'cancelled', 'rejected']
+const FINISHED = ['reconciliation', 'closed', 'cancelled', 'rejected']
 
 export function isOverdue(r, now = Date.now()) {
   return Boolean(r.neededBy) && new Date(r.neededBy).getTime() < now && !FINISHED.includes(r.status)
