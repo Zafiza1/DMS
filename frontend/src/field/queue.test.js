@@ -26,7 +26,7 @@ describe('field queue', () => {
 
   it('sends at most 20 events per batch', async () => {
     const { queue, api } = setup(async (events) => ({ results: events.map(ok) }))
-    for (let i = 0; i < 45; i++) await queue.enqueue(ev('t1', 'stop.arrive'))
+    for (let i = 0; i < 45; i++) await queue.enqueue({ ...ev('t1', 'stop.arrive'), payload: { stop_id: `s${i}` } })
     await queue.replay()
     expect(api.postBatch.mock.calls.map((c) => c[0].length)).toEqual([20, 20, 5])
   })

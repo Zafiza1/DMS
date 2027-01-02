@@ -35,7 +35,8 @@ return [
             'root' => storage_path('app/private'),
             // No signed `storage.local` route: field evidence is served only by the policy-checked route (T-075 security F2).
             'serve' => false,
-            'throw' => false,
+            // A failed write must fail the request: the record would otherwise point to a file that does not exist.
+            'throw' => true,
             'report' => false,
         ],
 

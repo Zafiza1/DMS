@@ -55,6 +55,47 @@ describe('resend (Coba lagi)', () => {
   })
 })
 
+describe('a stop result that was already recorded', () => {
+  const done = { stop_id: 's1', result: 'delivered' }
+  /** The phone as an older app version left it: the repeat refused, the rest of the day stuck behind it. */
+  async function stuck(postBatch) {
+    const { store, api, queue } = await withRejectedStart('X', { postBatch: vi.fn(postBatch) })
+    for (const r of await queue.list()) await store.remove('outbox', r.seq)
+    await store.put('outbox', 11, { ...ev('t1', 'stop.complete', done), seq: 11, clientEventId: 'old', status: 'rejected', attempts: 1, lastError: { code: 'STOP_ALREADY_COMPLETED' } })
+    await store.put('outbox', 12, { ...ev('t1', 'stop.depart', { stop_id: 's1' }), seq: 12, clientEventId: 'next', status: 'blocked', attempts: 0, lastError: { code: 'DEPENDS_ON_REJECTED_EVENT' } })
+    return { api, queue }
+  }
+
+  it('is sent once more when the app opens, and what it held back goes out', async () => {
+    const { api, queue } = await stuck(async (events) => ({ results: events.map((e) => (e.type === 'stop.complete' ? { client_event_id: e.client_event_id, status: 'duplicate', storedStatus: 'accepted' } : accepted(e))) }))
+    await queue.recover()
+    await queue.replay()
+    expect(await queue.list()).toEqual([])
+    expect(api.postBatch.mock.calls.at(-1)[0].map((e) => e.type)).toEqual(['stop.complete', 'stop.depart'])
+  })
+
+  it('is not sent for ever when the server still refuses, and discarding it keeps the later records', async () => {
+    const { queue } = await stuck(async (events) => ({ results: events.map((e) => (e.type === 'stop.complete' ? { client_event_id: e.client_event_id, status: 'rejected', code: 'STOP_ALREADY_COMPLETED' } : { client_event_id: e.client_event_id, status: 'blocked', code: 'DEPENDS_ON_REJECTED_EVENT' })) }))
+    await queue.recover()
+    await queue.replay()
+    await queue.recover()
+    const [complete, depart] = await queue.list()
+    expect([complete.status, depart.status]).toEqual(['rejected', 'blocked'])
+    expect((await queue.discardSet(complete.seq)).map((r) => r.type)).toEqual(['stop.complete'])
+    await queue.discard(complete.seq, { reason: 'SALAH_INPUT', summary: 's' })
+    const left = await queue.list()
+    expect(left.map((r) => [r.type, r.status])).toEqual([['stop.depart', 'pending']])
+    expect(left[0].clientEventId).not.toBe(depart.clientEventId) // the server kept the old id as blocked
+  })
+
+  it('is queued once when the button is pressed twice', async () => {
+    const { queue } = await stuck(async (events) => ({ results: events.map(accepted) }))
+    const first = await queue.enqueue(ev('t3', 'stop.complete', done))
+    expect((await queue.enqueue(ev('t3', 'stop.complete', done))).seq).toBe(first.seq)
+    expect((await queue.enqueue(ev('t3', 'stop.complete', { ...done, stop_id: 's2' }))).seq).not.toBe(first.seq)
+  })
+})
+
 describe('discard (Buang)', () => {
   it('sends one notice for the event and its dependents, then removes them', async () => {
     const { api, queue } = await withRejectedStart('TRIP_CANCELLED')

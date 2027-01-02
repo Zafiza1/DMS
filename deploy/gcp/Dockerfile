@@ -20,7 +20,9 @@ RUN composer dump-autoload --no-dev --optimize --no-scripts
 
 FROM php:8.5-fpm
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
-RUN install-php-extensions pdo_pgsql pgsql intl opcache \
+# gd: every uploaded photo and signature is re-encoded; the check stops a build without it.
+RUN install-php-extensions pdo_pgsql pgsql intl opcache gd \
+    && php -r 'foreach (["imagejpeg", "imagepng", "imagewebp", "finfo_open"] as $f) { if (! function_exists($f)) { fwrite(STDERR, "missing $f\n"); exit(1); } }' \
     && apt-get update \
     && apt-get install -y --no-install-recommends nginx supervisor postgresql-client \
     && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/default
