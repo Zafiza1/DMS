@@ -5480,9 +5480,9 @@
     "semantic_hash": ""
   },
   "deploy/gcp/README.md": {
-    "mtime": 1798604739.642821,
-    "seen": 1798604778.9719455,
-    "ast_hash": "17c53c6d36d5e7a4f326a5fde8e45cab",
+    "mtime": 1798860979.4927125,
+    "seen": 1798861031.2328527,
+    "ast_hash": "e729647d6371f8d1d03dd9bba0828948",
     "semantic_hash": ""
   },
   "docs/approvals/APR-0014.md": {
@@ -7403,6 +7403,24 @@
     "mtime": 1798853578.2527888,
     "seen": 1798854596.9881737,
     "ast_hash": "8445624d3e498d4d1de7720459df25ca",
+    "semantic_hash": ""
+  },
+  "backend/app/Console/Commands/RemoveSampleRequests.php": {
+    "mtime": 1798860979.3632972,
+    "seen": 1798861031.0589383,
+    "ast_hash": "429869253f18b2ba546a1db67bd6b52e",
+    "semantic_hash": ""
+  },
+  "backend/tests/Feature/RemoveSampleRequestsTest.php": {
+    "mtime": 1798861000.0301929,
+    "seen": 1798861031.1778252,
+    "ast_hash": "0059cbd9ad2f6c7d572509275a3c30d5",
+    "semantic_hash": ""
+  },
+  "deploy/gcp/remove-sample-requests.sh": {
+    "mtime": 1798860979.3972802,
+    "seen": 1798861031.1884046,
+    "ast_hash": "1018301bde046675ab3f559f1d680d8a",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
