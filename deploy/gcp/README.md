@@ -90,7 +90,7 @@ gcloud run jobs update dms-migrate --region asia-southeast2 --command=/var/www/d
 ```
 
 ## Remove the sample requests (once)
-Deletes the made-up requests `CONTOH-REF-…`; one that was planned, continued or got an attachment stays. Back up first.
+Deletes the made-up requests `CONTOH-REF-…` with their approval records (owner decision 2027-01-02); one that was planned, continued or got an attachment stays. Back up first.
 ```bash
 gcloud run jobs update dms-migrate --region asia-southeast2 --command=/var/www/deploy/gcp/remove-sample-requests.sh --args=""
 gcloud run jobs execute dms-migrate --region asia-southeast2 --wait

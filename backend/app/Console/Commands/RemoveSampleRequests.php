@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Domain\Audit\Services\AuditLogger;
 use App\Domain\Requests\Models\DistributionRequest;
 use Illuminate\Console\Command;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -14,6 +15,9 @@ use Throwable;
  * with their lines, locations and warnings. A sample is a manual request that still carries both marks of the seeder:
  * channel reference `CONTOH-REF-…` and business reference `…-CONTOH-…`. One that was planned, got a follow-up request or
  * an attachment was really used: it is kept and named. The audit log stays.
+ *
+ * Their approval records go too, by explicit owner decision (2027-01-02). That table is protected (migration 021), so the
+ * owner path opens for exactly these rows and closes again before anything else is deleted.
  *
  * Without `--confirm=<database name>` it does the same work and rolls it back. On PostgreSQL it runs as the table owner.
  */
@@ -42,8 +46,8 @@ class RemoveSampleRequests extends Command
             return self::FAILURE;
         }
 
-        $this->table(['Request', 'Status', 'Reference', 'Requester', 'Action', 'Reason'], $rows->map(fn (array $row) => [
-            $row['request']->code, $row['request']->status->value, $row['request']->channel_ref, $row['request']->requester_name,
+        $this->table(['Request', 'Status', 'Reference', 'Requester', 'Approvals', 'Action', 'Reason'], $rows->map(fn (array $row) => [
+            $row['request']->code, $row['request']->status->value, $row['request']->channel_ref, $row['request']->requester_name, $row['approvals'],
             $row['keep'] === null ? 'delete' : 'keep', $row['keep'] ?? 'sample, never used',
         ])->all());
         $deleted = $rows->whereNull('keep')->count();
@@ -59,13 +63,13 @@ class RemoveSampleRequests extends Command
         return self::SUCCESS;
     }
 
-    /** @return Collection<int, array{request: DistributionRequest, keep: ?string}> */
+    /** @return Collection<int, array{request: DistributionRequest, keep: ?string, approvals: int}> */
     private function plan(): Collection
     {
         return DistributionRequest::query()->where('source', 'manual')
             ->where('channel_ref', 'like', 'CONTOH-REF-%')->where('business_ref_no', 'like', '%-CONTOH-%')
             ->orderBy('code')->lockForUpdate()->get()
-            ->map(fn (DistributionRequest $request): array => ['request' => $request, 'keep' => $this->usedBy($request)]);
+            ->map(fn (DistributionRequest $request): array => ['request' => $request, 'keep' => $this->usedBy($request), 'approvals' => $this->approvals($request)->count()]);
     }
 
     private function usedBy(DistributionRequest $request): ?string
@@ -83,7 +87,24 @@ class RemoveSampleRequests extends Command
     private function remove(DistributionRequest $request): void
     {
         $before = ['code' => $request->code, 'status' => $request->status->value, 'channel_ref' => $request->channel_ref, 'requester_name' => $request->requester_name];
-        $request->delete(); // lines, locations, approvals and warnings go with it (foreign keys)
+        $before['approvals'] = $this->approvals($request)->orderBy('decided_at')->get(['approver_user_id', 'action', 'decided_at'])->all();
+        $this->horizon(now('UTC')->subSeconds(10)->format('Y-m-d H:i:s')); // slightly in the past: the guard compares with the start of the transaction
+        $this->approvals($request)->delete();
+        $this->horizon('');
+        $request->delete(); // lines, locations and warnings go with it (foreign keys)
         AuditLogger::record('request.sample_deleted', $request, $before, null);
+    }
+
+    private function approvals(DistributionRequest $request): Builder
+    {
+        return DB::table('request_approvals')->where('distribution_request_id', $request->id);
+    }
+
+    /** The owner path of migration 021, for this transaction only. */
+    private function horizon(string $until): void
+    {
+        if (DB::getDriverName() === 'pgsql') {
+            DB::select("select set_config('dms.retention_horizon', ?, true)", [$until]);
+        }
     }
 }

@@ -6,8 +6,10 @@ use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
 use Database\Seeders\DmsSeeder;
 use Database\Seeders\SampleOperationsSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
@@ -28,6 +30,13 @@ class RemoveSampleRequestsTest extends TestCase
         $reused = $sample(4, ['business_ref_no' => 'SO/I/27/001']); // someone turned the sample into a real request
         $real = DistributionRequest::factory()->withCargo()->create();
 
+        // As in production: an approval record is protected by the database. SQLite has no owner who could delete one.
+        $pg = DB::getDriverName() === 'pgsql';
+        foreach ($pg ? [$unused, $continued, $real] : [] as $approved) {
+            DB::table('request_approvals')->insert(['id' => (string) Str::uuid(), 'distribution_request_id' => $approved->id,
+                'approver_user_id' => $approved->requester_user_id, 'action' => 'approve', 'decided_at' => now()->subHour()]);
+        }
+
         $this->artisan('dms:remove-sample-requests')->expectsOutputToContain('Delete: 2. Keep: 1.')->assertSuccessful();
         $this->artisan('dms:remove-sample-requests', ['--confirm' => 'other'])->expectsOutputToContain('Nothing changed')->assertFailed();
         $this->assertModelExists($unused);
@@ -42,6 +51,13 @@ class RemoveSampleRequestsTest extends TestCase
         foreach ([$continued, $followUp, $reused, $real] as $stays) {
             $this->assertModelExists($stays);
         }
+        if (! $pg) {
+            return;
+        }
+        $this->assertSame(2, DB::table('request_approvals')->count());
+        // The protection is back for everything else.
+        $this->expectException(QueryException::class);
+        DB::table('request_approvals')->where('distribution_request_id', $real->id)->delete();
     }
 
     public function test_it_finds_what_the_seeder_makes(): void
