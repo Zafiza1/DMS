@@ -181,7 +181,7 @@ class FieldEventBatchTest extends FieldEventTestCase
             $this->ev('stop.complete', $itemless),
             $this->ev('evidence.attach', ['stop_id' => $this->stop->id, 'kind' => 'photo', 'upload_id' => $up->id]),
             $this->ev('stop.depart', ['stop_id' => $this->stop->id]),
-            $this->ev('stop.complete', $itemless), // second completion
+            $this->ev('stop.complete', ['result' => 'failed', 'exception_reason' => 'Toko tutup'] + $itemless), // another result
         ])->assertOk()->json('results');
 
         $this->assertSame(['accepted', 'accepted', 'accepted', 'accepted', 'rejected'], array_column($results, 'status'), json_encode($results));
@@ -193,6 +193,24 @@ class FieldEventBatchTest extends FieldEventTestCase
         $this->assertSame('returned', $trip->status->value);
         $this->assertNotNull($trip->actual_return_at);
         $this->assertSame('TRIP_STATE_INVALID', $this->one($this->ev('stop.arrive', ['stop_id' => $this->depot->id]))['code']);
+    }
+
+    public function test_the_same_result_sent_twice_blocks_nothing(): void
+    {
+        $this->startTrip();
+        $done = ['stop_id' => $this->stop->id, 'result' => 'delivered', 'items' => []];
+        $results = $this->batch([
+            $this->ev('stop.arrive', ['stop_id' => $this->stop->id]),
+            $this->ev('stop.complete', $done),
+            $this->ev('stop.complete', $done),
+            $this->ev('stop.arrive', ['stop_id' => $this->stop->id]),
+            $this->ev('stop.depart', ['stop_id' => $this->stop->id]),
+        ])->assertOk()->json('results');
+
+        $this->assertSame(['accepted', 'accepted', 'duplicate', 'duplicate', 'accepted'], array_column($results, 'status'), json_encode($results));
+        $this->assertSame('accepted', $results[2]['storedStatus']);
+        $this->assertSame(1, FieldEvent::where('type', 'stop.complete')->count());
+        $this->assertNotNull($this->stop->fresh()->departed_at);
     }
 
     public function test_trip_state_codes(): void

@@ -65,8 +65,10 @@ export default function FieldApp({ services }) {
       queue,
       onState: (state) => {
         setSync(state)
-        // Accepted events leave the outbox: fetch the server's view of the trips again.
-        reload().then(() => (state.state === 'idle' ? refreshTrips() : null))
+        // Accepted events leave the outbox: fetch the server's view first, also when a photo is still waiting. Showing the
+        // old trip without them would offer a finished step again.
+        if (['idle', 'retry'].includes(state.state)) refreshTrips()
+        else reload()
       },
     })
     runner.current = r

@@ -2,6 +2,10 @@ import { BACKOFF_MS, BATCH_SIZE } from './constants'
 
 export const EVENT_TYPES = ['checkin', 'checklist.submit', 'trip.start', 'stop.arrive', 'stop.complete', 'stop.depart', 'evidence.attach', 'trip.finish']
 const UNRESOLVED = ['rejected', 'blocked']
+/** Happens once per trip or stop: pressing the button again while it waits adds nothing. */
+const ONCE = ['trip.start', 'trip.finish', 'stop.arrive', 'stop.complete', 'stop.depart']
+/** The server already has this step, so what was recorded after it stays valid. */
+const ALREADY_DONE = ['STOP_ALREADY_COMPLETED', 'TRIP_ALREADY_STARTED']
 
 export function backoffDelay(attempts) {
   return BACKOFF_MS[Math.min(Math.max(attempts, 1), BACKOFF_MS.length) - 1]
@@ -56,6 +60,10 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
   function enqueue({ userId, tripId, planVersion, type, payload = {}, onBehalfOf }) {
     if (!EVENT_TYPES.includes(type)) throw new Error(`Jenis kejadian tidak dikenal ${type}`)
     return locked(async () => {
+      if (ONCE.includes(type)) {
+        const waiting = (await list()).find((r) => r.tripId === tripId && r.type === type && r.payload?.stop_id === payload.stop_id && ['pending', 'sending', 'blocked'].includes(r.status))
+        if (waiting) return waiting
+      }
       const record = {
         seq: await nextSeq(),
         clientEventId: uuid(),
@@ -76,10 +84,17 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
     })
   }
 
-  /** After a crash mid-send, `sending` records go back to `pending` (the server is idempotent by event id). */
+  /**
+   * After a crash mid-send, `sending` records go back to `pending` (the server is idempotent by event id). A stop
+   * result refused as already recorded is sent once more: the server now takes an identical repeat as done.
+   */
   function recover() {
     return locked(async () => {
-      for (const r of await list()) if (r.status === 'sending') await store.put('outbox', r.seq, { ...r, status: 'pending' })
+      const all = await list()
+      for (const r of all) {
+        if (r.status === 'sending') await store.put('outbox', r.seq, { ...r, status: 'pending' })
+        if (r.status === 'rejected' && r.lastError?.code === 'STOP_ALREADY_COMPLETED' && !r.resendOf) await requeue(all, r, r.planVersion)
+      }
     })
   }
 
@@ -102,11 +117,11 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
         continue
       }
       const failure = (code, message) => ({ ...r, status: res.status === 'blocked' ? 'blocked' : 'rejected', lastError: { code, message }, serverResult: res })
-      if (res.status === 'accepted' || (res.status === 'duplicate' && res.storedStatus !== 'rejected')) {
+      if (res.status === 'accepted' || (res.status === 'duplicate' && !UNRESOLVED.includes(res.storedStatus))) {
         await store.remove('outbox', r.seq) // acked: leaves the queue (D5)
         if (r.payload?.client_upload_id) await store.remove('blobs', r.payload.client_upload_id) // and its photo or signature
       } else if (res.status === 'duplicate') {
-        await store.put('outbox', r.seq, { ...failure(res.code, res.message), status: 'rejected' })
+        await store.put('outbox', r.seq, { ...failure(res.code, res.message), status: res.storedStatus })
       } else if (res.status === 'rejected' || res.status === 'blocked') {
         await store.put('outbox', r.seq, failure(res.code, res.message))
       } else {
@@ -161,19 +176,29 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
       const all = await list()
       const r = all.find((x) => x.seq === seq)
       if (!r || r.status !== 'rejected') throw new Error('Data ini tidak bisa dikirim ulang')
-      const version = planVersion ?? r.planVersion
-      await store.put('outbox', r.seq, {
-        ...r, clientEventId: uuid(), resendOf: r.clientEventId, status: 'pending', attempts: 0, lastError: null, serverResult: null, planVersion: version,
-      })
-      for (const d of dependentsOf(all, r)) await store.put('outbox', d.seq, { ...d, status: 'pending', lastError: null, planVersion: version })
+      await requeue(all, r, planVersion ?? r.planVersion)
     })
   }
 
-  /** Records a discard would remove: the record itself and the blocked records that depend on it. */
+  async function requeue(all, r, version) {
+    await store.put('outbox', r.seq, {
+      ...r, clientEventId: uuid(), resendOf: r.clientEventId, status: 'pending', attempts: 0, lastError: null, serverResult: null, planVersion: version,
+    })
+    await release(dependentsOf(all, r), version)
+  }
+
+  /** Blocked events wait again. The server may have stored them as blocked, so they get a new id too. */
+  async function release(records, version) {
+    for (const d of records) {
+      await store.put('outbox', d.seq, { ...d, ...(d.serverResult ? { clientEventId: uuid(), serverResult: null } : {}), status: 'pending', lastError: null, planVersion: version })
+    }
+  }
+
+  /** Records a discard would remove: the record itself and the blocked records that depend on it (none when the step was already done). */
   async function discardSet(seq) {
     const all = await list()
     const r = all.find((x) => x.seq === seq)
-    return r ? [r, ...dependentsOf(all, r)] : []
+    return r ? [r, ...(ALREADY_DONE.includes(r.lastError?.code) ? [] : dependentsOf(all, r))] : []
   }
 
   /**
@@ -188,6 +213,7 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
         const text = r === targets[0] ? summary : `${summary} (ikut dibuang: ${r.type})`
         await store.put('outbox', r.seq, { ...r, status: 'discard_pending', discard: { reason, reasonText: reasonText || null, summary: text.slice(0, 255) } })
       }
+      if (ALREADY_DONE.includes(targets[0].lastError?.code)) await release(dependentsOf(await list(), targets[0]), targets[0].planVersion)
     })
     return flushDiscards()
   }
@@ -236,7 +262,9 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
         for (const r of all) {
           if (r.status === 'pending' && blockedTrips.has(r.tripId)) await store.put('outbox', r.seq, { ...r, status: 'blocked', lastError: { code: 'DEPENDS_ON_REJECTED_EVENT', message: null } })
         }
-        const ready = (r) => r.status === 'pending' && !blockedTrips.has(r.tripId) && (r.type !== 'evidence.attach' || r.payload?.upload_id)
+        // The server takes no photo after the finish, so the finish waits for the photos recorded before it.
+        const waitsForPhoto = (r) => r.type === 'trip.finish' && all.some((x) => x.tripId === r.tripId && x.seq < r.seq && x.type === 'evidence.attach' && x.status === 'pending' && !x.payload?.upload_id)
+        const ready = (r) => r.status === 'pending' && !blockedTrips.has(r.tripId) && (r.type !== 'evidence.attach' || r.payload?.upload_id) && !waitsForPhoto(r)
         const batch = all.filter(ready).slice(0, BATCH_SIZE)
         if (batch.length === 0) {
           if (uploadStalled) {

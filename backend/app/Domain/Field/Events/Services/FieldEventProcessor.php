@@ -134,6 +134,11 @@ class FieldEventProcessor
 
                 return $this->result($row, $skewMs);
             } catch (ApiProblem $problem) {
+                if ($problem->errorCode === 'STOP_ALREADY_COMPLETED' && $this->saysTheSameAgain($actor, $trip, $ctx)) {
+                    // Nothing is stored and nothing is blocked: the phone drops its copy and sends the rest.
+                    return ['client_event_id' => $cid, 'status' => 'duplicate', 'storedStatus' => FieldEvent::STATUS_ACCEPTED, 'code' => null, 'message' => null, 'receivedAt' => now()->toIso8601String()];
+                }
+
                 return $this->result($this->store($actor, $trip, $ctx, null, null, FieldEvent::STATUS_REJECTED, $problem), $skewMs);
             } catch (ValidationException $validation) {
                 $message = (string) collect($validation->errors())->flatten()->first();
@@ -141,6 +146,16 @@ class FieldEventProcessor
                 return $this->result($this->store($actor, $trip, $ctx, null, null, FieldEvent::STATUS_REJECTED, ApiProblem::of('VALIDATION_FAILED'), $message), $skewMs);
             }
         });
+    }
+
+    /** A button pressed twice: the same person already reported exactly this for the stop, under another event id. */
+    private function saysTheSameAgain(User $actor, Trip $trip, array $ctx): bool
+    {
+        $payload = $this->sorted(self::storablePayload($ctx['type'], $ctx['payload']));
+
+        return FieldEvent::query()->where('trip_id', $trip->id)->where('user_id', $actor->id)->where('type', $ctx['type'])
+            ->where('status', FieldEvent::STATUS_ACCEPTED)->get()
+            ->contains(fn (FieldEvent $e) => $this->sorted((array) $e->payload) == $payload);
     }
 
     /** Runs inside a savepoint: stores the accepted event, then its effect. Anything thrown rolls both back. */

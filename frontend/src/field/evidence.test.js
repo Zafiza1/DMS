@@ -34,6 +34,18 @@ describe('evidence capture and upload', () => {
     expect(await store.all('blobs')).toEqual([])
   })
 
+  it('holds the finish of the trip until its photos are uploaded', async () => {
+    let down = true
+    const { api, queue, evidence } = setup({ upload: async () => { if (down) throw new FieldApiError('server', { status: 500 }); return { uploadId: 'srv-9' } } })
+    await photo(evidence)
+    await queue.enqueue({ userId: 'u1', tripId: 't1', planVersion: 2, type: 'trip.finish' })
+    expect((await queue.replay()).state).toBe('retry')
+    expect(api.postBatch).not.toHaveBeenCalled()
+    down = false
+    expect(await queue.replay()).toEqual({ state: 'idle' })
+    expect(api.postBatch.mock.calls.flatMap(([b]) => b.map((e) => e.type))).toEqual(['evidence.attach', 'trip.finish'])
+  })
+
   it('keeps the photo queued while offline and lets other events through', async () => {
     const { store, api, queue, evidence } = setup({ upload: async () => { throw new FieldApiError('offline', { network: true }) } })
     await photo(evidence)
