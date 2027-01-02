@@ -15,6 +15,9 @@ export const getRequest = (id) => api(`/requests/${id}`)
 export const createRequest = (body) => api('/requests', { method: 'POST', body })
 export const updateRequest = (id, body) => api(`/requests/${id}`, { method: 'PATCH', body })
 export const submitRequest = (id) => api(`/requests/${id}/submit`, { method: 'POST' })
+/** What was delivered per line and trip, the proof and the follow-up requests. */
+export const getRequestDelivery = (id) => api(`/requests/${id}/delivery`)
+export const closeRequest = (id, body) => api(`/requests/${id}/close`, { method: 'POST', body })
 export const cancelRequest = (id, note) => api(`/requests/${id}/cancel`, { method: 'POST', body: { note } })
 /** Supervisor / Manager decision. `cargo` carries the CR-0002 corrections (`cargo_weight_kg`, ...). */
 export const validateRequest = (id, body) => api(`/requests/${id}/validate`, { method: 'POST', body })
@@ -28,6 +31,9 @@ export function uploadAttachment(id, file, purpose = 'evidence') {
   formData.append('purpose', purpose)
   return api(`/requests/${id}/attachments`, { method: 'POST', formData })
 }
+
+/** A photo or signature of a trip, opened like an attachment. */
+export const openEvidence = (tripId, id) => openAttachment({ downloadUrl: `/api/v1/trips/${tripId}/evidence/${id}`, fileName: tr('bukti', 'proof') })
 
 /** The download route needs the bearer token, so a plain link would 401: fetch and open the blob. */
 export async function openAttachment(attachment) {

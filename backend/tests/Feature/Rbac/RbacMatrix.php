@@ -184,6 +184,10 @@ final class RbacMatrix
                 ['label' => 'dist_admin on own non-draft request (own DRAFT only)', 'roles' => $MS, 'ok' => 200, 'payload' => 'request_cancel', 'with' => ['request' => ['status' => 'validated', 'owner' => self::DA]]],
                 ['label' => 'dist_admin on own DRAFT', 'roles' => [self::MG, self::SV, self::DA], 'ok' => 200, 'payload' => 'request_cancel', 'with' => ['request' => ['status' => 'draft', 'owner' => self::DA]]],
             ]),
+            'GET /requests/{distributionRequest}/delivery' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),
+            'POST /requests/{distributionRequest}/close' => self::row('office', 'request:validate', 'office', [
+                ['label' => 'delivered, without the quantities', 'roles' => $MS, 'with' => ['request' => ['status' => 'reconciliation']], 'ok' => 422],
+            ]),
             'GET /requests/erp-items' => self::row('office', 'request:enter', 'office', [['roles' => [self::DA], 'ok' => 422]]),
             'GET /requests/summary' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),
             'GET /requests/history' => self::row('office', 'request:view', 'office', [['roles' => $W4, 'ok' => 200]]),

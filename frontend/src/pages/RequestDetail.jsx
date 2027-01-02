@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { cancelRequest, dismissWarning, getRequest, listRequestHistory, openAttachment, submitRequest, validateRequest } from '../api/requests'
+import { cancelRequest, dismissWarning, getRequest, getRequestDelivery, listRequestHistory, openAttachment, submitRequest, validateRequest } from '../api/requests'
 import { useAuth } from '../auth/AuthContext'
 import TableColumns from '../components/TableColumns'
 import { ApiError, Banner, ErrorState, Field, LoadingState } from '../components/feedback'
 import Icon from '../components/Icon'
 import SourceBadge from '../components/SourceBadge'
 import ErpPickups from '../components/ErpPickups'
+import { CloseForm, DeliveryCard } from '../components/RequestDelivery'
 import { Badge, Card, Details, PageHeader, PriorityBadge, ProgressTracker, StatusBadge } from '../components/ui'
 import { CARGO_CLASSES } from '../constants'
 import { formatDateTime, formatQty } from '../format'
@@ -26,6 +27,9 @@ const STEPS = [
   { key: 'closing', label: ['Penyelesaian', 'Completion'], description: ['Konfirmasi pengiriman dan dokumentasi', 'Delivery confirmation and documentation'] },
 ]
 
+/** From here on a request can have trips, or carry on an earlier one. */
+const WITH_DELIVERY = ['validated', 'planned', 'in_progress', 'reconciliation', 'closed']
+
 /** Steps with the time each one finished, when the request records it. */
 function stepsOf(r) {
   const at = { draft: r.submittedAt, review: r.validatedAt }
@@ -34,7 +38,7 @@ function stepsOf(r) {
 
 /** On track unless the needed-by time has passed while work is still open. */
 function healthOf(r) {
-  if (['closed', 'cancelled', 'rejected'].includes(r.status)) return null
+  if (['reconciliation', 'closed', 'cancelled', 'rejected'].includes(r.status)) return null
   if (r.neededBy && new Date(r.neededBy) < new Date()) return { tone: 'red', label: tr('Terlambat', 'Overdue') }
   return { tone: 'emerald', label: tr('Sesuai jadwal', 'On track') }
 }
@@ -176,7 +180,9 @@ export default function RequestDetail() {
     qc.invalidateQueries({ queryKey: ['request', id] })
     qc.invalidateQueries({ queryKey: ['requests'] })
     qc.invalidateQueries({ queryKey: ['request-history'] })
+    qc.invalidateQueries({ queryKey: ['request-delivery'] })
   }
+  const delivery = useQuery({ queryKey: ['request-delivery', id], queryFn: () => getRequestDelivery(id), enabled: WITH_DELIVERY.includes(query.data?.data?.status) })
   const submit = useMutation({ mutationFn: () => submitRequest(id), onSuccess: refresh })
   const cancel = useMutation({ mutationFn: () => cancelRequest(id, cancelNote.trim()), onSuccess: () => { setAskCancel(false); refresh() } })
   const dismiss = useMutation({ mutationFn: (code) => dismissWarning(id, code), onSuccess: refresh })
@@ -195,8 +201,11 @@ export default function RequestDetail() {
   const canValidate = can(...VALIDATE_ROLES) && r.status === 'in_review' && !sodBlocked
   const canEdit = isEntry && (EDITABLE_STATUSES.includes(r.status) || (r.source === 'erp' && r.status === 'draft'))
   const canSubmit = isEntry && EDITABLE_STATUSES.includes(r.status)
-  const canCancel = (isEntry && r.status === 'draft') || (can(...VALIDATE_ROLES) && !['closed', 'cancelled', 'rejected', 'reconciliation', 'planned'].includes(r.status))
-  const hasActions = canEdit || canSubmit || canValidate || sodBlocked || canCancel
+  const canCancel = (isEntry && r.status === 'draft') || (can(...VALIDATE_ROLES) && !['closed', 'cancelled', 'rejected', 'reconciliation', 'planned', 'in_progress'].includes(r.status))
+  const result = delivery.data?.data
+  const canClose = can(...VALIDATE_ROLES) && r.status === 'reconciliation' && Boolean(result)
+  const hasActions = canEdit || canSubmit || canValidate || sodBlocked || canCancel || canClose
+  const showDelivery = result && (result.followUpOf || result.followUps.length > 0 || result.trips.some((t) => t.departedAt))
   const gaps = cargoGap(r)
   const cargoLabel = Object.fromEntries(CARGO_CLASSES)
   const mutationError = submit.error || cancel.error || dismiss.error
@@ -235,12 +244,14 @@ export default function RequestDetail() {
       {nextText && (
         <p className="mb-3 flex gap-3 rounded-[var(--radius-card)] border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-slate-700">
           <Icon name="arrowRight" className="mt-0.5 size-4 text-blue-500" />
-          <span><span className="font-semibold">{canValidate || canEdit ? tr('Giliran Anda: ', 'Your turn: ') : tr('Langkah berikutnya: ', 'Next step: ')}</span>{nextText}</span>
+          <span><span className="font-semibold">{canValidate || canEdit || canClose ? tr('Giliran Anda: ', 'Your turn: ') : tr('Langkah berikutnya: ', 'Next step: ')}</span>{nextText}</span>
         </p>
       )}
 
       <div className="grid gap-3 lg:grid-cols-3">
         <div className="min-w-0 space-y-3 lg:col-span-2">
+          {showDelivery && <DeliveryCard delivery={result} />}
+          {delivery.error && <ApiError error={delivery.error} />}
           <Card title={tr('Rincian permintaan', 'Request details')}>
             <Details items={[
               [tr('Dibutuhkan pada', 'Needed by'), formatDateTime(r.neededBy)],
@@ -320,6 +331,7 @@ export default function RequestDetail() {
                   </button>
                 )}
                 {canValidate && <ValidateForm r={r} onDone={refresh} />}
+                {canClose && <CloseForm requestId={r.id} delivery={result} onDone={refresh} />}
                 {sodBlocked && (
                   <Banner tone="info">
                     {r.viewerSodBlock === 'SOD_OWN_ENTRY'

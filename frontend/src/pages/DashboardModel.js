@@ -13,6 +13,7 @@ export function todoOf({ can, counts, plans = [], orders = [], trips = [] }) {
     can('plan:view') && { key: 'late', to: '/monitoring?phase=attention', icon: 'clock', urgent: true, count: trips.filter((t) => t.attention).length, label: tr('Perjalanan terlambat atau bermasalah', 'Trips late or with a problem') },
     can('trip:assign') && { key: 'crew', to: '/work-orders?crew=missing', icon: 'users', urgent: true, count: orders.filter((o) => !o.crew.some((c) => c.role === 'driver')).length, label: tr('Surat perintah kerja belum punya sopir', 'Work orders without a driver') },
     can('request:validate') && { key: 'review', to: '/requests?tab=pending', icon: 'inbox', count: n('pending'), label: tr('Permintaan menunggu tinjauan', 'Requests waiting for review') },
+    can('request:validate') && { key: 'close', to: '/requests?tab=closing', icon: 'checkCircle', count: n('closing'), label: tr('Permintaan terkirim perlu ditutup', 'Delivered requests to close') },
     can('plan:approve') && { key: 'approve', to: '/plans?status=pending_approval', icon: 'clipboardCheck', count: status('pending_approval'), label: tr('Rencana menunggu persetujuan', 'Plans waiting for approval') },
     can('plan:build') && { key: 'drafts', to: '/plans?status=draft', icon: 'route', count: status('draft'), label: tr('Draf rencana belum diajukan', 'Draft plans not submitted yet') },
     can('request:enter') && { key: 'complete', to: '/requests?tab=draft', icon: 'filePlus', count: n('draft'), label: tr('Permintaan perlu dilengkapi', 'Requests to complete') },

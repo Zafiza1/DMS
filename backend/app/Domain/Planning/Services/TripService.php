@@ -42,6 +42,7 @@ class TripService
         private readonly RequestService $requests,
         private readonly PlanSnapshot $snapshots,
         private readonly PlanConstraintChecker $checker,
+        private readonly DeliveryProgress $progress,
     ) {}
 
     /**
@@ -126,6 +127,8 @@ class TripService
             $released = [];
             if ($plan->status === PlanStatus::Active) {
                 $released = $this->releaseRequests($plan, $requestIds->all(), $actor, "Trip {$locked->code} cancelled: {$note}");
+                // A request whose other trips are done no longer waits for this one.
+                $this->progress->settle($requestIds->all(), $actor);
             }
 
             $this->touch($plan);

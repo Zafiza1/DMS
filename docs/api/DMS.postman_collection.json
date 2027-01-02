@@ -1504,6 +1504,52 @@
                     }
                 },
                 {
+                    "name": "POST /requests/{distributionRequest}/close",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/requests/:distributionRequest/close",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "requests",
+                                ":distributionRequest",
+                                "close"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "distributionRequest",
+                                    "value": ""
+                                }
+                            ]
+                        },
+                        "description": "DistributionRequest: close",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
                     "name": "POST /requests/{distributionRequest}/decide",
                     "request": {
                         "method": "POST",
@@ -1546,6 +1592,39 @@
                                     "language": "json"
                                 }
                             }
+                        }
+                    }
+                },
+                {
+                    "name": "GET /requests/{distributionRequest}/delivery",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/requests/:distributionRequest/delivery",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "requests",
+                                ":distributionRequest",
+                                "delivery"
+                            ],
+                            "variable": [
+                                {
+                                    "key": "distributionRequest",
+                                    "value": ""
+                                }
+                            ]
+                        },
+                        "description": "DistributionRequest: delivery",
+                        "auth": {
+                            "type": "noauth"
                         }
                     }
                 },

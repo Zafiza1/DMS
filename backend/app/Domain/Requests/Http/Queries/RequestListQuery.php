@@ -45,8 +45,8 @@ class RequestListQuery
     /** Far-future stand-in so requests without a deadline sort last (portable across SQLite and PostgreSQL). */
     private const NO_DEADLINE = '9999-12-31 23:59:59';
 
-    /** Requests with no work left; never reported as overdue. */
-    private const FINISHED_STATUSES = [RequestStatus::Closed, RequestStatus::Cancelled, RequestStatus::Rejected];
+    /** Requests with nothing left to deliver; never reported as overdue. */
+    private const FINISHED_STATUSES = [RequestStatus::Reconciliation, RequestStatus::Closed, RequestStatus::Cancelled, RequestStatus::Rejected];
 
     public function paginate(Request $request, User $user): CursorPaginator
     {

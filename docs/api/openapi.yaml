@@ -2668,6 +2668,34 @@ paths:
           $ref: '#/components/responses/NotFound'
         422:
           $ref: '#/components/responses/ValidationFailed'
+  '/requests/{distributionRequest}/close':
+    post:
+      tags:
+        - DistributionRequest
+      operationId: distributionRequestClose
+      summary: 'DistributionRequest: close'
+      parameters:
+        -
+          name: distributionRequest
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: 'Fields per docs/api/API-SPEC.md (snake_case).'
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
+        422:
+          $ref: '#/components/responses/ValidationFailed'
   '/requests/{distributionRequest}/decide':
     post:
       tags:
@@ -2696,6 +2724,25 @@ paths:
           $ref: '#/components/responses/NotFound'
         422:
           $ref: '#/components/responses/ValidationFailed'
+  '/requests/{distributionRequest}/delivery':
+    get:
+      tags:
+        - DistributionRequest
+      operationId: distributionRequestDelivery
+      summary: 'DistributionRequest: delivery'
+      parameters:
+        -
+          name: distributionRequest
+          in: path
+          required: true
+          schema:
+            type: string
+      security: []
+      responses:
+        200:
+          description: Success
+        404:
+          $ref: '#/components/responses/NotFound'
   '/requests/{distributionRequest}/emergency-approve':
     post:
       tags:

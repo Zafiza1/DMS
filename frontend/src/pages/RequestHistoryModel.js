@@ -16,6 +16,7 @@ const ACTIONS = {
   'request.in_progress': ['Pengiriman berjalan', 'Delivery started'],
   'request.reconciliation': ['Menunggu rekonsiliasi', 'Waiting for reconciliation'],
   'request.closed': ['Selesai', 'Closed'],
+  'request.delivery_confirmed': ['Jumlah terkirim dikonfirmasi', 'Delivered quantities confirmed'],
   'request.cargo_corrected': ['Dimensi muatan dikoreksi', 'Cargo dimensions corrected'],
   'request.attachment_added': ['Lampiran ditambahkan', 'Attachment added'],
   'request.warning_dismissed': ['Peringatan dibaca', 'Warning read'],

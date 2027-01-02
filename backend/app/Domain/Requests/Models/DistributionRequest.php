@@ -39,7 +39,7 @@ class DistributionRequest extends Model
         'channel', 'channel_ref', 'urgent_reason',
         'erp_system', 'erp_doc_type', 'erp_doc_no', 'erp_doc_no_display', 'erp_revision', 'erp_payload_hash',
         'erp_snapshot', 'last_human_edit_at',
-        'cargo_weight_kg', 'cargo_volume_m3', 'cargo_area_m2',
+        'cargo_weight_kg', 'cargo_volume_m3', 'cargo_area_m2', 'follow_up_of_id',
     ];
 
     protected function casts(): array
@@ -61,6 +61,12 @@ class DistributionRequest extends Model
             'cargo_volume_m3' => 'decimal:3',
             'cargo_area_m2' => 'decimal:2',
         ];
+    }
+
+    /** The first request of the chain when this one carries on goods that were not delivered. */
+    public function followUpOf(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'follow_up_of_id');
     }
 
     public function requestType(): BelongsTo

@@ -22,6 +22,8 @@ use App\Domain\Planning\Models\DistributionPlan;
 use App\Domain\Planning\Models\Trip;
 use App\Domain\Planning\Models\TripCrew;
 use App\Domain\Planning\Models\TripStop;
+use App\Domain\Planning\Models\TripJob;
+use App\Domain\Planning\Models\Shipment;
 use App\Domain\Requests\Models\DistributionRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -118,9 +120,19 @@ foreach ($spec['fieldTrips'] ?? [] as $f) {
     $depot = TripStop::create(['trip_id' => $trip->id, 'seq' => 1, 'role' => 'depot', 'label' => 'Gudang E2E']);
     $stop = TripStop::create(['trip_id' => $trip->id, 'seq' => 2, 'role' => 'delivery', 'label' => 'Toko E2E']);
     $make(['driver_id' => null]);
+    if (isset($f['qty'])) { // the trip carries a planned request with one line
+        $request = DistributionRequest::factory()->create(['status' => 'planned', 'cargo_weight_kg' => 100, 'cargo_volume_m3' => 2, 'cargo_area_m2' => 4]);
+        $request->items()->delete();
+        $request->locations()->delete();
+        $item = $request->items()->create(['line_no' => 1, 'description' => 'Kardus E2E', 'qty' => $f['qty'], 'uom' => 'koli', 'weight_kg' => 100, 'cargo_class' => 'general']);
+        $stop->update(['request_location_id' => $request->locations()->create(['seq' => 1, 'role' => 'delivery', 'location_name' => 'Toko E2E'])->id]);
+        $shipment = Shipment::create(['code' => "E2E-{$tag}", 'plan_id' => $plan->id, 'distribution_request_id' => $request->id, 'seq' => 1, 'planned_qty' => [['request_item_id' => $item->id, 'qty' => $f['qty']]], 'status' => 'pending']);
+        TripJob::create(['trip_id' => $trip->id, 'shipment_id' => $shipment->id, 'distribution_request_id' => $request->id, 'seq' => 1]);
+    }
     $out['fieldTrips'][$f['key']] = [
         'tripId' => $trip->id, 'tripCode' => $trip->code, 'planId' => $plan->id, 'planVersion' => $plan->version,
         'depotStopId' => $depot->id, 'stopId' => $stop->id, 'userId' => $user->id,
+        'requestId' => isset($f['qty']) ? $request->id : null, 'itemId' => isset($f['qty']) ? $item->id : null,
     ];
 }
 
