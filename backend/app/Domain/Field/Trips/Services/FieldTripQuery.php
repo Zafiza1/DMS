@@ -48,6 +48,8 @@ class FieldTripQuery
             ->orderBy('scheduled_depart_at')->orderBy('code');
 
         if ($since !== null) {
+            // Times are whole seconds: without the overlap a change in the same second as the last poll is never sent.
+            $since = $since->copy()->subSeconds(2);
             $query->where(fn (Builder $q) => $q
                 ->where('trips.updated_at', '>', $since)
                 ->orWhereHas('plan', fn (Builder $p) => $p->where('updated_at', '>', $since))

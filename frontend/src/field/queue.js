@@ -139,9 +139,9 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
    * A network failure stops uploading for this pass; a refused file marks only that event rejected.
    * Returns true when an upload failed for lack of network.
    */
-  async function prepareUploads(all, blockedTrips, tried) {
+  async function prepareUploads(all, tried) {
     for (const r of all) {
-      if (r.type !== 'evidence.attach' || r.status !== 'pending' || r.payload?.upload_id || blockedTrips.has(r.tripId) || tried.has(r.seq)) continue
+      if (r.type !== 'evidence.attach' || r.status !== 'pending' || r.payload?.upload_id || heldBack(all, r) || tried.has(r.seq)) continue
       tried.add(r.seq)
       const blob = await store.get('blobs', r.payload.client_upload_id)
       if (!blob) {
@@ -164,7 +164,10 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
   }
 
   /** Blocked records of the same trip after `seq`: they wait for the rejected one (D9). */
-  const dependentsOf = (all, r) => all.filter((x) => x.tripId === r.tripId && x.seq > r.seq && x.status === 'blocked')
+  const dependentsOf = (all, r) => (r.type === 'evidence.attach' ? [] : all.filter((x) => x.tripId === r.tripId && x.seq > r.seq && x.status === 'blocked'))
+
+  /** Held by an earlier refused event of the trip. A refused photo or signature holds nothing (ADR-0006 D7). */
+  const heldBack = (all, r) => all.some((x) => x.tripId === r.tripId && x.seq < r.seq && x.status === 'rejected' && x.type !== 'evidence.attach')
 
   /**
    * "Coba lagi" (D9): the rejected record becomes a new event (new `clientEventId`, same place in the order, same
@@ -185,6 +188,19 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
       ...r, clientEventId: uuid(), resendOf: r.clientEventId, status: 'pending', attempts: 0, lastError: null, serverResult: null, planVersion: version,
     })
     await release(dependentsOf(all, r), version)
+  }
+
+  /**
+   * A held record with no refused step before it waits for nothing: an older version also held what came earlier, and
+   * the server holds the rest of a batch after a refused photo. Each record is freed once per pass.
+   */
+  async function freeUnheld(freed) {
+    const all = await list()
+    for (const r of all) {
+      if (r.status !== 'blocked' || freed.has(r.seq) || heldBack(all, r)) continue
+      freed.add(r.seq)
+      await release([r], r.planVersion)
+    }
   }
 
   /** Blocked events wait again. The server may have stored them as blocked, so they get a new id too. */
@@ -249,22 +265,21 @@ export function createQueue({ store, api, uuid = () => crypto.randomUUID(), now 
   function replayEvents() {
     return locked(async () => {
       const tried = new Set()
+      const freed = new Set()
       let uploadStalled = false
       for (;;) {
+        await freeUnheld(freed)
         let all = await list()
-        // A refused photo or signature blocks nothing: no later event depends on it (ADR-0006 D7).
-        const blockingTrips = () => new Set(all.filter((r) => UNRESOLVED.includes(r.status) && r.type !== 'evidence.attach').map((r) => r.tripId))
         if (all.some((r) => r.type === 'evidence.attach' && r.status === 'pending' && !r.payload?.upload_id)) {
-          uploadStalled = (await prepareUploads(all, blockingTrips(), tried)) || uploadStalled
+          uploadStalled = (await prepareUploads(all, tried)) || uploadStalled
           all = await list()
         }
-        const blockedTrips = blockingTrips()
         for (const r of all) {
-          if (r.status === 'pending' && blockedTrips.has(r.tripId)) await store.put('outbox', r.seq, { ...r, status: 'blocked', lastError: { code: 'DEPENDS_ON_REJECTED_EVENT', message: null } })
+          if (r.status === 'pending' && heldBack(all, r)) await store.put('outbox', r.seq, { ...r, status: 'blocked', lastError: { code: 'DEPENDS_ON_REJECTED_EVENT', message: null } })
         }
         // The server takes no photo after the finish, so the finish waits for the photos recorded before it.
         const waitsForPhoto = (r) => r.type === 'trip.finish' && all.some((x) => x.tripId === r.tripId && x.seq < r.seq && x.type === 'evidence.attach' && x.status === 'pending' && !x.payload?.upload_id)
-        const ready = (r) => r.status === 'pending' && !blockedTrips.has(r.tripId) && (r.type !== 'evidence.attach' || r.payload?.upload_id) && !waitsForPhoto(r)
+        const ready = (r) => r.status === 'pending' && !heldBack(all, r) && (r.type !== 'evidence.attach' || r.payload?.upload_id) && !waitsForPhoto(r)
         const batch = all.filter(ready).slice(0, BATCH_SIZE)
         if (batch.length === 0) {
           if (uploadStalled) {
