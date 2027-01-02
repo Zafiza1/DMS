@@ -46,6 +46,43 @@ describe('evidence capture and upload', () => {
     expect(api.postBatch.mock.calls.flatMap(([b]) => b.map((e) => e.type))).toEqual(['evidence.attach', 'trip.finish'])
   })
 
+  it('a refused step holds back only what was recorded after it, and a photo held by an older version is freed', async () => {
+    let down = true
+    const { store, api, queue, evidence } = setup({
+      upload: async () => { if (down) throw new FieldApiError('server', { status: 500 }); return { uploadId: 'srv-9' } },
+      postBatch: async (events) => ({ results: events.map((e) => ({ client_event_id: e.client_event_id, status: e.type === 'stop.complete' ? 'rejected' : 'accepted', code: 'VALIDATION_FAILED' })) }),
+    })
+    const early = await photo(evidence)
+    const refused = await queue.enqueue({ userId: 'u1', tripId: 't1', planVersion: 2, type: 'stop.complete', payload: { stop_id: 's1' } })
+    await photo(evidence)
+    await queue.replay()
+    expect((await queue.list()).map((r) => r.status)).toEqual(['pending', 'rejected', 'blocked'])
+
+    await store.remove('outbox', refused.seq)
+    await store.put('outbox', early.seq, { ...early, status: 'blocked', lastError: { code: 'DEPENDS_ON_REJECTED_EVENT' } })
+    down = false
+    await queue.replay()
+    expect(await queue.list()).toEqual([])
+    expect(api.postBatch.mock.calls.at(-1)[0].map((e) => e.type)).toEqual(['evidence.attach', 'evidence.attach'])
+  })
+
+  it('a photo the server refuses does not hold the steps after it', async () => {
+    const { api, queue, evidence } = setup({ postBatch: async (events) => {
+      let refused = false
+      return { results: events.map((e) => {
+        if (refused) return { client_event_id: e.client_event_id, status: 'blocked', code: 'DEPENDS_ON_REJECTED_EVENT' }
+        refused = e.type === 'evidence.attach'
+        return { client_event_id: e.client_event_id, status: refused ? 'rejected' : 'accepted', code: 'CONFLICT' }
+      }) }
+    } })
+    await photo(evidence)
+    await queue.enqueue({ userId: 'u1', tripId: 't1', planVersion: 2, type: 'stop.depart', payload: { stop_id: 's1' } })
+    await queue.enqueue({ userId: 'u1', tripId: 't1', planVersion: 2, type: 'trip.finish' })
+    await queue.replay()
+    expect((await queue.list()).map((r) => [r.type, r.status])).toEqual([['evidence.attach', 'rejected']])
+    expect(api.postBatch.mock.calls.at(-1)[0].map((e) => e.type)).toEqual(['stop.depart', 'trip.finish'])
+  })
+
   it('keeps the photo queued while offline and lets other events through', async () => {
     const { store, api, queue, evidence } = setup({ upload: async () => { throw new FieldApiError('offline', { network: true }) } })
     await photo(evidence)
