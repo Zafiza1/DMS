@@ -1,15 +1,17 @@
+import { useState } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import DailyChart from '../components/DailyChart'
 import Icon from '../components/Icon'
-import { Badge, Card, PageHeader, StatusBadge } from '../components/ui'
+import { Badge, Card, PageHeader, Segmented, StatusBadge } from '../components/ui'
 import { formatDate, formatDateTime } from '../format'
 import { locale, tr } from '../i18n'
 import { typeName } from '../labels'
-import { alertsOf, fleetOf, todoOf, upcomingDates, upcomingOf } from './DashboardModel'
+import { alertsOf, fleetOf, requestTiles, todoOf, upcomingDates, upcomingOf } from './DashboardModel'
 import { attentionOf, filterTrips } from './MonitoringModel'
-import { kpiTiles, periodRange } from './ReportsModel'
+import { SERIES, dailyBars, kpiTiles, periodRange } from './ReportsModel'
 
 const OPEN = 'submitted,in_review,validated,planned,in_progress,reconciliation'
 const list = (path) => () => api(path).then((r) => r?.data || [])
@@ -40,7 +42,7 @@ export function PanelNote({ queries, empty, inset = false }) {
 }
 
 /**
- * Dashboard: what waits for this person first, then the trips around today. Every section follows a permission.
+ * Dashboard: the headline numbers, what waits for this person, the last 30 days and the trips around today. Every section follows a permission.
  */
 export default function Dashboard() {
   const { user, can } = useAuth()
@@ -75,6 +77,20 @@ export default function Dashboard() {
     <div>
       <PageHeader title={name ? tr(`Selamat datang, ${name}`, `Welcome, ${name}`) : tr('Selamat datang', 'Welcome')} description={today} actions={<QuickActions can={can} />} />
 
+      {seeRequests && (
+        <section aria-label={tr('Ringkasan permintaan', 'Request summary')} className="mb-5 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+          {requestTiles(summary.data?.data).map((t, i) => (
+            <Link key={t.key} to={t.to} className={`kpi flex items-center gap-3.5 transition-colors hover:border-blue-200 ${i === 0 ? 'col-span-2 md:col-span-1' : ''}`}>
+              <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${t.tone}`}><Icon name={t.icon} className="size-5" /></span>
+              <span className="min-w-0">
+                <span className="block text-2xl leading-tight font-semibold tracking-tight text-slate-900 tabular-nums">{t.value ?? '–'}</span>
+                <span className="block text-xs text-slate-500">{t.label}</span>
+              </span>
+            </Link>
+          ))}
+        </section>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="min-w-0 space-y-5 lg:col-span-2">
           <Card title={tr('Perlu dikerjakan', 'To do')} bodyClassName="">
@@ -96,6 +112,8 @@ export default function Dashboard() {
               </ul>
             )}
           </Card>
+
+          {seeKpi && <DailyCard query={kpis} />}
 
           {seePlans && (
             <Card title={tr('Perjalanan hari ini sampai lusa', 'Trips today and the next two days')} bodyClassName="" actions={<MoreLink to="/monitoring">{tr('Pemantauan perjalanan', 'Trip monitoring')}</MoreLink>}>
@@ -145,15 +163,7 @@ export default function Dashboard() {
           {seeFleet && (
             <Card title={tr('Ketersediaan armada', 'Fleet availability')} actions={<MoreLink to="/fleet/vehicles">{tr('Kendaraan', 'Vehicles')}</MoreLink>}>
               {fleet.total === 0 ? <PanelNote queries={[vehicles]} empty={tr('Belum ada kendaraan aktif.', 'No active vehicles yet.')} /> : (
-                <dl className="space-y-2.5 text-sm">
-                  {fleet.rows.map((f) => (
-                    <div key={f.key} className="flex items-center gap-2.5">
-                      <span className={`size-2 rounded-full ${f.color}`} aria-hidden="true" />
-                      <dt className="flex-1 text-slate-600">{f.label}</dt>
-                      <dd className="font-semibold text-slate-900 tabular-nums">{f.value}</dd>
-                    </div>
-                  ))}
-                </dl>
+                <FleetChart fleet={fleet} />
               )}
             </Card>
           )}
@@ -175,6 +185,41 @@ export default function Dashboard() {
         </div>
       </div>
     </div>
+  )
+}
+
+/** Requests or trips per day over the last 30 days, the same chart as on the reports page. */
+function DailyCard({ query }) {
+  const [series, setSeries] = useState('requests')
+  const options = SERIES.filter((s) => s.value !== 'jobsDone')
+  const label = tr(...options.find((s) => s.value === series).label)
+  const bars = dailyBars(query.data?.data.daily, series)
+  return (
+    <Card title={tr('30 hari terakhir', 'The last 30 days')} description={query.data ? `${label}: ${bars.total}` : undefined}
+      actions={<Segmented label={tr('Metrik', 'Metric')} value={series} onChange={setSeries} options={options.map((s) => [s.value, tr(...s.label)])} />}>
+      {query.data ? <DailyChart bars={bars} label={label} /> : <PanelNote queries={[query]} empty={tr('Data KPI tidak tersedia.', 'KPI data not available.')} />}
+    </Card>
+  )
+}
+
+/** The fleet as one bar split by status; the list below names every colour with its number. */
+function FleetChart({ fleet }) {
+  return (
+    <>
+      <p className="text-sm text-slate-500"><span className="text-3xl font-semibold tracking-tight text-slate-900 tabular-nums">{fleet.rows[0].value}</span> {tr(`dari ${fleet.total} kendaraan tersedia`, `of ${fleet.total} vehicles available`)}</p>
+      <div className="mt-3 flex h-3.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+        {fleet.rows.filter((f) => f.value).map((f) => <span key={f.key} title={`${f.label}: ${f.value}`} className={f.color} style={{ width: `${f.share * 100}%` }} />)}
+      </div>
+      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm">
+        {fleet.rows.map((f) => (
+          <div key={f.key} className="flex items-center gap-2">
+            <span className={`size-2.5 rounded-full ${f.color}`} aria-hidden="true" />
+            <dt className="flex-1 text-slate-600">{f.label}</dt>
+            <dd className="font-semibold text-slate-900 tabular-nums">{f.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
   )
 }
 

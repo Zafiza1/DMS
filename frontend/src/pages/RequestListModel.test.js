@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alertsOf, fleetOf, todoOf } from './DashboardModel'
+import { alertsOf, fleetOf, requestTiles, todoOf } from './DashboardModel'
 import { destinationOf, filterQuery, tabCount } from './RequestListModel'
 
 const counts = { total: 10, overdue: 2, urgent: 1, byStatus: { draft: 1, revision: 1, submitted: 0, in_review: 3, validated: 2, planned: 1, in_progress: 1, reconciliation: 0, closed: 1, rejected: 0, cancelled: 0 } }
@@ -35,6 +35,12 @@ describe('Dashboard model', () => {
     })
     expect(todo.map((t) => [t.key, t.count])).toEqual([['crew', 2], ['review', 2], ['drafts', 1]])
     expect(todoOf({ can: () => true })).toEqual([])
+  })
+
+  it('shows the request numbers, or nothing while they load', () => {
+    const tiles = requestTiles({ total: 19, overdue: 14, byStatus: { validated: 10, planned: 4 } })
+    expect(tiles.map((t) => [t.key, t.value])).toEqual([['total', 19], ['ready', 10], ['progress', 4], ['completed', 0], ['overdue', 14]])
+    expect(requestTiles(undefined).every((t) => t.value === null)).toBe(true)
   })
 
   it('counts the fleet without retired vehicles', () => {
